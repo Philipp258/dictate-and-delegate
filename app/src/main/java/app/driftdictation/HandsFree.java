@@ -9,7 +9,7 @@ import java.util.Locale;
 /**
  * Hands-free mode: talking with the chief of staff without touching the phone. The phone listens
  * (voice activity, no model), transcribes each stretch of speech once when you pause, and sends the
- * message when it ends with one of your send words ("over and out"), or after a long silence; an end word
+ * message when it ends with one of your send words ("over") and Jev agrees you're done, or after a long silence; an end word
  * ends the mode. The chief's spoken replies are read aloud as call audio; talking over one stops it. These are the
  * settings and the pure parts: keyword matching and the voice activity segmenter.
  */
@@ -37,7 +37,7 @@ final class HandsFree {
       SILENCE_SEND_MS = "hfSilenceSendMs",
       VOICE = "hfVoice";
 
-  static final String DEFAULT_SEND = "over and out", DEFAULT_END = "end the call";
+  static final String DEFAULT_SEND = "over", DEFAULT_END = "end the call";
   /**
    * A pause this long ends a part of your turn: then the whole turn so far is written down and
    * Jev asked whether you're done (a new key: the old setting was the much shorter pause after
