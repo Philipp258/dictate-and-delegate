@@ -120,6 +120,12 @@ function endsWith(text, wordList) {
   return null;
 }
 
+function endings(text, wordList) {
+  let n = 0;
+  for (let t = endsWith(text, wordList); t != null; t = t === '' ? null : endsWith(t, wordList)) n++;
+  return n;
+}
+
 /** The text without its last n words, and without the punctuation left before them. */
 function cut(text, n) {
   let t = text.replace(/[^\p{L}\p{N}]+$/u, '');
@@ -479,6 +485,7 @@ module.exports = {
   list,
   normalize,
   endsWith,
+  endings,
   GATE,
   TAKE_MS,
   DEFAULT_GATE,

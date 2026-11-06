@@ -109,6 +109,12 @@ final class HandsFree {
     return null;
   }
 
+  static int endings(String text, List<String> words) {
+    int n = 0;
+    for (String t = endsWith(text, words); t != null; t = t.isEmpty() ? null : endsWith(t, words)) n++;
+    return n;
+  }
+
   /** The text without its last n words, and without the punctuation left before them. */
   private static String cut(String text, int n) {
     String t = text.replaceAll("[^\\p{L}\\p{N}]+$", "");
