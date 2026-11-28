@@ -927,4 +927,6 @@
     <string name="t_c9e34f57" formatted="false">Um som durante a resposta não tinha palavras tuas: continua</string>
     <string name="t_b51c34bc" formatted="false">Resposta parada: falaste por cima. A tua próxima mensagem diz ao chefe até onde ouviste</string>
     <string name="t_74029cc4" formatted="false">A transcrição ao vivo perdeu a ligação (%1$s): a ligar de novo</string>
+    <string name="t_6e4127d5" formatted="false">O microfone gravou apenas silêncio, por isso nada foi enviado para transcrever. Outra app pode estar a usar o microfone, ou o acesso ao microfone está desligado (Definições rápidas).</string>
+    <string name="t_9d458eeb" formatted="false">O microfone (%1$s) gravou apenas silêncio, por isso nada foi enviado para transcrever. Outra app pode estar a usá-lo, ou o acesso ao microfone está desligado (Definições rápidas).</string>
 </resources>

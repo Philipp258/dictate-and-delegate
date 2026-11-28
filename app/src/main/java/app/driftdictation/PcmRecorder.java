@@ -12,6 +12,29 @@ final class PcmRecorder {
   private Thread thread;
   private volatile Exception failure;
 
+  /**
+   * The input the microphone audio comes from (its name and kind, e.g. "Pixel 8 · built-in mic"),
+   * "" when Android doesn't say: named when a recording was only silence.
+   */
+  String inputName() {
+    AudioRecord r = recorder;
+    try {
+      android.media.AudioDeviceInfo d = r == null ? null : r.getRoutedDevice();
+      if (d == null) return "";
+      String kind = switch (d.getType()) {
+        case android.media.AudioDeviceInfo.TYPE_BUILTIN_MIC -> "built-in mic";
+        case android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET -> "wired headset";
+        case android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> "Bluetooth";
+        case android.media.AudioDeviceInfo.TYPE_USB_DEVICE, android.media.AudioDeviceInfo.TYPE_USB_HEADSET -> "USB";
+        default -> "";
+      };
+      String name = String.valueOf(d.getProductName()).trim();
+      return kind.isEmpty() ? name : name.isEmpty() ? kind : name + " · " + kind;
+    } catch (RuntimeException ex) {
+      return "";
+    }
+  }
+
   interface FailureListener {
     void failed();
   }
