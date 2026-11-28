@@ -79,6 +79,33 @@ class DictationError extends Error {
   }
 }
 
+/**
+ * A recording whose loudest sample is at most this is only silence: a working microphone's own
+ * noise is far above it (Philipp's normal recordings peak in the hundreds); a muted, blocked or
+ * signal-less input gives zeros (his Mac, 28 November 2026: the headphone jack's "External
+ * Microphone" recorded zeros, and every note said "No speech recognized").
+ */
+const SILENT_PEAK = 8;
+
+/** The loudest sample (absolute) of 16-bit little-endian PCM in pending audio, read in pieces. */
+function peakOf(pending) {
+  const length = pending.length() - (pending.length() % 2);
+  let peak = 0;
+  for (let at = 0; at < length; at += 1 << 20) {
+    const b = pending.read(at, Math.min(length, at + (1 << 20)));
+    for (let i = 0; i + 1 < b.length; i += 2) {
+      const v = Math.abs(b.readInt16LE(i));
+      if (v > peak) peak = v;
+    }
+  }
+  return peak;
+}
+
+/** The input's name as macOS gives it, without Chromium's "Default - " ("External Microphone (Built-in)"). */
+function inputLabel(label) {
+  return String(label || '').replace(/^Default - /, '').trim();
+}
+
 /** A message fit for the panel, as DictationService.friendly. */
 function friendly(ex) {
   if (!ex) return tr('Could not complete this action. Check microphone permission, available storage and your saved key, then retry.');
@@ -797,6 +824,7 @@ class Dictation extends EventEmitter {
       this.prefs.set('sessionCreated', this.clock());
       this.prefs.remove('sessionRemote');
       this.prefs.remove('sessionHeld');
+      this.prefs.remove('sessionInput');
       if (remote) {
         this.prefs.set('sessionRemote', remote);
         this.session.remote = remote;
@@ -807,10 +835,12 @@ class Dictation extends EventEmitter {
       this.recordFailure = null;
       this.pending.create();
       this.capturing = true;
-      await this.microphone.start(
+      const opened = await this.microphone.start(
         (frame) => this.frame(frame),
         (err) => this.recorderFailed(err),
       );
+      // Which input it records from: named if the recording turns out to be only silence.
+      this.prefs.set('sessionInput', inputLabel(opened && opened.label));
     } catch (ex) {
       this.capturing = false;
       this.starting = false;
@@ -1030,6 +1060,8 @@ class Dictation extends EventEmitter {
         entry.recordingId = this.prefs.get('recordingId', sessionId);
         entry.created = this.prefs.get('sessionCreated', this.clock());
         if (this.prefs.get('sessionInterrupted', false) === true) entry.interrupted = true;
+        const input = this.prefs.get('sessionInput', '');
+        if (input) entry.input = String(input);
         // Started by another app (Mac, remote dictation): who asked, and the context to send along.
         const remote = this.prefs.get('sessionRemote', null);
         if (remote && typeof remote === 'object') entry.remote = remote;
@@ -1051,6 +1083,19 @@ class Dictation extends EventEmitter {
           flow.event(entry, this.clock(), "stopped, and it doesn't go by itself: " + held);
         }
         await this.saveNote(entry);
+      }
+      // Only silence: not sent to the speech model, which would only say "no speech".
+      if (!(entry.offset > 0) && pending.length() >= 2) {
+        const peak = peakOf(pending);
+        if (peak <= SILENT_PEAK) {
+          flow.event(entry, this.clock(), 'the recording is only silence (peak ' + peak + (entry.input ? ', ' + entry.input : '') + '): not sent to the speech model');
+          await this.saveMerged(entry);
+          throw new DictationError(
+            entry.input
+              ? tr('The microphone (%1$s) recorded only silence, so nothing was sent to be written down. Check System Settings → Sound → Input, or Privacy & Security → Microphone.', entry.input)
+              : tr('The microphone recorded only silence, so nothing was sent to be written down. Check System Settings → Sound → Input, or Privacy & Security → Microphone.'),
+          );
+        }
       }
       if (entry.status === 'needs attention') entry.status = 'pending';
       delete entry.transcribeFailed;
@@ -1244,7 +1289,7 @@ class Dictation extends EventEmitter {
     } catch {
       throw new DictationError(tr('Could not update history.'));
     }
-    for (const key of ['sessionModel', 'sessionId', 'sessionCreated', 'recordingId', 'sessionIntent', 'sessionInterrupted', 'sessionRemote', 'sessionHeld']) this.prefs.remove(key);
+    for (const key of ['sessionModel', 'sessionId', 'sessionCreated', 'recordingId', 'sessionIntent', 'sessionInterrupted', 'sessionRemote', 'sessionHeld', 'sessionInput']) this.prefs.remove(key);
     if (id) this.emit('notes', id);
   }
 
@@ -1781,6 +1826,9 @@ module.exports = {
   friendly,
   withContext,
   readChunk,
+  peakOf,
+  inputLabel,
+  SILENT_PEAK,
   wav,
   appendText,
   elapsed,

@@ -69,6 +69,7 @@ class FakeMic {
     this.onFail = onFail;
     this.running = true;
     this.starts++;
+    return this.label ? { label: this.label, rate: 16000 } : undefined;
   }
   async stop() {
     this.running = false;
@@ -952,6 +953,52 @@ test('errorsAndNoSpeechShowBrieflyThenGo', async () => {
   await h.d.stop();
   assert.equal(h.d.state, D.EMPTY);
   assert.equal(h.d.detail, 'No audio captured. Ready to try again.');
+});
+
+test('aRecordingOfOnlySilenceIsntSentAndNamesTheInput', async () => {
+  // Philipp's Mac, 28 November 2026: the headphone jack's input recorded zeros, and every note
+  // said "No speech recognized" after a paid upload.
+  const h = harness();
+  h.mic.label = 'Default - External Microphone (Built-in)';
+  h.fx.transcripts = ['should not be asked'];
+  const problems = [];
+  h.d.on('problem', (p) => problems.push(p));
+  await h.d.start();
+  h.mic.speak(1200, 0);
+  await h.d.stop();
+  await h.d.idle();
+  assert.equal(h.calls.transcribe.length, 0, 'nothing uploaded');
+  assert.equal(h.d.state, D.ERROR);
+  assert.match(h.d.detail, /The microphone \(External Microphone \(Built-in\)\) recorded only silence/);
+  const e = h.latest();
+  assert.equal(e.status, 'needs attention');
+  assert.equal(e.input, 'External Microphone (Built-in)');
+  assert.ok(JSON.stringify(e).includes('the recording is only silence (peak 0'), JSON.stringify(e));
+  assert.equal(problems.length, 1);
+  assert.match(problems[0].text, /recorded only silence/);
+  assert.ok(h.pending.exists(), 'kept for Retry');
+});
+
+test('aQuietButRealRecordingIsStillSent', async () => {
+  const h = harness();
+  h.fx.transcripts = ['quiet words'];
+  await h.d.start();
+  h.mic.speak(1200, 40); // Far quieter than speech, louder than digital silence.
+  await h.d.stop();
+  await h.d.idle();
+  assert.equal(h.calls.transcribe.length, 1);
+  assert.equal(h.d.state, D.COPIED, h.d.detail);
+});
+
+test('peakOfReadsTheLoudestSampleAndInputLabelDropsDefault', () => {
+  const p = new D.MemoryPendingAudio();
+  p.create();
+  const b = Buffer.alloc(3 * 1024 * 1024);
+  b.writeInt16LE(-431, 2 * 1024 * 1024 + 10);
+  p.append(b);
+  assert.equal(D.peakOf(p), 431);
+  assert.equal(D.inputLabel('Default - MacBook Pro Microphone (Built-in)'), 'MacBook Pro Microphone (Built-in)');
+  assert.equal(D.inputLabel(undefined), '');
 });
 
 // ---------------------------------------------------------------- Mac: Insert automatically
