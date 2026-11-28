@@ -927,6 +927,10 @@
     <string name="t_c9e34f57" formatted="false">Un sonido durante la respuesta no tenía palabras tuyas: sigue sonando</string>
     <string name="t_b51c34bc" formatted="false">Respuesta detenida: hablaste encima. Tu próximo mensaje le dice al jefe hasta dónde escuchaste</string>
     <string name="t_74029cc4" formatted="false">La transcripción en vivo perdió la conexión (%1$s): reconectando</string>
-    <string name="t_6e4127d5" formatted="false">El micrófono solo grabó silencio, así que no se envió nada para transcribir. Puede que otra app esté usando el micrófono o que el acceso al micrófono esté desactivado (Ajustes rápidos).</string>
-    <string name="t_9d458eeb" formatted="false">El micrófono (%1$s) solo grabó silencio, así que no se envió nada para transcribir. Puede que otra app lo esté usando o que el acceso al micrófono esté desactivado (Ajustes rápidos).</string>
+    <string name="t_4796478a" formatted="false">Solo silencio de %1$s: no se envió nada. ¿Acceso al micrófono desactivado (Ajustes rápidos) u otra app lo está usando?</string>
+    <string name="t_7bb86a61" formatted="false">Solo silencio del micrófono: no se envió nada. ¿Acceso al micrófono desactivado (Ajustes rápidos) u otra app lo está usando?</string>
+    <string name="t_a85cd08a" formatted="false">micrófono integrado</string>
+    <string name="t_fd52a233" formatted="false">auriculares con cable</string>
+    <string name="t_53e69361" formatted="false">Bluetooth</string>
+    <string name="t_9c721b62" formatted="false">USB</string>
 </resources>

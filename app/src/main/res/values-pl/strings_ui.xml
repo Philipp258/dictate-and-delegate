@@ -934,6 +934,10 @@
     <string name="t_c9e34f57" formatted="false">Dźwięk w trakcie odpowiedzi nie zawierał twoich słów: odtwarzanie trwa dalej</string>
     <string name="t_b51c34bc" formatted="false">Odpowiedź zatrzymana: mówiłeś w trakcie. Twoja następna wiadomość powie szefowi, ile usłyszałeś</string>
     <string name="t_74029cc4" formatted="false">Transkrypcja na żywo straciła połączenie (%1$s): łączenie ponownie</string>
-    <string name="t_6e4127d5" formatted="false">Mikrofon nagrał tylko ciszę, więc nic nie zostało wysłane do zapisania. Może inna aplikacja używa mikrofonu albo dostęp do mikrofonu jest wyłączony (Szybkie ustawienia).</string>
-    <string name="t_9d458eeb" formatted="false">Mikrofon (%1$s) nagrał tylko ciszę, więc nic nie zostało wysłane do zapisania. Może inna aplikacja go używa albo dostęp do mikrofonu jest wyłączony (Szybkie ustawienia).</string>
+    <string name="t_4796478a" formatted="false">Tylko cisza z %1$s: nic nie wysłano. Dostęp do mikrofonu wyłączony (Szybkie ustawienia) albo używa go inna aplikacja?</string>
+    <string name="t_7bb86a61" formatted="false">Tylko cisza z mikrofonu: nic nie wysłano. Dostęp do mikrofonu wyłączony (Szybkie ustawienia) albo używa go inna aplikacja?</string>
+    <string name="t_a85cd08a" formatted="false">wbudowany mikrofon</string>
+    <string name="t_fd52a233" formatted="false">przewodowy zestaw słuchawkowy</string>
+    <string name="t_53e69361" formatted="false">Bluetooth</string>
+    <string name="t_9c721b62" formatted="false">USB</string>
 </resources>

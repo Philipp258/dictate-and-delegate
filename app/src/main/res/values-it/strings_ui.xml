@@ -927,6 +927,10 @@
     <string name="t_c9e34f57" formatted="false">Un suono durante la risposta non conteneva tue parole: continua</string>
     <string name="t_b51c34bc" formatted="false">Risposta fermata: ci hai parlato sopra. Il tuo prossimo messaggio dice al capo fin dove hai ascoltato</string>
     <string name="t_74029cc4" formatted="false">La trascrizione dal vivo ha perso la connessione (%1$s): riconnessione</string>
-    <string name="t_6e4127d5" formatted="false">Il microfono ha registrato solo silenzio, quindi non è stato inviato nulla da trascrivere. Forse un\'altra app usa il microfono, o l\'accesso al microfono è disattivato (Impostazioni rapide).</string>
-    <string name="t_9d458eeb" formatted="false">Il microfono (%1$s) ha registrato solo silenzio, quindi non è stato inviato nulla da trascrivere. Forse un\'altra app lo usa, o l\'accesso al microfono è disattivato (Impostazioni rapide).</string>
+    <string name="t_4796478a" formatted="false">Solo silenzio da %1$s: niente inviato. Accesso al microfono disattivato (Impostazioni rapide) o un\'altra app lo usa?</string>
+    <string name="t_7bb86a61" formatted="false">Solo silenzio dal microfono: niente inviato. Accesso al microfono disattivato (Impostazioni rapide) o un\'altra app lo usa?</string>
+    <string name="t_a85cd08a" formatted="false">microfono integrato</string>
+    <string name="t_fd52a233" formatted="false">cuffie con cavo</string>
+    <string name="t_53e69361" formatted="false">Bluetooth</string>
+    <string name="t_9c721b62" formatted="false">USB</string>
 </resources>

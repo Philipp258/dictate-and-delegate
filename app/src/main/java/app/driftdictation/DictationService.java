@@ -1440,6 +1440,8 @@ public final class DictationService extends Service {
    */
   static final class Job {
     final String id, recordingId;
+    /** Why it was only silence (shown instead of "no speech"), or null. */
+    volatile String silent;
     final OpenRouter.Control control = new OpenRouter.Control(OpenRouter.RETRY_BUDGET_MS);
     /** The dictation it belongs to; the panel shows it while that is the panel's. */
     final Session session;
@@ -1776,14 +1778,19 @@ public final class DictationService extends Service {
       if (!pcm.exists()) throw new IOException(tr("The audio of this recording is gone. Its text so far is in your notes."));
       // Only silence (digital zeros, as from a muted or blocked microphone): not sent to the speech
       // model, which would only say "no speech" (Philipp's Mac, 28 November 2026: the headphone
-      // jack's input recorded zeros, and every note said "No speech recognized").
-      if (entry.offset() == 0 && AudioFiles.silent(pcm)) {
+      // jack's input recorded zeros, and every note said "No speech recognized"). A final result,
+      // like no speech: nothing to retry. Not under a second (a tap; a microphone warming up).
+      int peak = entry.offset() == 0 && pcm.length() >= AudioFiles.BYTES_PER_SECOND ? AudioFiles.peak(pcm) : Integer.MAX_VALUE;
+      if (peak <= AudioFiles.SILENT_PEAK) {
         String input = entry.json.optString("input");
-        String why = input.isEmpty()
-            ? tr("The microphone recorded only silence, so nothing was sent to be written down. Another app may be using the microphone, or microphone access is off (Quick Settings).")
-            : tr("The microphone (%1$s) recorded only silence, so nothing was sent to be written down. Another app may be using it, or microphone access is off (Quick Settings).", input);
-        NoteFlow.event(entry.json, System.currentTimeMillis(), "the recording is only silence (peak " + AudioFiles.peak(pcm) + "): not sent to the speech model");
-        throw new IOException(why);
+        String silentWhy = input.isEmpty()
+            ? tr("Only silence from the microphone: nothing sent. Mic access off (Quick Settings), or another app using it?")
+            : tr("Only silence from %1$s: nothing sent. Mic access off (Quick Settings), or another app using it?", input);
+        entry.json.put("silent", silentWhy);
+        job.silent = silentWhy;
+        NoteFlow.event(entry.json, System.currentTimeMillis(), "the recording is only silence (peak " + peak + (input.isEmpty() ? "" : ", input " + input) + "): not sent to the speech model");
+        entry.json.put("offset", pcm.length() & ~1L); // Nothing of it to write down.
+        save(history, entry);
       }
       if (entry.json.optString("status").equals("needs attention")) entry.json.put("status", "pending");
       entry.json.remove("transcribeFailed");
@@ -1974,7 +1981,8 @@ public final class DictationService extends Service {
         decide(s);
       }
     } else if (failed == null) {
-      if (shown) transition(EMPTY, tr("No speech recognized. Ready to record again."));
+      if (shown) transition(EMPTY, job.silent != null ? job.silent : tr("No speech recognized. Ready to record again."));
+      else if (job.silent != null) Toast.makeText(this, job.silent, Toast.LENGTH_LONG).show(); // No panel to say it.
     } else if (cancelled || job.discard) {
       if (shown) {
         if (!job.discard) Toast.makeText(this, failed, Toast.LENGTH_LONG).show();
