@@ -4594,7 +4594,7 @@ public final class MainActivity extends Activity {
                   : pending
                       ? plural(kept, "%1$d recording wasn't written down. Its audio is kept: open it under Needs you to retry it.", "%1$d recordings weren't written down. Their audio is kept: open each under Needs you to retry it.")
                       : DictationService.EMPTY.equals(prefs.getString("state", ""))
-                          ? tr("No speech recognized. Ready to try again.")
+                          ? (prefs.getString("detail", "").startsWith(tr("Only silence")) ? prefs.getString("detail", "") : tr("No speech recognized. Ready to try again."))
                           : "";
       String key = recording + "|" + busy + "|" + pending + "|" + line;
       if (!key.equals(record.getTag())) {

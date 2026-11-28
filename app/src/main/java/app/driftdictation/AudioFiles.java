@@ -22,6 +22,11 @@ final class AudioFiles {
 
   /** The loudest sample of 16-bit little-endian PCM (absolute), read in pieces. */
   static int peak(File pcm) throws IOException {
+    return peak(pcm, false);
+  }
+
+  /** The loudest sample, or (stopAbove) the first loudness found above SILENT_PEAK. */
+  static int peak(File pcm, boolean stopAbove) throws IOException {
     int peak = 0;
     byte[] b = new byte[64 * 1024];
     try (java.io.InputStream in = new java.io.BufferedInputStream(new java.io.FileInputStream(pcm))) {
@@ -34,6 +39,7 @@ final class AudioFiles {
           i = 1;
         }
         for (; i + 1 < n; i += 2) peak = Math.max(peak, Math.abs((short) ((b[i] & 0xff) | (b[i + 1] << 8))));
+        if (peak > SILENT_PEAK && stopAbove) return peak; // Not silence: no need to read on.
         if (i < n) carry = b[i];
       }
     }
@@ -42,7 +48,7 @@ final class AudioFiles {
 
   /** Is this recording only silence (and not empty)? */
   static boolean silent(File pcm) throws IOException {
-    return pcm.length() >= 2 && peak(pcm) <= SILENT_PEAK;
+    return pcm.length() >= 2 && peak(pcm, true) <= SILENT_PEAK;
   }
 
   static Chunk readChunk(File pcm, long offset) throws IOException {

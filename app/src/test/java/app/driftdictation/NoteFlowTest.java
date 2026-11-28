@@ -216,4 +216,13 @@ public class NoteFlowTest {
     assertEquals("13:00", NoteFlow.when(T, T + MIN, BERLIN));
     assertTrue(NoteFlow.when(T - 2 * 24 * 60 * MIN, T, BERLIN).startsWith("9 "));
   }
+
+  @Test
+  public void aRecordingOfOnlySilenceSaysSoOnItsNote() throws Exception {
+    org.json.JSONObject n = new org.json.JSONObject().put("status", "no speech").put("silent", "Only silence (Pixel 8 · built-in mic), not sent. Mic off in Quick Settings, or used by another app?");
+    assertEquals("only silence", NoteFlow.badge(n, 0, false, false, null));
+    NoteFlow.Status st = NoteFlow.status(n, 0, false, false, null, java.time.ZoneId.of("Europe/Berlin"));
+    assertTrue(st.line(), st.line().startsWith("Only silence (Pixel 8"));
+    assertTrue(st.problem());
+  }
 }

@@ -43,6 +43,18 @@ final class Problems {
     show(context, e, chief ? tr("Not written down, not sent to %1$s", to(context, e)) : tr("Recording not written down"), why + " " + tr("The audio is kept: open it to retry."));
   }
 
+  /** A recording of only silence: nothing was written down or sent (why: the input and its fix). */
+  static void silent(Context context, String noteId, String why) {
+    try (HistoryStore history = new HistoryStore(context)) {
+      HistoryEntry e = history.get(noteId);
+      if (e == null) return;
+      boolean chief = NoteFlow.meantForChief(e.json);
+      show(context, e, chief ? tr("Only silence recorded, not sent to %1$s", to(context, e)) : tr("Only silence recorded"), why);
+    } catch (Exception ex) {
+      android.util.Log.w("Problems", "silent: " + ex);
+    }
+  }
+
   /** It didn't reach its chief, and isn't tried again by itself (or keeps failing). */
   static void notSent(Context context, HistoryEntry e, String why) {
     show(context, e, tr("Not sent to %1$s", to(context, e)), why);

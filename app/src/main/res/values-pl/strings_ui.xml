@@ -934,10 +934,14 @@
     <string name="t_c9e34f57" formatted="false">Dźwięk w trakcie odpowiedzi nie zawierał twoich słów: odtwarzanie trwa dalej</string>
     <string name="t_b51c34bc" formatted="false">Odpowiedź zatrzymana: mówiłeś w trakcie. Twoja następna wiadomość powie szefowi, ile usłyszałeś</string>
     <string name="t_74029cc4" formatted="false">Transkrypcja na żywo straciła połączenie (%1$s): łączenie ponownie</string>
-    <string name="t_4796478a" formatted="false">Tylko cisza z %1$s: nic nie wysłano. Dostęp do mikrofonu wyłączony (Szybkie ustawienia) albo używa go inna aplikacja?</string>
-    <string name="t_7bb86a61" formatted="false">Tylko cisza z mikrofonu: nic nie wysłano. Dostęp do mikrofonu wyłączony (Szybkie ustawienia) albo używa go inna aplikacja?</string>
     <string name="t_a85cd08a" formatted="false">wbudowany mikrofon</string>
     <string name="t_fd52a233" formatted="false">przewodowy zestaw słuchawkowy</string>
     <string name="t_53e69361" formatted="false">Bluetooth</string>
     <string name="t_9c721b62" formatted="false">USB</string>
+    <string name="t_18962184" formatted="false">Tylko cisza z mikrofonu, nie wysłano. Mikrofon wyłączony w Szybkich ustawieniach lub używany przez inną aplikację?</string>
+    <string name="t_c62de236" formatted="false">Tylko cisza</string>
+    <string name="t_de1c39ce" formatted="false">tylko cisza</string>
+    <string name="t_ec384be0" formatted="false">Nagrano tylko ciszę, nie wysłano do %1$s</string>
+    <string name="t_efb9f133" formatted="false">Nagrano tylko ciszę</string>
+    <string name="t_f49e6d7a" formatted="false">Tylko cisza (%1$s), nie wysłano. Mikrofon wyłączony w Szybkich ustawieniach lub używany przez inną aplikację?</string>
 </resources>

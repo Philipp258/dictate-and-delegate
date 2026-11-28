@@ -920,10 +920,14 @@
     <string name="t_c9e34f57" formatted="false">Een geluid tijdens het antwoord bevatte geen woorden van jou: het speelt door</string>
     <string name="t_b51c34bc" formatted="false">Antwoord gestopt: je sprak erdoorheen. Je volgende bericht vertelt de chief hoe ver je hebt geluisterd</string>
     <string name="t_74029cc4" formatted="false">Live-transcriptie verloor de verbinding (%1$s): opnieuw verbinden</string>
-    <string name="t_4796478a" formatted="false">Alleen stilte van %1$s: niets verstuurd. Microfoontoegang uit (Snelle instellingen) of gebruikt een andere app hem?</string>
-    <string name="t_7bb86a61" formatted="false">Alleen stilte van de microfoon: niets verstuurd. Microfoontoegang uit (Snelle instellingen) of gebruikt een andere app hem?</string>
     <string name="t_a85cd08a" formatted="false">ingebouwde microfoon</string>
     <string name="t_fd52a233" formatted="false">bedrade headset</string>
     <string name="t_53e69361" formatted="false">Bluetooth</string>
     <string name="t_9c721b62" formatted="false">USB</string>
+    <string name="t_18962184" formatted="false">Alleen stilte van de microfoon, niet verstuurd. Microfoon uit in Snelle instellingen of in gebruik door een andere app?</string>
+    <string name="t_c62de236" formatted="false">Alleen stilte</string>
+    <string name="t_de1c39ce" formatted="false">alleen stilte</string>
+    <string name="t_ec384be0" formatted="false">Alleen stilte opgenomen, niet verstuurd naar %1$s</string>
+    <string name="t_efb9f133" formatted="false">Alleen stilte opgenomen</string>
+    <string name="t_f49e6d7a" formatted="false">Alleen stilte (%1$s), niet verstuurd. Microfoon uit in Snelle instellingen of in gebruik door een andere app?</string>
 </resources>
