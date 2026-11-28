@@ -302,6 +302,7 @@ final class NoteFlow {
     String prefix = forChief && d != Delivery.SENT ? tr("For %1$s: ", to) : "";
     if (transcribing) return new Status(prefix + tr("being written down…"), false);
     if (!transcribed(n)) {
+      if (state.equals("no speech") && n.has("silent")) return new Status(prefix + n.optString("silent"), true);
       if (state.equals("no speech")) return new Status(prefix + tr("no speech was recognized, nothing to send."), forChief);
       if (state.equals("audio discarded")) return new Status(prefix + tr("you discarded the audio; nothing was written down or sent."), false);
       if (!audioKept)
@@ -361,7 +362,7 @@ final class NoteFlow {
     Delivery d = delivery(n, now);
     String state = n.optString("status");
     if (!transcribed(n)) {
-      if (state.equals("no speech")) return tr("no speech");
+      if (state.equals("no speech")) return n.has("silent") ? tr("only silence") : tr("no speech");
       String b = audioKept ? (n.has("transcribeFailed") ? tr("failed: writing down") : tr("unfinished")) : tr("audio gone");
       return meantForChief(n) ? (to == null ? b : to + " · " + b) : b;
     }

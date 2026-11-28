@@ -81,6 +81,7 @@
     <string name="t_1763fd97" formatted="false">it played far too long</string>
     <string name="t_176867d3" formatted="false">Get the ntfy app</string>
     <string name="t_181bf8d8" formatted="false">Prices per million tokens in / out, from OpenRouter.</string>
+    <string name="t_18962184" formatted="false">Only silence from the mic, not sent. Mic off in Quick Settings, or used by another app?</string>
     <string name="t_189a9f2b" formatted="false">The voice models run through OpenRouter with your key; what they cost shows on each note and in Usage. Android\'s voice works offline, and takes over when OpenRouter fails. When a voice model fails, the call bar says why.</string>
     <string name="t_18d0ca78" formatted="false">MCP address</string>
     <string name="t_18d2e01f" formatted="false">A call with %1$s is on. End it first.</string>
@@ -255,7 +256,6 @@
     <string name="t_467f1c34" formatted="false">Stop recording</string>
     <string name="t_46a7dfd5" formatted="false">Send to %1$s again</string>
     <string name="t_46e4fba1" formatted="false">%1$d s</string>
-    <string name="t_4796478a" formatted="false">Only silence from %1$s: nothing sent. Mic access off (Quick Settings), or another app using it?</string>
     <string name="t_47eaeab4" formatted="false">Hands-free</string>
     <string name="t_47fbfb16" formatted="false">Change</string>
     <string name="t_481510cc" formatted="false">What OpenRouter charged for each call.</string>
@@ -431,7 +431,6 @@
     <string name="t_7a933498" formatted="false">Could not delete all audio</string>
     <string name="t_7abc2e98" formatted="false">Send: writing down your turn, then it goes</string>
     <string name="t_7b65d791" formatted="false">Dictate &amp; Delegate calls the speech and text models through OpenRouter with this key.</string>
-    <string name="t_7bb86a61" formatted="false">Only silence from the microphone: nothing sent. Mic access off (Quick Settings), or another app using it?</string>
     <string name="t_7bd974ca" formatted="false">Recording until you tap Stop. Switch apps freely.</string>
     <string name="t_7c160dc5" formatted="false">Enter the MCP address, starting with https:// or http://</string>
     <string name="t_7c3766eb" formatted="false">Dictate &amp; Delegate is in Quick Settings, at the end. Swipe down, then left to find it.</string>
@@ -705,6 +704,7 @@
     <string name="t_c55b8799" formatted="false">bb\'s local address is http://127.0.0.1:38886/api/v1/plugins/bb--mcp/http/mcp. Reach it from the phone through your tailnet (Tailscale Serve, HTTPS) or adb reverse.</string>
     <string name="t_c574e601" formatted="false">Talker thread link or id (thr_…)</string>
     <string name="t_c5cf792a" formatted="false">Not set</string>
+    <string name="t_c62de236" formatted="false">Only silence</string>
     <string name="t_c681543c" formatted="false">Images, PDFs or text files, up to 10 MB.</string>
     <string name="t_c6a86804" formatted="false">Couldn\'t get your chief\'s text from ntfy. Try again.</string>
     <string name="t_c6f0a2dc" formatted="false">Not sent to chief of staff</string>
@@ -794,6 +794,7 @@
     <string name="t_ddca8a00" formatted="false">chief of staff</string>
     <string name="t_ddd7f31e" formatted="false">Anthropic credits used this month ≈%1$s (Refine with your Anthropic key, at list price; not in the total)</string>
     <string name="t_ddefb7a2" formatted="false">Didn\'t count as speech: too quiet (level %1$.0f &lt; %2$.1f× background %3$.0f)</string>
+    <string name="t_de1c39ce" formatted="false">only silence</string>
     <string name="t_de6d63d9" formatted="false">about $%1$s per million characters</string>
     <string name="t_de8e5494" formatted="false">Tap the microphone to record</string>
     <string name="t_def9cb9f" formatted="false">Get started</string>
@@ -858,6 +859,7 @@
     <string name="t_eb874704" formatted="false">Not sent: %1$s</string>
     <string name="t_eb89173a" formatted="false">Open Accessibility settings</string>
     <string name="t_ec054ecf" formatted="false">Send ignored: already sending</string>
+    <string name="t_ec384be0" formatted="false">Only silence recorded, not sent to %1$s</string>
     <string name="t_ec8fbe93" formatted="false">Its text, versions, costs and audio are removed. This can\'t be undone.</string>
     <string name="t_ecb6c206" formatted="false">Copy last call</string>
     <string name="t_ed46f7d2" formatted="false">no connection</string>
@@ -872,6 +874,7 @@
     <string name="t_ef217ee7" formatted="false">Retry</string>
     <string name="t_ef3fb140" formatted="false">Don\'t send</string>
     <string name="t_ef5e0754" formatted="false">the microphone couldn\'t be opened</string>
+    <string name="t_efb9f133" formatted="false">Only silence recorded</string>
     <string name="t_efc1065a" formatted="false">Not connected</string>
     <string name="t_efcb8ba3" formatted="false">the connection was lost</string>
     <string name="t_f01551fb" formatted="false">Recording contains no readable audio.</string>
@@ -896,6 +899,7 @@
     <string name="t_f41dc081" formatted="false">✓  Sent. It should show up in the ntfy app.</string>
     <string name="t_f443b068" formatted="false">Reads your chief\'s replies aloud in hands-free mode, which is English only for now.</string>
     <string name="t_f48b5876" formatted="false">Voice-to-text model</string>
+    <string name="t_f49e6d7a" formatted="false">Only silence (%1$s), not sent. Mic off in Quick Settings, or used by another app?</string>
     <string name="t_f4a367c5" formatted="false">Your text is ready to insert</string>
     <string name="t_f54ea68b" formatted="false">Insert copies</string>
     <string name="t_f55495e0" formatted="false">Save</string>

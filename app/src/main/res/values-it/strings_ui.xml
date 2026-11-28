@@ -927,10 +927,14 @@
     <string name="t_c9e34f57" formatted="false">Un suono durante la risposta non conteneva tue parole: continua</string>
     <string name="t_b51c34bc" formatted="false">Risposta fermata: ci hai parlato sopra. Il tuo prossimo messaggio dice al capo fin dove hai ascoltato</string>
     <string name="t_74029cc4" formatted="false">La trascrizione dal vivo ha perso la connessione (%1$s): riconnessione</string>
-    <string name="t_4796478a" formatted="false">Solo silenzio da %1$s: niente inviato. Accesso al microfono disattivato (Impostazioni rapide) o un\'altra app lo usa?</string>
-    <string name="t_7bb86a61" formatted="false">Solo silenzio dal microfono: niente inviato. Accesso al microfono disattivato (Impostazioni rapide) o un\'altra app lo usa?</string>
     <string name="t_a85cd08a" formatted="false">microfono integrato</string>
     <string name="t_fd52a233" formatted="false">cuffie con cavo</string>
     <string name="t_53e69361" formatted="false">Bluetooth</string>
     <string name="t_9c721b62" formatted="false">USB</string>
+    <string name="t_18962184" formatted="false">Solo silenzio dal microfono, non inviato. Microfono disattivato nelle Impostazioni rapide o usato da un\'altra app?</string>
+    <string name="t_c62de236" formatted="false">Solo silenzio</string>
+    <string name="t_de1c39ce" formatted="false">solo silenzio</string>
+    <string name="t_ec384be0" formatted="false">Registrato solo silenzio, non inviato a %1$s</string>
+    <string name="t_efb9f133" formatted="false">Registrato solo silenzio</string>
+    <string name="t_f49e6d7a" formatted="false">Solo silenzio (%1$s), non inviato. Microfono disattivato nelle Impostazioni rapide o usato da un\'altra app?</string>
 </resources>

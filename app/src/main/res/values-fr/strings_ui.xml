@@ -927,10 +927,14 @@
     <string name="t_c9e34f57" formatted="false">Un bruit pendant la réponse ne contenait aucun mot de toi : elle continue</string>
     <string name="t_b51c34bc" formatted="false">Réponse arrêtée : tu as parlé par-dessus. Ton prochain message indique au chef jusqu\'où tu as écouté</string>
     <string name="t_74029cc4" formatted="false">La transcription en direct a perdu la connexion (%1$s) : reconnexion</string>
-    <string name="t_4796478a" formatted="false">Seulement du silence de %1$s : rien envoyé. Accès au micro désactivé (Réglages rapides), ou une autre app l\'utilise ?</string>
-    <string name="t_7bb86a61" formatted="false">Seulement du silence du micro : rien envoyé. Accès au micro désactivé (Réglages rapides), ou une autre app l\'utilise ?</string>
     <string name="t_a85cd08a" formatted="false">micro intégré</string>
     <string name="t_fd52a233" formatted="false">casque filaire</string>
     <string name="t_53e69361" formatted="false">Bluetooth</string>
     <string name="t_9c721b62" formatted="false">USB</string>
+    <string name="t_18962184" formatted="false">Seulement du silence du micro, rien envoyé. Micro coupé (Réglages rapides) ou utilisé par une autre app ?</string>
+    <string name="t_c62de236" formatted="false">Seulement du silence</string>
+    <string name="t_de1c39ce" formatted="false">seulement du silence</string>
+    <string name="t_ec384be0" formatted="false">Seulement du silence enregistré, rien envoyé à %1$s</string>
+    <string name="t_efb9f133" formatted="false">Seulement du silence enregistré</string>
+    <string name="t_f49e6d7a" formatted="false">Seulement du silence (%1$s), rien envoyé. Micro coupé (Réglages rapides) ou utilisé par une autre app ?</string>
 </resources>

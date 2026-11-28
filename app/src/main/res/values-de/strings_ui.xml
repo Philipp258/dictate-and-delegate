@@ -920,10 +920,14 @@
     <string name="t_c9e34f57" formatted="false">Ein Geräusch während der Antwort hatte keine Wörter von dir: sie läuft weiter</string>
     <string name="t_b51c34bc" formatted="false">Antwort gestoppt: du hast hineingesprochen. Deine nächste Nachricht sagt dem Chief, wie weit du gehört hast</string>
     <string name="t_74029cc4" formatted="false">Live-Transkription hat die Verbindung verloren (%1$s): verbindet neu</string>
-    <string name="t_4796478a" formatted="false">Nur Stille von %1$s: nichts gesendet. Mikrofonzugriff aus (Schnelleinstellungen) oder nutzt eine andere App es?</string>
-    <string name="t_7bb86a61" formatted="false">Nur Stille vom Mikrofon: nichts gesendet. Mikrofonzugriff aus (Schnelleinstellungen) oder nutzt eine andere App es?</string>
     <string name="t_a85cd08a" formatted="false">integriertes Mikrofon</string>
     <string name="t_fd52a233" formatted="false">kabelgebundenes Headset</string>
     <string name="t_53e69361" formatted="false">Bluetooth</string>
     <string name="t_9c721b62" formatted="false">USB</string>
+    <string name="t_18962184" formatted="false">Nur Stille vom Mikro, nicht gesendet. Mikro in Schnelleinstellungen aus oder von anderer App belegt?</string>
+    <string name="t_c62de236" formatted="false">Nur Stille</string>
+    <string name="t_de1c39ce" formatted="false">nur Stille</string>
+    <string name="t_ec384be0" formatted="false">Nur Stille aufgenommen, nicht an %1$s gesendet</string>
+    <string name="t_efb9f133" formatted="false">Nur Stille aufgenommen</string>
+    <string name="t_f49e6d7a" formatted="false">Nur Stille (%1$s), nicht gesendet. Mikro in Schnelleinstellungen aus oder von anderer App belegt?</string>
 </resources>
