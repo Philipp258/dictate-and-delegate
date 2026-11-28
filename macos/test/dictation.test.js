@@ -955,12 +955,12 @@ test('errorsAndNoSpeechShowBrieflyThenGo', async () => {
   assert.equal(h.d.detail, 'No audio captured. Ready to try again.');
 });
 
-test('aRecordingOfOnlySilenceIsntSentAndNamesTheInput', async () => {
+test('aRecordingOfOnlySilenceIsntSentNamesTheInputAndDoesntHoldUpTheNext', async () => {
   // Philipp's Mac, 28 November 2026: the headphone jack's input recorded zeros, and every note
   // said "No speech recognized" after a paid upload.
   const h = harness();
   h.mic.label = 'Default - External Microphone (Built-in)';
-  h.fx.transcripts = ['should not be asked'];
+  h.fx.transcripts = ['now it works'];
   const problems = [];
   h.d.on('problem', (p) => problems.push(p));
   await h.d.start();
@@ -968,15 +968,58 @@ test('aRecordingOfOnlySilenceIsntSentAndNamesTheInput', async () => {
   await h.d.stop();
   await h.d.idle();
   assert.equal(h.calls.transcribe.length, 0, 'nothing uploaded');
-  assert.equal(h.d.state, D.ERROR);
-  assert.match(h.d.detail, /The microphone \(External Microphone \(Built-in\)\) recorded only silence/);
+  assert.equal(h.d.state, D.EMPTY);
+  assert.equal(h.d.detail, 'Only silence from “External Microphone (Built-in)” (headphone jack): nothing sent. Check System Settings → Sound → Input.');
   const e = h.latest();
-  assert.equal(e.status, 'needs attention');
+  assert.equal(e.status, 'no speech', 'a final result, nothing to retry');
   assert.equal(e.input, 'External Microphone (Built-in)');
-  assert.ok(JSON.stringify(e).includes('the recording is only silence (peak 0'), JSON.stringify(e));
+  assert.equal(e.silent, h.d.detail);
+  assert.ok(JSON.stringify(e).includes('the recording is only silence (peak 0, input External Microphone (Built-in))'), JSON.stringify(e));
+  assert.equal(problems.length, 0, 'the panel says it; no failure report');
+  assert.ok(!h.pending.exists(), 'not kept for Retry');
+  // It stays on screen longer than other feedback.
+  h.advance(D.FEEDBACK_MS);
+  assert.equal(h.d.state, D.EMPTY);
+  h.advance(D.SILENCE_SHOWN_MS);
+  assert.equal(h.panel().mode, 'hidden');
+  // The next dictation isn't held up by it.
+  h.mic.label = 'Default - MacBook Pro Microphone (Built-in)';
+  await h.d.start();
+  h.mic.speak(1200);
+  await h.d.stop();
+  await h.d.idle();
+  assert.equal(h.calls.transcribe.length, 1);
+  assert.equal(h.d.state, D.COPIED, h.d.detail);
+});
+
+test('silenceWithoutThePanelIsANotificationAndTheAppsOwnMicrophoneIsNamed', async () => {
+  const h = harness({ prefs: { micDevice: 'usb-123' } });
+  const problems = [];
+  h.d.on('problem', (p) => problems.push(p));
+  await h.d.start();
+  h.mic.speak(1200, 0);
+  h.d.hide();
+  await h.d.stop();
+  await h.d.idle();
+  assert.equal(h.calls.transcribe.length, 0);
   assert.equal(problems.length, 1);
-  assert.match(problems[0].text, /recorded only silence/);
-  assert.ok(h.pending.exists(), 'kept for Retry');
+  assert.match(problems[0].text, /^Only silence from .*: nothing sent\. Check Dictate & Delegate → Settings → Microphone\.$/);
+});
+
+test('aShortSilentTapIsStillSentAsBefore', async () => {
+  const h = harness();
+  h.fx.transcripts = [''];
+  await h.d.start();
+  h.mic.speak(600, 0); // Under a second: a tap, or a microphone warming up.
+  await h.d.stop();
+  await h.d.idle();
+  assert.equal(h.calls.transcribe.length, 1);
+  assert.equal(h.d.detail, 'No speech recognized. Ready to record again.');
+});
+
+test('silenceMessagesWithoutAnInputAndForOtherInputs', () => {
+  assert.equal(D.silenceMessage('', false), 'Only silence from the microphone: nothing sent. Check System Settings → Sound → Input.');
+  assert.equal(D.silenceMessage('Logitech USB Headset', false), 'Only silence from “Logitech USB Headset”: nothing sent. Check System Settings → Sound → Input.');
 });
 
 test('aQuietButRealRecordingIsStillSent', async () => {
@@ -990,13 +1033,17 @@ test('aQuietButRealRecordingIsStillSent', async () => {
   assert.equal(h.d.state, D.COPIED, h.d.detail);
 });
 
-test('peakOfReadsTheLoudestSampleAndInputLabelDropsDefault', () => {
+test('peakOfReadsTheLoudestSampleAndInputLabelDropsDefault', async () => {
   const p = new D.MemoryPendingAudio();
   p.create();
   const b = Buffer.alloc(3 * 1024 * 1024);
   b.writeInt16LE(-431, 2 * 1024 * 1024 + 10);
   p.append(b);
-  assert.equal(D.peakOf(p), 431);
+  assert.equal(await D.peakOf(p), 431);
+  const z = new D.MemoryPendingAudio();
+  z.create();
+  z.append(Buffer.alloc(3 * 1024 * 1024));
+  assert.equal(await D.peakOf(z), 0);
   assert.equal(D.inputLabel('Default - MacBook Pro Microphone (Built-in)'), 'MacBook Pro Microphone (Built-in)');
   assert.equal(D.inputLabel(undefined), '');
 });

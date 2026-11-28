@@ -53,12 +53,13 @@ class FakeMic {
   async start(onFrame) {
     if (this.refuse) throw this.refuse;
     this.onFrame = onFrame;
+    return this.label ? { label: this.label, rate: 16000 } : undefined;
   }
   async stop() {}
-  speak(ms) {
+  speak(ms, amplitude = 3000) {
     for (let t = 0; t < ms; t += 20) {
       const frame = Buffer.alloc(D.FRAME_BYTES);
-      for (let i = 0; i < D.FRAME_BYTES; i += 2) frame.writeInt16LE(i % 4 ? 3000 : -3000, i);
+      for (let i = 0; i < D.FRAME_BYTES; i += 2) frame.writeInt16LE(i % 4 ? amplitude : -amplitude, i);
       this.onFrame(frame);
     }
   }
@@ -447,6 +448,19 @@ test('noSpeechIsAFailure', async () => {
   await h.request('dictate-stop'); // nothing recorded
   assert.deepEqual(h.states(), ['listening', 'transcribing', 'failed']);
   assert.match(h.last().error, /No audio captured/);
+});
+
+test('onlySilenceIsAFailureWithTheReasonAndTheNextStartWorks', async () => {
+  const h = harness();
+  h.mic.label = 'Default - External Microphone (Built-in)';
+  await h.request('dictate-start');
+  h.mic.speak(1200, 0);
+  await h.request('dictate-stop');
+  assert.deepEqual(h.states(), ['listening', 'transcribing', 'failed']);
+  assert.match(h.last().error, /Only silence from “External Microphone \(Built-in\)” \(headphone jack\): nothing sent/);
+  assert.equal(h.d.state === 'recording', false);
+  await h.d.start();
+  assert.equal(h.d.state, 'recording', h.d.detail);
 });
 
 test('takingBackTheChiefOnThePanelIsToldAsNotSent', async () => {

@@ -38,6 +38,8 @@ const PANEL_IDLE_MS = 60_000,
   PANEL_WAIT_MS = 5 * 60_000;
 /** Error and "no speech" show this long, then the panel goes. */
 const FEEDBACK_MS = 3500;
+/** How long the panel says a recording was only silence (as long as a waiting panel stays). */
+const SILENCE_SHOWN_MS = 60_000;
 
 // AudioFiles: 16 kHz mono PCM16LE, chunked only after stop, ~2 minutes a chunk.
 const RATE = 16000,
@@ -87,18 +89,43 @@ class DictationError extends Error {
  */
 const SILENT_PEAK = 8;
 
-/** The loudest sample (absolute) of 16-bit little-endian PCM in pending audio, read in pieces. */
-function peakOf(pending) {
+/** Recordings shorter than this aren't judged silent (a tap; a microphone still warming up). */
+const SILENT_MIN_BYTES = 32000; // 1 s of 16 kHz 16-bit mono.
+
+/**
+ * The loudest sample (absolute) of 16-bit little-endian PCM in pending audio, read in 1 MB pieces
+ * with a pause for the event loop between them; it stops at the first sample above SILENT_PEAK
+ * (a working microphone passes in its first piece), returning that sample.
+ */
+async function peakOf(pending) {
   const length = pending.length() - (pending.length() % 2);
   let peak = 0;
   for (let at = 0; at < length; at += 1 << 20) {
     const b = pending.read(at, Math.min(length, at + (1 << 20)));
-    for (let i = 0; i + 1 < b.length; i += 2) {
-      const v = Math.abs(b.readInt16LE(i));
-      if (v > peak) peak = v;
+    const n = b.length - (b.length % 2);
+    const samples = new Int16Array(b.buffer.slice(b.byteOffset, b.byteOffset + n));
+    for (let i = 0; i < samples.length; i++) {
+      const v = Math.abs(samples[i]);
+      if (v > peak) {
+        peak = v;
+        if (peak > SILENT_PEAK) return peak;
+      }
     }
+    await new Promise((r) => setImmediate(r));
   }
   return peak;
+}
+
+/**
+ * What the panel says about a recording of only silence: short, with where to change the input
+ * (the app's own Microphone setting when one is chosen, else macOS's Sound → Input).
+ */
+function silenceMessage(input, ownMic) {
+  const where = ownMic ? tr('Check Dictate & Delegate → Settings → Microphone.') : tr('Check System Settings → Sound → Input.');
+  if (!input) return tr('Only silence from the microphone: nothing sent.') + ' ' + where;
+  // macOS calls whatever is plugged into the headphone jack "External Microphone".
+  const jack = /^External Microphone/i.test(input) ? ' ' + tr('(headphone jack)') : '';
+  return tr('Only silence from “%1$s”%2$s: nothing sent.', input, jack) + ' ' + where;
 }
 
 /** The input's name as macOS gives it, without Chromium's "Default - " ("External Microphone (Built-in)"). */
@@ -1084,17 +1111,17 @@ class Dictation extends EventEmitter {
         }
         await this.saveNote(entry);
       }
-      // Only silence: not sent to the speech model, which would only say "no speech".
-      if (!(entry.offset > 0) && pending.length() >= 2) {
-        const peak = peakOf(pending);
+      // Only silence: not sent to the speech model, which would only say "no speech". A final
+      // result like no speech (nothing to retry; the next dictation isn't held up by it).
+      let silent = null;
+      if (!(entry.offset > 0) && pending.length() >= SILENT_MIN_BYTES) {
+        const peak = await peakOf(pending);
+        if (this.destroyed) return;
         if (peak <= SILENT_PEAK) {
-          flow.event(entry, this.clock(), 'the recording is only silence (peak ' + peak + (entry.input ? ', ' + entry.input : '') + '): not sent to the speech model');
-          await this.saveMerged(entry);
-          throw new DictationError(
-            entry.input
-              ? tr('The microphone (%1$s) recorded only silence, so nothing was sent to be written down. Check System Settings → Sound → Input, or Privacy & Security → Microphone.', entry.input)
-              : tr('The microphone recorded only silence, so nothing was sent to be written down. Check System Settings → Sound → Input, or Privacy & Security → Microphone.'),
-          );
+          silent = silenceMessage(entry.input || '', !!this.prefs.get('micDevice', ''));
+          entry.silent = silent;
+          flow.event(entry, this.clock(), 'the recording is only silence (peak ' + peak + (entry.input ? ', input ' + entry.input : '') + '): not sent to the speech model');
+          entry.offset = pending.length() - (pending.length() % 2); // Nothing of it to write down.
         }
       }
       if (entry.status === 'needs attention') entry.status = 'pending';
@@ -1197,7 +1224,10 @@ class Dictation extends EventEmitter {
       if (empty) {
         try {
           await this.clearPending();
-          this.transition(EMPTY, tr('No speech recognized. Ready to record again.'));
+          // Silence stays on screen a while: it needs reading, and a change of input.
+          this.transition(EMPTY, silent || tr('No speech recognized. Ready to record again.'), silent ? SILENCE_SHOWN_MS : FEEDBACK_MS);
+          // Without the panel in sight, a macOS notification says it (fail loudly).
+          if (silent && this.hidden) this.emit('problem', { id: entry.id, title: tr('Only silence recorded'), text: silent });
         } catch (ex) {
           this.transition(ERROR, friendly(ex));
         }
@@ -1732,7 +1762,7 @@ class Dictation extends EventEmitter {
     }
   }
 
-  transition(next, message) {
+  transition(next, message, shownMs = FEEDBACK_MS) {
     this.clearFeedback();
     this.state = next;
     this.detail = message;
@@ -1741,7 +1771,7 @@ class Dictation extends EventEmitter {
     if (this.hidden && (next === COPIED || next === ERROR || next === EMPTY)) this.emit('notice', message);
     if (next === COPIED) this.touch();
     else if (next === ERROR || next === EMPTY)
-      this.feedbackTimer = this.timers.setTimeout(() => this.finishFeedback(), FEEDBACK_MS);
+      this.feedbackTimer = this.timers.setTimeout(() => this.finishFeedback(), shownMs);
   }
 
   finishFeedback() {
@@ -1828,6 +1858,9 @@ module.exports = {
   readChunk,
   peakOf,
   inputLabel,
+  silenceMessage,
+  SILENT_MIN_BYTES,
+  SILENCE_SHOWN_MS,
   SILENT_PEAK,
   wav,
   appendText,
