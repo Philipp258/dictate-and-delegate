@@ -10,6 +10,29 @@ import org.junit.Test;
 
 public class AudioFilesTest {
   @Test
+  public void onlyZerosIsSilenceAndAMicrophonesOwnNoiseIsNot() throws Exception {
+    File pcm = File.createTempFile("silent", ".pcm");
+    try {
+      java.nio.file.Files.write(pcm.toPath(), new byte[3 * AudioFiles.BYTES_PER_SECOND]);
+      assertTrue(AudioFiles.silent(pcm));
+      // One quiet sample past the first read's 64 KB: not silence.
+      byte[] b = new byte[64 * 1024 + 1000];
+      b[64 * 1024] = (byte) 0xaf;
+      b[64 * 1024 + 1] = (byte) 0x01; // 0x01af = 431.
+      java.nio.file.Files.write(pcm.toPath(), b);
+      assertEquals(431, AudioFiles.peak(pcm));
+      assertFalse(AudioFiles.silent(pcm));
+      // The loudest negative sample.
+      java.nio.file.Files.write(pcm.toPath(), new byte[] {0, (byte) 0x80, 0, 0});
+      assertEquals(32768, AudioFiles.peak(pcm));
+      java.nio.file.Files.write(pcm.toPath(), new byte[0]);
+      assertFalse("an empty recording isn't called silent", AudioFiles.silent(pcm));
+    } finally {
+      pcm.delete();
+    }
+  }
+
+  @Test
   public void wavHasValidHeaderAndExactSamples() throws Exception {
     File pcm = File.createTempFile("drift", ".pcm");
     try {

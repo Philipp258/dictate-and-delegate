@@ -1297,6 +1297,7 @@ public final class DictationService extends Service {
       foreground(false);
       throw ex;
     }
+    prefs.edit().putString("sessionInput", recorder.inputName()).commit();
     // User controls the lifetime. No timeout or voice-activity/silence detector ends recording.
     wake.acquire();
     started = SystemClock.elapsedRealtime();
@@ -1540,6 +1541,8 @@ public final class DictationService extends Service {
           }
         }
         entry.json.put("status", status);
+        String input = prefs.getString("sessionInput", "");
+        if (!input.isEmpty() && !entry.json.has("input")) entry.json.put("input", input);
         // Stopped without Stop (the app or the microphone): never sent anywhere without the user.
         if (status.equals("needs attention")) entry.json.put("interrupted", true);
         // The assistant button tapped while recording: the note is for that chief.
@@ -1562,6 +1565,7 @@ public final class DictationService extends Service {
     prefs
         .edit()
         .remove("sessionModel")
+        .remove("sessionInput")
         .remove("sessionId")
         .remove("sessionCreated")
         .remove("recordingId")
@@ -1770,6 +1774,17 @@ public final class DictationService extends Service {
       if (entry == null) throw new IOException(tr("This note was deleted."));
       if (job.control.cancelled()) throw new OpenRouter.Cancelled(null);
       if (!pcm.exists()) throw new IOException(tr("The audio of this recording is gone. Its text so far is in your notes."));
+      // Only silence (digital zeros, as from a muted or blocked microphone): not sent to the speech
+      // model, which would only say "no speech" (Philipp's Mac, 28 November 2026: the headphone
+      // jack's input recorded zeros, and every note said "No speech recognized").
+      if (entry.offset() == 0 && AudioFiles.silent(pcm)) {
+        String input = entry.json.optString("input");
+        String why = input.isEmpty()
+            ? tr("The microphone recorded only silence, so nothing was sent to be written down. Another app may be using the microphone, or microphone access is off (Quick Settings).")
+            : tr("The microphone (%1$s) recorded only silence, so nothing was sent to be written down. Another app may be using it, or microphone access is off (Quick Settings).", input);
+        NoteFlow.event(entry.json, System.currentTimeMillis(), "the recording is only silence (peak " + AudioFiles.peak(pcm) + "): not sent to the speech model");
+        throw new IOException(why);
+      }
       if (entry.json.optString("status").equals("needs attention")) entry.json.put("status", "pending");
       entry.json.remove("transcribeFailed");
       entry.json.remove("speechAskedAt");
@@ -2017,6 +2032,7 @@ public final class DictationService extends Service {
     prefs
         .edit()
         .remove("sessionModel")
+        .remove("sessionInput")
         .remove("sessionId")
         .remove("sessionCreated")
         .remove("recordingId")

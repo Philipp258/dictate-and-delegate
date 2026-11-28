@@ -934,4 +934,6 @@
     <string name="t_c9e34f57" formatted="false">Dźwięk w trakcie odpowiedzi nie zawierał twoich słów: odtwarzanie trwa dalej</string>
     <string name="t_b51c34bc" formatted="false">Odpowiedź zatrzymana: mówiłeś w trakcie. Twoja następna wiadomość powie szefowi, ile usłyszałeś</string>
     <string name="t_74029cc4" formatted="false">Transkrypcja na żywo straciła połączenie (%1$s): łączenie ponownie</string>
+    <string name="t_6e4127d5" formatted="false">Mikrofon nagrał tylko ciszę, więc nic nie zostało wysłane do zapisania. Może inna aplikacja używa mikrofonu albo dostęp do mikrofonu jest wyłączony (Szybkie ustawienia).</string>
+    <string name="t_9d458eeb" formatted="false">Mikrofon (%1$s) nagrał tylko ciszę, więc nic nie zostało wysłane do zapisania. Może inna aplikacja go używa albo dostęp do mikrofonu jest wyłączony (Szybkie ustawienia).</string>
 </resources>

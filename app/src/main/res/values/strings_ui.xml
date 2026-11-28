@@ -394,6 +394,7 @@
     <string name="t_6d7c0d41" formatted="false">price shown afterwards</string>
     <string name="t_6dde3895" formatted="false">Anthropic is busy right now.</string>
     <string name="t_6df56c0c" formatted="false">Not sent yet</string>
+    <string name="t_6e4127d5" formatted="false">The microphone recorded only silence, so nothing was sent to be written down. Another app may be using the microphone, or microphone access is off (Quick Settings).</string>
     <string name="t_6f2c1806" formatted="false">Remove</string>
     <string name="t_707aa7bf" formatted="false">Heard %1$s · waiting for a pause</string>
     <string name="t_7143d377" formatted="false">Add a second assistant</string>
@@ -542,6 +543,7 @@
     <string name="t_9c7b6819" formatted="false">Delete audio</string>
     <string name="t_9c9743f1" formatted="false">Needed to redo a note with a smarter model</string>
     <string name="t_9cc96167" formatted="false">Work notes</string>
+    <string name="t_9d458eeb" formatted="false">The microphone (%1$s) recorded only silence, so nothing was sent to be written down. Another app may be using it, or microphone access is off (Quick Settings).</string>
     <string name="t_9e365b0a" formatted="false">No fallback: a busy model is tried 5 times over about a minute, then the recording waits for Retry.</string>
     <string name="t_9e4d5639" formatted="false">About you, your words and the template you name are added automatically.</string>
     <string name="t_9ed229fb" formatted="false">What OpenRouter charged for each call. Some calls reported no cost, so the real total is a little higher.</string>

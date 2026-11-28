@@ -13,6 +13,38 @@ final class AudioFiles {
 
   record Chunk(byte[] wav, long nextOffset) {}
 
+  /**
+   * A recording whose loudest sample is at most this is only silence: a working microphone's own
+   * noise is far above it (Philipp's normal recordings peak in the hundreds); a muted, blocked or
+   * signal-less input gives zeros.
+   */
+  static final int SILENT_PEAK = 8;
+
+  /** The loudest sample of 16-bit little-endian PCM (absolute), read in pieces. */
+  static int peak(File pcm) throws IOException {
+    int peak = 0;
+    byte[] b = new byte[64 * 1024];
+    try (java.io.InputStream in = new java.io.BufferedInputStream(new java.io.FileInputStream(pcm))) {
+      int carry = -1;
+      for (int n; (n = in.read(b)) > 0; ) {
+        int i = 0;
+        if (carry >= 0) { // A sample split between reads.
+          peak = Math.max(peak, Math.abs((short) ((carry & 0xff) | (b[0] << 8))));
+          carry = -1;
+          i = 1;
+        }
+        for (; i + 1 < n; i += 2) peak = Math.max(peak, Math.abs((short) ((b[i] & 0xff) | (b[i + 1] << 8))));
+        if (i < n) carry = b[i];
+      }
+    }
+    return peak;
+  }
+
+  /** Is this recording only silence (and not empty)? */
+  static boolean silent(File pcm) throws IOException {
+    return pcm.length() >= 2 && peak(pcm) <= SILENT_PEAK;
+  }
+
   static Chunk readChunk(File pcm, long offset) throws IOException {
     try (RandomAccessFile file = new RandomAccessFile(pcm, "r")) {
       long end = file.length() & ~1L;
