@@ -969,7 +969,7 @@ test('aRecordingOfOnlySilenceIsntSentNamesTheInputAndDoesntHoldUpTheNext', async
   await h.d.idle();
   assert.equal(h.calls.transcribe.length, 0, 'nothing uploaded');
   assert.equal(h.d.state, D.EMPTY);
-  assert.equal(h.d.detail, 'Only silence from “External Microphone (Built-in)” (headphone jack): nothing sent. Check System Settings → Sound → Input.');
+  assert.equal(h.d.detail, 'Only silence from “External Microphone” (headphone jack): nothing sent. Check System Settings → Sound → Input.');
   const e = h.latest();
   assert.equal(e.status, 'no speech', 'a final result, nothing to retry');
   assert.equal(e.input, 'External Microphone (Built-in)');
@@ -1003,7 +1003,33 @@ test('silenceWithoutThePanelIsANotificationAndTheAppsOwnMicrophoneIsNamed', asyn
   await h.d.idle();
   assert.equal(h.calls.transcribe.length, 0);
   assert.equal(problems.length, 1);
-  assert.match(problems[0].text, /^Only silence from .*: nothing sent\. Check Dictate & Delegate → Settings → Microphone\.$/);
+  assert.match(problems[0].text, /^Only silence from .*: nothing sent\. Check Settings → Start and insert → Microphone\.$/);
+});
+
+test('aSilentNoteMeantForTheChiefIsntSentOrWaitingAndSaysWhy', async () => {
+  const h = harness();
+  withChief(h);
+  h.mic.label = 'Default - External Microphone (Built-in)';
+  const problems = [];
+  h.d.on('problem', (p) => problems.push(p));
+  await h.d.start();
+  h.d.tapChief();
+  h.mic.speak(1200, 0);
+  h.d.hide();
+  await h.d.stop();
+  await h.d.idle();
+  assert.equal(h.calls.transcribe.length, 0);
+  assert.equal(h.calls.chief.length, 0, 'nothing sent');
+  const e = h.latest();
+  assert.equal(e.status, 'no speech');
+  assert.match(e.silent, /^Only silence from “External Microphone” \(headphone jack\)/);
+  assert.equal(problems.length, 1, 'a notification, the panel being hidden');
+  const st = flow.status(e, Date.now(), false, false, 'your chief of staff');
+  assert.equal(st.problem, true);
+  assert.match(st.line, /^For your chief of staff: Only silence from/);
+  assert.doesNotMatch(st.line, /waiting|not sent yet/i);
+  assert.equal(flow.badge(e, Date.now(), false, false), 'only silence');
+  assert.notEqual(flow.delivery(e, Date.now()), flow.Delivery.WAITING);
 });
 
 test('aShortSilentTapIsStillSentAsBefore', async () => {

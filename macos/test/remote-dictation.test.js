@@ -457,7 +457,7 @@ test('onlySilenceIsAFailureWithTheReasonAndTheNextStartWorks', async () => {
   h.mic.speak(1200, 0);
   await h.request('dictate-stop');
   assert.deepEqual(h.states(), ['listening', 'transcribing', 'failed']);
-  assert.match(h.last().error, /Only silence from “External Microphone \(Built-in\)” \(headphone jack\): nothing sent/);
+  assert.match(h.last().error, /Only silence from “External Microphone” \(headphone jack\): nothing sent/);
   assert.equal(h.d.state === 'recording', false);
   await h.d.start();
   assert.equal(h.d.state, 'recording', h.d.detail);

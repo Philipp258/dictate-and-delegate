@@ -763,7 +763,7 @@ function recordControls(root, startLabel) {
     const recording = s.state === 'recording';
     const busy = !!s.busy;
     const pending = !!s.hasSavedRecording;
-    const line = busy && !recording ? s.detail || '' : pending ? (s.state === 'error' ? fmt('%1$s The recording is saved.', s.detail || '') : 'A recording was saved but not transcribed.') : s.state === 'empty' ? 'No speech recognized. Ready to try again.' : '';
+    const line = busy && !recording ? s.detail || '' : pending ? (s.state === 'error' ? fmt('%1$s The recording is saved.', s.detail || '') : 'A recording was saved but not transcribed.') : s.state === 'empty' ? (/^Only silence/.test(s.detail || '') ? s.detail : 'No speech recognized. Ready to try again.') : '';
     const key = [recording, busy, pending, line].join('|');
     if (key === last) return;
     last = key;

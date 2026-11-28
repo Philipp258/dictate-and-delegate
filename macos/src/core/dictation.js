@@ -121,11 +121,12 @@ async function peakOf(pending) {
  * (the app's own Microphone setting when one is chosen, else macOS's Sound → Input).
  */
 function silenceMessage(input, ownMic) {
-  const where = ownMic ? tr('Check Dictate & Delegate → Settings → Microphone.') : tr('Check System Settings → Sound → Input.');
+  const where = ownMic ? tr('Check Settings → Start and insert → Microphone.') : tr('Check System Settings → Sound → Input.');
   if (!input) return tr('Only silence from the microphone: nothing sent.') + ' ' + where;
   // macOS calls whatever is plugged into the headphone jack "External Microphone".
-  const jack = /^External Microphone/i.test(input) ? ' ' + tr('(headphone jack)') : '';
-  return tr('Only silence from “%1$s”%2$s: nothing sent.', input, jack) + ' ' + where;
+  const isJack = /^External Microphone/i.test(input);
+  const name = isJack ? input.replace(/ \(Built-in\)$/i, '') : input;
+  return tr('Only silence from “%1$s”%2$s: nothing sent.', name, isJack ? ' ' + tr('(headphone jack)') : '') + ' ' + where;
 }
 
 /** The input's name as macOS gives it, without Chromium's "Default - " ("External Microphone (Built-in)"). */

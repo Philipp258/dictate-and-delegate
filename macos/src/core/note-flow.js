@@ -270,6 +270,7 @@ function status(n, now, transcribing, audioKept, to) {
   const prefix = forChief && d !== Delivery.SENT ? tr('For %1$s: ', to) : '';
   if (transcribing) return { line: prefix + tr('being written down…'), problem: false };
   if (!transcribed(n)) {
+    if (state === 'no speech' && n.silent) return { line: prefix + String(n.silent), problem: true };
     if (state === 'no speech') return { line: prefix + tr('no speech was recognized, nothing to send.'), problem: forChief };
     if (state === 'audio discarded') return { line: prefix + tr('you discarded the audio; nothing was written down or sent.'), problem: false };
     if (!audioKept) return { line: prefix + tr('not written down, and its audio is gone (%1$s).', state || '?'), problem: true };
@@ -331,7 +332,7 @@ function badge(n, now, transcribing, audioKept) {
   if (transcribing) return tr('writing down');
   const state = String(n.status || '');
   if (!transcribed(n)) {
-    if (state === 'no speech') return tr('no speech');
+    if (state === 'no speech') return n.silent ? tr('only silence') : tr('no speech');
     return audioKept ? (has(n, 'transcribeFailed') ? tr('failed: writing down') : tr('unfinished')) : tr('audio gone');
   }
   const who = tr('chief of staff');
