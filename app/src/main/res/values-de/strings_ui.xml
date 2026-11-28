@@ -920,6 +920,10 @@
     <string name="t_c9e34f57" formatted="false">Ein Geräusch während der Antwort hatte keine Wörter von dir: sie läuft weiter</string>
     <string name="t_b51c34bc" formatted="false">Antwort gestoppt: du hast hineingesprochen. Deine nächste Nachricht sagt dem Chief, wie weit du gehört hast</string>
     <string name="t_74029cc4" formatted="false">Live-Transkription hat die Verbindung verloren (%1$s): verbindet neu</string>
-    <string name="t_6e4127d5" formatted="false">Das Mikrofon hat nur Stille aufgenommen, darum wurde nichts zum Aufschreiben gesendet. Vielleicht nutzt eine andere App das Mikrofon, oder der Mikrofonzugriff ist aus (Schnelleinstellungen).</string>
-    <string name="t_9d458eeb" formatted="false">Das Mikrofon (%1$s) hat nur Stille aufgenommen, darum wurde nichts zum Aufschreiben gesendet. Vielleicht nutzt eine andere App es, oder der Mikrofonzugriff ist aus (Schnelleinstellungen).</string>
+    <string name="t_4796478a" formatted="false">Nur Stille von %1$s: nichts gesendet. Mikrofonzugriff aus (Schnelleinstellungen) oder nutzt eine andere App es?</string>
+    <string name="t_7bb86a61" formatted="false">Nur Stille vom Mikrofon: nichts gesendet. Mikrofonzugriff aus (Schnelleinstellungen) oder nutzt eine andere App es?</string>
+    <string name="t_a85cd08a" formatted="false">integriertes Mikrofon</string>
+    <string name="t_fd52a233" formatted="false">kabelgebundenes Headset</string>
+    <string name="t_53e69361" formatted="false">Bluetooth</string>
+    <string name="t_9c721b62" formatted="false">USB</string>
 </resources>

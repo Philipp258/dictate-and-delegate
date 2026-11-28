@@ -22,10 +22,10 @@ final class PcmRecorder {
       android.media.AudioDeviceInfo d = r == null ? null : r.getRoutedDevice();
       if (d == null) return "";
       String kind = switch (d.getType()) {
-        case android.media.AudioDeviceInfo.TYPE_BUILTIN_MIC -> "built-in mic";
-        case android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET -> "wired headset";
-        case android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> "Bluetooth";
-        case android.media.AudioDeviceInfo.TYPE_USB_DEVICE, android.media.AudioDeviceInfo.TYPE_USB_HEADSET -> "USB";
+        case android.media.AudioDeviceInfo.TYPE_BUILTIN_MIC -> tr("built-in mic");
+        case android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET -> tr("wired headset");
+        case android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> tr("Bluetooth");
+        case android.media.AudioDeviceInfo.TYPE_USB_DEVICE, android.media.AudioDeviceInfo.TYPE_USB_HEADSET -> tr("USB");
         default -> "";
       };
       String name = String.valueOf(d.getProductName()).trim();

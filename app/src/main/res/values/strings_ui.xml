@@ -255,6 +255,7 @@
     <string name="t_467f1c34" formatted="false">Stop recording</string>
     <string name="t_46a7dfd5" formatted="false">Send to %1$s again</string>
     <string name="t_46e4fba1" formatted="false">%1$d s</string>
+    <string name="t_4796478a" formatted="false">Only silence from %1$s: nothing sent. Mic access off (Quick Settings), or another app using it?</string>
     <string name="t_47eaeab4" formatted="false">Hands-free</string>
     <string name="t_47fbfb16" formatted="false">Change</string>
     <string name="t_481510cc" formatted="false">What OpenRouter charged for each call.</string>
@@ -307,6 +308,7 @@
     <string name="t_5300e89a" formatted="false">Keep audio for 7 days</string>
     <string name="t_5305888b" formatted="false">Insert where you type</string>
     <string name="t_53862dd4" formatted="false">Copied instead, paste with a long press. Insert needs the Accessibility permission (Settings → Start).</string>
+    <string name="t_53e69361" formatted="false">Bluetooth</string>
     <string name="t_53e8d50f" formatted="false">Hands-free with your chief</string>
     <string name="t_54964c79" formatted="false">A send word or a longer pause asks Jev whether you\'re done; only a clear yes sends (the send word alone, without Jev). Separate several with commas.</string>
     <string name="t_55026b0c" formatted="false">Activity</string>
@@ -394,7 +396,6 @@
     <string name="t_6d7c0d41" formatted="false">price shown afterwards</string>
     <string name="t_6dde3895" formatted="false">Anthropic is busy right now.</string>
     <string name="t_6df56c0c" formatted="false">Not sent yet</string>
-    <string name="t_6e4127d5" formatted="false">The microphone recorded only silence, so nothing was sent to be written down. Another app may be using the microphone, or microphone access is off (Quick Settings).</string>
     <string name="t_6f2c1806" formatted="false">Remove</string>
     <string name="t_707aa7bf" formatted="false">Heard %1$s · waiting for a pause</string>
     <string name="t_7143d377" formatted="false">Add a second assistant</string>
@@ -430,6 +431,7 @@
     <string name="t_7a933498" formatted="false">Could not delete all audio</string>
     <string name="t_7abc2e98" formatted="false">Send: writing down your turn, then it goes</string>
     <string name="t_7b65d791" formatted="false">Dictate &amp; Delegate calls the speech and text models through OpenRouter with this key.</string>
+    <string name="t_7bb86a61" formatted="false">Only silence from the microphone: nothing sent. Mic access off (Quick Settings), or another app using it?</string>
     <string name="t_7bd974ca" formatted="false">Recording until you tap Stop. Switch apps freely.</string>
     <string name="t_7c160dc5" formatted="false">Enter the MCP address, starting with https:// or http://</string>
     <string name="t_7c3766eb" formatted="false">Dictate &amp; Delegate is in Quick Settings, at the end. Swipe down, then left to find it.</string>
@@ -540,10 +542,10 @@
     <string name="t_9bef8b14" formatted="false">Ideas &amp; journaling</string>
     <string name="t_9bf9292a" formatted="false">Held volume key: the other one (Settings → Start).</string>
     <string name="t_9c550f09" formatted="false">Tile or hold volume down</string>
+    <string name="t_9c721b62" formatted="false">USB</string>
     <string name="t_9c7b6819" formatted="false">Delete audio</string>
     <string name="t_9c9743f1" formatted="false">Needed to redo a note with a smarter model</string>
     <string name="t_9cc96167" formatted="false">Work notes</string>
-    <string name="t_9d458eeb" formatted="false">The microphone (%1$s) recorded only silence, so nothing was sent to be written down. Another app may be using it, or microphone access is off (Quick Settings).</string>
     <string name="t_9e365b0a" formatted="false">No fallback: a busy model is tried 5 times over about a minute, then the recording waits for Retry.</string>
     <string name="t_9e4d5639" formatted="false">About you, your words and the template you name are added automatically.</string>
     <string name="t_9ed229fb" formatted="false">What OpenRouter charged for each call. Some calls reported no cost, so the real total is a little higher.</string>
@@ -581,6 +583,7 @@
     <string name="t_a732f5f8" formatted="false">Not sent to %1$s: %2$s</string>
     <string name="t_a75a18d5" formatted="false">Could not reach %1$s at %2$s: %3$s.</string>
     <string name="t_a75b1302" formatted="false">unknown address</string>
+    <string name="t_a85cd08a" formatted="false">built-in mic</string>
     <string name="t_a8dca956" formatted="false">Not sent to %1$s: %2$s, so it waits for you. Read it, then Send or Don\'t send.</string>
     <string name="t_aa539260" formatted="false">Writing down… %1$d s</string>
     <string name="t_aacba6c9" formatted="false">Get a key</string>
@@ -926,6 +929,7 @@
     <string name="t_fc4b6317" formatted="false">✓  Allowed</string>
     <string name="t_fcaa7d5e" formatted="false">Transcribing</string>
     <string name="t_fd25c726" formatted="false">Template saved</string>
+    <string name="t_fd52a233" formatted="false">wired headset</string>
     <string name="t_fdbea202" formatted="false">Open chat ↗</string>
     <string name="t_fe0bc00f" formatted="false">Data on this phone</string>
     <string name="t_fe11d138" formatted="false">Name</string>

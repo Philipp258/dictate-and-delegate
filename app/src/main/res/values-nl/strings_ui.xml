@@ -920,6 +920,10 @@
     <string name="t_c9e34f57" formatted="false">Een geluid tijdens het antwoord bevatte geen woorden van jou: het speelt door</string>
     <string name="t_b51c34bc" formatted="false">Antwoord gestopt: je sprak erdoorheen. Je volgende bericht vertelt de chief hoe ver je hebt geluisterd</string>
     <string name="t_74029cc4" formatted="false">Live-transcriptie verloor de verbinding (%1$s): opnieuw verbinden</string>
-    <string name="t_6e4127d5" formatted="false">De microfoon nam alleen stilte op, dus er is niets verstuurd om uit te schrijven. Misschien gebruikt een andere app de microfoon, of microfoontoegang staat uit (Snelle instellingen).</string>
-    <string name="t_9d458eeb" formatted="false">De microfoon (%1$s) nam alleen stilte op, dus er is niets verstuurd om uit te schrijven. Misschien gebruikt een andere app hem, of microfoontoegang staat uit (Snelle instellingen).</string>
+    <string name="t_4796478a" formatted="false">Alleen stilte van %1$s: niets verstuurd. Microfoontoegang uit (Snelle instellingen) of gebruikt een andere app hem?</string>
+    <string name="t_7bb86a61" formatted="false">Alleen stilte van de microfoon: niets verstuurd. Microfoontoegang uit (Snelle instellingen) of gebruikt een andere app hem?</string>
+    <string name="t_a85cd08a" formatted="false">ingebouwde microfoon</string>
+    <string name="t_fd52a233" formatted="false">bedrade headset</string>
+    <string name="t_53e69361" formatted="false">Bluetooth</string>
+    <string name="t_9c721b62" formatted="false">USB</string>
 </resources>
