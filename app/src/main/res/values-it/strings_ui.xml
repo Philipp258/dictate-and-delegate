@@ -53,6 +53,7 @@
     <string name="t_0c4f3914" formatted="false">Apri recupero registrazioni</string>
     <string name="t_0c8b88ef" formatted="false">%1$s ha risposto con HTTP %2$d.</string>
     <string name="t_0cf56167" formatted="false">Il server di accesso di bb ha inviato una risposta imprevista.</string>
+    <string name="t_0d17c901" formatted="false">Risposta in attesa: le tue parole non sono ancora inviate; di\' %1$s o premi Invia</string>
     <string name="t_0d22dfd9" formatted="false">Sintesi vocale non riuscita (%1$s): la risposta verrà letta dalla voce Android</string>
     <string name="t_0d35d152" formatted="false">I tuoi template rimangono su questo dispositivo. Solo quello richiesto viene inviato all\'IA insieme alla dettatura.</string>
     <string name="t_0d69a00c" formatted="false">Tasto del volume tenuto premuto: quello scelto in Impostazioni → Avvio.</string>
@@ -355,6 +356,7 @@
     <string name="t_5f1cb221" formatted="false">Cosa detti di solito</string>
     <string name="t_6018ba9d" formatted="false">nessun parlato riconosciuto, niente da inviare.</string>
     <string name="t_608acc86" formatted="false">Registrazione interrotta.</string>
+    <string name="t_614f099d" formatted="false">Chiamata terminata dopo %1$d s di silenzio; non è stato inviato nulla e una risposta in attesa dietro le tue parole non inviate non è stata riprodotta</string>
     <string name="t_61710ff3" formatted="false">Per modello</string>
     <string name="t_6183a1b8" formatted="false">non è più recente di questa versione</string>
     <string name="t_61e2b45c" formatted="false">Tu: %1$s</string>
@@ -773,7 +775,6 @@
     <string name="t_d8427f19" formatted="false">La tua chiave OpenRouter</string>
     <string name="t_d90fc528" formatted="false">Cambia lingua in Impostazioni Android → App → Dictate &amp; Delegate.</string>
     <string name="t_d9cfe004" formatted="false">Parole di fine (invia il testo precedente, poi termina il vivavoce)</string>
-    <string name="t_da47d822" formatted="false">Risposta in attesa: tocca a te (parole non inviate)</string>
     <string name="t_db5195fa" formatted="false">testo incollato</string>
     <string name="t_dbde124f" formatted="false">L\'audio di questa nota non è stato conservato, quindi non può essere rifatta.</string>
     <string name="t_dbe48d14" formatted="false">Mai</string>
@@ -782,7 +783,6 @@
     <string name="t_dcc7acfb" formatted="false">Il tuo chief of staff ha inviato del testo da inserire</string>
     <string name="t_dcd686af" formatted="false">Avvia Dictate &amp; Delegate, poi continua a usare qualsiasi app: leggi, cerca informazioni, passa da un\'app all\'altra. Quando ti fermi, le tue parole vengono trascritte, pronte per essere inserite dove scrivi. Poi decidi: ✨ Perfeziona le trasforma nel testo che ti serve e il tuo chief of staff si occupa delle attività.</string>
     <string name="t_dce1cb9b" formatted="false">Rilevata solo la parola di invio: niente da inviare</string>
-    <string name="t_dce62ef4" formatted="false">Una risposta attende: le tue parole non sono ancora inviate; di\' %1$s o premi Invia</string>
     <string name="t_dcf39d20" formatted="false">Lo affida al tuo chief of staff in bb, se ne hai configurato uno. Poi tocca Apri chat ↗.</string>
     <string name="t_dd6fa894" formatted="false">Testo e costi rimangono. Le note non potranno più essere rifatte.</string>
     <string name="t_ddbd4754" formatted="false">bb Connect · %1$s.getbb.app</string>

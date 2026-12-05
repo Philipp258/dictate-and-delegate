@@ -53,6 +53,7 @@
     <string name="t_0c4f3914" formatted="false">Abrir recuperación de grabaciones</string>
     <string name="t_0c8b88ef" formatted="false">%1$s respondió con HTTP %2$d.</string>
     <string name="t_0cf56167" formatted="false">El servidor de inicio de sesión de bb envió una respuesta inesperada.</string>
+    <string name="t_0d17c901" formatted="false">Respuesta en espera: tus palabras aún no se han enviado; di %1$s o pulsa Enviar</string>
     <string name="t_0d22dfd9" formatted="false">Error de voz (%1$s): la voz de Android lee la respuesta</string>
     <string name="t_0d35d152" formatted="false">Tus plantillas se quedan en este dispositivo. Solo la que pidas se enviará a la IA junto con tu dictado.</string>
     <string name="t_0d69a00c" formatted="false">Tecla de volumen mantenida: la elegida en Ajustes → Inicio.</string>
@@ -355,6 +356,7 @@
     <string name="t_5f1cb221" formatted="false">Lo que sueles dictar</string>
     <string name="t_6018ba9d" formatted="false">no se reconoció voz, nada que enviar.</string>
     <string name="t_608acc86" formatted="false">Grabación interrumpida.</string>
+    <string name="t_614f099d" formatted="false">Llamada finalizada tras %1$d s de silencio; no se envió nada y una respuesta en espera tras tus palabras sin enviar no se reprodujo</string>
     <string name="t_61710ff3" formatted="false">Por modelo</string>
     <string name="t_6183a1b8" formatted="false">no es más reciente que esta versión</string>
     <string name="t_61e2b45c" formatted="false">Tú: %1$s</string>
@@ -773,7 +775,6 @@
     <string name="t_d8427f19" formatted="false">Tu clave de OpenRouter</string>
     <string name="t_d90fc528" formatted="false">Cambia el idioma en Ajustes de Android → Aplicaciones → Dictate &amp; Delegate.</string>
     <string name="t_d9cfe004" formatted="false">Palabras para terminar (envía lo anterior y finaliza el manos libres)</string>
-    <string name="t_da47d822" formatted="false">Respuesta en espera: es tu turno (palabras sin enviar)</string>
     <string name="t_db5195fa" formatted="false">texto pegado</string>
     <string name="t_dbde124f" formatted="false">El audio de esta nota no se conservó, no se puede rehacer.</string>
     <string name="t_dbe48d14" formatted="false">Nunca</string>
@@ -782,7 +783,6 @@
     <string name="t_dcc7acfb" formatted="false">Tu jefe de gabinete envió texto para insertar</string>
     <string name="t_dcd686af" formatted="false">Inicia Dictate &amp; Delegate y sigue usando cualquier app: lee, busca o cambia. Al parar, tus palabras quedan escritas, listas para insertar donde escribas. Luego decide: ✨ Mejorar las transforma en el texto que necesitas, y tu jefe de gabinete asume tareas.</string>
     <string name="t_dce1cb9b" formatted="false">Solo se oyó la palabra de envío: nada que enviar</string>
-    <string name="t_dce62ef4" formatted="false">Una respuesta espera: tus palabras aún no se han enviado; di %1$s o pulsa Enviar</string>
     <string name="t_dcf39d20" formatted="false">Se lo pasa a tu jefe de gabinete en bb, si configuraste uno. Luego, Abrir chat ↗.</string>
     <string name="t_dd6fa894" formatted="false">El texto y los costes se conservan. Las notas ya no se podrán rehacer.</string>
     <string name="t_ddbd4754" formatted="false">bb Connect · %1$s.getbb.app</string>
