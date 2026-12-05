@@ -260,8 +260,6 @@ class HandsFreeSession {
      * played yet is dropped, and one arriving now is too. Cleared when your next message goes.
      */
     this.newTurn = false;
-    /** Not done yet, but you're quiet: Jev said so at your pause; your next speech ends it. */
-    this.heldBack = false;
     /** Replies handOff dropped, their voices to let go. */
     this.letGoList = [];
     /** When the latest message was handed over. */
@@ -453,7 +451,6 @@ class HandsFreeSession {
             session.writeTurnDown('is connecting again');
           const taking = !session.takenByYou;
           session.takenByYou = true;
-          session.heldBack = false; // You talk again: your words hold the turn again.
           session.stretchAt = session.clock();
           session.activeAt = session.stretchAt;
           // A new turn: over a reply (you interrupted it), or without live transcription.
@@ -561,8 +558,10 @@ class HandsFreeSession {
     if (this.voiceNow()) return Live.HEARING;
     if (this.transcribing > 0) return Live.WRITING;
     if (this.sendPressed || this.outgoing > 0) return Live.SENDING;
-    if (this.held() > 0) return voiceReady ? Live.REPLY_WAITING : Live.REPLY_COMING;
-    if (this.hasTurn() || this._pending !== '') return Live.WAITING_SEND;
+    // A reply waiting behind your unsent words: the line says your words come first.
+    const unsent = this.yourTurn(now) === 'unsent words';
+    if (this.held() > 0 && !unsent) return voiceReady ? Live.REPLY_WAITING : Live.REPLY_COMING;
+    if (unsent || this.hasTurn() || this._pending !== '') return Live.WAITING_SEND;
     if (this.segmenter.speaking()) return Live.HEARING;
     if (now - this.deliveredAt < HandsFreeSession.SENT_SHOWN_MS) return Live.SENT;
     for (const w of this.working.values()) if (w[0] < 2 && now - w[1] < HandsFreeSession.WORKING_MS) return Live.WAITING_CHIEF;
@@ -1060,7 +1059,6 @@ class HandsFreeSession {
   takeFloor(why) {
     const taking = !this.takenByYou;
     this.takenByYou = true;
-    this.heldBack = false;
     this.stretchAt = this.clock();
     this.activeAt = this.stretchAt;
     this.startTurn(why);
@@ -1231,7 +1229,7 @@ class HandsFreeSession {
       this.transcribing === 0 &&
       this.outgoing === 0 &&
       !this.sendPressed &&
-      this._held.length === 0 &&
+      (this._held.length === 0 || this.yourTurn(now) === 'unsent words') &&
       now - this.activeAt >= this.silenceEndMs
     ) {
       this.log(
@@ -1725,26 +1723,16 @@ class HandsFreeSession {
     return first.ready ? null : 'voice';
   }
 
-  /**
-   * Is it your turn, and why: "unsent words", "speaking", "writing down" (a check of your turn)
-   * or "sending" (Send pressed, or a message on its way); null when it isn't. Unsent words come
-   * from live transcription while it works for this turn: words in the live text since your last
-   * message (or kept from before), so loudness alone doesn't give you the turn; speech without
-   * words yet holds it WORDLESS_MS at most. Without it (off, no key, failed) they come from your
-   * unsent audio parts (and their words written down), and speech holds the turn while it goes on.
-   * A sound that hasn't counted as speech (a cough, noise) never does. Unsent words Jev called
-   * not done at your pause don't hold it while you stay quiet (heldBack): a reply plays.
-   */
   yourTurn(now) {
     if (this.streaming()) {
       const words = this._pending !== '' || this.turnPrefix !== '';
       if (!words && this.segmenter.speaking() && now - this.stretchAt < HandsFreeSession.WORDLESS_MS) return 'speaking';
       if (this.transcribing > 0) return 'writing down';
-      if (words && !this.heldBack) return 'unsent words';
+      if (words) return 'unsent words';
     } else {
       if (this.segmenter.speaking()) return 'speaking';
       if (this.transcribing > 0) return 'writing down';
-      if ((this.hasTurn() || this._pending !== '') && !this.heldBack) return 'unsent words';
+      if (this.hasTurn() || this._pending !== '') return 'unsent words';
     }
     if (this.outgoing > 0 || this.sendPressed) return 'sending';
     return null;
@@ -2725,11 +2713,11 @@ class HandsFreeSession {
     if (v == null) {
       if (failed == null) this.reason('Not sent: no %1$s yet', this.sendWords.length === 0 ? 'send word' : '"' + this.sendWords[0] + '"');
     } else this.notDone(v);
-    // Jev says you're not done (or couldn't tell), and you're quiet: a reply waiting plays
-    // meanwhile; your words wait for your next message. Without Jev a pause is only a pause.
-    if (this.judge != null && !this.segmenter.speaking()) {
-      this.heldBack = true;
-      if (this._held.length > 0) this.log('not sent and you\'re quiet: the waiting reply plays; your words go with your next message');
+    // Jev says you're not done (or couldn't tell): your words still hold the turn, and a reply
+    // waiting goes on waiting; it never plays into the middle of what you're saying.
+    if (this._held.length > 0) {
+      this.log('not sent: your words hold the turn, the waiting reply waits (dropped and noted once your message goes)');
+      this.reason('A reply waits: your words aren\'t sent yet; say %1$s or press Send', this.sendWords.length === 0 ? 'Send' : '"' + this.sendWords[0] + '"');
     }
     this.changed();
   }
@@ -2749,7 +2737,6 @@ class HandsFreeSession {
     this._pending = '';
     this.speechSinceWords = 0; // The sound without words was this turn's.
     this.takenByYou = false;
-    this.heldBack = false;
     this.batchTurn = false;
     this.heldPhrase = '';
     if (forget) this.forgetLive();
@@ -2807,7 +2794,6 @@ class HandsFreeSession {
     this.speechSinceWords = 0;
     this.takenByYou = more;
     this.heldPhrase = '';
-    this.heldBack = false;
     this.outgoing++;
     this.sentAt = this.clock();
     this.changed();
