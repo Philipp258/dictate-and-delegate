@@ -1288,7 +1288,8 @@ class HandsFreeSession {
         format('%d s of silence: ending the call, sending nothing%s', Math.trunc(this.silenceEndMs / 1000),
           this.hasTurn() || this._pending !== '' ? ' (your unsent words "' + tail(this._pending) + '" are let go)' : ''),
       );
-      this.reason('Call ended after %1$d s of silence; nothing was sent', Math.trunc(this.silenceEndMs / 1000));
+      if (this._held.length > 0) this.reason('Call ended after %1$d s of silence; nothing was sent, and a reply held behind your unsent words didn\'t play', Math.trunc(this.silenceEndMs / 1000));
+      else this.reason('Call ended after %1$d s of silence; nothing was sent', Math.trunc(this.silenceEndMs / 1000));
       this.end(false);
       return;
     }
@@ -1306,6 +1307,17 @@ class HandsFreeSession {
     ) {
       this.log('live text heard words while nobody had the floor: dropped ("' + tail(l.text()) + '")');
       l.discard();
+    }
+    if (
+      this._state === State.LISTENING &&
+      this.floor() === Floor.OPEN &&
+      !this.segmenter.candidate() &&
+      this.segmenter.quietMs() >= HandsFreeSession.STRAY_MS &&
+      this._pending !== ''
+    ) {
+      this.log('words heard while nobody had the floor: let go ("' + tail(this._pending) + '")');
+      this._pending = '';
+      this.changed();
     }
     this.readNext();
   }
@@ -1579,7 +1591,10 @@ class HandsFreeSession {
     h.answers = n == null ? 0 : n;
     const old = this.outdated(h);
     if (old) this.outdatedNotes.push(new Note(text));
-    else this._held.push(h);
+    else {
+      this._held.push(h);
+      this.activeAt = this.clock(); // The long silence counts from the newest reply too.
+    }
     if (old) {
       this.log(
         'chief message ' +
@@ -1702,7 +1717,7 @@ class HandsFreeSession {
           this.reason('Reply waits: your message is being sent');
           break;
         default:
-          this.reason('Reply waits: your turn (unsent words)');
+          this.reason('Reply waits: your words aren\'t sent yet; say %1$s or press Send', this.sendWords.length === 0 ? 'Send' : '"' + this.sendWords[0] + '"');
       }
       this.readNext(); // It may play right away after all (it was told, so this doesn't repeat).
       return;
@@ -2802,10 +2817,8 @@ class HandsFreeSession {
     } else this.notDone(v);
     // Jev says you're not done (or couldn't tell): your words still hold the turn, and a reply
     // waiting goes on waiting; it never plays into the middle of what you're saying.
-    if (this._held.length > 0) {
-      this.log('not sent: your words hold the turn, the waiting reply waits (dropped and noted once your message goes)');
-      this.reason('A reply waits: your words aren\'t sent yet; say %1$s or press Send', this.sendWords.length === 0 ? 'Send' : '"' + this.sendWords[0] + '"');
-    }
+    // The reason on screen comes from readNext ("Reply waits: your words aren't sent yet").
+    if (this._held.length > 0) this.log('not sent: your words hold the turn, the waiting reply waits (dropped and noted once your message goes)');
     this.changed();
   }
 

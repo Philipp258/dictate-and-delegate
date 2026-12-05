@@ -927,7 +927,7 @@ public class HandsFreeTest {
     Thread.sleep(150);
     assertTrue("never into your pause", f.spoken.isEmpty());
     assertEquals(HandsFreeSession.Live.WAITING_SEND, f.session.live());
-    assertTrue(reasons(f), reasons(f).contains("A reply waits: your words aren't sent yet"));
+    assertTrue(reasons(f), reasons(f).contains("Reply waits: your words aren't sent yet; say \"over\" or press Send"));
     // You go on: your words go first; the reply that waited is dropped and noted in it.
     f.talk();
     until(() -> f.sent.size() == 1);
@@ -952,6 +952,25 @@ public class HandsFreeTest {
     assertTrue(f.spoken.isEmpty());
     assertTrue(f.sent.isEmpty());
     assertTrue(f.session.endNote(), f.session.endNote().contains("[not played: \"Your table is booked.\"]"));
+    assertTrue(reasons(f), reasons(f).contains("a reply held behind your unsent words didn't play"));
+  }
+
+  @Test
+  public void aReplyArrivingLateInALongSilenceRestartsItsCount() throws Exception {
+    Fake f = new Fake("I'm still thinking about");
+    f.session.judge = said -> verdict("unfinished", 0.1, 0);
+    f.quiet(1000);
+    f.session.tick();
+    f.speak();
+    f.quiet(1200);
+    until(() -> String.join("\n", f.log).contains("not done") || reasons(f).contains("Not sent"));
+    Thread.sleep(150);
+    f.now.addAndGet(f.session.silenceEndMs - 2000);
+    f.session.reply("r0", "Your table is booked.");
+    f.now.addAndGet(5000);
+    f.session.tick();
+    assertEquals("the reply just came: the silence counts from it", HandsFreeSession.State.LISTENING, f.session.state());
+    assertTrue(f.spoken.isEmpty());
   }
 
   @Test
@@ -2162,7 +2181,7 @@ public class HandsFreeTest {
     Thread.sleep(100);
     assertEquals(1, f.spoken.size());
     assertEquals("it waits for your turn", 1, f.session.held());
-    assertTrue(reasons(f), reasons(f).contains("Reply waits: your turn (unsent words)"));
+    assertTrue(reasons(f), reasons(f).contains("Reply waits: your words aren't sent yet"));
     assertTrue(String.join("\n", f.log).contains("new turn (you went on talking)"));
   }
 

@@ -53,6 +53,7 @@
     <string name="t_0c4f3914" formatted="false">Aufnahmewiederherstellung öffnen</string>
     <string name="t_0c8b88ef" formatted="false">%1$s hat mit HTTP %2$d geantwortet.</string>
     <string name="t_0cf56167" formatted="false">Der Anmeldeserver von bb hat eine unerwartete Antwort gesendet.</string>
+    <string name="t_0d17c901" formatted="false">Antwort wartet: deine Worte sind noch nicht gesendet; sag %1$s oder tippe auf Senden</string>
     <string name="t_0d22dfd9" formatted="false">Stimme fehlgeschlagen (%1$s): Android-Stimme liest die Antwort vor</string>
     <string name="t_0d35d152" formatted="false">Deine Vorlagen bleiben auf diesem Gerät. Nur die angeforderte Vorlage wird zusammen mit deinem Diktat an die KI gesendet.</string>
     <string name="t_0d69a00c" formatted="false">Gehaltene Lautstärketaste: die unter Einstellungen → Start gewählte.</string>
@@ -353,6 +354,7 @@
     <string name="t_5f1cb221" formatted="false">Was du meistens diktierst</string>
     <string name="t_6018ba9d" formatted="false">keine Sprache erkannt, nichts zu senden.</string>
     <string name="t_608acc86" formatted="false">Aufnahme unterbrochen.</string>
+    <string name="t_614f099d" formatted="false">Anruf nach %1$d s Stille beendet; nichts gesendet, und eine Antwort, die hinter deinen ungesendeten Worten wartete, wurde nicht abgespielt</string>
     <string name="t_61710ff3" formatted="false">Nach Modell</string>
     <string name="t_6183a1b8" formatted="false">sie ist nicht neuer als diese Version</string>
     <string name="t_61e2b45c" formatted="false">Du: %1$s</string>
@@ -767,7 +769,6 @@
     <string name="t_d8427f19" formatted="false">Dein OpenRouter-Schlüssel</string>
     <string name="t_d90fc528" formatted="false">Ändere die Sprache unter Android-Einstellungen → Apps → Dictate &amp; Delegate.</string>
     <string name="t_d9cfe004" formatted="false">Endwörter (senden, was davor kam, und beenden den Freisprechmodus)</string>
-    <string name="t_da47d822" formatted="false">Antwort wartet: du bist dran (noch nicht gesendete Worte)</string>
     <string name="t_db5195fa" formatted="false">eingefügter Text</string>
     <string name="t_dbde124f" formatted="false">Audio wurde nicht behalten und kann nicht neu verarbeitet werden.</string>
     <string name="t_dbe48d14" formatted="false">Nie</string>
@@ -776,7 +777,6 @@
     <string name="t_dcc7acfb" formatted="false">Dein Chief of Staff hat Text zum Einfügen gesendet</string>
     <string name="t_dcd686af" formatted="false">Starte Dictate &amp; Delegate und nutze beliebige Apps weiter: lesen, nachschlagen, wechseln. Beim Stoppen werden deine Worte aufgeschrieben – bereit zum Einfügen. Entscheide dann: ✨ Verfeinern formuliert deinen Text perfekt, und dein Chief of Staff übernimmt Aufgaben.</string>
     <string name="t_dce1cb9b" formatted="false">Nur das Sende-Wort gehört: nichts zu senden</string>
-    <string name="t_dce62ef4" formatted="false">Eine Antwort wartet: deine Worte sind noch nicht gesendet; sag %1$s oder tippe auf Senden</string>
     <string name="t_dcf39d20" formatted="false">Übergibt es an deinen Chief of Staff in bb, falls eingerichtet. Dann: Chat öffnen ↗.</string>
     <string name="t_dd6fa894" formatted="false">Texte und Kosten bleiben. Notizen können nicht mehr neu verarbeitet werden.</string>
     <string name="t_ddbd4754" formatted="false">bb Connect · %1$s.getbb.app</string>

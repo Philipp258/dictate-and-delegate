@@ -53,6 +53,7 @@
     <string name="t_0c4f3914" formatted="false">Ouvrir la récupération d\'enregistrements</string>
     <string name="t_0c8b88ef" formatted="false">%1$s a répondu avec HTTP %2$d.</string>
     <string name="t_0cf56167" formatted="false">Le serveur de connexion de bb a renvoyé une réponse inattendue.</string>
+    <string name="t_0d17c901" formatted="false">Réponse en attente : tes mots ne sont pas encore envoyés ; dis %1$s ou appuie sur Envoyer</string>
     <string name="t_0d22dfd9" formatted="false">Échec vocal (%1$s) : la voix d\'Android lit la réponse</string>
     <string name="t_0d35d152" formatted="false">Tes modèles restent sur cet appareil. Seul celui que tu demandes est envoyé à l\'IA, avec ta dictée.</string>
     <string name="t_0d69a00c" formatted="false">Touche de volume maintenue : celle choisie dans Paramètres → Démarrer.</string>
@@ -355,6 +356,7 @@
     <string name="t_5f1cb221" formatted="false">Ce que tu dictes d\'habitude</string>
     <string name="t_6018ba9d" formatted="false">aucune parole reconnue, rien à envoyer.</string>
     <string name="t_608acc86" formatted="false">Enregistrement interrompu.</string>
+    <string name="t_614f099d" formatted="false">Appel terminé après %1$d s de silence ; rien n\'a été envoyé, et une réponse en attente derrière tes mots non envoyés n\'a pas été lue</string>
     <string name="t_61710ff3" formatted="false">Par modèle</string>
     <string name="t_6183a1b8" formatted="false">elle n\'est pas plus récente que cette version</string>
     <string name="t_61e2b45c" formatted="false">Toi : %1$s</string>
@@ -773,7 +775,6 @@
     <string name="t_d8427f19" formatted="false">Ta clé OpenRouter</string>
     <string name="t_d90fc528" formatted="false">Change la langue dans Paramètres Android → Applis → Dictate &amp; Delegate.</string>
     <string name="t_d9cfe004" formatted="false">Mots de fin (envoie le texte précédent, puis quitte le mode mains libres)</string>
-    <string name="t_da47d822" formatted="false">Réponse en attente : à ton tour (mots non envoyés)</string>
     <string name="t_db5195fa" formatted="false">texte collé</string>
     <string name="t_dbde124f" formatted="false">L\'audio n\'a pas été conservé, impossible de refaire.</string>
     <string name="t_dbe48d14" formatted="false">Jamais</string>
@@ -782,7 +783,6 @@
     <string name="t_dcc7acfb" formatted="false">Ton chef de cabinet a envoyé du texte à insérer</string>
     <string name="t_dcd686af" formatted="false">Lance Dictate &amp; Delegate, puis continue d\'utiliser n\'importe quelle appli : lis, cherche, change d\'appli. Quand tu arrêtes, tes mots sont transcrits, prêts à être insérés où tu écris. Puis choisis : ✨ Affiner transforme le texte selon tes besoins, et ton chef d\'état-major prend en charge tes tâches.</string>
     <string name="t_dce1cb9b" formatted="false">Seul le mot d\'envoi a été entendu : rien à envoyer</string>
-    <string name="t_dce62ef4" formatted="false">Une réponse attend : tes mots ne sont pas encore envoyés ; dis %1$s ou appuie sur Envoyer</string>
     <string name="t_dcf39d20" formatted="false">Transmet la tâche à ton chef de cabinet dans bb, si configuré. Puis Ouvrir le chat ↗.</string>
     <string name="t_dd6fa894" formatted="false">Le texte et les coûts restent. Les notes ne pourront plus être refaites.</string>
     <string name="t_ddbd4754" formatted="false">bb Connect · %1$s.getbb.app</string>

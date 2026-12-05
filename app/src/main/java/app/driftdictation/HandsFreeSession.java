@@ -1454,7 +1454,8 @@ final class HandsFreeSession {
       // behind those words doesn't keep the call open: it's noted with the call's end.
       log(String.format(java.util.Locale.ROOT, "%d s of silence: ending the call, sending nothing%s", silenceEndMs / 1000,
           hasTurn() || !pending.isEmpty() ? " (your unsent words \"" + tail(pending) + "\" are let go)" : ""));
-      reason("Call ended after %1$d s of silence; nothing was sent", silenceEndMs / 1000);
+      if (held() > 0) reason("Call ended after %1$d s of silence; nothing was sent, and a reply held behind your unsent words didn't play", silenceEndMs / 1000);
+      else reason("Call ended after %1$d s of silence; nothing was sent", silenceEndMs / 1000);
       end(false);
       return;
     }
@@ -1465,6 +1466,11 @@ final class HandsFreeSession {
         && segmenter.quietMs() >= STRAY_MS && !l.text().isEmpty()) {
       log("live text heard words while nobody had the floor: dropped (\"" + tail(l.text()) + "\")");
       l.discard();
+    }
+    if (state == State.LISTENING && floor() == Floor.OPEN && !segmenter.candidate() && segmenter.quietMs() >= STRAY_MS && !pending.isEmpty()) {
+      log("words heard while nobody had the floor: let go (\"" + tail(pending) + "\")");
+      pending = "";
+      listener.changed();
     }
     readNext();
   }
@@ -1810,7 +1816,10 @@ final class HandsFreeSession {
       h.answers = n == null ? 0 : n;
       old = outdated(h);
       if (old) outdated.add(new Note(text));
-      else held.addLast(h);
+      else {
+        held.addLast(h);
+        activeAt = clock.getAsLong(); // The long silence counts from the newest reply too.
+      }
     }
     if (old) {
       log("chief message " + request + " dropped unplayed (" + text.length() + " characters): "
@@ -1915,7 +1924,7 @@ final class HandsFreeSession {
         case "speaking" -> reason("Reply waits: you're talking");
         case "writing down" -> reason("Reply waits: checking whether you're done");
         case "sending" -> reason("Reply waits: your message is being sent");
-        default -> reason("Reply waits: your turn (unsent words)");
+        default -> reason("Reply waits: your words aren't sent yet; say %1$s or press Send", sendWords.isEmpty() ? "Send" : "\"" + sendWords.get(0) + "\"");
       }
       readNext(); // It may play right away after all (it was told, so this doesn't repeat).
       return;
@@ -3027,10 +3036,8 @@ final class HandsFreeSession {
     synchronized (this) {
       waiting = held.size();
     }
-    if (waiting > 0) {
-      log("not sent: your words hold the turn, the waiting reply waits (dropped and noted once your message goes)");
-      reason("A reply waits: your words aren't sent yet; say %1$s or press Send", sendWords.isEmpty() ? "Send" : "\"" + sendWords.get(0) + "\"");
-    }
+    // The reason on screen comes from readNext ("Reply waits: your words aren't sent yet").
+    if (waiting > 0) log("not sent: your words hold the turn, the waiting reply waits (dropped and noted once your message goes)");
     listener.changed();
   }
 

@@ -357,7 +357,7 @@ test('whenJevSaysYoureNotDoneAndYouStayQuietTheWaitingReplyStillWaitsForYourMess
   await sleep(150);
   assert.equal(f.spoken.length, 0, 'never into your pause');
   assert.equal(f.session.liveState(), Live.WAITING_SEND);
-  assert.ok(reasons(f).includes('A reply waits: your words aren\'t sent yet'), reasons(f));
+  assert.ok(reasons(f).includes('Reply waits: your words aren\'t sent yet; say "over" or press Send'), reasons(f));
   // You go on: your words go first; the reply that waited is dropped and noted in it.
   await f.talk();
   await until(() => f.sent.length === 1);
@@ -381,6 +381,24 @@ test('aReplyHeldBehindUnsentWordsDoesntKeepTheCallOpenInALongSilence', async () 
   assert.equal(f.spoken.length, 0);
   assert.equal(f.sent.length, 0);
   assert.ok(f.session.endNote().includes('[not played: "Your table is booked."]'), f.session.endNote());
+  assert.ok(reasons(f).includes('a reply held behind your unsent words didn\'t play'), reasons(f));
+});
+
+test('aReplyArrivingLateInALongSilenceRestartsItsCount', async () => {
+  const f = new Fake('I\'m still thinking about');
+  f.session.judge = async () => verdict('unfinished', 0.1, 0);
+  f.quiet(1000);
+  f.session.tick();
+  f.speak();
+  f.quiet(1200);
+  await until(() => reasons(f).includes('Not sent'));
+  await sleep(150);
+  f.now.addAndGet(f.session.silenceEndMs - 2000);
+  f.session.reply('r0', 'Your table is booked.');
+  f.now.addAndGet(5000);
+  f.session.tick();
+  assert.equal(f.session.state(), State.LISTENING, 'the reply just came: the silence counts from it');
+  assert.equal(f.spoken.length, 0);
 });
 
 test('aReplyArrivingWhileYouTalkIsDroppedWhenYourMessageGoesAndNeverPlays', async () => {

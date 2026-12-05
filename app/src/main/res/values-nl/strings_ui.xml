@@ -53,6 +53,7 @@
     <string name="t_0c4f3914" formatted="false">Opnameherstel openen</string>
     <string name="t_0c8b88ef" formatted="false">%1$s antwoordde met HTTP %2$d.</string>
     <string name="t_0cf56167" formatted="false">De aanmeldserver van bb stuurde iets onverwachts.</string>
+    <string name="t_0d17c901" formatted="false">Antwoord wacht: je woorden zijn nog niet verstuurd; zeg %1$s of tik op Versturen</string>
     <string name="t_0d22dfd9" formatted="false">Stem mislukt (%1$s): Android-stem leest het antwoord voor</string>
     <string name="t_0d35d152" formatted="false">Je sjablonen blijven op dit apparaat. Alleen het sjabloon dat je aanvraagt wordt samen met je dictaat naar de AI gestuurd.</string>
     <string name="t_0d69a00c" formatted="false">Ingedrukte volumetoets: die je kiest bij Instellingen → Starten.</string>
@@ -353,6 +354,7 @@
     <string name="t_5f1cb221" formatted="false">Wat je meestal dicteert</string>
     <string name="t_6018ba9d" formatted="false">geen spraak herkend, niets om te verzenden.</string>
     <string name="t_608acc86" formatted="false">Opname onderbroken.</string>
+    <string name="t_614f099d" formatted="false">Gesprek beëindigd na %1$d s stilte; niets verstuurd, en een antwoord dat achter je niet-verstuurde woorden wachtte, is niet afgespeeld</string>
     <string name="t_61710ff3" formatted="false">Per model</string>
     <string name="t_6183a1b8" formatted="false">hij is niet nieuwer dan deze versie</string>
     <string name="t_61e2b45c" formatted="false">Jij: %1$s</string>
@@ -767,7 +769,6 @@
     <string name="t_d8427f19" formatted="false">Je OpenRouter-sleutel</string>
     <string name="t_d90fc528" formatted="false">Wijzig de taal via Android-instellingen → Apps → Dictate &amp; Delegate.</string>
     <string name="t_d9cfe004" formatted="false">Stopwoorden (verzenden wat ervoor kwam, daarna handsfree beëindigen)</string>
-    <string name="t_da47d822" formatted="false">Antwoord wacht: jij bent aan de beurt (niet-verzonden woorden)</string>
     <string name="t_db5195fa" formatted="false">geplakte tekst</string>
     <string name="t_dbde124f" formatted="false">Audio voor deze notitie is niet bewaard, kan niet opnieuw.</string>
     <string name="t_dbe48d14" formatted="false">Nooit</string>
@@ -776,7 +777,6 @@
     <string name="t_dcc7acfb" formatted="false">Je stafchef heeft tekst gestuurd om in te voegen</string>
     <string name="t_dcd686af" formatted="false">Start Dictate &amp; Delegate en blijf andere apps gebruiken: lezen, opzoeken, schakelen. Als je stopt, worden je woorden uitgeschreven, klaar om in te voegen. Bepaal daarna: ✨ Verfijnen maakt er de tekst van die je nodig hebt, en je stafchef pakt taken op.</string>
     <string name="t_dce1cb9b" formatted="false">Alleen het verzendwoord gehoord: niets om te verzenden</string>
-    <string name="t_dce62ef4" formatted="false">Een antwoord wacht: je woorden zijn nog niet verstuurd; zeg %1$s of tik op Versturen</string>
     <string name="t_dcf39d20" formatted="false">Draagt het over aan je stafchef in bb, als je die hebt ingesteld. Daarna Chat openen ↗.</string>
     <string name="t_dd6fa894" formatted="false">Tekst en kosten blijven behouden. Notities kunnen niet meer opnieuw gedaan worden.</string>
     <string name="t_ddbd4754" formatted="false">bb Connect · %1$s.getbb.app</string>

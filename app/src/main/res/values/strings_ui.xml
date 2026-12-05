@@ -53,6 +53,7 @@
     <string name="t_0c4f3914" formatted="false">Open recording recovery</string>
     <string name="t_0c8b88ef" formatted="false">%1$s answered with HTTP %2$d.</string>
     <string name="t_0cf56167" formatted="false">bb\'s sign-in server sent something unexpected.</string>
+    <string name="t_0d17c901" formatted="false">Reply waits: your words aren\'t sent yet; say %1$s or press Send</string>
     <string name="t_0d22dfd9" formatted="false">Voice failed (%1$s): Android\'s voice reads the reply</string>
     <string name="t_0d35d152" formatted="false">Your templates stay on this device. Only the one you ask for is sent to the AI, together with your dictation.</string>
     <string name="t_0d69a00c" formatted="false">Held volume key: the one chosen in Settings → Start.</string>
@@ -357,6 +358,7 @@
     <string name="t_5f1cb221" formatted="false">What you usually dictate</string>
     <string name="t_6018ba9d" formatted="false">no speech was recognized, nothing to send.</string>
     <string name="t_608acc86" formatted="false">Recording interrupted.</string>
+    <string name="t_614f099d" formatted="false">Call ended after %1$d s of silence; nothing was sent, and a reply held behind your unsent words didn\'t play</string>
     <string name="t_61710ff3" formatted="false">By model</string>
     <string name="t_6183a1b8" formatted="false">it isn\'t newer than this version</string>
     <string name="t_61e2b45c" formatted="false">You: %1$s</string>
@@ -779,7 +781,6 @@
     <string name="t_d8427f19" formatted="false">Your OpenRouter key</string>
     <string name="t_d90fc528" formatted="false">Change the language in Android settings → Apps → Dictate &amp; Delegate.</string>
     <string name="t_d9cfe004" formatted="false">End words (send what came before, then end hands-free)</string>
-    <string name="t_da47d822" formatted="false">Reply waits: your turn (unsent words)</string>
     <string name="t_db5195fa" formatted="false">pasted text</string>
     <string name="t_dbde124f" formatted="false">Audio for this note wasn\'t kept, so it can\'t be redone.</string>
     <string name="t_dbe48d14" formatted="false">Never</string>
@@ -788,7 +789,6 @@
     <string name="t_dcc7acfb" formatted="false">Your chief of staff sent text to insert</string>
     <string name="t_dcd686af" formatted="false">Start Dictate &amp; Delegate, then keep using any app: read, look things up, switch. When you stop, your words are written down, ready to insert where you type. Then decide: ✨ Refine makes them the text you need, and your chief of staff takes on tasks.</string>
     <string name="t_dce1cb9b" formatted="false">Only the send word was heard: nothing to send</string>
-    <string name="t_dce62ef4" formatted="false">A reply waits: your words aren\'t sent yet; say %1$s or press Send</string>
     <string name="t_dcf39d20" formatted="false">Hands it to your chief of staff in bb, if you set one up. Then Open chat ↗.</string>
     <string name="t_dd6fa894" formatted="false">Text and costs stay. Notes can no longer be redone.</string>
     <string name="t_ddbd4754" formatted="false">bb Connect · %1$s.getbb.app</string>
