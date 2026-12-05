@@ -788,6 +788,7 @@
     <string name="t_dcc7acfb" formatted="false">Your chief of staff sent text to insert</string>
     <string name="t_dcd686af" formatted="false">Start Dictate &amp; Delegate, then keep using any app: read, look things up, switch. When you stop, your words are written down, ready to insert where you type. Then decide: ✨ Refine makes them the text you need, and your chief of staff takes on tasks.</string>
     <string name="t_dce1cb9b" formatted="false">Only the send word was heard: nothing to send</string>
+    <string name="t_dce62ef4" formatted="false">A reply waits: your words aren\'t sent yet; say %1$s or press Send</string>
     <string name="t_dcf39d20" formatted="false">Hands it to your chief of staff in bb, if you set one up. Then Open chat ↗.</string>
     <string name="t_dd6fa894" formatted="false">Text and costs stay. Notes can no longer be redone.</string>
     <string name="t_ddbd4754" formatted="false">bb Connect · %1$s.getbb.app</string>
@@ -915,6 +916,7 @@
     <string name="t_f7503f59" formatted="false">Wait until this note finishes</string>
     <string name="t_f791ca6c" formatted="false">Notes, audio, templates, keys, bb sign-in and settings</string>
     <string name="t_f7e960db" formatted="false">Not sent to %1$s</string>
+    <string name="t_f859e706" formatted="false">Not sent yet · the reply is held until you finish</string>
     <string name="t_f8964565" formatted="false">Closes the panel. The note stays in Dictate &amp; Delegate.</string>
     <string name="t_f8a28f83" formatted="false">Quick Settings tile</string>
     <string name="t_f8bfec6c" formatted="false">ElevenLabs key</string>
@@ -932,6 +934,7 @@
     <string name="t_fc31df0c" formatted="false">%1$d messages</string>
     <string name="t_fc4b6317" formatted="false">✓  Allowed</string>
     <string name="t_fcaa7d5e" formatted="false">Transcribing</string>
+    <string name="t_fccabd82" formatted="false">Not sent · reply held</string>
     <string name="t_fd25c726" formatted="false">Template saved</string>
     <string name="t_fd52a233" formatted="false">wired headset</string>
     <string name="t_fdbea202" formatted="false">Open chat ↗</string>

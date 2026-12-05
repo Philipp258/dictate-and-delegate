@@ -81,6 +81,7 @@
     <string name="t_1763fd97" formatted="false">la lecture a duré bien trop longtemps</string>
     <string name="t_176867d3" formatted="false">Obtenir l\'application ntfy</string>
     <string name="t_181bf8d8" formatted="false">Prix par million de tokens en entrée / sortie, selon OpenRouter.</string>
+    <string name="t_18962184" formatted="false">Seulement du silence du micro, rien envoyé. Micro coupé (Réglages rapides) ou utilisé par une autre app ?</string>
     <string name="t_189a9f2b" formatted="false">Les modèles vocaux passent par OpenRouter avec ta clé ; leur coût s\'affiche sur chaque note et dans Utilisation. La voix d\'Android fonctionne hors ligne et prend le relais si OpenRouter échoue. En cas d\'échec d\'un modèle vocal, la barre d\'appel en indique la raison.</string>
     <string name="t_18d0ca78" formatted="false">Adresse MCP</string>
     <string name="t_18d2e01f" formatted="false">Un appel avec %1$s est en cours. Termine-le d\'abord.</string>
@@ -305,6 +306,7 @@
     <string name="t_5300e89a" formatted="false">Garder l\'audio 7 jours</string>
     <string name="t_5305888b" formatted="false">Insérer là où tu écris</string>
     <string name="t_53862dd4" formatted="false">Copié à la place, colle avec un appui long. L\'insertion nécessite l\'autorisation d\'accessibilité (Paramètres → Démarrer).</string>
+    <string name="t_53e69361" formatted="false">Bluetooth</string>
     <string name="t_53e8d50f" formatted="false">Mains libres avec ton chef</string>
     <string name="t_54964c79" formatted="false">Ein Sendewort oder eine längere Pause fragt Jev, ob du fertig bist; nur ein klares Ja sendet (ohne Jev das Sendewort allein). Mehrere mit Kommas trennen.</string>
     <string name="t_55026b0c" formatted="false">Activité</string>
@@ -333,6 +335,7 @@
     <string name="t_5a337533" formatted="false">Parole requise pour prendre le tour, en moins de 1,5 seconde (secondes)</string>
     <string name="t_5a36973e" formatted="false">Peaufinage du texte…</string>
     <string name="t_5a6e8ec5" formatted="false">Aucun événement pour l\'instant. Ils apparaîtront ici après un appel mains libres.</string>
+    <string name="t_5a92ba6f" formatted="false">Impossible de vérifier si tu as parlé pendant la réponse (%1$s) : elle continue</string>
     <string name="t_5aea46a7" formatted="false">%1$s n\'est pas configuré : Réglages → bb. Aucun appel n\'a été lancé.</string>
     <string name="t_5afff0dd" formatted="false">Glisse vers le bas, modifie les Réglages rapides, puis ajoute Dictate &amp; Delegate.</string>
     <string name="t_5b08232c" formatted="false">Voix-vers-texte</string>
@@ -403,6 +406,7 @@
     <string name="t_72f939f7" formatted="false">Réponse en attente : message en cours d\'envoi</string>
     <string name="t_7382e59f" formatted="false">Déconnexion…</string>
     <string name="t_73c2d986" formatted="false">Enregistré, chiffré · Affiner utilise tes crédits Anthropic</string>
+    <string name="t_74029cc4" formatted="false">La transcription en direct a perdu la connexion (%1$s) : reconnexion</string>
     <string name="t_74350de7" formatted="false">À propos</string>
     <string name="t_749dd663" formatted="false">%1$s · Anthropic, ta clé</string>
     <string name="t_7578d138" formatted="false">Copier tous les appels conservés</string>
@@ -533,6 +537,7 @@
     <string name="t_9bef8b14" formatted="false">Idées et journal</string>
     <string name="t_9bf9292a" formatted="false">Touche de volume maintenue : l\'autre (Paramètres → Démarrer).</string>
     <string name="t_9c550f09" formatted="false">Tuile ou maintenir Volume bas</string>
+    <string name="t_9c721b62" formatted="false">USB</string>
     <string name="t_9c7b6819" formatted="false">Supprimer l\'audio</string>
     <string name="t_9c9743f1" formatted="false">Requis pour relancer une note avec un modèle plus performant</string>
     <string name="t_9cc96167" formatted="false">Notes de travail</string>
@@ -573,6 +578,7 @@
     <string name="t_a732f5f8" formatted="false">Non envoyé à %1$s : %2$s</string>
     <string name="t_a75a18d5" formatted="false">Impossible de joindre %1$s sur %2$s : %3$s.</string>
     <string name="t_a75b1302" formatted="false">adresse inconnue</string>
+    <string name="t_a85cd08a" formatted="false">micro intégré</string>
     <string name="t_a8dca956" formatted="false">Pas envoyé à %1$s : %2$s, il t\'attend donc. Lis-le, puis Envoyer ou Ne pas envoyer.</string>
     <string name="t_aa539260" formatted="false">Transcription… %1$d s</string>
     <string name="t_aacba6c9" formatted="false">Obtenir une clé</string>
@@ -624,6 +630,7 @@
     <string name="t_b48c5f39" formatted="false">Jev · rien ne démarre tout seul</string>
     <string name="t_b4c82195" formatted="false">Dictate &amp; Delegate appelle les modèles vocaux et textuels via OpenRouter, avec ta propre clé. Tu paies OpenRouter pour ce que tu consommes ; Dictate &amp; Delegate n\'a pas de serveur et ne prend aucune commission.</string>
     <string name="t_b50cba8b" formatted="false">Insérer du chef</string>
+    <string name="t_b51c34bc" formatted="false">Réponse arrêtée : tu as parlé par-dessus. Ton prochain message indique au chef jusqu\'où tu as écouté</string>
     <string name="t_b5384083" formatted="false">Impossible de joindre %1$s : %2$s. L\'appel est terminé ; rien n\'a été envoyé.</string>
     <string name="t_b561b378" formatted="false">1 · Tuile des Paramètres rapides</string>
     <string name="t_b5ae1bae" formatted="false">bb</string>
@@ -691,6 +698,7 @@
     <string name="t_c55b8799" formatted="false">L\'adresse locale de bb est http://127.0.0.1:38886/api/v1/plugins/bb--mcp/http/mcp. Accède-y depuis ton téléphone via ton tailnet (Tailscale Serve, HTTPS) ou adb reverse.</string>
     <string name="t_c574e601" formatted="false">Lien ou ID du fil du bavard (thr_…)</string>
     <string name="t_c5cf792a" formatted="false">Non défini</string>
+    <string name="t_c62de236" formatted="false">Seulement du silence</string>
     <string name="t_c681543c" formatted="false">Images, PDF ou fichiers texte, jusqu\'à 10 Mo.</string>
     <string name="t_c6a86804" formatted="false">Impossible de récupérer le texte de ton chef depuis ntfy. Réessaie.</string>
     <string name="t_c6f0a2dc" formatted="false">Non envoyé au chef de cabinet</string>
@@ -708,6 +716,7 @@
     <string name="t_c99694b4" formatted="false">Connexion…</string>
     <string name="t_c997df74" formatted="false">bb a refusé la connexion : %1$s</string>
     <string name="t_c998a38e" formatted="false">L\'audio a expiré ou a été supprimé. Le texte reste enregistré.</string>
+    <string name="t_c9e34f57" formatted="false">Un bruit pendant la réponse ne contenait aucun mot de toi : elle continue</string>
     <string name="t_c9e76ec6" formatted="false">Transcription en direct désactivée : pas de clé %1$s (Paramètres → Mains libres)</string>
     <string name="t_ca00a779" formatted="false">Enregistrer la clé</string>
     <string name="t_ca4b7d63" formatted="false">Réponse en attente : vérification si tu as fini</string>
@@ -773,12 +782,14 @@
     <string name="t_dcc7acfb" formatted="false">Ton chef de cabinet a envoyé du texte à insérer</string>
     <string name="t_dcd686af" formatted="false">Lance Dictate &amp; Delegate, puis continue d\'utiliser n\'importe quelle appli : lis, cherche, change d\'appli. Quand tu arrêtes, tes mots sont transcrits, prêts à être insérés où tu écris. Puis choisis : ✨ Affiner transforme le texte selon tes besoins, et ton chef d\'état-major prend en charge tes tâches.</string>
     <string name="t_dce1cb9b" formatted="false">Seul le mot d\'envoi a été entendu : rien à envoyer</string>
+    <string name="t_dce62ef4" formatted="false">Une réponse attend : tes mots ne sont pas encore envoyés ; dis %1$s ou appuie sur Envoyer</string>
     <string name="t_dcf39d20" formatted="false">Transmet la tâche à ton chef de cabinet dans bb, si configuré. Puis Ouvrir le chat ↗.</string>
     <string name="t_dd6fa894" formatted="false">Le texte et les coûts restent. Les notes ne pourront plus être refaites.</string>
     <string name="t_ddbd4754" formatted="false">bb Connect · %1$s.getbb.app</string>
     <string name="t_ddca8a00" formatted="false">chef de cabinet</string>
     <string name="t_ddd7f31e" formatted="false">Crédits Anthropic utilisés ce mois-ci ≈%1$s (Affiner avec ta clé Anthropic, au tarif officiel ; non inclus dans le total)</string>
     <string name="t_ddefb7a2" formatted="false">Non reconnu comme parole : trop faible (niveau %1$.0f &lt; %2$.1f× bruit %3$.0f)</string>
+    <string name="t_de1c39ce" formatted="false">seulement du silence</string>
     <string name="t_de6d63d9" formatted="false">environ %1$s $ par million de caractères</string>
     <string name="t_de8e5494" formatted="false">Appuie sur le micro pour enregistrer</string>
     <string name="t_def9cb9f" formatted="false">Commencer</string>
@@ -842,6 +853,7 @@
     <string name="t_eb874704" formatted="false">Non envoyé : %1$s</string>
     <string name="t_eb89173a" formatted="false">Ouvrir les paramètres d\'accessibilité</string>
     <string name="t_ec054ecf" formatted="false">Envoi ignoré : déjà en cours</string>
+    <string name="t_ec384be0" formatted="false">Seulement du silence enregistré, rien envoyé à %1$s</string>
     <string name="t_ec8fbe93" formatted="false">Son texte, ses versions, ses coûts et son audio seront supprimés. Action irréversible.</string>
     <string name="t_ecb6c206" formatted="false">Copier le dernier appel</string>
     <string name="t_ed46f7d2" formatted="false">pas de connexion</string>
@@ -856,6 +868,7 @@
     <string name="t_ef217ee7" formatted="false">Réessayer</string>
     <string name="t_ef3fb140" formatted="false">Ne pas envoyer</string>
     <string name="t_ef5e0754" formatted="false">le micro n\'a pas pu être ouvert</string>
+    <string name="t_efb9f133" formatted="false">Seulement du silence enregistré</string>
     <string name="t_efc1065a" formatted="false">Non connecté</string>
     <string name="t_efcb8ba3" formatted="false">la connexion a été perdue</string>
     <string name="t_f01551fb" formatted="false">L\'enregistrement ne contient aucun audio lisible.</string>
@@ -880,6 +893,7 @@
     <string name="t_f41dc081" formatted="false">✓  Envoyé. Cela devrait s\'afficher dans l\'application ntfy.</string>
     <string name="t_f443b068" formatted="false">Lit les réponses de ton chef à voix haute en mode mains libres (en anglais uniquement pour l\'instant).</string>
     <string name="t_f48b5876" formatted="false">Modèle voix-vers-texte</string>
+    <string name="t_f49e6d7a" formatted="false">Seulement du silence (%1$s), rien envoyé. Micro coupé (Réglages rapides) ou utilisé par une autre app ?</string>
     <string name="t_f4a367c5" formatted="false">Ton texte est prêt à être inséré</string>
     <string name="t_f54ea68b" formatted="false">Insérer copie le texte</string>
     <string name="t_f55495e0" formatted="false">Enregistrer</string>
@@ -895,6 +909,7 @@
     <string name="t_f7503f59" formatted="false">Patiente jusqu\'à la fin du traitement</string>
     <string name="t_f791ca6c" formatted="false">Notes, audio, modèles, clés, connexion bb et paramètres</string>
     <string name="t_f7e960db" formatted="false">Non envoyé à %1$s</string>
+    <string name="t_f859e706" formatted="false">Pas encore envoyé · la réponse attend que tu aies fini</string>
     <string name="t_f8964565" formatted="false">Ferme le volet. La note reste dans Dictate &amp; Delegate.</string>
     <string name="t_f8a28f83" formatted="false">Tuile des paramètres rapides</string>
     <string name="t_f8bfec6c" formatted="false">Clé ElevenLabs</string>
@@ -912,7 +927,9 @@
     <string name="t_fc31df0c" formatted="false">%1$d messages</string>
     <string name="t_fc4b6317" formatted="false">✓  Autorisé</string>
     <string name="t_fcaa7d5e" formatted="false">Transcription</string>
+    <string name="t_fccabd82" formatted="false">Non envoyé · réponse en attente</string>
     <string name="t_fd25c726" formatted="false">Modèle enregistré</string>
+    <string name="t_fd52a233" formatted="false">casque filaire</string>
     <string name="t_fdbea202" formatted="false">Ouvrir le chat ↗</string>
     <string name="t_fe0bc00f" formatted="false">Données sur ce téléphone</string>
     <string name="t_fe11d138" formatted="false">Nom</string>
@@ -923,18 +940,4 @@
     <string name="t_ff769841" formatted="false">Arrêter d\'essayer</string>
     <string name="t_ff770e18" formatted="false">Coûts et activité</string>
     <string name="t_ffd9a681" formatted="false">Traitement avec un modèle plus performant… Tu peux quitter cet écran.</string>
-    <string name="t_5a92ba6f" formatted="false">Impossible de vérifier si tu as parlé pendant la réponse (%1$s) : elle continue</string>
-    <string name="t_c9e34f57" formatted="false">Un bruit pendant la réponse ne contenait aucun mot de toi : elle continue</string>
-    <string name="t_b51c34bc" formatted="false">Réponse arrêtée : tu as parlé par-dessus. Ton prochain message indique au chef jusqu\'où tu as écouté</string>
-    <string name="t_74029cc4" formatted="false">La transcription en direct a perdu la connexion (%1$s) : reconnexion</string>
-    <string name="t_a85cd08a" formatted="false">micro intégré</string>
-    <string name="t_fd52a233" formatted="false">casque filaire</string>
-    <string name="t_53e69361" formatted="false">Bluetooth</string>
-    <string name="t_9c721b62" formatted="false">USB</string>
-    <string name="t_18962184" formatted="false">Seulement du silence du micro, rien envoyé. Micro coupé (Réglages rapides) ou utilisé par une autre app ?</string>
-    <string name="t_c62de236" formatted="false">Seulement du silence</string>
-    <string name="t_de1c39ce" formatted="false">seulement du silence</string>
-    <string name="t_ec384be0" formatted="false">Seulement du silence enregistré, rien envoyé à %1$s</string>
-    <string name="t_efb9f133" formatted="false">Seulement du silence enregistré</string>
-    <string name="t_f49e6d7a" formatted="false">Seulement du silence (%1$s), rien envoyé. Micro coupé (Réglages rapides) ou utilisé par une autre app ?</string>
 </resources>

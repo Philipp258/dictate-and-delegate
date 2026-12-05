@@ -81,6 +81,7 @@
     <string name="t_1763fd97" formatted="false">het speelde veel te lang af</string>
     <string name="t_176867d3" formatted="false">ntfy-app downloaden</string>
     <string name="t_181bf8d8" formatted="false">Prijzen per miljoen tokens in / uit, van OpenRouter.</string>
+    <string name="t_18962184" formatted="false">Alleen stilte van de microfoon, niet verstuurd. Microfoon uit in Snelle instellingen of in gebruik door een andere app?</string>
     <string name="t_189a9f2b" formatted="false">De spraakmodellen werken via OpenRouter met jouw sleutel; de kosten zie je bij elke notitie en in Verbruik. De spraakfunctie van Android werkt offline en neemt het over als OpenRouter niet werkt. Als een spraakmodel mislukt, zie je in de oproepbalk waarom.</string>
     <string name="t_18d0ca78" formatted="false">MCP-adres</string>
     <string name="t_18d2e01f" formatted="false">Er loopt een gesprek met %1$s. Beëindig dat eerst.</string>
@@ -303,6 +304,7 @@
     <string name="t_5300e89a" formatted="false">Audio 7 dagen bewaren</string>
     <string name="t_5305888b" formatted="false">Invoegen waar je typt</string>
     <string name="t_53862dd4" formatted="false">Gekopieerd; plak met lang drukken. Invoegen vereist Toegankelijkheidstoestemming (Instellingen → Start).</string>
+    <string name="t_53e69361" formatted="false">Bluetooth</string>
     <string name="t_53e8d50f" formatted="false">Handsfree met je stafchef</string>
     <string name="t_54964c79" formatted="false">Ein Sendewort oder eine längere Pause fragt Jev, ob du fertig bist; nur ein klares Ja sendet (ohne Jev das Sendewort allein). Mehrere mit Kommas trennen.</string>
     <string name="t_55026b0c" formatted="false">Activiteit</string>
@@ -331,6 +333,7 @@
     <string name="t_5a337533" formatted="false">Spraak nodig om beurt te nemen, binnen 1,5 seconde (seconden)</string>
     <string name="t_5a36973e" formatted="false">Je tekst verfijnen…</string>
     <string name="t_5a6e8ec5" formatted="false">Nog geen gebeurtenissen. Ze verschijnen hier zodra je handsfree hebt gebeld.</string>
+    <string name="t_5a92ba6f" formatted="false">Kon niet controleren of je door het antwoord heen sprak (%1$s): het speelt door</string>
     <string name="t_5aea46a7" formatted="false">%1$s is niet ingesteld: Instellingen → bb. Er is geen gesprek gestart.</string>
     <string name="t_5afff0dd" formatted="false">Veeg omlaag, bewerk Snelle instellingen en voeg Dictate &amp; Delegate toe.</string>
     <string name="t_5b08232c" formatted="false">Spraak-naar-tekst</string>
@@ -401,6 +404,7 @@
     <string name="t_72f939f7" formatted="false">Antwoord wacht: je bericht wordt verzonden</string>
     <string name="t_7382e59f" formatted="false">Uitloggen…</string>
     <string name="t_73c2d986" formatted="false">Opgeslagen, versleuteld · Verfijnen gebruikt je Anthropic-tegoed</string>
+    <string name="t_74029cc4" formatted="false">Live-transcriptie verloor de verbinding (%1$s): opnieuw verbinden</string>
     <string name="t_74350de7" formatted="false">Over</string>
     <string name="t_749dd663" formatted="false">%1$s · Anthropic, jouw sleutel</string>
     <string name="t_7578d138" formatted="false">Alle bewaarde gesprekken kopiëren</string>
@@ -529,6 +533,7 @@
     <string name="t_9bef8b14" formatted="false">Ideeën &amp; dagboek</string>
     <string name="t_9bf9292a" formatted="false">Ingedrukte volumetoets: de andere (Instellingen → Starten).</string>
     <string name="t_9c550f09" formatted="false">Tegel of volume omlaag ingedrukt houden</string>
+    <string name="t_9c721b62" formatted="false">USB</string>
     <string name="t_9c7b6819" formatted="false">Audio verwijderen</string>
     <string name="t_9c9743f1" formatted="false">Nodig om een notitie opnieuw te doen met een slimmer model</string>
     <string name="t_9cc96167" formatted="false">Werknotities</string>
@@ -569,6 +574,7 @@
     <string name="t_a732f5f8" formatted="false">Niet verzonden naar %1$s: %2$s</string>
     <string name="t_a75a18d5" formatted="false">Kon %1$s niet bereiken op %2$s: %3$s.</string>
     <string name="t_a75b1302" formatted="false">onbekend adres</string>
+    <string name="t_a85cd08a" formatted="false">ingebouwde microfoon</string>
     <string name="t_a8dca956" formatted="false">Niet verzonden naar %1$s: %2$s, dus hij wacht op jou. Lees hem en tik dan op Verzenden of Niet verzenden.</string>
     <string name="t_aa539260" formatted="false">Uitschrijven… %1$d s</string>
     <string name="t_aacba6c9" formatted="false">Sleutel ophalen</string>
@@ -620,6 +626,7 @@
     <string name="t_b48c5f39" formatted="false">Jev · niets start vanzelf</string>
     <string name="t_b4c82195" formatted="false">Dictate &amp; Delegate roept de spraak- en tekstmodellen aan via OpenRouter met je eigen sleutel. Je betaalt OpenRouter voor wat je verbruikt; Dictate &amp; Delegate heeft geen server en houdt niets in.</string>
     <string name="t_b50cba8b" formatted="false">Invoegen van stafchef</string>
+    <string name="t_b51c34bc" formatted="false">Antwoord gestopt: je sprak erdoorheen. Je volgende bericht vertelt de chief hoe ver je hebt geluisterd</string>
     <string name="t_b5384083" formatted="false">%1$s is niet bereikbaar: %2$s. Het gesprek is beëindigd; er is niets verstuurd.</string>
     <string name="t_b561b378" formatted="false">1 · Snelle instellingen-tegel</string>
     <string name="t_b5ae1bae" formatted="false">bb</string>
@@ -685,6 +692,7 @@
     <string name="t_c55b8799" formatted="false">bb\'s lokale adres is http://127.0.0.1:38886/api/v1/plugins/bb--mcp/http/mcp. Bereik het vanaf je telefoon via je tailnet (Tailscale Serve, HTTPS) of adb reverse.</string>
     <string name="t_c574e601" formatted="false">Talker-threadlink of -id (thr_…)</string>
     <string name="t_c5cf792a" formatted="false">Niet ingesteld</string>
+    <string name="t_c62de236" formatted="false">Alleen stilte</string>
     <string name="t_c681543c" formatted="false">Afbeeldingen, pdf\'s of tekstbestanden, tot 10 MB.</string>
     <string name="t_c6a86804" formatted="false">Kon de tekst van je stafchef niet ophalen via ntfy. Probeer het opnieuw.</string>
     <string name="t_c6f0a2dc" formatted="false">Niet verzonden naar stafchef</string>
@@ -702,6 +710,7 @@
     <string name="t_c99694b4" formatted="false">Verbinden…</string>
     <string name="t_c997df74" formatted="false">bb weigerde de aanmelding: %1$s</string>
     <string name="t_c998a38e" formatted="false">Audio is verlopen of verwijderd. Tekst is nog bewaard.</string>
+    <string name="t_c9e34f57" formatted="false">Een geluid tijdens het antwoord bevatte geen woorden van jou: het speelt door</string>
     <string name="t_c9e76ec6" formatted="false">Live transcriptie staat uit: geen %1$s-sleutel (Instellingen → Handsfree)</string>
     <string name="t_ca00a779" formatted="false">Sleutel opslaan</string>
     <string name="t_ca4b7d63" formatted="false">Antwoord wacht: controleren of je klaar bent</string>
@@ -767,12 +776,14 @@
     <string name="t_dcc7acfb" formatted="false">Je stafchef heeft tekst gestuurd om in te voegen</string>
     <string name="t_dcd686af" formatted="false">Start Dictate &amp; Delegate en blijf andere apps gebruiken: lezen, opzoeken, schakelen. Als je stopt, worden je woorden uitgeschreven, klaar om in te voegen. Bepaal daarna: ✨ Verfijnen maakt er de tekst van die je nodig hebt, en je stafchef pakt taken op.</string>
     <string name="t_dce1cb9b" formatted="false">Alleen het verzendwoord gehoord: niets om te verzenden</string>
+    <string name="t_dce62ef4" formatted="false">Een antwoord wacht: je woorden zijn nog niet verstuurd; zeg %1$s of tik op Versturen</string>
     <string name="t_dcf39d20" formatted="false">Draagt het over aan je stafchef in bb, als je die hebt ingesteld. Daarna Chat openen ↗.</string>
     <string name="t_dd6fa894" formatted="false">Tekst en kosten blijven behouden. Notities kunnen niet meer opnieuw gedaan worden.</string>
     <string name="t_ddbd4754" formatted="false">bb Connect · %1$s.getbb.app</string>
     <string name="t_ddca8a00" formatted="false">stafchef</string>
     <string name="t_ddd7f31e" formatted="false">Deze maand gebruikt Anthropic-tegoed ≈%1$s (Verfijnen met je Anthropic-sleutel, tegen catalogusprijs; niet inbegrepen in totaal)</string>
     <string name="t_ddefb7a2" formatted="false">Niet geteld als spraak: te zacht (niveau %1$.0f &lt; %2$.1f× achtergrond %3$.0f)</string>
+    <string name="t_de1c39ce" formatted="false">alleen stilte</string>
     <string name="t_de6d63d9" formatted="false">ongeveer $%1$s per miljoen tekens</string>
     <string name="t_de8e5494" formatted="false">Tik op de microfoon om op te nemen</string>
     <string name="t_def9cb9f" formatted="false">Aan de slag</string>
@@ -835,6 +846,7 @@
     <string name="t_eb874704" formatted="false">Niet verzonden: %1$s</string>
     <string name="t_eb89173a" formatted="false">Open Toegankelijkheidsinstellingen</string>
     <string name="t_ec054ecf" formatted="false">Verzenden genegeerd: al bezig met verzenden</string>
+    <string name="t_ec384be0" formatted="false">Alleen stilte opgenomen, niet verstuurd naar %1$s</string>
     <string name="t_ec8fbe93" formatted="false">De tekst, versies, kosten en audio worden verwijderd. Dit kan niet ongedaan worden gemaakt.</string>
     <string name="t_ecb6c206" formatted="false">Laatste gesprek kopiëren</string>
     <string name="t_ed46f7d2" formatted="false">geen verbinding</string>
@@ -849,6 +861,7 @@
     <string name="t_ef217ee7" formatted="false">Opnieuw proberen</string>
     <string name="t_ef3fb140" formatted="false">Niet verzenden</string>
     <string name="t_ef5e0754" formatted="false">de microfoon kon niet worden geopend</string>
+    <string name="t_efb9f133" formatted="false">Alleen stilte opgenomen</string>
     <string name="t_efc1065a" formatted="false">Niet verbonden</string>
     <string name="t_efcb8ba3" formatted="false">de verbinding is verbroken</string>
     <string name="t_f01551fb" formatted="false">Opname bevat geen leesbare audio.</string>
@@ -873,6 +886,7 @@
     <string name="t_f41dc081" formatted="false">✓  Verzonden. Het zou in de ntfy-app moeten verschijnen.</string>
     <string name="t_f443b068" formatted="false">Leest antwoorden van je chef voor in de handsfree-modus (voorlopig alleen in het Engels).</string>
     <string name="t_f48b5876" formatted="false">Spraak-naar-tekst-model</string>
+    <string name="t_f49e6d7a" formatted="false">Alleen stilte (%1$s), niet verstuurd. Microfoon uit in Snelle instellingen of in gebruik door een andere app?</string>
     <string name="t_f4a367c5" formatted="false">Je tekst is klaar om in te voegen</string>
     <string name="t_f54ea68b" formatted="false">Invoegen kopieert</string>
     <string name="t_f55495e0" formatted="false">Opslaan</string>
@@ -888,6 +902,7 @@
     <string name="t_f7503f59" formatted="false">Wacht tot deze notitie klaar is</string>
     <string name="t_f791ca6c" formatted="false">Notities, audio, sjablonen, sleutels, bb-aanmelding en instellingen</string>
     <string name="t_f7e960db" formatted="false">Niet verzonden naar %1$s</string>
+    <string name="t_f859e706" formatted="false">Nog niet verstuurd · het antwoord wacht tot je klaar bent</string>
     <string name="t_f8964565" formatted="false">Sluit het paneel. De notitie blijft in Dictate &amp; Delegate.</string>
     <string name="t_f8a28f83" formatted="false">Snelle instellingen-tegel</string>
     <string name="t_f8bfec6c" formatted="false">ElevenLabs-sleutel</string>
@@ -905,7 +920,9 @@
     <string name="t_fc31df0c" formatted="false">%1$d berichten</string>
     <string name="t_fc4b6317" formatted="false">✓  Toegestaan</string>
     <string name="t_fcaa7d5e" formatted="false">Transcriberen</string>
+    <string name="t_fccabd82" formatted="false">Niet verstuurd · antwoord wacht</string>
     <string name="t_fd25c726" formatted="false">Sjabloon opgeslagen</string>
+    <string name="t_fd52a233" formatted="false">bedrade headset</string>
     <string name="t_fdbea202" formatted="false">Chat openen ↗</string>
     <string name="t_fe0bc00f" formatted="false">Gegevens op deze telefoon</string>
     <string name="t_fe11d138" formatted="false">Naam</string>
@@ -916,18 +933,4 @@
     <string name="t_ff769841" formatted="false">Stoppen met proberen</string>
     <string name="t_ff770e18" formatted="false">Kosten en activiteit</string>
     <string name="t_ffd9a681" formatted="false">Opnieuw doen met een slimmer model… Je kunt dit scherm verlaten.</string>
-    <string name="t_5a92ba6f" formatted="false">Kon niet controleren of je door het antwoord heen sprak (%1$s): het speelt door</string>
-    <string name="t_c9e34f57" formatted="false">Een geluid tijdens het antwoord bevatte geen woorden van jou: het speelt door</string>
-    <string name="t_b51c34bc" formatted="false">Antwoord gestopt: je sprak erdoorheen. Je volgende bericht vertelt de chief hoe ver je hebt geluisterd</string>
-    <string name="t_74029cc4" formatted="false">Live-transcriptie verloor de verbinding (%1$s): opnieuw verbinden</string>
-    <string name="t_a85cd08a" formatted="false">ingebouwde microfoon</string>
-    <string name="t_fd52a233" formatted="false">bedrade headset</string>
-    <string name="t_53e69361" formatted="false">Bluetooth</string>
-    <string name="t_9c721b62" formatted="false">USB</string>
-    <string name="t_18962184" formatted="false">Alleen stilte van de microfoon, niet verstuurd. Microfoon uit in Snelle instellingen of in gebruik door een andere app?</string>
-    <string name="t_c62de236" formatted="false">Alleen stilte</string>
-    <string name="t_de1c39ce" formatted="false">alleen stilte</string>
-    <string name="t_ec384be0" formatted="false">Alleen stilte opgenomen, niet verstuurd naar %1$s</string>
-    <string name="t_efb9f133" formatted="false">Alleen stilte opgenomen</string>
-    <string name="t_f49e6d7a" formatted="false">Alleen stilte (%1$s), niet verstuurd. Microfoon uit in Snelle instellingen of in gebruik door een andere app?</string>
 </resources>

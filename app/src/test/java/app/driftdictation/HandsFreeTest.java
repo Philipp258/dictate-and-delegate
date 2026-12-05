@@ -909,7 +909,8 @@ public class HandsFreeTest {
   }
 
   @Test
-  public void whenJevSaysYoureNotDoneAndYouStayQuietTheWaitingReplyPlaysAndYourWordsWait() throws Exception {
+  public void whenJevSaysYoureNotDoneAndYouStayQuietTheWaitingReplyStillWaitsForYourMessage() throws Exception {
+    // Philipp, 6 December 2026: an old reply played into his pause before his words went.
     Fake f = new Fake("I'm still thinking about", "the hotel. Over.");
     f.session.judge = said -> said.endsWith("Over.") ? verdict("over", 0.95, 0) : verdict("unfinished", 0.1, 0);
     f.quiet(1000);
@@ -917,15 +918,40 @@ public class HandsFreeTest {
     f.session.reply("r0", "Your table is booked.");
     Thread.sleep(100);
     assertTrue("not while you talk", f.spoken.isEmpty());
-    f.quiet(1200); // Jev: not done. You stay quiet: the reply plays.
-    until(() -> f.spoken.size() == 1);
-    assertTrue(f.sent.isEmpty());
-    hear(f, 1);
-    f.quiet(500);
-    // You go on: your words from before go with it, and the reply was heard: nothing noted.
+    f.quiet(1200); // Jev: not done. You stay quiet: your words still hold the turn.
+    until(() -> String.join("\n", f.log).contains("not sent: your words hold the turn, the waiting reply waits"));
+    for (int i = 0; i < 5; i++) {
+      f.session.tick();
+      f.quiet(500);
+    }
+    Thread.sleep(150);
+    assertTrue("never into your pause", f.spoken.isEmpty());
+    assertEquals(HandsFreeSession.Live.WAITING_SEND, f.session.live());
+    assertTrue(reasons(f), reasons(f).contains("A reply waits: your words aren't sent yet"));
+    // You go on: your words go first; the reply that waited is dropped and noted in it.
     f.talk();
     until(() -> f.sent.size() == 1);
-    assertEquals("I'm still thinking about the hotel.", f.sent.get(0));
+    assertEquals("I'm still thinking about the hotel.\n\n[not played: \"Your table is booked.\"]", f.sent.get(0));
+    Thread.sleep(150);
+    assertTrue(f.spoken.isEmpty());
+  }
+
+  @Test
+  public void aReplyHeldBehindUnsentWordsDoesntKeepTheCallOpenInALongSilence() throws Exception {
+    Fake f = new Fake("I'm still thinking about");
+    f.session.judge = said -> verdict("unfinished", 0.1, 0);
+    f.quiet(1000);
+    f.session.tick();
+    f.speak();
+    f.session.reply("r0", "Your table is booked.");
+    f.quiet(1200);
+    until(() -> String.join("\n", f.log).contains("not sent: your words hold the turn"));
+    f.now.addAndGet(f.session.silenceEndMs + 1000);
+    f.session.tick();
+    assertEquals(HandsFreeSession.State.ENDED, f.session.state());
+    assertTrue(f.spoken.isEmpty());
+    assertTrue(f.sent.isEmpty());
+    assertTrue(f.session.endNote(), f.session.endNote().contains("[not played: \"Your table is booked.\"]"));
   }
 
   @Test

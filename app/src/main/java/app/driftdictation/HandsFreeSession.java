@@ -24,8 +24,9 @@ import java.util.concurrent.atomic.AtomicInteger;
  *       microphone is off a moment after it.
  *   <li>No queue: once your next message goes, every reply not played yet is dropped, also one
  *       arriving later for a message before it. Until then a reply waits while it's your turn,
- *       and a reply you talk over pauses: if your turn comes to nothing (noise, no words, or Jev
- *       says you're not done and you stay quiet) it plays, from the sentence it stopped in. Only
+ *       and a reply you talk over pauses: if your turn comes to nothing (noise, no words) it plays,
+ *       from the sentence it stopped in. Unsent words hold it also through a pause Jev called not
+ *       done (6 December 2026: it must never play into the middle of what you're saying). Only
  *       replies to your newest message play. Your next message (or the call's end) tells the chief
  *       how far you heard and what didn't play, so it says again what still matters (Philipp's
  *       design, 2 November 2026: "no queuing, just always canceled"; at 22:46 the same day:
@@ -645,7 +646,6 @@ final class HandsFreeSession {
                 if (lt != null && lt.reconnecting()) batchTurn("is connecting again");
                 boolean taking = !takenByYou;
                 takenByYou = true;
-                heldBack = false; // You talk again: your words hold the turn again.
                 stretchAt = clock.getAsLong();
                 activeAt = stretchAt;
                 // A new turn: over a reply (you interrupted it), or without live transcription.
@@ -744,8 +744,10 @@ final class HandsFreeSession {
     if (voiceNow()) return Live.HEARING;
     if (transcribing.get() > 0) return Live.WRITING;
     if (sendPressed || outgoing.get() > 0) return Live.SENDING;
-    if (held() > 0) return voiceReady ? Live.REPLY_WAITING : Live.REPLY_COMING;
-    if (hasTurn() || !pending.isEmpty()) return Live.WAITING_SEND;
+    // A reply waiting behind your unsent words: the line says your words come first.
+    boolean unsent = "unsent words".equals(yourTurn(now));
+    if (held() > 0 && !unsent) return voiceReady ? Live.REPLY_WAITING : Live.REPLY_COMING;
+    if (unsent || hasTurn() || !pending.isEmpty()) return Live.WAITING_SEND;
     if (segmenter.speaking()) return Live.HEARING;
     if (now - deliveredAt < SENT_SHOWN_MS) return Live.SENT;
     synchronized (this) {
@@ -1258,7 +1260,6 @@ final class HandsFreeSession {
   private void takeFloor(String why) {
     boolean taking = !takenByYou;
     takenByYou = true;
-    heldBack = false;
     stretchAt = clock.getAsLong();
     activeAt = stretchAt;
     startTurn(why);
@@ -1447,9 +1448,10 @@ final class HandsFreeSession {
       return;
     }
     if (state == State.LISTENING && !segmenter.candidate() && transcribing.get() == 0 && outgoing.get() == 0 && !sendPressed
-        && held() == 0 && now - activeAt >= silenceEndMs) {
+        && (held() == 0 || "unsent words".equals(yourTurn(now))) && now - activeAt >= silenceEndMs) {
       // Nobody talked and nothing played for so long: the call is over. Nothing is sent, also no
-      // words of yours Jev didn't call done (Philipp's design, 2 November 2026).
+      // words of yours Jev didn't call done (Philipp's design, 2 November 2026). A reply held
+      // behind those words doesn't keep the call open: it's noted with the call's end.
       log(String.format(java.util.Locale.ROOT, "%d s of silence: ending the call, sending nothing%s", silenceEndMs / 1000,
           hasTurn() || !pending.isEmpty() ? " (your unsent words \"" + tail(pending) + "\" are let go)" : ""));
       reason("Call ended after %1$d s of silence; nothing was sent", silenceEndMs / 1000);
@@ -1695,9 +1697,6 @@ final class HandsFreeSession {
     }
     log("new turn (" + why + ")" + (waiting == 0 ? "" : ": " + waiting + " reply(ies) wait, dropped once your message goes"));
   }
-
-  /** Not done yet, but you're quiet: Jev said so at your pause; your next speech ends it. */
-  private volatile boolean heldBack;
 
   /** The call's chief hasn't been reached yet (HandsFreeService.reach): the call bar says so. */
   private volatile boolean reaching;
@@ -2005,19 +2004,22 @@ final class HandsFreeSession {
    * message (or kept from before), so loudness alone doesn't give you the turn; speech without
    * words yet holds it WORDLESS_MS at most. Without it (off, no key, failed) they come from your
    * unsent audio parts (and their words written down), and speech holds the turn while it goes on.
-   * A sound that hasn't counted as speech (a cough, noise) never does. Unsent words Jev called
-   * not done at your pause don't hold it while you stay quiet (heldBack): a reply plays.
+   * A sound that hasn't counted as speech (a cough, noise) never does. Unsent words hold it also
+   * through a pause Jev called not done: a reply never plays into the middle of what you're saying
+   * (Philipp, 6 December 2026, in a call: "who made the rule that it would just play an old
+   * recording when I stopped for a while without sending what I currently said?"). It waits until
+   * your message goes (then it's dropped and noted in it) or your turn comes to nothing.
    */
   String yourTurn(long now) {
     if (streaming()) {
       boolean words = !pending.isEmpty() || !turnPrefix.isEmpty();
       if (!words && segmenter.speaking() && now - stretchAt < WORDLESS_MS) return "speaking";
       if (transcribing.get() > 0) return "writing down";
-      if (words && !heldBack) return "unsent words";
+      if (words) return "unsent words";
     } else {
       if (segmenter.speaking()) return "speaking";
       if (transcribing.get() > 0) return "writing down";
-      if ((hasTurn() || !pending.isEmpty()) && !heldBack) return "unsent words";
+      if (hasTurn() || !pending.isEmpty()) return "unsent words";
     }
     if (outgoing.get() > 0 || sendPressed) return "sending";
     return null;
@@ -3019,15 +3021,15 @@ final class HandsFreeSession {
     if (v == null) {
       if (failed == null) reason("Not sent: no %1$s yet", sendWords.isEmpty() ? "send word" : "\"" + sendWords.get(0) + "\"");
     } else notDone(v);
-    // Jev says you're not done (or couldn't tell), and you're quiet: a reply waiting plays
-    // meanwhile; your words wait for your next message. Without Jev a pause is only a pause.
-    if (judge != null && !segmenter.speaking()) {
-      heldBack = true;
-      int waiting;
-      synchronized (this) {
-        waiting = held.size();
-      }
-      if (waiting > 0) log("not sent and you're quiet: the waiting reply plays; your words go with your next message");
+    // Jev says you're not done (or couldn't tell): your words still hold the turn, and a reply
+    // waiting goes on waiting; it never plays into the middle of what you're saying.
+    int waiting;
+    synchronized (this) {
+      waiting = held.size();
+    }
+    if (waiting > 0) {
+      log("not sent: your words hold the turn, the waiting reply waits (dropped and noted once your message goes)");
+      reason("A reply waits: your words aren't sent yet; say %1$s or press Send", sendWords.isEmpty() ? "Send" : "\"" + sendWords.get(0) + "\"");
     }
     listener.changed();
   }
@@ -3051,7 +3053,6 @@ final class HandsFreeSession {
     pending = "";
     speechSinceWords.set(0); // The sound without words was this turn's.
     takenByYou = false;
-    heldBack = false;
     batchTurn = false;
     heldPhrase = "";
     if (forget) forgetLive();
@@ -3119,7 +3120,6 @@ final class HandsFreeSession {
     speechSinceWords.set(0);
     takenByYou = more[0];
     heldPhrase = "";
-    heldBack = false;
     outgoing.incrementAndGet();
     sentAt = clock.getAsLong();
     listener.changed();
