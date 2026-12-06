@@ -1772,8 +1772,9 @@ class HandsFreeSession {
       this.readNext(); // It may play right away after all (it was told, so this doesn't repeat).
       return;
     }
-    if (plays != null)
-      this.reason(plays === 'speaking' && this.streaming() ? 'Reply plays: that sound brought fewer than 2 words of yours' : 'Reply plays: your message went');
+    if (plays != null && plays === 'speaking' && this.streaming()) this.reason('Reply plays: that sound brought fewer than 2 words of yours');
+    else if (plays != null && plays === 'sending') this.reason('Reply plays: your message went');
+    else if (plays != null) this.reason('Reply plays: your turn is over');
     // A sound that hasn't counted as speech yet ends as noise (if it was you, talking on over the
     // reply interrupts it). Without live text, speech going on (a reply past its cap) ends as a
     // part of your turn, so the reset below doesn't lose it. With live text, a reply only plays
@@ -1786,8 +1787,16 @@ class HandsFreeSession {
     this._reply = next.text;
     this.current = next;
     this.playing = false;
+    // With live text, a sound going on now brought fewer than 2 words of yours (else the reply
+    // would wait): it wasn't your turn, so the floor it took is open again.
+    const freed = this.streaming() && this.takenByYou;
+    if (freed) {
+      this.takenByYou = false;
+      this.speechSinceWords = 0;
+    }
     // The microphone stays on: what it hears over the reply goes to the segmenter, afresh.
     this.segmenter.reset();
+    if (freed) this.log(`floor: open (that sound brought fewer than ${HandsFreeSession.BARGE_WORDS} words of yours)`);
     this.dropStretch = false; // Whatever stretch was going on is gone.
     this.segmenter.bursts = false;
     // Sounds over it go to live transcription only while its text is empty (a turn of yours isn't

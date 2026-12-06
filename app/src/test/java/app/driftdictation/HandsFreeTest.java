@@ -2363,8 +2363,43 @@ public class HandsFreeTest {
     f.quiet(1500);
     f.session.tick();
     Thread.sleep(800);
-    assertFalse(String.valueOf(f.sent), f.sent.contains("Book"));
-    assertTrue(String.join("\n", f.log), f.sent.size() <= 1);
+    assertTrue("his words stopped the reply", f.stopped);
+    assertEquals(String.join("\n", f.log), 1, f.sent.size());
+    assertTrue(f.sent.get(0), f.sent.get(0).contains("the table for Friday"));
+  }
+
+  @Test
+  public void aReplyPlayingOverASoundWithoutYourWordsOpensTheFloorSoTvWordsArentSent() throws Exception {
+    // Re-review of 3.8.9: the sound kept the floor as yours after the reply started into it; a
+    // TV's "… is over" was then sent as your message.
+    Fake f = new Fake("x", "y");
+    FakeLive live = new FakeLive(f);
+    f.session.judge = said -> said.toLowerCase().endsWith("over") ? verdict("over", 0.95, 0) : verdict("unfinished", 0.2, 0);
+    f.quiet(1000);
+    f.speak();
+    f.session.reply("r1", "Your reservation is confirmed.");
+    f.session.tick();
+    Thread.sleep(100);
+    f.now.addAndGet(HandsFreeSession.LIVE_LAG_MS + 100);
+    f.speak();
+    f.session.tick();
+    until(() -> f.spoken.size() == 1);
+    assertTrue(String.join("\n", f.log).contains("floor: open (that sound brought fewer than 2 words of yours)"));
+    f.quiet(1500);
+    f.done.run();
+    Thread.sleep(200);
+    f.now.addAndGet(3_000);
+    f.quiet(3000);
+    f.session.tick();
+    Thread.sleep(200);
+    live.say("and the game is over");
+    f.quiet(1500);
+    f.now.addAndGet(2000);
+    f.session.tick();
+    Thread.sleep(1000);
+    f.session.tick();
+    Thread.sleep(300);
+    assertTrue("TV words sent: " + f.sent + "\n" + String.join("\n", f.log), f.sent.isEmpty());
   }
 
   @Test

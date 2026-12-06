@@ -533,8 +533,42 @@ test('oneWordInTheFirstSecondsHoldsAReplyAndNeverGoesAloneWhenItPlays', async ()
   f.quiet(1500);
   f.session.tick();
   await sleep(800);
-  assert.ok(!f.sent.includes('Book'), JSON.stringify(f.sent));
-  assert.ok(f.sent.length <= 1, f.logText());
+  assert.ok(f.stopped, 'his words stopped the reply');
+  assert.equal(f.sent.length, 1, f.logText());
+  assert.ok(f.sent[0].includes('the table for Friday'), f.sent[0]);
+});
+
+test('aReplyPlayingOverASoundWithoutYourWordsOpensTheFloorSoTvWordsArentSent', async () => {
+  // Re-review of 3.8.9: the sound kept the floor as yours after the reply started into it; a
+  // TV's "… is over" was then sent as your message.
+  const f = new Fake('x', 'y');
+  const live = new FakeLive(f);
+  f.session.judge = async (said) => (/over\W*$/i.test(said) ? verdict('over', 0.95, 0) : verdict('unfinished', 0.2, 0));
+  f.quiet(1000);
+  f.speak();
+  f.session.reply('r1', 'Your reservation is confirmed.');
+  f.session.tick();
+  await sleep(100);
+  f.now.addAndGet(HandsFreeSession.LIVE_LAG_MS + 100);
+  f.speak();
+  f.session.tick();
+  await until(() => f.spoken.length === 1);
+  assert.ok(f.logText().includes('floor: open (that sound brought fewer than 2 words of yours)'));
+  f.quiet(1500);
+  f.done();
+  await sleep(200);
+  f.now.addAndGet(3000);
+  f.quiet(3000);
+  f.session.tick();
+  await sleep(200);
+  live.say('and the game is over');
+  f.quiet(1500);
+  f.now.addAndGet(2000);
+  f.session.tick();
+  await sleep(1000);
+  f.session.tick();
+  await sleep(300);
+  assert.deepEqual(f.sent, [], f.logText());
 });
 
 test('overAReplyLiveTranscriptionHearsOnlySoundsAndTwoWordsOfYoursStopIt', async () => {

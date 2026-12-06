@@ -1950,9 +1950,10 @@ final class HandsFreeSession {
       readNext(); // It may play right away after all (it was told, so this doesn't repeat).
       return;
     }
-    boolean noWords = "speaking".equals(plays) && streaming();
+    boolean noWords = "speaking".equals(plays) && streaming(), went = "sending".equals(plays);
     if (plays != null && noWords) reason("Reply plays: that sound brought fewer than 2 words of yours");
-    else if (plays != null) reason("Reply plays: your message went");
+    else if (plays != null && went) reason("Reply plays: your message went");
+    else if (plays != null) reason("Reply plays: your turn is over");
     // A sound that hasn't counted as speech yet ends as noise (if it was you, talking on over the
     // reply interrupts it). Without live text, speech going on (a reply past its cap) ends as a
     // part of your turn, so the reset below doesn't lose it. With live text, a reply only plays
@@ -1966,8 +1967,16 @@ final class HandsFreeSession {
       reply = next.text;
       current = next;
       playing = false;
+      // With live text, a sound going on now brought fewer than 2 words of yours (else the reply
+      // would wait): it wasn't your turn, so the floor it took is open again.
+      boolean freed = streaming() && takenByYou;
+      if (freed) {
+        takenByYou = false;
+        speechSinceWords.set(0);
+      }
       // The microphone stays on: what it hears over the reply goes to the segmenter, afresh.
       segmenter.reset();
+      if (freed) log("floor: open (that sound brought fewer than " + BARGE_WORDS + " words of yours)");
       dropStretch = false; // Whatever stretch was going on is gone.
       segmenter.bursts = false;
       LiveText l = live;
