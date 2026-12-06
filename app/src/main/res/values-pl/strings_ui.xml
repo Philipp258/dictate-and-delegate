@@ -382,6 +382,7 @@
     <string name="t_67c5a895" formatted="false">Wczoraj</string>
     <string name="t_68138ed6" formatted="false">model mowy potrzebował ponad %1$.0f s</string>
     <string name="t_694eaa92" formatted="false">%1$s nie odpowiada.</string>
+    <string name="t_69b5c31b" formatted="false">Odpowiedź nie została odtworzona: mówiłeś coś. Twoja następna wiadomość powie o tym szefowi</string>
     <string name="t_69b90bc7" formatted="false">Nie udało się usunąć dźwięku</string>
     <string name="t_69d3f1cd" formatted="false">Wyślij: kończę Twoją wypowiedź i wysyłam</string>
     <string name="t_69ee1c02" formatted="false">bb jest teraz nieosiągalne (HTTP %1$d). Czy Twój komputer jest włączony, a bb działa?</string>
@@ -462,7 +463,6 @@
     <string name="t_82cf479c" formatted="false">Mikrofon wstrzymany na %1$.1f s po odpowiedzi (echo)</string>
     <string name="t_83359c2b" formatted="false">Instrukcje dopracowywania</string>
     <string name="t_836fe364" formatted="false">Ponów, potem wyślij</string>
-    <string name="t_83dc17c8" formatted="false">%1$d odpowiedzi nie zostało odtworzonych: mówisz. Twoja następna wiadomość powie o tym szefowi</string>
     <string name="t_84119bba" formatted="false">Nie udało się zapisać zaszyfrowanych danych.</string>
     <string name="t_842cec6c" formatted="false">Nieprawidłowe ID nagrania</string>
     <string name="t_84737d17" formatted="false">Rozmowa z szefem</string>
@@ -520,6 +520,7 @@
     <string name="t_946ab421" formatted="false">Szukaj modeli</string>
     <string name="t_9486247d" formatted="false">Wstawiono</string>
     <string name="t_9500493c" formatted="false">bb nie zwróciło informacji o utworzonym wątku.</string>
+    <string name="t_95905018" formatted="false">%1$d odpowiedzi nie zostało odtworzonych: mówiłeś coś. Twoja następna wiadomość powie o tym szefowi</string>
     <string name="t_95bed80b" formatted="false">Ustaw adres www bb dla linków w Ustawienia → bb.</string>
     <string name="t_95c3fc8c" formatted="false">Opcjonalnie: jak ma się do Ciebie zwracać asystent</string>
     <string name="t_973910e0" formatted="false">Odtwarzanie odpowiedzi</string>
@@ -606,7 +607,6 @@
     <string name="t_ad395bc2" formatted="false">Wklej nowy klucz, aby go zastąpić</string>
     <string name="t_ad6a7ed6" formatted="false">✓ Zapisano</string>
     <string name="t_ad7aa9b3" formatted="false">Połączenie głośnomówiące: %1$s</string>
-    <string name="t_adeaea5d" formatted="false">Odpowiedź nie została odtworzona: mówisz. Twoja następna wiadomość powie o tym szefowi</string>
     <string name="t_ae112605" formatted="false">Szukaj w notatkach</string>
     <string name="t_ae11d238" formatted="false">Opcjonalnie. bb (getbb.app) uruchamia agentów programistycznych na Twoim komputerze. Po połączeniu Dictate &amp; Delegate przekazuje podyktowane zadanie do wątku szefa sztabu. Bez bb Dictate &amp; Delegate działa jak zwykła aplikacja do dyktowania.</string>
     <string name="t_ae292a04" formatted="false">Głośniej</string>

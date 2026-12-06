@@ -378,6 +378,7 @@
     <string name="t_67c5a895" formatted="false">Gisteren</string>
     <string name="t_68138ed6" formatted="false">het spraakmodel deed er meer dan %1$.0f s over</string>
     <string name="t_694eaa92" formatted="false">%1$s antwoordde niet.</string>
+    <string name="t_69b5c31b" formatted="false">Een antwoord is niet afgespeeld: je was iets aan het zeggen. Je volgende bericht meldt het aan de chef</string>
     <string name="t_69b90bc7" formatted="false">Kon audio niet verwijderen</string>
     <string name="t_69d3f1cd" formatted="false">Verzenden: afronden wat je zegt, daarna verzonden</string>
     <string name="t_69ee1c02" formatted="false">bb is momenteel niet bereikbaar (HTTP %1$d). Staat je computer aan en draait bb?</string>
@@ -456,7 +457,6 @@
     <string name="t_82cf479c" formatted="false">Microfoon %1$.1f s gepauzeerd na antwoord (echo)</string>
     <string name="t_83359c2b" formatted="false">Instructies voor Verfijn</string>
     <string name="t_836fe364" formatted="false">Opnieuw proberen, dan verzenden</string>
-    <string name="t_83dc17c8" formatted="false">%1$d antwoorden zijn niet afgespeeld: je praat. Je volgende bericht meldt het aan de chef</string>
     <string name="t_84119bba" formatted="false">Kon versleutelde gegevens niet opslaan.</string>
     <string name="t_842cec6c" formatted="false">Ongeldige opname-ID</string>
     <string name="t_84737d17" formatted="false">Bellen met je chief</string>
@@ -514,6 +514,7 @@
     <string name="t_946ab421" formatted="false">Modellen zoeken</string>
     <string name="t_9486247d" formatted="false">Ingevoegd</string>
     <string name="t_9500493c" formatted="false">bb heeft niet aangegeven welke thread is aangemaakt.</string>
+    <string name="t_95905018" formatted="false">%1$d antwoorden zijn niet afgespeeld: je was iets aan het zeggen. Je volgende bericht meldt het aan de chef</string>
     <string name="t_95bed80b" formatted="false">Stel het bb-webadres voor links in via Instellingen → bb.</string>
     <string name="t_95c3fc8c" formatted="false">Optioneel: hoe je stafchef je noemt</string>
     <string name="t_973910e0" formatted="false">Antwoord afspelen</string>
@@ -598,7 +599,6 @@
     <string name="t_ad395bc2" formatted="false">Plak een nieuwe sleutel om deze te vervangen</string>
     <string name="t_ad6a7ed6" formatted="false">✓ Opgeslagen</string>
     <string name="t_ad7aa9b3" formatted="false">Handsfree bellen met %1$s</string>
-    <string name="t_adeaea5d" formatted="false">Een antwoord is niet afgespeeld: je praat. Je volgende bericht meldt het aan de chef</string>
     <string name="t_ae112605" formatted="false">Notities doorzoeken</string>
     <string name="t_ae11d238" formatted="false">Optioneel. bb (getbb.app) draait coding agents op je eigen computer. Eenmaal gekoppeld draagt Dictate &amp; Delegate een ingesproken taak over aan je stafchef-thread aldaar. Zonder bb is Dictate &amp; Delegate een dicteer-app.</string>
     <string name="t_ae292a04" formatted="false">Volume omhoog</string>
