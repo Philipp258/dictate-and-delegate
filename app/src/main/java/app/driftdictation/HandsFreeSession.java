@@ -1446,6 +1446,14 @@ final class HandsFreeSession {
       }
     }
     String ending = text.isEmpty() ? null : HandsFree.endsWith(text, endWords) != null ? "end" : HandsFree.endsWith(text, sendWords) != null ? "send" : null;
+    if (ending != null && batchTurn && state == State.LISTENING && floorIsYours() && segmenter.speaking() && !sendAfterFlush) {
+      LiveText lt = live;
+      if (lt != null && lt.working()) {
+        log("live text ends with the " + ending + " phrase while this turn is written down from its audio: what you said is written down and checked now (\"" + tail(text) + "\")");
+        segmenter.flush(true);
+        return;
+      }
+    }
     if (state != State.LISTENING || !streaming() || text.isEmpty() || !floorIsYours()) {
       if (ending != null)
         phraseSkipped(ending, text,
