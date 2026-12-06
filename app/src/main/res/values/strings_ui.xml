@@ -382,6 +382,7 @@
     <string name="t_67c5a895" formatted="false">Yesterday</string>
     <string name="t_68138ed6" formatted="false">the speech model took over %1$.0f s</string>
     <string name="t_694eaa92" formatted="false">%1$s didn\'t answer.</string>
+    <string name="t_69b5c31b" formatted="false">A reply wasn\'t played: you were saying something. Your next message tells the chief</string>
     <string name="t_69b90bc7" formatted="false">Could not delete audio</string>
     <string name="t_69d3f1cd" formatted="false">Send: ending what you\'re saying, then it goes</string>
     <string name="t_69ee1c02" formatted="false">bb isn\'t reachable right now (HTTP %1$d). Is your computer on and bb running?</string>
@@ -462,7 +463,6 @@
     <string name="t_82cf479c" formatted="false">Mic paused %1$.1f s after the reply (echo)</string>
     <string name="t_83359c2b" formatted="false">Instructions for Refine</string>
     <string name="t_836fe364" formatted="false">Retry, then send</string>
-    <string name="t_83dc17c8" formatted="false">%1$d replies weren\'t played: you\'re talking. Your next message tells the chief</string>
     <string name="t_84119bba" formatted="false">Could not save encrypted data.</string>
     <string name="t_842cec6c" formatted="false">Invalid recording ID</string>
     <string name="t_84737d17" formatted="false">Call with your chief</string>
@@ -520,6 +520,7 @@
     <string name="t_946ab421" formatted="false">Search models</string>
     <string name="t_9486247d" formatted="false">Inserted</string>
     <string name="t_9500493c" formatted="false">bb didn\'t say which thread it created.</string>
+    <string name="t_95905018" formatted="false">%1$d replies weren\'t played: you were saying something. Your next message tells the chief</string>
     <string name="t_95bed80b" formatted="false">Set the bb web address for links in Settings → bb.</string>
     <string name="t_95c3fc8c" formatted="false">Optional: what your chief calls you</string>
     <string name="t_973910e0" formatted="false">Playing the reply</string>
@@ -606,7 +607,6 @@
     <string name="t_ad395bc2" formatted="false">Paste a new key to replace it</string>
     <string name="t_ad6a7ed6" formatted="false">✓ Saved</string>
     <string name="t_ad7aa9b3" formatted="false">Hands-free call with %1$s</string>
-    <string name="t_adeaea5d" formatted="false">A reply wasn\'t played: you\'re talking. Your next message tells the chief</string>
     <string name="t_ae112605" formatted="false">Search your notes</string>
     <string name="t_ae11d238" formatted="false">Optional. bb (getbb.app) runs coding agents on your own computer. Connected, Dictate &amp; Delegate hands a task you speak to your chief-of-staff thread there. Without bb, Dictate &amp; Delegate is a dictation app.</string>
     <string name="t_ae292a04" formatted="false">Volume up</string>

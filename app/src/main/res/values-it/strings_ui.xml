@@ -380,6 +380,7 @@
     <string name="t_67c5a895" formatted="false">Ieri</string>
     <string name="t_68138ed6" formatted="false">il modello vocale ha richiesto oltre %1$.0f s</string>
     <string name="t_694eaa92" formatted="false">%1$s non ha risposto.</string>
+    <string name="t_69b5c31b" formatted="false">Una risposta non è stata riprodotta: stavi dicendo qualcosa. Il tuo prossimo messaggio lo dice al capo</string>
     <string name="t_69b90bc7" formatted="false">Impossibile eliminare l\'audio</string>
     <string name="t_69d3f1cd" formatted="false">Invio: completo ciò che stai dicendo, poi invio</string>
     <string name="t_69ee1c02" formatted="false">bb non è raggiungibile al momento (HTTP %1$d). Il computer è acceso e bb è in esecuzione?</string>
@@ -459,7 +460,6 @@
     <string name="t_82cf479c" formatted="false">Microfono in pausa per %1$.1f s dopo la risposta (eco)</string>
     <string name="t_83359c2b" formatted="false">Istruzioni per Perfeziona</string>
     <string name="t_836fe364" formatted="false">Riprova, poi invia</string>
-    <string name="t_83dc17c8" formatted="false">%1$d risposte non sono state riprodotte: stai parlando. Il tuo prossimo messaggio lo dice al capo</string>
     <string name="t_84119bba" formatted="false">Impossibile salvare i dati crittografati.</string>
     <string name="t_842cec6c" formatted="false">ID registrazione non valido</string>
     <string name="t_84737d17" formatted="false">Chiama il tuo chief</string>
@@ -517,6 +517,7 @@
     <string name="t_946ab421" formatted="false">Cerca modelli</string>
     <string name="t_9486247d" formatted="false">Inserito</string>
     <string name="t_9500493c" formatted="false">bb non ha indicato quale thread ha creato.</string>
+    <string name="t_95905018" formatted="false">%1$d risposte non sono state riprodotte: stavi dicendo qualcosa. Il tuo prossimo messaggio lo dice al capo</string>
     <string name="t_95bed80b" formatted="false">Imposta l\'indirizzo web di bb per i link in Impostazioni → bb.</string>
     <string name="t_95c3fc8c" formatted="false">Facoltativo: come ti chiama il tuo chief</string>
     <string name="t_973910e0" formatted="false">Riproduzione risposta</string>
@@ -602,7 +603,6 @@
     <string name="t_ad395bc2" formatted="false">Incolla una nuova chiave per sostituirla</string>
     <string name="t_ad6a7ed6" formatted="false">✓ Salvato</string>
     <string name="t_ad7aa9b3" formatted="false">Chiamata vivavoce con %1$s</string>
-    <string name="t_adeaea5d" formatted="false">Una risposta non è stata riprodotta: stai parlando. Il tuo prossimo messaggio lo dice al capo</string>
     <string name="t_ae112605" formatted="false">Cerca nelle tue note</string>
     <string name="t_ae11d238" formatted="false">Opzionale. bb (getbb.app) esegue agenti di codice sul tuo computer. Se collegato, Dictate &amp; Delegate inoltra un\'attività dettata al thread del tuo chief of staff lì presente. Senza bb, Dictate &amp; Delegate è un\'app di dettatura.</string>
     <string name="t_ae292a04" formatted="false">Volume su</string>

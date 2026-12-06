@@ -378,6 +378,7 @@
     <string name="t_67c5a895" formatted="false">Gestern</string>
     <string name="t_68138ed6" formatted="false">das Sprachmodell brauchte über %1$.0f s</string>
     <string name="t_694eaa92" formatted="false">%1$s hat nicht geantwortet.</string>
+    <string name="t_69b5c31b" formatted="false">Eine Antwort wurde nicht abgespielt: Du warst mitten im Sprechen. Deine nächste Nachricht sagt es dem Chief</string>
     <string name="t_69b90bc7" formatted="false">Audio konnte nicht gelöscht werden</string>
     <string name="t_69d3f1cd" formatted="false">Senden: Spracheingabe wird beendet, dann gesendet</string>
     <string name="t_69ee1c02" formatted="false">bb ist gerade nicht erreichbar (HTTP %1$d). Ist dein Computer an und bb geöffnet?</string>
@@ -456,7 +457,6 @@
     <string name="t_82cf479c" formatted="false">Mikrofon %1$.1f s nach der Antwort pausiert (Echo)</string>
     <string name="t_83359c2b" formatted="false">Anweisungen für Verfeinern</string>
     <string name="t_836fe364" formatted="false">Erneut versuchen, dann senden</string>
-    <string name="t_83dc17c8" formatted="false">%1$d Antworten wurden nicht abgespielt: du sprichst. Deine nächste Nachricht sagt es dem Chef</string>
     <string name="t_84119bba" formatted="false">Verschlüsselte Daten konnten nicht gespeichert werden.</string>
     <string name="t_842cec6c" formatted="false">Ungültige Aufnahme-ID</string>
     <string name="t_84737d17" formatted="false">Anruf mit deinem Chief</string>
@@ -514,6 +514,7 @@
     <string name="t_946ab421" formatted="false">Modelle suchen</string>
     <string name="t_9486247d" formatted="false">Eingefügt</string>
     <string name="t_9500493c" formatted="false">bb hat nicht mitgeteilt, welcher Thread erstellt wurde.</string>
+    <string name="t_95905018" formatted="false">%1$d Antworten wurden nicht abgespielt: Du warst mitten im Sprechen. Deine nächste Nachricht sagt es dem Chief</string>
     <string name="t_95bed80b" formatted="false">Lege die bb-Webadresse für Links unter Einstellungen → bb fest.</string>
     <string name="t_95c3fc8c" formatted="false">Optional: Wie dein Chief dich nennt</string>
     <string name="t_973910e0" formatted="false">Antwort wird abgespielt</string>
@@ -598,7 +599,6 @@
     <string name="t_ad395bc2" formatted="false">Neuen Schlüssel einfügen, um ihn zu ersetzen</string>
     <string name="t_ad6a7ed6" formatted="false">✓ Gespeichert</string>
     <string name="t_ad7aa9b3" formatted="false">Freisprechanruf mit %1$s</string>
-    <string name="t_adeaea5d" formatted="false">Eine Antwort wurde nicht abgespielt: du sprichst. Deine nächste Nachricht sagt es dem Chef</string>
     <string name="t_ae112605" formatted="false">Notizen durchsuchen</string>
     <string name="t_ae11d238" formatted="false">Optional. bb (getbb.app) führt Coding-Agents auf deinem eigenen Computer aus. Bei bestehender Verbindung übergibt Dictate &amp; Delegate gesprochene Aufgaben an deinen Chief-of-Staff-Thread dort. Ohne bb fungiert Dictate &amp; Delegate als reine Diktier-App.</string>
     <string name="t_ae292a04" formatted="false">Lautstärke lauter</string>

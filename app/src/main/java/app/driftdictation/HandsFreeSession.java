@@ -1680,7 +1680,7 @@ final class HandsFreeSession {
 
   /**
    * You started talking (a stretch counted as speech, or live words came after your message went):
-   * a new turn. Replies waiting wait on while it's your turn; they're dropped once your message
+   * a new turn. Replies waiting wait while it has no words yet; they're dropped once it has (readNext) or your message
    * goes (handOff), and play if your turn comes to nothing (noise, no words). Once per turn; a
    * reply playing pauses by itself (barge-in).
    */
@@ -1700,7 +1700,7 @@ final class HandsFreeSession {
       newTurn = true;
       waiting = held.size();
     }
-    log("new turn (" + why + ")" + (waiting == 0 ? "" : ": " + waiting + " reply(ies) wait, dropped once your message goes"));
+    log("new turn (" + why + ")" + (waiting == 0 ? "" : ": " + waiting + " reply(ies) wait; dropped once you say words"));
   }
 
   /** The call's chief hasn't been reached yet (HandsFreeService.reach): the call bar says so. */
@@ -1815,10 +1815,7 @@ final class HandsFreeSession {
       h.answers = n == null ? 0 : n;
       old = outdated(h);
       if (old) outdated.add(new Note(text));
-      else {
-        held.addLast(h);
-        activeAt = clock.getAsLong(); // The long silence counts from the newest reply too.
-      }
+      else held.addLast(h);
     }
     if (old) {
       log("chief message " + request + " dropped unplayed (" + text.length() + " characters): "
@@ -1935,8 +1932,8 @@ final class HandsFreeSession {
         speaker.drop(w.prepared); // Let go when it comes, if it's still fetched.
         log("chief message " + w.request + " dropped unplayed (" + w.text.length() + " characters): you're saying something (" + waits + "); your next message says it didn't play");
       }
-      if (talkedOver.size() == 1) reason("A reply wasn't played: you're talking. Your next message tells the chief");
-      else reason("%1$d replies weren't played: you're talking. Your next message tells the chief", talkedOver.size());
+      if (talkedOver.size() == 1) reason("A reply wasn't played: you were saying something. Your next message tells the chief");
+      else reason("%1$d replies weren't played: you were saying something. Your next message tells the chief", talkedOver.size());
       listener.changed();
       return;
     }
@@ -2029,7 +2026,26 @@ final class HandsFreeSession {
    */
   private boolean dropsReplies(String waits) {
     if (waits == null || waits.equals("voice") || waits.equals("sending")) return false;
-    return !pending.trim().isEmpty() || !turnPrefix.trim().isEmpty();
+    // Only a turn of yours (late live words of a message that went, with nobody on the floor, are
+    // let go by tick instead), and only words that can become a message: not a send or end word
+    // on its own ("over" just after your message went), nor what speech models write for noise.
+    if (!takenByYou && !hasTurn()) return false;
+    return saysSomething(turnPrefix + " " + pending);
+  }
+
+  /** Words that are more than a send or end word, or a speech model's text for noise. */
+  private boolean saysSomething(String text) {
+    String t = text.trim();
+    for (int i = 0; i < 4 && !t.isEmpty(); i++) { // "Over. Over." too.
+      String cut = HandsFree.endsWith(t, sendWords);
+      if (cut == null) cut = HandsFree.endsWith(t, endWords);
+      if (cut == null) break;
+      t = cut.trim();
+    }
+    String n = HandsFree.normalize(t);
+    if (n.isEmpty() || NOISE_TEXTS.contains(n)) return false;
+    for (String w : n.split(" ")) if (!FILLERS.contains(w)) return true;
+    return false;
   }
 
   /**
@@ -3066,14 +3082,14 @@ final class HandsFreeSession {
     if (v == null) {
       if (failed == null) reason("Not sent: no %1$s yet", sendWords.isEmpty() ? "send word" : "\"" + sendWords.get(0) + "\"");
     } else notDone(v);
-    // Jev says you're not done (or couldn't tell): your words still hold the turn, and a reply
-    // waiting goes on waiting; it never plays into the middle of what you're saying.
+    // Jev says you're not done (or couldn't tell): your words still hold the turn; a reply waiting
+    // is dropped (readNext) if they're words of yours, never played into what you're saying.
     int waiting;
     synchronized (this) {
       waiting = held.size();
     }
     // A reply waiting now is dropped by readNext (your words: you're saying something).
-    if (waiting > 0) log("not sent: your words hold the turn; a waiting reply is dropped and noted in your next message");
+    if (waiting > 0) log("not sent: your words hold the turn");
     listener.changed();
   }
 
@@ -3122,8 +3138,8 @@ final class HandsFreeSession {
   }
 
   /**
-   * Your message goes, with a note for each reply that couldn't be played. Replies waiting
-   * meanwhile stay waiting: they play at your next pause.
+   * Your message goes, with a note for each reply that couldn't be played. Replies waiting for
+   * an earlier message are dropped with it (handOff); one for this message plays once it's there.
    */
   private void send(String text, String why, int parts, String prefix) {
     sendAfterFlush = false;

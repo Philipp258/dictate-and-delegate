@@ -20,6 +20,7 @@ const {
   playingReply,
   talkOverUntilStopped,
   optional,
+  sendTurn,
 } = require('./support/handsfree-fakes');
 
 const { State, Live } = HandsFreeSession;
@@ -357,7 +358,7 @@ test('aReplyThatWouldPlayIntoYourWordsIsDroppedAndYourNextMessageSaysSo', async 
   }
   await sleep(150);
   assert.equal(f.spoken.length, 0, 'never into your pause, nor after it');
-  assert.ok(reasons(f).includes('A reply wasn\'t played: you\'re talking. Your next message tells the chief'), reasons(f));
+  assert.ok(reasons(f).includes('A reply wasn\'t played: you were saying something. Your next message tells the chief'), reasons(f));
   assert.ok(f.logText().includes('chief message r0 dropped unplayed (21 characters): you\'re saying something (unsent words)'), f.logText());
   await f.talk();
   await until(() => f.sent.length === 1);
@@ -380,21 +381,32 @@ test('aReplyDroppedForYourWordsIsToldWithTheCallsEndIfNoMessageGoes', async () =
   assert.ok(f.session.endNote().includes('[not played: "Your table is booked."]'), f.session.endNote());
 });
 
-test('aReplyArrivingLateInALongSilenceRestartsItsCount', async () => {
-  const f = new Fake('I\'m still thinking about');
-  f.session.judge = async () => verdict('unfinished', 0.1, 0);
+test('overAloneJustAfterYourMessageWentDoesntDropItsReply', async () => {
+  // Failure review, 6 December 2026: "over" said after Jev already sent the message dropped
+  // the reply to it, and then came to nothing.
+  const f = new Fake('Book the table for Friday. Over.', 'Over.');
   f.quiet(1000);
-  f.session.tick();
-  f.speak();
+  await sendTurn(f, 1);
+  f.speak(); // "Over." out of habit.
+  f.session.reply('r1', 'Booked for Friday.');
   f.quiet(1200);
-  await until(() => reasons(f).includes('Not sent'));
-  await sleep(150);
-  f.now.addAndGet(f.session.silenceEndMs - 2000);
+  await until(() => f.spoken.length === 1);
+  assert.deepEqual(f.spoken, ['Booked for Friday.']);
+  assert.equal(f.sent.length, 1);
+});
+
+test('fillersAndNoiseTextsDontCountAsWordsThatDropAReply', async () => {
+  const f = new Fake('Thank you.');
+  f.quiet(1000);
+  f.speak();
   f.session.reply('r0', 'Your table is booked.');
-  f.now.addAndGet(5000);
+  f.quiet(1200);
+  await until(() => f.session.yourTurn(f.now.get()) === 'unsent words');
   f.session.tick();
-  assert.equal(f.session.state(), State.LISTENING, 'the reply just came: the silence counts from it');
-  assert.equal(f.spoken.length, 0);
+  await sleep(100);
+  // Not words of yours that drop it: it's still there (it waits for your turn to end).
+  assert.equal(f.session.held(), 1, f.logText());
+  assert.ok(!f.logText().includes('dropped unplayed'), f.logText());
 });
 
 test('aReplyArrivingWhileYouTalkIsDroppedWhenYourMessageGoesAndNeverPlays', async () => {

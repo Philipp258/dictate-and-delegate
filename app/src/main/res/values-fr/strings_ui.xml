@@ -380,6 +380,7 @@
     <string name="t_67c5a895" formatted="false">Hier</string>
     <string name="t_68138ed6" formatted="false">le modèle vocal a pris plus de %1$.0f s</string>
     <string name="t_694eaa92" formatted="false">%1$s n\'a pas répondu.</string>
+    <string name="t_69b5c31b" formatted="false">Une réponse n\'a pas été lue : tu étais en train de parler. Ton prochain message le dit au chef</string>
     <string name="t_69b90bc7" formatted="false">Impossible de supprimer l\'audio</string>
     <string name="t_69d3f1cd" formatted="false">Envoi : fin de ta phrase, puis départ</string>
     <string name="t_69ee1c02" formatted="false">bb n\'est pas joignable pour le moment (HTTP %1$d). Ton ordinateur est-il allumé et bb en cours d\'exécution ?</string>
@@ -459,7 +460,6 @@
     <string name="t_82cf479c" formatted="false">Micro en pause %1$.1f s après la réponse (écho)</string>
     <string name="t_83359c2b" formatted="false">Instructions pour Peaufiner</string>
     <string name="t_836fe364" formatted="false">Réessayer, puis envoyer</string>
-    <string name="t_83dc17c8" formatted="false">%1$d réponses n\'ont pas été lues : tu parles. Ton prochain message le dit au chef</string>
     <string name="t_84119bba" formatted="false">Impossible d\'enregistrer les données chiffrées.</string>
     <string name="t_842cec6c" formatted="false">ID d\'enregistrement non valide</string>
     <string name="t_84737d17" formatted="false">Appel avec ton chief</string>
@@ -517,6 +517,7 @@
     <string name="t_946ab421" formatted="false">Rechercher des modèles</string>
     <string name="t_9486247d" formatted="false">Inséré</string>
     <string name="t_9500493c" formatted="false">bb n\'a pas indiqué quel fil a été créé.</string>
+    <string name="t_95905018" formatted="false">%1$d réponses n\'ont pas été lues : tu étais en train de parler. Ton prochain message le dit au chef</string>
     <string name="t_95bed80b" formatted="false">Définis l\'adresse web bb pour les liens dans Paramètres → bb.</string>
     <string name="t_95c3fc8c" formatted="false">Optionnel : comment ton chef t\'appelle</string>
     <string name="t_973910e0" formatted="false">Lecture de la réponse</string>
@@ -602,7 +603,6 @@
     <string name="t_ad395bc2" formatted="false">Colle une nouvelle clé pour la remplacer</string>
     <string name="t_ad6a7ed6" formatted="false">✓ Enregistré</string>
     <string name="t_ad7aa9b3" formatted="false">Appel mains libres avec %1$s</string>
-    <string name="t_adeaea5d" formatted="false">Une réponse n\'a pas été lue : tu parles. Ton prochain message le dit au chef</string>
     <string name="t_ae112605" formatted="false">Rechercher dans les notes</string>
     <string name="t_ae11d238" formatted="false">Optionnel. bb (getbb.app) exécute des agents de code sur ton propre ordinateur. Une fois connecté, Dictate &amp; Delegate transmet la tâche que tu énonces à ton fil de chef d\'état-major. Sans bb, Dictate &amp; Delegate reste une appli de dictée.</string>
     <string name="t_ae292a04" formatted="false">Volume haut</string>

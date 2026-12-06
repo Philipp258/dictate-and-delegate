@@ -380,6 +380,7 @@
     <string name="t_67c5a895" formatted="false">Ontem</string>
     <string name="t_68138ed6" formatted="false">o modelo de voz demorou mais de %1$.0f s</string>
     <string name="t_694eaa92" formatted="false">%1$s não respondeu.</string>
+    <string name="t_69b5c31b" formatted="false">Uma resposta não foi reproduzida: estavas a dizer algo. A tua próxima mensagem diz ao chefe</string>
     <string name="t_69b90bc7" formatted="false">Não foi possível apagar o áudio</string>
     <string name="t_69d3f1cd" formatted="false">Enviar: a concluir o que estás a dizer, depois segue</string>
     <string name="t_69ee1c02" formatted="false">O bb não está acessível no momento (HTTP %1$d). O teu computador está ligado e o bb em execução?</string>
@@ -459,7 +460,6 @@
     <string name="t_82cf479c" formatted="false">Microfone em pausa %1$.1f s após a resposta (eco)</string>
     <string name="t_83359c2b" formatted="false">Instruções para Refinar</string>
     <string name="t_836fe364" formatted="false">Tentar de novo e enviar</string>
-    <string name="t_83dc17c8" formatted="false">%1$d respostas não foram reproduzidas: estás a falar. A tua próxima mensagem diz ao chefe</string>
     <string name="t_84119bba" formatted="false">Não foi possível guardar dados encriptados.</string>
     <string name="t_842cec6c" formatted="false">ID de gravação inválido</string>
     <string name="t_84737d17" formatted="false">Chamada com o teu Chief</string>
@@ -517,6 +517,7 @@
     <string name="t_946ab421" formatted="false">Pesquisar modelos</string>
     <string name="t_9486247d" formatted="false">Inserido</string>
     <string name="t_9500493c" formatted="false">O bb não indicou qual tópico criou.</string>
+    <string name="t_95905018" formatted="false">%1$d respostas não foram reproduzidas: estavas a dizer algo. A tua próxima mensagem diz ao chefe</string>
     <string name="t_95bed80b" formatted="false">Define o endereço web do bb para links em Definições → bb.</string>
     <string name="t_95c3fc8c" formatted="false">Opcional: como o teu chefe te trata</string>
     <string name="t_973910e0" formatted="false">A reproduzir a resposta</string>
@@ -602,7 +603,6 @@
     <string name="t_ad395bc2" formatted="false">Cola uma nova chave para substituir</string>
     <string name="t_ad6a7ed6" formatted="false">✓ Guardado</string>
     <string name="t_ad7aa9b3" formatted="false">Chamada mãos-livres com %1$s</string>
-    <string name="t_adeaea5d" formatted="false">Uma resposta não foi reproduzida: estás a falar. A tua próxima mensagem diz ao chefe</string>
     <string name="t_ae112605" formatted="false">Pesquisar notas</string>
     <string name="t_ae11d238" formatted="false">Opcional. O bb (getbb.app) executa agentes de programação no teu computador. Quando ligado, o Dictate &amp; Delegate envia as tarefas ditadas para o teu tópico do chefe de gabinete no bb. Sem o bb, funciona como uma app de ditado.</string>
     <string name="t_ae292a04" formatted="false">Aumentar volume</string>
