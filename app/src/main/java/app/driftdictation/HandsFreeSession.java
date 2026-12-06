@@ -125,6 +125,8 @@ final class HandsFreeSession {
   static final int BARGE_MS = 300;
 
   static final int BARGE_WORDS = 2;
+  /** How long live text may lag the voice: a reply waits this long at the start of a sound. */
+  static final long LIVE_LAG_MS = 2000;
 
   static final long PROBE_MS = 1500, PROBE_TAIL_MS = 4000;
 
@@ -1875,9 +1877,11 @@ final class HandsFreeSession {
     }
     if (plays != null) reason("Reply plays: your message went");
     // A sound that hasn't counted as speech yet ends as noise (if it was you, talking on over the
-    // reply interrupts it). Speech going on (a reply past its cap) ends as a part of your turn,
-    // so the reset below doesn't lose it.
-    segmenter.flush(segmenter.speaking());
+    // reply interrupts it). Without live text, speech going on (a reply past its cap) ends as a
+    // part of your turn, so the reset below doesn't lose it. With live text, a reply only plays
+    // when that sound brought fewer than 2 words of yours (not your turn): it isn't cut into a
+    // part to check or send; the live text keeps any word of it for your next turn.
+    segmenter.flush(!streaming() && segmenter.speaking());
     synchronized (this) {
       if (state != State.LISTENING || held.isEmpty() || holds(held.peekFirst(), clock.getAsLong()) != null) return;
       next = held.removeFirst();
@@ -1982,11 +1986,16 @@ final class HandsFreeSession {
 
   String yourTurn(long now) {
     if (streaming()) {
-      // Your turn: 2 words of yours. Before that a sound (or one word) doesn't hold a reply; if it
-      // plays, 2 words of yours over it stop it (barge-in).
-      boolean turn = ownWords((turnPrefix + " " + pending).trim(), "", 0) >= BARGE_WORDS;
+      // Your turn: 2 words of yours. Before that a sound (or one word) holds a reply only while
+      // live text may still lag (below); if it plays, 2 words of yours over it stop it (barge-in).
+      // (pending already starts with what's kept from before, turnPrefix; alone it's that.)
+      boolean turn = ownWords(pending.isEmpty() ? turnPrefix : pending, "", 0) >= BARGE_WORDS;
       if (turn && transcribing.get() > 0) return "writing down";
       if (turn) return "unsent words";
+      // Live text comes a second or two after the voice: a sound that just started may be your
+      // first words, so a reply waits that long rather than start into them. After that, still
+      // fewer than 2 words: it isn't your turn (a TV, noise), and the reply plays.
+      if (segmenter.speaking() && now - stretchAt < LIVE_LAG_MS) return "speaking";
     } else {
       if (segmenter.speaking()) return "speaking";
       if (transcribing.get() > 0) return "writing down";
