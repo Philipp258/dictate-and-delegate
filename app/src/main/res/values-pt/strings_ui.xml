@@ -21,6 +21,7 @@
     <string name="t_04bb15b6" formatted="false">Áudio guardado apagado</string>
     <string name="t_04fc2b5b" formatted="false">Imagem</string>
     <string name="t_0516fab1" formatted="false">O áudio desta gravação já não existe. O texto obtido até agora está nas tuas notas.</string>
+    <string name="t_051eae42" formatted="false">A transcrição ao vivo afinal não estava presa (fizeste uma pausa): de volta às palavras ao vivo</string>
     <string name="t_05db04e6" formatted="false">Preço indisponível · ver fonte</string>
     <string name="t_05ff3c07" formatted="false">Nada para colar: copia algum texto primeiro.</string>
     <string name="t_064b8a10" formatted="false">Não foi possível refinar esta nota: %1$s Abaixo está o que disseste.</string>

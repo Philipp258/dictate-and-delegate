@@ -21,6 +21,7 @@
     <string name="t_04bb15b6" formatted="false">Gespeichertes Audio gelöscht</string>
     <string name="t_04fc2b5b" formatted="false">Bild</string>
     <string name="t_0516fab1" formatted="false">Das Audio dieser Aufnahme ist nicht mehr da. Der bisherige Text ist in deinen Notizen.</string>
+    <string name="t_051eae42" formatted="false">Live-Transkription hing doch nicht (du hast pausiert): wieder Live-Wörter</string>
     <string name="t_05db04e6" formatted="false">Kein Preis verfügbar · siehe Quelle</string>
     <string name="t_05ff3c07" formatted="false">Nichts zum Einfügen: Kopiere zuerst etwas Text.</string>
     <string name="t_064b8a10" formatted="false">Notiz konnte nicht verfeinert werden: %1$s Unten steht das Gesagte.</string>

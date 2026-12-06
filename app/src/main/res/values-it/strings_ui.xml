@@ -21,6 +21,7 @@
     <string name="t_04bb15b6" formatted="false">Audio salvato eliminato</string>
     <string name="t_04fc2b5b" formatted="false">Immagine</string>
     <string name="t_0516fab1" formatted="false">L\'audio di questa registrazione non c\'è più. Il testo ottenuto finora è nelle tue note.</string>
+    <string name="t_051eae42" formatted="false">La trascrizione dal vivo non era bloccata (hai fatto una pausa): di nuovo parole dal vivo</string>
     <string name="t_05db04e6" formatted="false">Prezzo non disponibile · vedi fonte</string>
     <string name="t_05ff3c07" formatted="false">Nulla da incollare: copia prima del testo.</string>
     <string name="t_064b8a10" formatted="false">Impossibile perfezionare questa nota: %1$s Di seguito trovi ciò che hai detto.</string>

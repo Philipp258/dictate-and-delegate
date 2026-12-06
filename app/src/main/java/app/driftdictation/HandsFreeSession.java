@@ -2492,9 +2492,11 @@ final class HandsFreeSession {
       Written w = new Written("", 0, 0, 0);
       LiveText l = live;
       boolean streamed = streaming() && !why.equals("seed");
+      int stalledWords = -1; // The live text's words when it was just taken for stuck.
       if (streamed && why.equals("pause") && seconds >= STALL_SECONDS) {
         int words = HandsFree.normalize(l.text()).isEmpty() ? 0 : HandsFree.normalize(l.text()).split(" ").length;
         if (words < seconds * STALL_WORDS_PER_SECOND) {
+          stalledWords = words;
           batchTurn = true;
           streamed = false;
           log(String.format(java.util.Locale.ROOT, "live text looks stuck (%d words for %.1f s of speech): this turn is written down from its audio", words, seconds));
@@ -2556,6 +2558,19 @@ final class HandsFreeSession {
           streamed ? (why.equals("pause") ? "live text" : "final live text in " + took + " ms")
               : w.parts() == 0 ? "written down already" : String.format(java.util.Locale.ROOT, "%d new (%.1f s) written down in %d ms", w.parts(), w.seconds(), w.ms()), text));
       if (took >= SLOW_WRITING_MS) reason("Writing down took %1$.1f s (the speech model was slow)", took / 1000.0);
+      // The live text was taken for stuck, but the audio has no more words than it: you said little
+      // and paused (the stretch's seconds count its pauses), live transcription was right. Back
+      // to it, so a send word acts at once again (Philipp's Mac call, 6 December 2026, 12:03:
+      // "No. Um." and a thinking pause; "over" then did nothing for 35 s).
+      if (stalledWords >= 0 && batchTurn) {
+        String n = HandsFree.normalize(text);
+        int heard = n.isEmpty() ? 0 : n.split(" ").length;
+        if (heard <= stalledWords + 1) {
+          batchTurn = false;
+          log(String.format(java.util.Locale.ROOT, "the audio has %d word(s), the live text %d: live transcription wasn't stuck, back to it", heard, stalledWords));
+          reason("Live transcription wasn't stuck after all (you paused): back to live words");
+        }
+      }
       if (why.equals("seed")) {
         if (streaming())
           // Live transcription didn't hear it: its text starts the turn.

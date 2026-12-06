@@ -295,6 +295,40 @@ test('aTurnWhoseLiveTextLooksStuckIsWrittenDownFromItsAudio', async () => {
   assert.ok(reasons(f).includes('Live transcription looks stuck'), reasons(f));
 });
 
+test('aPauseTakenForStuckLiveTextGoesBackToItWhenTheAudioSaysNoMore', async () => {
+  // Philipp's Mac call, 6 December 2026, 12:03: "No. Um." and a thinking pause made the live
+  // text look stuck; "over", said again and again, then did nothing for 35 s.
+  const f = new Fake('No. Um.');
+  const live = new FakeLive(f);
+  f.session.judge = async (said) => (said.endsWith('Over.') ? verdict('over', 0.95, 0) : verdict('unfinished', 0.06, 0));
+  f.quiet(1000);
+  for (let i = 0; i < 8; i++) f.speak(); // 9.6 s, 2 words: looks stuck.
+  live.say('No. Um.');
+  f.quiet(1200);
+  await until(() => reasons(f).includes('Not sent'));
+  assert.ok(f.logText().includes('live text looks stuck'), f.logText());
+  assert.ok(f.logText().includes('the audio has 2 word(s), the live text 2: live transcription wasn\'t stuck, back to it'), f.logText());
+  await sleep(100);
+  f.speak(); // Still talking, no long pause.
+  live.say('No. Um. Drop them. Over.');
+  f.quiet(500); // The short quiet after "over".
+  await until(() => f.sent.length === 1);
+  assert.equal(f.sent[0], 'No. Um. Drop them.');
+});
+
+test('liveTextThatReallyIsStuckStaysWrittenDownFromItsAudio', async () => {
+  const f = new Fake('Book the table for four tonight at eight.');
+  const live = new FakeLive(f);
+  f.session.judge = async () => verdict('unfinished', 0.06, 0);
+  f.quiet(1000);
+  for (let i = 0; i < 4; i++) f.speak();
+  live.say('Mm.');
+  f.quiet(1200);
+  await until(() => reasons(f).includes('Not sent'));
+  assert.ok(f.logText().includes('live text looks stuck'), f.logText());
+  assert.ok(!f.logText().includes('wasn\'t stuck'), f.logText());
+});
+
 test('wordsLiveTranscriptionHearsWhileNobodyHasTheFloorAreDropped', async () => {
   const f = new Fake();
   const live = new FakeLive(f);
