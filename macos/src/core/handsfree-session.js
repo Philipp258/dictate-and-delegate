@@ -1616,6 +1616,12 @@ class HandsFreeSession {
     })().catch((ex) => this.log('internal error: ' + message(ex)));
   }
 
+  /**
+   * Does what holds a reply mean you're saying something, so it's dropped rather than kept: words
+   * of yours this turn (live text, or written down at a pause). Speech without words yet (maybe
+   * noise: a reply then plays if the turn comes to nothing) and your
+   * message being sent (the reply may answer it) keep it waiting.
+   */
   dropsReplies(waits) {
     if (waits == null || waits === 'voice' || waits === 'sending') return false;
     // Only a turn of yours (late live words of a message that went, with nobody on the floor, are
