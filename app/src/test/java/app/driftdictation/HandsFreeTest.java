@@ -393,7 +393,9 @@ public class HandsFreeTest {
     f.quiet(1200);
     until(() -> f.sent.size() == 2);
     assertEquals("And the car.\n\n[not played: \"Let me look at hotels.\"]\n[not played: \"The Ritz has a room.\"]\n[not played: \"It costs two hundred a night.\"]", f.sent.get(1));
-    assertTrue(reasons(f), reasons(f).contains("3 replies weren't played: your new message went. It tells the chief"));
+    // Dropped once your words were written down, or with the message itself if it went at once.
+    assertTrue(reasons(f), reasons(f).contains("3 replies weren't played: you're talking. Your next message tells the chief")
+        || reasons(f).contains("3 replies weren't played: your new message went. It tells the chief"));
     f.session.reply("r1", "Breakfast is included.");
     f.session.tick();
     Thread.sleep(200);
@@ -496,7 +498,8 @@ public class HandsFreeTest {
     Thread.sleep(200);
     assertTrue(f.spoken.toString(), f.spoken.isEmpty());
     String log = String.join("\n", f.log);
-    assertTrue(log, log.contains("chief message r1 dropped unplayed (22 characters): your new message went"));
+    assertTrue(log, log.contains("chief message r1 dropped unplayed (22 characters): you're saying something")
+        || log.contains("chief message r1 dropped unplayed (22 characters): your new message went"));
     f.now.addAndGet(HandsFreeSession.TAIL_MS + 1);
     sendTurn(f, 3);
     assertEquals("Anything else?", f.sent.get(2));
@@ -909,8 +912,9 @@ public class HandsFreeTest {
   }
 
   @Test
-  public void whenJevSaysYoureNotDoneAndYouStayQuietTheWaitingReplyStillWaitsForYourMessage() throws Exception {
-    // Philipp, 6 December 2026: an old reply played into his pause before his words went.
+  public void aReplyThatWouldPlayIntoYourWordsIsDroppedAndYourNextMessageSaysSo() throws Exception {
+    // Philipp, 6 December 2026: "it should be dropped and you should know it was dropped and if
+    // needed tell me again like a natural conversation where STH was interrupted."
     Fake f = new Fake("I'm still thinking about", "the hotel. Over.");
     f.session.judge = said -> said.endsWith("Over.") ? verdict("over", 0.95, 0) : verdict("unfinished", 0.1, 0);
     f.quiet(1000);
@@ -918,17 +922,16 @@ public class HandsFreeTest {
     f.session.reply("r0", "Your table is booked.");
     Thread.sleep(100);
     assertTrue("not while you talk", f.spoken.isEmpty());
-    f.quiet(1200); // Jev: not done. You stay quiet: your words still hold the turn.
-    until(() -> String.join("\n", f.log).contains("not sent: your words hold the turn, the waiting reply waits"));
+    f.quiet(1200); // Jev: not done. Your words are there: the reply is dropped, not kept.
+    until(() -> f.session.held() == 0);
     for (int i = 0; i < 5; i++) {
       f.session.tick();
       f.quiet(500);
     }
     Thread.sleep(150);
-    assertTrue("never into your pause", f.spoken.isEmpty());
-    assertEquals(HandsFreeSession.Live.WAITING_SEND, f.session.live());
-    assertTrue(reasons(f), reasons(f).contains("Reply waits: your words aren't sent yet; say \"over\" or press Send"));
-    // You go on: your words go first; the reply that waited is dropped and noted in it.
+    assertTrue("never into your pause, nor after it", f.spoken.isEmpty());
+    assertTrue(reasons(f), reasons(f).contains("A reply wasn't played: you're talking. Your next message tells the chief"));
+    assertTrue(String.join("\n", f.log), String.join("\n", f.log).contains("chief message r0 dropped unplayed (21 characters): you're saying something (unsent words)"));
     f.talk();
     until(() -> f.sent.size() == 1);
     assertEquals("I'm still thinking about the hotel.\n\n[not played: \"Your table is booked.\"]", f.sent.get(0));
@@ -937,22 +940,18 @@ public class HandsFreeTest {
   }
 
   @Test
-  public void aReplyHeldBehindUnsentWordsDoesntKeepTheCallOpenInALongSilence() throws Exception {
+  public void aReplyDroppedForYourWordsIsToldWithTheCallsEndIfNoMessageGoes() throws Exception {
     Fake f = new Fake("I'm still thinking about");
     f.session.judge = said -> verdict("unfinished", 0.1, 0);
     f.quiet(1000);
-    f.session.tick();
     f.speak();
-    f.session.reply("r0", "Your table is booked.");
     f.quiet(1200);
-    until(() -> String.join("\n", f.log).contains("not sent: your words hold the turn"));
-    f.now.addAndGet(f.session.silenceEndMs + 1000);
-    f.session.tick();
-    assertEquals(HandsFreeSession.State.ENDED, f.session.state());
+    until(() -> "unsent words".equals(f.session.yourTurn(f.now.get())));
+    f.session.reply("r0", "Your table is booked.");
+    assertEquals(0, f.session.held());
+    f.session.end(false);
     assertTrue(f.spoken.isEmpty());
-    assertTrue(f.sent.isEmpty());
     assertTrue(f.session.endNote(), f.session.endNote().contains("[not played: \"Your table is booked.\"]"));
-    assertTrue(reasons(f), reasons(f).contains("a reply held behind your unsent words didn't play"));
   }
 
   @Test
@@ -2180,8 +2179,8 @@ public class HandsFreeTest {
     f.session.tick();
     Thread.sleep(100);
     assertEquals(1, f.spoken.size());
-    assertEquals("it waits for your turn", 1, f.session.held());
-    assertTrue(reasons(f), reasons(f).contains("Reply waits: your words aren't sent yet"));
+    assertEquals("dropped, not kept for after your words", 0, f.session.held());
+    assertTrue(reasons(f), reasons(f).contains("A reply wasn't played: you're talking. Your next message tells the chief"));
     assertTrue(String.join("\n", f.log).contains("new turn (you went on talking)"));
   }
 

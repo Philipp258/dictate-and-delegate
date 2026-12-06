@@ -245,7 +245,9 @@ test('whenYouTalkThePlayingReplyPausesAndYourMessageDropsItAndEveryQueuedOne', a
   for (let i = 0; i < 20; i++) f.session.frame(frame(8000));
   f.quiet(1200);
   await until(() => f.sent.length === 2);
-  assert.ok(reasons(f).includes('2 replies weren\'t played: your new message went. It tells the chief'), reasons(f));
+  // Dropped once your words were written down, or with the message itself if it went at once.
+  assert.ok(reasons(f).includes('2 replies weren\'t played: your new message went. It tells the chief')
+    || reasons(f).includes('2 replies weren\'t played: you\'re talking. Your next message tells the chief'), reasons(f));
   assert.equal(
     f.sent[1],
     'Wait, and the train?\n\n[heard up to: "One moment, I\'m checking"] [not played from there: "the booking for you now."]' +

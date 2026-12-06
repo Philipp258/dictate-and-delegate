@@ -891,7 +891,7 @@ public final class HandsFreeService extends Service {
             case "pause" -> tr("Heard %1$s · waiting for a pause", "\"" + s.phraseWaiting() + "\"");
             default -> tr("Writing down… %1$d s", Math.max(1, (s.writingMs() + 999) / 1000));
           };
-      case WAITING_SEND -> s.held() > 0 ? tr("Not sent yet · the reply is held until you finish") : tr("Listening · not sent yet");
+      case WAITING_SEND -> tr("Listening · not sent yet");
       case SENDING -> tr("Sending…");
       case SENT -> tr("Sent ✓");
       case WAITING_CHIEF -> tr("Waiting for the chief · you can talk");
@@ -919,7 +919,7 @@ public final class HandsFreeService extends Service {
             case "pause" -> tr("Heard %1$s…", "\"" + s.phraseWaiting() + "\"");
             default -> tr("Writing… %1$d s", Math.max(1, (s.writingMs() + 999) / 1000));
           };
-      case WAITING_SEND -> s.held() > 0 ? tr("Not sent · reply held") : tr("Not sent yet");
+      case WAITING_SEND -> tr("Not sent yet");
       case SENDING -> tr("Sending…");
       case SENT -> tr("Sent ✓");
       case WAITING_CHIEF -> tr("Waiting for the reply");

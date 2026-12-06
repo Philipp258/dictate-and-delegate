@@ -339,8 +339,9 @@ test('wordsOfTheReplyItselfAreItsEchoNotYours', () => {
   assert.equal(HandsFreeSession.ownWords('Thanks for watching!', reply, at), 0);
 });
 
-test('whenJevSaysYoureNotDoneAndYouStayQuietTheWaitingReplyStillWaitsForYourMessage', async () => {
-  // Philipp, 6 December 2026: an old reply played into his pause before his words went.
+test('aReplyThatWouldPlayIntoYourWordsIsDroppedAndYourNextMessageSaysSo', async () => {
+  // Philipp, 6 December 2026: "it should be dropped and you should know it was dropped and if
+  // needed tell me again like a natural conversation where STH was interrupted."
   const f = new Fake('I\'m still thinking about', 'the hotel. Over.');
   f.session.judge = async (said) => (said.endsWith('Over.') ? verdict('over', 0.95, 0) : verdict('unfinished', 0.1, 0));
   f.quiet(1000);
@@ -348,17 +349,16 @@ test('whenJevSaysYoureNotDoneAndYouStayQuietTheWaitingReplyStillWaitsForYourMess
   f.session.reply('r0', 'Your table is booked.');
   await sleep(100);
   assert.equal(f.spoken.length, 0, 'not while you talk');
-  f.quiet(1200); // Jev: not done. You stay quiet: your words still hold the turn.
-  await until(() => f.logText().includes('not sent: your words hold the turn, the waiting reply waits'));
+  f.quiet(1200); // Jev: not done. Your words are there: the reply is dropped, not kept.
+  await until(() => f.session.held() === 0);
   for (let i = 0; i < 5; i++) {
     f.session.tick();
     f.quiet(500);
   }
   await sleep(150);
-  assert.equal(f.spoken.length, 0, 'never into your pause');
-  assert.equal(f.session.liveState(), Live.WAITING_SEND);
-  assert.ok(reasons(f).includes('Reply waits: your words aren\'t sent yet; say "over" or press Send'), reasons(f));
-  // You go on: your words go first; the reply that waited is dropped and noted in it.
+  assert.equal(f.spoken.length, 0, 'never into your pause, nor after it');
+  assert.ok(reasons(f).includes('A reply wasn\'t played: you\'re talking. Your next message tells the chief'), reasons(f));
+  assert.ok(f.logText().includes('chief message r0 dropped unplayed (21 characters): you\'re saying something (unsent words)'), f.logText());
   await f.talk();
   await until(() => f.sent.length === 1);
   assert.equal(f.sent[0], 'I\'m still thinking about the hotel.\n\n[not played: "Your table is booked."]');
@@ -366,22 +366,18 @@ test('whenJevSaysYoureNotDoneAndYouStayQuietTheWaitingReplyStillWaitsForYourMess
   assert.equal(f.spoken.length, 0);
 });
 
-test('aReplyHeldBehindUnsentWordsDoesntKeepTheCallOpenInALongSilence', async () => {
+test('aReplyDroppedForYourWordsIsToldWithTheCallsEndIfNoMessageGoes', async () => {
   const f = new Fake('I\'m still thinking about');
   f.session.judge = async () => verdict('unfinished', 0.1, 0);
   f.quiet(1000);
-  f.session.tick();
   f.speak();
-  f.session.reply('r0', 'Your table is booked.');
   f.quiet(1200);
-  await until(() => f.logText().includes('not sent: your words hold the turn'));
-  f.now.addAndGet(f.session.silenceEndMs + 1000);
-  f.session.tick();
-  assert.equal(f.session.state(), State.ENDED);
+  await until(() => f.session.yourTurn(f.now.get()) === 'unsent words');
+  f.session.reply('r0', 'Your table is booked.');
+  assert.equal(f.session.held(), 0);
+  f.session.end(false);
   assert.equal(f.spoken.length, 0);
-  assert.equal(f.sent.length, 0);
   assert.ok(f.session.endNote().includes('[not played: "Your table is booked."]'), f.session.endNote());
-  assert.ok(reasons(f).includes('a reply held behind your unsent words didn\'t play'), reasons(f));
 });
 
 test('aReplyArrivingLateInALongSilenceRestartsItsCount', async () => {

@@ -53,7 +53,6 @@
     <string name="t_0c4f3914" formatted="false">Aufnahmewiederherstellung öffnen</string>
     <string name="t_0c8b88ef" formatted="false">%1$s hat mit HTTP %2$d geantwortet.</string>
     <string name="t_0cf56167" formatted="false">Der Anmeldeserver von bb hat eine unerwartete Antwort gesendet.</string>
-    <string name="t_0d17c901" formatted="false">Antwort wartet: deine Worte sind noch nicht gesendet; sag %1$s oder tippe auf Senden</string>
     <string name="t_0d22dfd9" formatted="false">Stimme fehlgeschlagen (%1$s): Android-Stimme liest die Antwort vor</string>
     <string name="t_0d35d152" formatted="false">Deine Vorlagen bleiben auf diesem Gerät. Nur die angeforderte Vorlage wird zusammen mit deinem Diktat an die KI gesendet.</string>
     <string name="t_0d69a00c" formatted="false">Gehaltene Lautstärketaste: die unter Einstellungen → Start gewählte.</string>
@@ -354,7 +353,6 @@
     <string name="t_5f1cb221" formatted="false">Was du meistens diktierst</string>
     <string name="t_6018ba9d" formatted="false">keine Sprache erkannt, nichts zu senden.</string>
     <string name="t_608acc86" formatted="false">Aufnahme unterbrochen.</string>
-    <string name="t_614f099d" formatted="false">Anruf nach %1$d s Stille beendet; nichts gesendet, und eine Antwort, die hinter deinen ungesendeten Worten wartete, wurde nicht abgespielt</string>
     <string name="t_61710ff3" formatted="false">Nach Modell</string>
     <string name="t_6183a1b8" formatted="false">sie ist nicht neuer als diese Version</string>
     <string name="t_61e2b45c" formatted="false">Du: %1$s</string>
@@ -458,6 +456,7 @@
     <string name="t_82cf479c" formatted="false">Mikrofon %1$.1f s nach der Antwort pausiert (Echo)</string>
     <string name="t_83359c2b" formatted="false">Anweisungen für Verfeinern</string>
     <string name="t_836fe364" formatted="false">Erneut versuchen, dann senden</string>
+    <string name="t_83dc17c8" formatted="false">%1$d Antworten wurden nicht abgespielt: du sprichst. Deine nächste Nachricht sagt es dem Chef</string>
     <string name="t_84119bba" formatted="false">Verschlüsselte Daten konnten nicht gespeichert werden.</string>
     <string name="t_842cec6c" formatted="false">Ungültige Aufnahme-ID</string>
     <string name="t_84737d17" formatted="false">Anruf mit deinem Chief</string>
@@ -599,6 +598,7 @@
     <string name="t_ad395bc2" formatted="false">Neuen Schlüssel einfügen, um ihn zu ersetzen</string>
     <string name="t_ad6a7ed6" formatted="false">✓ Gespeichert</string>
     <string name="t_ad7aa9b3" formatted="false">Freisprechanruf mit %1$s</string>
+    <string name="t_adeaea5d" formatted="false">Eine Antwort wurde nicht abgespielt: du sprichst. Deine nächste Nachricht sagt es dem Chef</string>
     <string name="t_ae112605" formatted="false">Notizen durchsuchen</string>
     <string name="t_ae11d238" formatted="false">Optional. bb (getbb.app) führt Coding-Agents auf deinem eigenen Computer aus. Bei bestehender Verbindung übergibt Dictate &amp; Delegate gesprochene Aufgaben an deinen Chief-of-Staff-Thread dort. Ohne bb fungiert Dictate &amp; Delegate als reine Diktier-App.</string>
     <string name="t_ae292a04" formatted="false">Lautstärke lauter</string>
@@ -902,7 +902,6 @@
     <string name="t_f7503f59" formatted="false">Warte, bis diese Notiz fertig ist</string>
     <string name="t_f791ca6c" formatted="false">Notizen, Audio, Vorlagen, Schlüssel, bb-Anmeldung und Einstellungen</string>
     <string name="t_f7e960db" formatted="false">Nicht an %1$s gesendet</string>
-    <string name="t_f859e706" formatted="false">Noch nicht gesendet · die Antwort wartet, bis du fertig bist</string>
     <string name="t_f8964565" formatted="false">Schließt das Panel. Die Notiz bleibt in Dictate &amp; Delegate erhalten.</string>
     <string name="t_f8a28f83" formatted="false">Schnelleinstellungs-Kachel</string>
     <string name="t_f8bfec6c" formatted="false">ElevenLabs-Schlüssel</string>
@@ -920,7 +919,6 @@
     <string name="t_fc31df0c" formatted="false">%1$d Nachrichten</string>
     <string name="t_fc4b6317" formatted="false">✓  Erlaubt</string>
     <string name="t_fcaa7d5e" formatted="false">Wird transkribiert</string>
-    <string name="t_fccabd82" formatted="false">Nicht gesendet · Antwort wartet</string>
     <string name="t_fd25c726" formatted="false">Vorlage gespeichert</string>
     <string name="t_fd52a233" formatted="false">kabelgebundenes Headset</string>
     <string name="t_fdbea202" formatted="false">Chat öffnen ↗</string>

@@ -53,7 +53,6 @@
     <string name="t_0c4f3914" formatted="false">Open recording recovery</string>
     <string name="t_0c8b88ef" formatted="false">%1$s answered with HTTP %2$d.</string>
     <string name="t_0cf56167" formatted="false">bb\'s sign-in server sent something unexpected.</string>
-    <string name="t_0d17c901" formatted="false">Reply waits: your words aren\'t sent yet; say %1$s or press Send</string>
     <string name="t_0d22dfd9" formatted="false">Voice failed (%1$s): Android\'s voice reads the reply</string>
     <string name="t_0d35d152" formatted="false">Your templates stay on this device. Only the one you ask for is sent to the AI, together with your dictation.</string>
     <string name="t_0d69a00c" formatted="false">Held volume key: the one chosen in Settings → Start.</string>
@@ -358,7 +357,6 @@
     <string name="t_5f1cb221" formatted="false">What you usually dictate</string>
     <string name="t_6018ba9d" formatted="false">no speech was recognized, nothing to send.</string>
     <string name="t_608acc86" formatted="false">Recording interrupted.</string>
-    <string name="t_614f099d" formatted="false">Call ended after %1$d s of silence; nothing was sent, and a reply held behind your unsent words didn\'t play</string>
     <string name="t_61710ff3" formatted="false">By model</string>
     <string name="t_6183a1b8" formatted="false">it isn\'t newer than this version</string>
     <string name="t_61e2b45c" formatted="false">You: %1$s</string>
@@ -464,6 +462,7 @@
     <string name="t_82cf479c" formatted="false">Mic paused %1$.1f s after the reply (echo)</string>
     <string name="t_83359c2b" formatted="false">Instructions for Refine</string>
     <string name="t_836fe364" formatted="false">Retry, then send</string>
+    <string name="t_83dc17c8" formatted="false">%1$d replies weren\'t played: you\'re talking. Your next message tells the chief</string>
     <string name="t_84119bba" formatted="false">Could not save encrypted data.</string>
     <string name="t_842cec6c" formatted="false">Invalid recording ID</string>
     <string name="t_84737d17" formatted="false">Call with your chief</string>
@@ -607,6 +606,7 @@
     <string name="t_ad395bc2" formatted="false">Paste a new key to replace it</string>
     <string name="t_ad6a7ed6" formatted="false">✓ Saved</string>
     <string name="t_ad7aa9b3" formatted="false">Hands-free call with %1$s</string>
+    <string name="t_adeaea5d" formatted="false">A reply wasn\'t played: you\'re talking. Your next message tells the chief</string>
     <string name="t_ae112605" formatted="false">Search your notes</string>
     <string name="t_ae11d238" formatted="false">Optional. bb (getbb.app) runs coding agents on your own computer. Connected, Dictate &amp; Delegate hands a task you speak to your chief-of-staff thread there. Without bb, Dictate &amp; Delegate is a dictation app.</string>
     <string name="t_ae292a04" formatted="false">Volume up</string>
@@ -916,7 +916,6 @@
     <string name="t_f7503f59" formatted="false">Wait until this note finishes</string>
     <string name="t_f791ca6c" formatted="false">Notes, audio, templates, keys, bb sign-in and settings</string>
     <string name="t_f7e960db" formatted="false">Not sent to %1$s</string>
-    <string name="t_f859e706" formatted="false">Not sent yet · the reply is held until you finish</string>
     <string name="t_f8964565" formatted="false">Closes the panel. The note stays in Dictate &amp; Delegate.</string>
     <string name="t_f8a28f83" formatted="false">Quick Settings tile</string>
     <string name="t_f8bfec6c" formatted="false">ElevenLabs key</string>
@@ -934,7 +933,6 @@
     <string name="t_fc31df0c" formatted="false">%1$d messages</string>
     <string name="t_fc4b6317" formatted="false">✓  Allowed</string>
     <string name="t_fcaa7d5e" formatted="false">Transcribing</string>
-    <string name="t_fccabd82" formatted="false">Not sent · reply held</string>
     <string name="t_fd25c726" formatted="false">Template saved</string>
     <string name="t_fd52a233" formatted="false">wired headset</string>
     <string name="t_fdbea202" formatted="false">Open chat ↗</string>

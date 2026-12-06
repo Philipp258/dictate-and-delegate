@@ -24,9 +24,9 @@ import java.util.concurrent.atomic.AtomicInteger;
  *       microphone is off a moment after it.
  *   <li>No queue: once your next message goes, every reply not played yet is dropped, also one
  *       arriving later for a message before it. Until then a reply waits while it's your turn,
- *       and a reply you talk over pauses: if your turn comes to nothing (noise, no words) it plays,
- *       from the sentence it stopped in. Unsent words hold it also through a pause Jev called not
- *       done (6 December 2026: it must never play into the middle of what you're saying). Only
+ *       and if your turn comes to nothing (noise, no words) it plays. Once your turn has words
+ *       (also in a pause Jev called not done) waiting replies are dropped at once, never played
+ *       later, and noted in your next message (6 December 2026). Only
  *       replies to your newest message play. Your next message (or the call's end) tells the chief
  *       how far you heard and what didn't play, so it says again what still matters (Philipp's
  *       design, 2 November 2026: "no queuing, just always canceled"; at 22:46 the same day:
@@ -1454,8 +1454,7 @@ final class HandsFreeSession {
       // behind those words doesn't keep the call open: it's noted with the call's end.
       log(String.format(java.util.Locale.ROOT, "%d s of silence: ending the call, sending nothing%s", silenceEndMs / 1000,
           hasTurn() || !pending.isEmpty() ? " (your unsent words \"" + tail(pending) + "\" are let go)" : ""));
-      if (held() > 0) reason("Call ended after %1$d s of silence; nothing was sent, and a reply held behind your unsent words didn't play", silenceEndMs / 1000);
-      else reason("Call ended after %1$d s of silence; nothing was sent", silenceEndMs / 1000);
+      reason("Call ended after %1$d s of silence; nothing was sent", silenceEndMs / 1000);
       end(false);
       return;
     }
@@ -1889,8 +1888,15 @@ final class HandsFreeSession {
 
   /**
    * The next waiting reply plays once its audio is ready and nobody has the turn (silence): never
-   * during your turn (yourTurn), however long it lasts. Why it waits is shown once per reason, and
-   * when it plays after waiting; while its voice is fetched the seconds count up on screen.
+   * during your turn (yourTurn). A reply that would play while you're saying something (words of
+   * yours this turn) isn't kept for later: it's dropped, and your next
+   * message (or the call's end) tells the chief it didn't play, so it brings it up again if it
+   * still matters, as in a conversation where something was interrupted (Philipp, 6 December
+   * 2026: "it should be dropped and you should know it was dropped and if needed tell me again
+   * like a natural conversation where STH was interrupted. Playing sth random from before after I
+   * talk makes no sense"). It only waits for speech without words yet (maybe noise) and for your
+   * message being sent (it may answer that one). Why it waits is shown once per reason,
+   * and when it plays after waiting; while its voice is fetched the seconds count up on screen.
    */
   private void readNext() {
     noteTurn();
@@ -1898,11 +1904,20 @@ final class HandsFreeSession {
     int token;
     String waits, plays = null;
     long now = clock.getAsLong(), fetching = 0;
+    List<Held> talkedOver = null;
     synchronized (this) {
       if (state != State.LISTENING || held.isEmpty()) return;
       Held first = held.peekFirst();
       waits = holds(first, now);
-      if ("voice".equals(waits)) {
+      if (dropsReplies(waits)) {
+        talkedOver = new ArrayList<>(held);
+        held.clear();
+        for (Held w : talkedOver) {
+          w.dropped = true;
+          if (w.note != null) unheard.add(new Note(w.note));
+          else outdated.add(new Note(w.text));
+        }
+      } else if ("voice".equals(waits)) {
         // Shown from a second on (a voice is usually ready by then), and counted up each second.
         fetching = (now - first.arrived) / 1000;
         if (fetching < 1 || fetching == first.voiceShown) return;
@@ -1915,6 +1930,16 @@ final class HandsFreeSession {
         plays = "silence";
       }
     }
+    if (talkedOver != null) {
+      for (Held w : talkedOver) {
+        speaker.drop(w.prepared); // Let go when it comes, if it's still fetched.
+        log("chief message " + w.request + " dropped unplayed (" + w.text.length() + " characters): you're saying something (" + waits + "); your next message says it didn't play");
+      }
+      if (talkedOver.size() == 1) reason("A reply wasn't played: you're talking. Your next message tells the chief");
+      else reason("%1$d replies weren't played: you're talking. Your next message tells the chief", talkedOver.size());
+      listener.changed();
+      return;
+    }
     if (waits != null) {
       switch (waits) {
         case "voice" -> {
@@ -1924,7 +1949,7 @@ final class HandsFreeSession {
         case "speaking" -> reason("Reply waits: you're talking");
         case "writing down" -> reason("Reply waits: checking whether you're done");
         case "sending" -> reason("Reply waits: your message is being sent");
-        default -> reason("Reply waits: your words aren't sent yet; say %1$s or press Send", sendWords.isEmpty() ? "Send" : "\"" + sendWords.get(0) + "\"");
+        default -> reason("Reply waits: you're talking");
       }
       readNext(); // It may play right away after all (it was told, so this doesn't repeat).
       return;
@@ -1994,6 +2019,17 @@ final class HandsFreeSession {
       log("the voice failed: " + ex.getMessage());
       finishReading(token, false, tr("the voice failed (%1$s)", ex.getMessage()));
     }
+  }
+
+  /**
+   * Does what holds a reply mean you're saying something, so it's dropped rather than kept: words
+   * of yours this turn (live text, or written down at a pause). Speech without words yet (maybe
+   * noise: a reply then plays if the turn comes to nothing, Philipp, 2 November 2026) and your
+   * message being sent (the reply may answer it) keep it waiting.
+   */
+  private boolean dropsReplies(String waits) {
+    if (waits == null || waits.equals("voice") || waits.equals("sending")) return false;
+    return !pending.trim().isEmpty() || !turnPrefix.trim().isEmpty();
   }
 
   /**
@@ -3036,8 +3072,8 @@ final class HandsFreeSession {
     synchronized (this) {
       waiting = held.size();
     }
-    // The reason on screen comes from readNext ("Reply waits: your words aren't sent yet").
-    if (waiting > 0) log("not sent: your words hold the turn, the waiting reply waits (dropped and noted once your message goes)");
+    // A reply waiting now is dropped by readNext (your words: you're saying something).
+    if (waiting > 0) log("not sent: your words hold the turn; a waiting reply is dropped and noted in your next message");
     listener.changed();
   }
 

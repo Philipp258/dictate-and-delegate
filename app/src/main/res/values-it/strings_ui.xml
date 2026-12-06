@@ -53,7 +53,6 @@
     <string name="t_0c4f3914" formatted="false">Apri recupero registrazioni</string>
     <string name="t_0c8b88ef" formatted="false">%1$s ha risposto con HTTP %2$d.</string>
     <string name="t_0cf56167" formatted="false">Il server di accesso di bb ha inviato una risposta imprevista.</string>
-    <string name="t_0d17c901" formatted="false">Risposta in attesa: le tue parole non sono ancora inviate; di\' %1$s o premi Invia</string>
     <string name="t_0d22dfd9" formatted="false">Sintesi vocale non riuscita (%1$s): la risposta verrà letta dalla voce Android</string>
     <string name="t_0d35d152" formatted="false">I tuoi template rimangono su questo dispositivo. Solo quello richiesto viene inviato all\'IA insieme alla dettatura.</string>
     <string name="t_0d69a00c" formatted="false">Tasto del volume tenuto premuto: quello scelto in Impostazioni → Avvio.</string>
@@ -356,7 +355,6 @@
     <string name="t_5f1cb221" formatted="false">Cosa detti di solito</string>
     <string name="t_6018ba9d" formatted="false">nessun parlato riconosciuto, niente da inviare.</string>
     <string name="t_608acc86" formatted="false">Registrazione interrotta.</string>
-    <string name="t_614f099d" formatted="false">Chiamata terminata dopo %1$d s di silenzio; non è stato inviato nulla e una risposta in attesa dietro le tue parole non inviate non è stata riprodotta</string>
     <string name="t_61710ff3" formatted="false">Per modello</string>
     <string name="t_6183a1b8" formatted="false">non è più recente di questa versione</string>
     <string name="t_61e2b45c" formatted="false">Tu: %1$s</string>
@@ -461,6 +459,7 @@
     <string name="t_82cf479c" formatted="false">Microfono in pausa per %1$.1f s dopo la risposta (eco)</string>
     <string name="t_83359c2b" formatted="false">Istruzioni per Perfeziona</string>
     <string name="t_836fe364" formatted="false">Riprova, poi invia</string>
+    <string name="t_83dc17c8" formatted="false">%1$d risposte non sono state riprodotte: stai parlando. Il tuo prossimo messaggio lo dice al capo</string>
     <string name="t_84119bba" formatted="false">Impossibile salvare i dati crittografati.</string>
     <string name="t_842cec6c" formatted="false">ID registrazione non valido</string>
     <string name="t_84737d17" formatted="false">Chiama il tuo chief</string>
@@ -603,6 +602,7 @@
     <string name="t_ad395bc2" formatted="false">Incolla una nuova chiave per sostituirla</string>
     <string name="t_ad6a7ed6" formatted="false">✓ Salvato</string>
     <string name="t_ad7aa9b3" formatted="false">Chiamata vivavoce con %1$s</string>
+    <string name="t_adeaea5d" formatted="false">Una risposta non è stata riprodotta: stai parlando. Il tuo prossimo messaggio lo dice al capo</string>
     <string name="t_ae112605" formatted="false">Cerca nelle tue note</string>
     <string name="t_ae11d238" formatted="false">Opzionale. bb (getbb.app) esegue agenti di codice sul tuo computer. Se collegato, Dictate &amp; Delegate inoltra un\'attività dettata al thread del tuo chief of staff lì presente. Senza bb, Dictate &amp; Delegate è un\'app di dettatura.</string>
     <string name="t_ae292a04" formatted="false">Volume su</string>
@@ -909,7 +909,6 @@
     <string name="t_f7503f59" formatted="false">Attendi il completamento di questa nota</string>
     <string name="t_f791ca6c" formatted="false">Note, audio, modelli, chiavi, accesso a bb e impostazioni</string>
     <string name="t_f7e960db" formatted="false">Non inviato a %1$s</string>
-    <string name="t_f859e706" formatted="false">Non ancora inviato · la risposta attende che tu finisca</string>
     <string name="t_f8964565" formatted="false">Chiude il pannello. La nota rimane in Dictate &amp; Delegate.</string>
     <string name="t_f8a28f83" formatted="false">Riquadro Impostazioni rapide</string>
     <string name="t_f8bfec6c" formatted="false">Chiave ElevenLabs</string>
@@ -927,7 +926,6 @@
     <string name="t_fc31df0c" formatted="false">%1$d messaggi</string>
     <string name="t_fc4b6317" formatted="false">✓  Consentito</string>
     <string name="t_fcaa7d5e" formatted="false">Trascrizione in corso</string>
-    <string name="t_fccabd82" formatted="false">Non inviato · risposta in attesa</string>
     <string name="t_fd25c726" formatted="false">Modello salvato</string>
     <string name="t_fd52a233" formatted="false">cuffie con cavo</string>
     <string name="t_fdbea202" formatted="false">Apri chat ↗</string>

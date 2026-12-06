@@ -133,7 +133,7 @@ function liveLabel(s) {
           return tr('Writing down… %1$d s', Math.max(1, Math.trunc((s.writingMs() + 999) / 1000)));
       }
     case Live.WAITING_SEND:
-      return s.held() > 0 ? tr('Not sent yet · the reply is held until you finish') : tr('Listening · not sent yet');
+      return tr('Listening · not sent yet');
     case Live.SENDING:
       return tr('Sending…');
     case Live.SENT:
@@ -174,7 +174,7 @@ function shortLabel(s) {
           return tr('Writing… %1$d s', Math.max(1, Math.trunc((s.writingMs() + 999) / 1000)));
       }
     case Live.WAITING_SEND:
-      return s.held() > 0 ? tr('Not sent · reply held') : tr('Not sent yet');
+      return tr('Not sent yet');
     case Live.SENDING:
       return tr('Sending…');
     case Live.SENT:
