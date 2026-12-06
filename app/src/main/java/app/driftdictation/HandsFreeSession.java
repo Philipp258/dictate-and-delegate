@@ -1969,7 +1969,7 @@ final class HandsFreeSession {
       playing = false;
       // With live text, a sound going on now brought fewer than 2 words of yours (else the reply
       // would wait): it wasn't your turn, so the floor it took is open again.
-      boolean freed = streaming() && takenByYou;
+      boolean freed = streaming() && takenByYou && !hasTurn();
       if (freed) {
         takenByYou = false;
         speechSinceWords.set(0);

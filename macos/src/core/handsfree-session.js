@@ -1789,7 +1789,7 @@ class HandsFreeSession {
     this.playing = false;
     // With live text, a sound going on now brought fewer than 2 words of yours (else the reply
     // would wait): it wasn't your turn, so the floor it took is open again.
-    const freed = this.streaming() && this.takenByYou;
+    const freed = this.streaming() && this.takenByYou && !this.hasTurn();
     if (freed) {
       this.takenByYou = false;
       this.speechSinceWords = 0;
