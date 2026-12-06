@@ -21,6 +21,7 @@
     <string name="t_04bb15b6" formatted="false">Audio guardado eliminado</string>
     <string name="t_04fc2b5b" formatted="false">Imagen</string>
     <string name="t_0516fab1" formatted="false">El audio de esta grabación ya no está. El texto obtenido hasta ahora está en tus notas.</string>
+    <string name="t_051eae42" formatted="false">La transcripción en directo no estaba atascada (hiciste una pausa): de vuelta a las palabras en directo</string>
     <string name="t_05db04e6" formatted="false">Precio no disponible · ver origen</string>
     <string name="t_05ff3c07" formatted="false">Nada que pegar: copia algo de texto primero.</string>
     <string name="t_064b8a10" formatted="false">No se pudo pulir esta nota: %1$s Abajo está lo que dijiste.</string>

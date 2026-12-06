@@ -2151,10 +2151,12 @@ class HandsFreeSession {
       let w = { text: '', parts: 0, seconds: 0, ms: 0 };
       const l = this.live;
       let streamed = this.streaming() && why !== 'seed';
+      let stalledWords = -1; // The live text's words when it was just taken for stuck.
       if (streamed && why === 'pause' && seconds >= HandsFreeSession.STALL_SECONDS) {
         const nt = HandsFree.normalize(l.text());
         const words = nt === '' ? 0 : nt.split(' ').length;
         if (words < seconds * HandsFreeSession.STALL_WORDS_PER_SECOND) {
+          stalledWords = words;
           this.batchTurn = true;
           streamed = false;
           this.log(format('live text looks stuck (%d words for %.1f s of speech): this turn is written down from its audio', words, seconds));
@@ -2226,6 +2228,15 @@ class HandsFreeSession {
         ),
       );
       if (took >= HandsFreeSession.SLOW_WRITING_MS) this.reason('Writing down took %1$.1f s (the speech model was slow)', took / 1000.0);
+      if (stalledWords >= 0 && this.batchTurn) {
+        const n = HandsFree.normalize(text);
+        const heard = n === '' ? 0 : n.split(' ').length;
+        if (heard <= stalledWords + 1) {
+          this.batchTurn = false;
+          this.log(format('the audio has %d word(s), the live text %d: live transcription wasn\'t stuck, back to it', heard, stalledWords));
+          this.reason('Live transcription wasn\'t stuck after all (you paused): back to live words');
+        }
+      }
       if (why === 'seed') {
         if (this.streaming()) {
           // Live transcription didn't hear it: its text starts the turn.

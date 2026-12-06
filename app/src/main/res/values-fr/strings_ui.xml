@@ -21,6 +21,7 @@
     <string name="t_04bb15b6" formatted="false">Audio sauvegardé supprimé</string>
     <string name="t_04fc2b5b" formatted="false">Image</string>
     <string name="t_0516fab1" formatted="false">L\'audio de cet enregistrement n\'existe plus. Le texte obtenu jusqu\'ici est dans tes notes.</string>
+    <string name="t_051eae42" formatted="false">La transcription en direct n\'était pas bloquée (tu as fait une pause) : retour aux mots en direct</string>
     <string name="t_05db04e6" formatted="false">Prix indisponible · voir source</string>
     <string name="t_05ff3c07" formatted="false">Rien à coller : copie d\'abord du texte.</string>
     <string name="t_064b8a10" formatted="false">Impossible de peaufiner cette note : %1$s Voici ce que tu as dit.</string>

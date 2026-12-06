@@ -21,6 +21,7 @@
     <string name="t_04bb15b6" formatted="false">Opgeslagen audio verwijderd</string>
     <string name="t_04fc2b5b" formatted="false">Afbeelding</string>
     <string name="t_0516fab1" formatted="false">De audio van deze opname is weg. De tekst tot nu toe staat in je notities.</string>
+    <string name="t_051eae42" formatted="false">Live transcriptie liep toch niet vast (je pauzeerde): weer live woorden</string>
     <string name="t_05db04e6" formatted="false">Prijs niet beschikbaar · zie bron</string>
     <string name="t_05ff3c07" formatted="false">Niets om te plakken: kopieer eerst tekst.</string>
     <string name="t_064b8a10" formatted="false">Kon deze notitie niet verfijnen: %1$s Hieronder staat wat je zei.</string>

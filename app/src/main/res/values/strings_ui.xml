@@ -21,6 +21,7 @@
     <string name="t_04bb15b6" formatted="false">Saved audio deleted</string>
     <string name="t_04fc2b5b" formatted="false">Image</string>
     <string name="t_0516fab1" formatted="false">The audio of this recording is gone. Its text so far is in your notes.</string>
+    <string name="t_051eae42" formatted="false">Live transcription wasn\'t stuck after all (you paused): back to live words</string>
     <string name="t_05db04e6" formatted="false">Price unavailable · see source</string>
     <string name="t_05ff3c07" formatted="false">Nothing to paste: copy some text first.</string>
     <string name="t_064b8a10" formatted="false">Couldn\'t refine this note: %1$s Below is what you said.</string>
