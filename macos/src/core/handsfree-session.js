@@ -1845,9 +1845,12 @@ class HandsFreeSession {
   /**
    * Is it your turn, and why: "unsent words", "speaking", "writing down" (a check of your turn)
    * or "sending" (Send pressed, or a message on its way); null when it isn't. Unsent words come
-   * from live transcription while it works for this turn: words in the live text since your last
-   * message (or kept from before), so loudness alone doesn't give you the turn; speech without
-   * words yet holds it while it goes on. Without it (off, no key, failed) they come from your
+   * from live transcription while it works for this turn: your turn starts once BARGE_WORDS (2)
+   * words of yours are in the live text since your last message (or kept from before; fillers and
+   * noise texts don't count), so loudness alone doesn't give you the turn and doesn't hold a reply;
+   * from then on everything holds it, pauses included (Philipp, 6 December 2026: "If it's my turn,
+   * it should wait. If it's not my turn, you can play and the turn detection should use 2 words
+   * for cutoff."). Without it (off, no key, failed) they come from your
    * unsent audio parts (and their words written down), and speech holds the turn while it goes on.
    * A sound that hasn't counted as speech (a cough, noise) never does. Unsent words hold it also
    * through a pause Jev called not done: a reply never plays into the middle of what you're saying
@@ -1857,13 +1860,11 @@ class HandsFreeSession {
    */
   yourTurn(now) {
     if (this.streaming()) {
-      const words = this._pending !== '' || this.turnPrefix !== '';
-      // Speech without words yet holds it as long as it goes on: the live text can lag (2.2 s in
-      // his call of 6 December 2026) and a hesitant start has few words, and a reply must never
-      // start while he's talking (docs/PRINCIPLES.md 1).
-      if (!words && this.segmenter.speaking()) return 'speaking';
-      if (this.transcribing > 0) return 'writing down';
-      if (words) return 'unsent words';
+      // Your turn: 2 words of yours. Before that a sound (or one word) doesn't hold a reply; if it
+      // plays, 2 words of yours over it stop it (barge-in).
+      const turn = HandsFreeSession.ownWords((this.turnPrefix + ' ' + this._pending).trim(), '', 0) >= HandsFreeSession.BARGE_WORDS;
+      if (turn && this.transcribing > 0) return 'writing down';
+      if (turn) return 'unsent words';
     } else {
       if (this.segmenter.speaking()) return 'speaking';
       if (this.transcribing > 0) return 'writing down';

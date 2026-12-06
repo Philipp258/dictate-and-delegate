@@ -503,19 +503,18 @@ test('aNoteGoesWithOneMessageOnlyWhenTheNextGoesBeforeItsDelivered', async () =>
   assert.equal(f.sent[3], 'Thanks.');
 });
 
-test('withLiveTranscriptionSpeechWithoutWordsHoldsTheTurnWhileItGoesOn', async () => {
-  // Philipp, 6 December 2026: "I can interrupt you, you can't interrupt me. That should always
-  // hold." The live text can lag behind a hesitant start.
+test('withLiveTranscriptionYourTurnStartsWithTwoWordsAndHoldsThroughPauses', async () => {
+  // Philipp, 6 December 2026: "If it's my turn, it should wait. If it's not my turn, you can play
+  // and the turn detection should use 2 words for cutoff."
   const f = new Fake();
-  new FakeLive(f);
+  const live = new FakeLive(f);
   f.quiet(1000);
   f.speak();
-  f.now.addAndGet(10000);
-  assert.equal(f.session.yourTurn(f.now.get()), 'speaking');
-  f.quiet(1200); // A pause, then you go on.
-  await sleep(150);
-  f.speak();
-  assert.equal(f.session.yourTurn(f.now.get()), 'speaking');
+  assert.equal(f.session.yourTurn(f.now.get()), null, 'a sound: not your turn');
+  live.say('So I');
+  assert.equal(f.session.yourTurn(f.now.get()), 'unsent words');
+  f.now.addAndGet(60000); // A long thinking pause: still your turn.
+  assert.equal(f.session.yourTurn(f.now.get()), 'unsent words');
 });
 
 test('aCallEndingWithRepliesStillWaitingTellsTheChiefOnce', async () => {

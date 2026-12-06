@@ -410,11 +410,12 @@ test('withLiveTranscriptionYourTurnIsYourUnsentWordsNotLoudness', async () => {
   const f = new Fake();
   const live = new FakeLive(f);
   f.quiet(1000);
-  // Speech without words yet: your turn while it goes on (never interrupted), then not.
+  // Philipp, 6 December 2026: "If it's my turn, it should wait. If it's not my turn, you can play
+  // and the turn detection should use 2 words for cutoff." A sound, or one word, isn't your turn.
   f.speak();
-  assert.equal(f.session.yourTurn(f.now.get()), 'speaking');
-  f.now.addAndGet(10000);
-  assert.equal(f.session.yourTurn(f.now.get()), 'speaking', 'still talking: still your turn');
+  assert.equal(f.session.yourTurn(f.now.get()), null);
+  live.say('Hmm. Okay.');
+  assert.equal(f.session.yourTurn(f.now.get()), null, 'one word of yours: not your turn yet');
   f.quiet(1200);
   await sleep(150);
   // Words: your turn, however quiet you are.

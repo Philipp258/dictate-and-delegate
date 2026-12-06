@@ -793,19 +793,18 @@ public class HandsFreeTest {
   }
 
   @Test
-  public void withLiveTranscriptionSpeechWithoutWordsHoldsTheTurnWhileItGoesOn() throws Exception {
-    // Philipp, 6 December 2026: "I can interrupt you, you can't interrupt me. That should always
-    // hold." The live text can lag behind a hesitant start.
+  public void withLiveTranscriptionYourTurnStartsWithTwoWordsAndHoldsThroughPauses() throws Exception {
+    // Philipp, 6 December 2026: "If it's my turn, it should wait. If it's not my turn, you can play
+    // and the turn detection should use 2 words for cutoff."
     Fake f = new Fake();
-    new FakeLive(f);
+    FakeLive live = new FakeLive(f);
     f.quiet(1000);
     f.speak();
-    f.now.addAndGet(10_000);
-    assertEquals("speaking", f.session.yourTurn(f.now.get()));
-    f.quiet(1200); // A pause, then you go on.
-    Thread.sleep(150);
-    f.speak();
-    assertEquals("speaking", f.session.yourTurn(f.now.get()));
+    assertNull("a sound: not your turn", f.session.yourTurn(f.now.get()));
+    live.say("So I");
+    assertEquals("unsent words", f.session.yourTurn(f.now.get()));
+    f.now.addAndGet(60_000); // A long thinking pause: still your turn.
+    assertEquals("unsent words", f.session.yourTurn(f.now.get()));
   }
 
   @Test
@@ -2226,17 +2225,14 @@ public class HandsFreeTest {
     Fake f = new Fake();
     FakeLive live = new FakeLive(f);
     f.quiet(1000);
-    // Speech without words yet: your turn while it goes on; a sound that brings no words then
-    // lets the reply play (it only paused it).
+    // Philipp, 6 December 2026: "If it's my turn, it should wait. If it's not my turn, you can play
+    // and the turn detection should use 2 words for cutoff." A sound without words, or one word,
+    // isn't your turn: a reply plays.
     f.speak();
-    assertEquals("speaking", f.session.yourTurn(f.now.get()));
+    assertNull(f.session.yourTurn(f.now.get()));
+    live.say("Hmm. Okay.");
+    assertNull("one word of yours: not your turn yet", f.session.yourTurn(f.now.get()));
     f.session.reply("r1", "Your table is booked.");
-    f.now.addAndGet(10_000);
-    f.session.tick();
-    Thread.sleep(100);
-    assertTrue("never while you're talking", f.spoken.isEmpty());
-    f.quiet(1200);
-    f.session.tick();
     until(() -> f.spoken.size() == 1);
     f.done.run();
     f.now.addAndGet(HandsFreeSession.TAIL_MS + 1);
