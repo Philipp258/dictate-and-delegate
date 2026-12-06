@@ -2098,28 +2098,6 @@ public class HandsFreeTest {
   }
 
   @Test
-  public void theSendWordInTheLiveTextActsAtOnceWhenTheTurnIsWrittenDownFromItsAudio() throws Exception {
-    // Philipp, 6 December 2026 (Mac call log 12:03-12:04): "No. Um." and a thinking pause made the
-    // live text look stuck; then "over", said again and again, did nothing for 35 s.
-    Fake f = new Fake("No. Um.", "Drop them. Over.", "No. Um. Drop them. Over.");
-    FakeLive live = new FakeLive(f);
-    f.session.judge = said -> said.endsWith("Over.") ? verdict("over", 0.95, 0) : verdict("unfinished", 0.06, 0);
-    f.quiet(1000);
-    for (int i = 0; i < 8; i++) f.speak(); // 9.6 s, 2 words: looks stuck.
-    live.say("No. Um.");
-    f.quiet(1200);
-    for (int i = 0; i < 40 && !reasons(f).contains("Not sent"); i++) Thread.sleep(50);
-    assertTrue(String.join("\n", f.log), String.join("\n", f.log).contains("live text looks stuck"));
-    Thread.sleep(100);
-    f.speak(); // Still talking, no long pause.
-    live.say("No. Um. Drop them. Over.");
-    for (int i = 0; i < 40 && f.sent.isEmpty(); i++) Thread.sleep(50);
-    assertEquals(String.join("\n", f.log), 1, f.sent.size());
-    assertTrue(f.sent.get(0), f.sent.get(0).endsWith("Drop them."));
-    assertTrue(String.join("\n", f.log), String.join("\n", f.log).contains("while this turn is written down from its audio: what you said is written down and checked now"));
-  }
-
-  @Test
   public void wordsLiveTranscriptionHearsWhileNobodyHasTheFloorAreDropped() throws Exception {
     Fake f = new Fake();
     FakeLive live = new FakeLive(f);

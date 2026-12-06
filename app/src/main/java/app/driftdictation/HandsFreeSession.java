@@ -1505,18 +1505,6 @@ final class HandsFreeSession {
       }
     }
     String ending = text.isEmpty() ? null : HandsFree.endsWith(text, endWords) != null ? "end" : HandsFree.endsWith(text, sendWords) != null ? "send" : null;
-    // This turn is written down from its audio (its live text looked stuck), but the live text
-    // still hears the send or end word: what you said up to now is written down and checked at
-    // once, instead of waiting for a long pause (Philipp, 6 December 2026: "over" said ten times
-    // over half a minute did nothing after the live text was taken for stuck).
-    if (ending != null && batchTurn && state == State.LISTENING && floorIsYours() && segmenter.speaking() && !sendAfterFlush) {
-      LiveText lt = live;
-      if (lt != null && lt.working()) {
-        log("live text ends with the " + ending + " phrase while this turn is written down from its audio: what you said is written down and checked now (\"" + tail(text) + "\")");
-        segmenter.flush(true);
-        return;
-      }
-    }
     if (state != State.LISTENING || !streaming() || text.isEmpty() || !floorIsYours()) {
       if (ending != null)
         phraseSkipped(ending, text,

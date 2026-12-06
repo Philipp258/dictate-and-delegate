@@ -295,26 +295,6 @@ test('aTurnWhoseLiveTextLooksStuckIsWrittenDownFromItsAudio', async () => {
   assert.ok(reasons(f).includes('Live transcription looks stuck'), reasons(f));
 });
 
-test('theSendWordInTheLiveTextActsAtOnceWhenTheTurnIsWrittenDownFromItsAudio', async () => {
-  // Philipp, 6 December 2026 (Mac call log 12:03-12:04): "No. Um." and a thinking pause made the
-  // live text look stuck; then "over", said again and again, did nothing for 35 s.
-  const f = new Fake('No. Um.', 'Drop them. Over.', 'No. Um. Drop them. Over.');
-  const live = new FakeLive(f);
-  f.session.judge = async (said) => (said.endsWith('Over.') ? verdict('over', 0.95, 0) : verdict('unfinished', 0.06, 0));
-  f.quiet(1000);
-  for (let i = 0; i < 8; i++) f.speak(); // 9.6 s, 2 words: looks stuck.
-  live.say('No. Um.');
-  f.quiet(1200);
-  await until(() => reasons(f).includes('Not sent'));
-  assert.ok(f.logText().includes('live text looks stuck'), f.logText());
-  await sleep(100);
-  f.speak(); // Still talking, no long pause.
-  live.say('No. Um. Drop them. Over.');
-  await until(() => f.sent.length === 1);
-  assert.ok(f.sent[0].endsWith('Drop them.'), f.sent[0]);
-  assert.ok(f.logText().includes('while this turn is written down from its audio: what you said is written down and checked now'), f.logText());
-});
-
 test('wordsLiveTranscriptionHearsWhileNobodyHasTheFloorAreDropped', async () => {
   const f = new Fake();
   const live = new FakeLive(f);
