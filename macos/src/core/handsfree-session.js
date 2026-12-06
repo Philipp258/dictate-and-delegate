@@ -1236,8 +1236,7 @@ class HandsFreeSession {
         format('%d s of silence: ending the call, sending nothing%s', Math.trunc(this.silenceEndMs / 1000),
           this.hasTurn() || this._pending !== '' ? ' (your unsent words "' + tail(this._pending) + '" are let go)' : ''),
       );
-      if (this._held.length > 0) this.reason('Call ended after %1$d s of silence; nothing was sent, and a reply held behind your unsent words didn\'t play', Math.trunc(this.silenceEndMs / 1000));
-      else this.reason('Call ended after %1$d s of silence; nothing was sent', Math.trunc(this.silenceEndMs / 1000));
+      this.reason('Call ended after %1$d s of silence; nothing was sent', Math.trunc(this.silenceEndMs / 1000));
       this.end(false);
       return;
     }
@@ -1620,11 +1619,11 @@ class HandsFreeSession {
     })().catch((ex) => this.log('internal error: ' + message(ex)));
   }
 
-  /**
-   * The next waiting reply plays once its audio is ready and nobody has the turn (silence): never
-   * during your turn (yourTurn), however long it lasts. Why it waits is shown once per reason, and
-   * when it plays after waiting; while its voice is fetched the seconds count up on screen.
-   */
+  dropsReplies(waits) {
+    if (waits == null || waits === 'voice' || waits === 'sending') return false;
+    return this._pending.trim() !== '' || this.turnPrefix.trim() !== '';
+  }
+
   readNext() {
     this.noteTurn();
     let waits;
@@ -1634,6 +1633,20 @@ class HandsFreeSession {
     if (this._state !== State.LISTENING || this._held.length === 0) return;
     const first = this._held[0];
     waits = this.holds(first, now);
+    if (this.dropsReplies(waits)) {
+      const talkedOver = this._held.splice(0);
+      for (const w of talkedOver) {
+        w.dropped = true;
+        if (w.note != null) this._unheard.push(new Note(w.note));
+        else this.outdatedNotes.push(new Note(w.text));
+        this.speakerDrop(w.prepared); // Let go when it comes, if it's still fetched.
+        this.log('chief message ' + w.request + ' dropped unplayed (' + w.text.length + ' characters): you\'re saying something (' + waits + '); your next message says it didn\'t play');
+      }
+      if (talkedOver.length === 1) this.reason('A reply wasn\'t played: you\'re talking. Your next message tells the chief');
+      else this.reason('%1$d replies weren\'t played: you\'re talking. Your next message tells the chief', talkedOver.length);
+      this.changed();
+      return;
+    }
     if (waits === 'voice') {
       // Shown from a second on (a voice is usually ready by then), and counted up each second.
       fetching = Math.trunc((now - first.arrived) / 1000);
@@ -1661,7 +1674,7 @@ class HandsFreeSession {
           this.reason('Reply waits: your message is being sent');
           break;
         default:
-          this.reason('Reply waits: your words aren\'t sent yet; say %1$s or press Send', this.sendWords.length === 0 ? 'Send' : '"' + this.sendWords[0] + '"');
+          this.reason('Reply waits: you\'re talking');
       }
       this.readNext(); // It may play right away after all (it was told, so this doesn't repeat).
       return;
@@ -2730,8 +2743,8 @@ class HandsFreeSession {
     } else this.notDone(v);
     // Jev says you're not done (or couldn't tell): your words still hold the turn, and a reply
     // waiting goes on waiting; it never plays into the middle of what you're saying.
-    // The reason on screen comes from readNext ("Reply waits: your words aren't sent yet").
-    if (this._held.length > 0) this.log('not sent: your words hold the turn, the waiting reply waits (dropped and noted once your message goes)');
+    // A reply waiting now is dropped by readNext (your words: you're saying something).
+    if (this._held.length > 0) this.log('not sent: your words hold the turn; a waiting reply is dropped and noted in your next message');
     this.changed();
   }
 

@@ -32,7 +32,7 @@ They arrive as `[bb message from thread:<id>] [chief] …`.
 
 ## What {{NAME}} actually heard
 
-{{NAME}} can talk at any time, also over you, and often says something new before your last reply played. The app then drops the old reply and tells you on their next message (or on `[hands-free call ended]`):
+{{NAME}} can talk at any time, also over you, and often says something new before your last reply played. The app then drops the old reply (it's never played later, also when it would have started while they were in the middle of saying something) and tells you on their next message (or on `[hands-free call ended]`):
 
 - `[not played: "…"]`, one per reply: they didn't hear that reply.
 - `[heard up to: "…"] [not played from there: "…"]`: they talked over your reply after those words and didn't hear the rest.

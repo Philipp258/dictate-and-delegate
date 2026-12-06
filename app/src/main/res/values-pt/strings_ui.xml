@@ -53,7 +53,6 @@
     <string name="t_0c4f3914" formatted="false">Abrir recuperação de gravações</string>
     <string name="t_0c8b88ef" formatted="false">%1$s respondeu com HTTP %2$d.</string>
     <string name="t_0cf56167" formatted="false">O servidor de início de sessão do bb enviou algo inesperado.</string>
-    <string name="t_0d17c901" formatted="false">Resposta em espera: as tuas palavras ainda não foram enviadas; diz %1$s ou toca em Enviar</string>
     <string name="t_0d22dfd9" formatted="false">Falha na voz (%1$s): a voz do Android lê a resposta</string>
     <string name="t_0d35d152" formatted="false">Os teus modelos ficam neste dispositivo. Apenas o que pedires é enviado para a IA, juntamente com o teu ditado.</string>
     <string name="t_0d69a00c" formatted="false">Tecla de volume mantida: a escolhida em Definições → Início.</string>
@@ -356,7 +355,6 @@
     <string name="t_5f1cb221" formatted="false">O que costumas ditar</string>
     <string name="t_6018ba9d" formatted="false">nenhuma fala reconhecida, nada para enviar.</string>
     <string name="t_608acc86" formatted="false">Gravação interrompida.</string>
-    <string name="t_614f099d" formatted="false">Chamada terminada após %1$d s de silêncio; nada foi enviado, e uma resposta em espera atrás das tuas palavras não enviadas não foi reproduzida</string>
     <string name="t_61710ff3" formatted="false">Por modelo</string>
     <string name="t_6183a1b8" formatted="false">não é mais recente do que esta versão</string>
     <string name="t_61e2b45c" formatted="false">Tu: %1$s</string>
@@ -461,6 +459,7 @@
     <string name="t_82cf479c" formatted="false">Microfone em pausa %1$.1f s após a resposta (eco)</string>
     <string name="t_83359c2b" formatted="false">Instruções para Refinar</string>
     <string name="t_836fe364" formatted="false">Tentar de novo e enviar</string>
+    <string name="t_83dc17c8" formatted="false">%1$d respostas não foram reproduzidas: estás a falar. A tua próxima mensagem diz ao chefe</string>
     <string name="t_84119bba" formatted="false">Não foi possível guardar dados encriptados.</string>
     <string name="t_842cec6c" formatted="false">ID de gravação inválido</string>
     <string name="t_84737d17" formatted="false">Chamada com o teu Chief</string>
@@ -603,6 +602,7 @@
     <string name="t_ad395bc2" formatted="false">Cola uma nova chave para substituir</string>
     <string name="t_ad6a7ed6" formatted="false">✓ Guardado</string>
     <string name="t_ad7aa9b3" formatted="false">Chamada mãos-livres com %1$s</string>
+    <string name="t_adeaea5d" formatted="false">Uma resposta não foi reproduzida: estás a falar. A tua próxima mensagem diz ao chefe</string>
     <string name="t_ae112605" formatted="false">Pesquisar notas</string>
     <string name="t_ae11d238" formatted="false">Opcional. O bb (getbb.app) executa agentes de programação no teu computador. Quando ligado, o Dictate &amp; Delegate envia as tarefas ditadas para o teu tópico do chefe de gabinete no bb. Sem o bb, funciona como uma app de ditado.</string>
     <string name="t_ae292a04" formatted="false">Aumentar volume</string>
@@ -909,7 +909,6 @@
     <string name="t_f7503f59" formatted="false">Aguarda até que esta nota termine</string>
     <string name="t_f791ca6c" formatted="false">Notas, áudio, modelos, chaves, sessão do bb e definições</string>
     <string name="t_f7e960db" formatted="false">Não enviado para %1$s</string>
-    <string name="t_f859e706" formatted="false">Ainda não enviado · a resposta aguarda até terminares</string>
     <string name="t_f8964565" formatted="false">Fecha o painel. A nota continua no Dictate &amp; Delegate.</string>
     <string name="t_f8a28f83" formatted="false">Mosaico das Definições Rápidas</string>
     <string name="t_f8bfec6c" formatted="false">Chave da ElevenLabs</string>
@@ -927,7 +926,6 @@
     <string name="t_fc31df0c" formatted="false">%1$d mensagens</string>
     <string name="t_fc4b6317" formatted="false">✓  Permitido</string>
     <string name="t_fcaa7d5e" formatted="false">A transcrever</string>
-    <string name="t_fccabd82" formatted="false">Não enviado · resposta em espera</string>
     <string name="t_fd25c726" formatted="false">Modelo guardado</string>
     <string name="t_fd52a233" formatted="false">auscultadores com fio</string>
     <string name="t_fdbea202" formatted="false">Abrir chat ↗</string>

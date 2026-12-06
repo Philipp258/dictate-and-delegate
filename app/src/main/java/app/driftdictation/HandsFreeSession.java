@@ -1395,8 +1395,7 @@ final class HandsFreeSession {
         && (held() == 0 || "unsent words".equals(yourTurn(now))) && now - activeAt >= silenceEndMs) {
       log(String.format(java.util.Locale.ROOT, "%d s of silence: ending the call, sending nothing%s", silenceEndMs / 1000,
           hasTurn() || !pending.isEmpty() ? " (your unsent words \"" + tail(pending) + "\" are let go)" : ""));
-      if (held() > 0) reason("Call ended after %1$d s of silence; nothing was sent, and a reply held behind your unsent words didn't play", silenceEndMs / 1000);
-      else reason("Call ended after %1$d s of silence; nothing was sent", silenceEndMs / 1000);
+      reason("Call ended after %1$d s of silence; nothing was sent", silenceEndMs / 1000);
       end(false);
       return;
     }
@@ -1824,22 +1823,26 @@ final class HandsFreeSession {
     }
   }
 
-  /**
-   * The next waiting reply plays once its audio is ready and nobody has the turn (silence): never
-   * during your turn (yourTurn), however long it lasts. Why it waits is shown once per reason, and
-   * when it plays after waiting; while its voice is fetched the seconds count up on screen.
-   */
   private void readNext() {
     noteTurn();
     Held next;
     int token;
     String waits, plays = null;
     long now = clock.getAsLong(), fetching = 0;
+    List<Held> talkedOver = null;
     synchronized (this) {
       if (state != State.LISTENING || held.isEmpty()) return;
       Held first = held.peekFirst();
       waits = holds(first, now);
-      if ("voice".equals(waits)) {
+      if (dropsReplies(waits)) {
+        talkedOver = new ArrayList<>(held);
+        held.clear();
+        for (Held w : talkedOver) {
+          w.dropped = true;
+          if (w.note != null) unheard.add(new Note(w.note));
+          else outdated.add(new Note(w.text));
+        }
+      } else if ("voice".equals(waits)) {
         // Shown from a second on (a voice is usually ready by then), and counted up each second.
         fetching = (now - first.arrived) / 1000;
         if (fetching < 1 || fetching == first.voiceShown) return;
@@ -1852,6 +1855,16 @@ final class HandsFreeSession {
         plays = "silence";
       }
     }
+    if (talkedOver != null) {
+      for (Held w : talkedOver) {
+        speaker.drop(w.prepared); // Let go when it comes, if it's still fetched.
+        log("chief message " + w.request + " dropped unplayed (" + w.text.length() + " characters): you're saying something (" + waits + "); your next message says it didn't play");
+      }
+      if (talkedOver.size() == 1) reason("A reply wasn't played: you're talking. Your next message tells the chief");
+      else reason("%1$d replies weren't played: you're talking. Your next message tells the chief", talkedOver.size());
+      listener.changed();
+      return;
+    }
     if (waits != null) {
       switch (waits) {
         case "voice" -> {
@@ -1861,7 +1874,7 @@ final class HandsFreeSession {
         case "speaking" -> reason("Reply waits: you're talking");
         case "writing down" -> reason("Reply waits: checking whether you're done");
         case "sending" -> reason("Reply waits: your message is being sent");
-        default -> reason("Reply waits: your words aren't sent yet; say %1$s or press Send", sendWords.isEmpty() ? "Send" : "\"" + sendWords.get(0) + "\"");
+        default -> reason("Reply waits: you're talking");
       }
       readNext(); // It may play right away after all (it was told, so this doesn't repeat).
       return;
@@ -1931,6 +1944,11 @@ final class HandsFreeSession {
       log("the voice failed: " + ex.getMessage());
       finishReading(token, false, tr("the voice failed (%1$s)", ex.getMessage()));
     }
+  }
+
+  private boolean dropsReplies(String waits) {
+    if (waits == null || waits.equals("voice") || waits.equals("sending")) return false;
+    return !pending.trim().isEmpty() || !turnPrefix.trim().isEmpty();
   }
 
   /**
@@ -2942,8 +2960,8 @@ final class HandsFreeSession {
     synchronized (this) {
       waiting = held.size();
     }
-    // The reason on screen comes from readNext ("Reply waits: your words aren't sent yet").
-    if (waiting > 0) log("not sent: your words hold the turn, the waiting reply waits (dropped and noted once your message goes)");
+    // A reply waiting now is dropped by readNext (your words: you're saying something).
+    if (waiting > 0) log("not sent: your words hold the turn; a waiting reply is dropped and noted in your next message");
     listener.changed();
   }
 

@@ -53,7 +53,6 @@
     <string name="t_0c4f3914" formatted="false">Abrir recuperación de grabaciones</string>
     <string name="t_0c8b88ef" formatted="false">%1$s respondió con HTTP %2$d.</string>
     <string name="t_0cf56167" formatted="false">El servidor de inicio de sesión de bb envió una respuesta inesperada.</string>
-    <string name="t_0d17c901" formatted="false">Respuesta en espera: tus palabras aún no se han enviado; di %1$s o pulsa Enviar</string>
     <string name="t_0d22dfd9" formatted="false">Error de voz (%1$s): la voz de Android lee la respuesta</string>
     <string name="t_0d35d152" formatted="false">Tus plantillas se quedan en este dispositivo. Solo la que pidas se enviará a la IA junto con tu dictado.</string>
     <string name="t_0d69a00c" formatted="false">Tecla de volumen mantenida: la elegida en Ajustes → Inicio.</string>
@@ -356,7 +355,6 @@
     <string name="t_5f1cb221" formatted="false">Lo que sueles dictar</string>
     <string name="t_6018ba9d" formatted="false">no se reconoció voz, nada que enviar.</string>
     <string name="t_608acc86" formatted="false">Grabación interrumpida.</string>
-    <string name="t_614f099d" formatted="false">Llamada finalizada tras %1$d s de silencio; no se envió nada y una respuesta en espera tras tus palabras sin enviar no se reprodujo</string>
     <string name="t_61710ff3" formatted="false">Por modelo</string>
     <string name="t_6183a1b8" formatted="false">no es más reciente que esta versión</string>
     <string name="t_61e2b45c" formatted="false">Tú: %1$s</string>
@@ -461,6 +459,7 @@
     <string name="t_82cf479c" formatted="false">Micrófono en pausa %1$.1f s tras la respuesta (eco)</string>
     <string name="t_83359c2b" formatted="false">Instrucciones para Pulir</string>
     <string name="t_836fe364" formatted="false">Reintentar y enviar</string>
+    <string name="t_83dc17c8" formatted="false">%1$d respuestas no se reprodujeron: estás hablando. Tu próximo mensaje se lo dice al jefe</string>
     <string name="t_84119bba" formatted="false">No se pudieron guardar los datos cifrados.</string>
     <string name="t_842cec6c" formatted="false">ID de grabación no válido</string>
     <string name="t_84737d17" formatted="false">Llamada con tu chief</string>
@@ -603,6 +602,7 @@
     <string name="t_ad395bc2" formatted="false">Pega una clave nueva para sustituirla</string>
     <string name="t_ad6a7ed6" formatted="false">✓ Guardado</string>
     <string name="t_ad7aa9b3" formatted="false">Llamada manos libres con %1$s</string>
+    <string name="t_adeaea5d" formatted="false">Una respuesta no se reprodujo: estás hablando. Tu próximo mensaje se lo dice al jefe</string>
     <string name="t_ae112605" formatted="false">Buscar en tus notas</string>
     <string name="t_ae11d238" formatted="false">Opcional. bb (getbb.app) ejecuta agentes de código en tu propio ordenador. Al conectarlo, Dictate &amp; Delegate envía las tareas que dictes a su hilo de jefe de gabinete. Sin bb, Dictate &amp; Delegate es una app de dictado.</string>
     <string name="t_ae292a04" formatted="false">Subir volumen</string>
@@ -909,7 +909,6 @@
     <string name="t_f7503f59" formatted="false">Espera a que termine esta nota</string>
     <string name="t_f791ca6c" formatted="false">Notas, audio, plantillas, claves, sesión de bb y ajustes</string>
     <string name="t_f7e960db" formatted="false">No se envió a %1$s</string>
-    <string name="t_f859e706" formatted="false">Aún no enviado · la respuesta espera a que termines</string>
     <string name="t_f8964565" formatted="false">Cierra el panel. La nota permanece en Dictate &amp; Delegate.</string>
     <string name="t_f8a28f83" formatted="false">Botón de ajustes rápidos</string>
     <string name="t_f8bfec6c" formatted="false">Clave de ElevenLabs</string>
@@ -927,7 +926,6 @@
     <string name="t_fc31df0c" formatted="false">%1$d mensajes</string>
     <string name="t_fc4b6317" formatted="false">✓  Permitido</string>
     <string name="t_fcaa7d5e" formatted="false">Transcribiendo</string>
-    <string name="t_fccabd82" formatted="false">No enviado · respuesta en espera</string>
     <string name="t_fd25c726" formatted="false">Plantilla guardada</string>
     <string name="t_fd52a233" formatted="false">auriculares con cable</string>
     <string name="t_fdbea202" formatted="false">Abrir chat ↗</string>
