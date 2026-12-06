@@ -1686,6 +1686,8 @@ class HandsFreeSession {
     // let go by tick instead), and only words that can become a message: not a send or end word
     // on its own ("over" just after your message went), nor what speech models write for noise.
     if (!this.takenByYou && !this.hasTurn()) return false;
+    // With live text, a sound in its first seconds (fewer than 2 words yet) only holds a reply.
+    if (this.streaming() && waits === 'speaking') return false;
     return this.saysSomething(this.turnPrefix + ' ' + this._pending);
   }
 
@@ -1748,7 +1750,7 @@ class HandsFreeSession {
       first.told = true;
       first.toldWhy = waits;
     } else if (first.told) {
-      plays = 'silence';
+      plays = first.toldWhy == null ? '' : first.toldWhy;
     }
     if (waits != null) {
       switch (waits) {
@@ -1770,13 +1772,14 @@ class HandsFreeSession {
       this.readNext(); // It may play right away after all (it was told, so this doesn't repeat).
       return;
     }
-    if (plays != null) this.reason('Reply plays: your message went');
+    if (plays != null)
+      this.reason(plays === 'speaking' && this.streaming() ? 'Reply plays: that sound brought fewer than 2 words of yours' : 'Reply plays: your message went');
     // A sound that hasn't counted as speech yet ends as noise (if it was you, talking on over the
     // reply interrupts it). Without live text, speech going on (a reply past its cap) ends as a
     // part of your turn, so the reset below doesn't lose it. With live text, a reply only plays
     // when that sound brought fewer than 2 words of yours (not your turn): it isn't cut into a
-    // part to check or send; the live text keeps any word of it for your next turn.
-    this.segmenter.flush(!this.streaming() && this.segmenter.speaking());
+    // part to check or send (the reset below drops it); the live text keeps any word of it.
+    if (!this.streaming()) this.segmenter.flush(this.segmenter.speaking());
     if (this._state !== State.LISTENING || this._held.length === 0 || this.holds(this._held[0], this.clock()) != null) return;
     const next = this._held.shift();
     this._state = State.READING;
@@ -1870,7 +1873,7 @@ class HandsFreeSession {
       if (turn && this.transcribing > 0) return 'writing down';
       if (turn) return 'unsent words';
       // Live text comes a second or two after the voice: a sound that just started may be your
-      // first words, so a reply waits that long rather than start into them. After that, still
+      // first words (2.2 s measured in a call), so a reply waits up to 3 s rather than start into them. After that, still
       // fewer than 2 words: it isn't your turn (a TV, noise), and the reply plays.
       if (this.segmenter.speaking() && now - this.stretchAt < HandsFreeSession.LIVE_LAG_MS) return 'speaking';
     } else {
@@ -1907,7 +1910,7 @@ class HandsFreeSession {
           because = 'nothing to send';
           break;
         case 'yours (speaking)':
-          because = 'no words';
+          because = 'fewer than 2 words';
           break;
         default:
           because = 'your words were let go';
@@ -3241,7 +3244,7 @@ Object.assign(HandsFreeSession, {
    */
   BARGE_WORDS: 2,
   /** How long live text may lag the voice: a reply waits this long at the start of a sound. */
-  LIVE_LAG_MS: 2000,
+  LIVE_LAG_MS: 3000,
   PROBE_MS: 1500,
   PROBE_TAIL_MS: 4000,
   /** At most this many sounds over one reply are written down to check (it's paid per minute). */

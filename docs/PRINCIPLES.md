@@ -48,9 +48,10 @@ add it here (his words, the date).
    What a sound outside his turn does: "If it's my turn, it should wait. If it's not my turn, you
    can play and the turn detection should use 2 words for cutoff." (6 December 2026).
    Check: noise neither stops a reply nor cancels replies for good; his turn starts with 2 words
-   of his; outside his turn a waiting reply plays during noise (it waits only the moment live
-   transcription needs to show his first words, about 2 s, so it doesn't start into them); in his
-   turn it waits.
+   of his; outside his turn a waiting reply plays during noise; in his turn it waits.
+   Open, not decided by him: live text shows his words only after a moment (2.2 s measured on
+   6 December 2026), so the app waits up to 3 s at the start of a sound (LIVE_LAG_MS) before
+   playing; slower live text, or one word and a pause, still lets a reply start (principle 1).
 
 5. **His turn ends only when he clearly says so, and then fast.**
    "there should be a very safe way to detect the end of turns. This shouldn't even be a timeout …

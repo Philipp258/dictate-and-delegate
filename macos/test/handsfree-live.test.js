@@ -481,6 +481,62 @@ test('aSoundWithoutWordsHoldsAReplyOnlyWhileLiveTextMayLagAndIsntSent', async ()
   assert.deepEqual(f.sent, [], 'the sound isn\'t sent as a message');
 });
 
+test('liveTextSlowerThanTheGraceLetsAReplyStartButYourSpeechIsntCutIntoAMessage', async () => {
+  // Failure review of 3.8.9: the reply started and its flush made his speech a message of its
+  // own; his live words then went again (a double send, or half of it).
+  const f = new Fake('Book the table for Friday over', 'x', 'y');
+  const live = new FakeLive(f);
+  f.session.judge = async (said) => (/over\W*$/i.test(said) ? verdict('over', 0.95, 0) : verdict('unfinished', 0.2, 0));
+  f.quiet(1000);
+  f.speak();
+  f.session.reply('r1', 'Your reservation is confirmed, see you there.');
+  f.session.tick();
+  await sleep(200);
+  f.now.addAndGet(HandsFreeSession.LIVE_LAG_MS + 200);
+  f.session.tick();
+  await sleep(300);
+  f.speak();
+  live.say('Book the table');
+  await sleep(200);
+  f.speak();
+  live.say('Book the table for Friday over');
+  f.quiet(1200);
+  await sleep(1500);
+  f.now.addAndGet(HandsFreeSession.TAIL_MS + 1);
+  f.quiet(1500);
+  f.session.tick();
+  await sleep(800);
+  assert.equal(f.sent.length, 1, f.logText());
+  assert.ok(f.sent[0].includes('Book the table for Friday'), f.sent[0]);
+});
+
+test('oneWordInTheFirstSecondsHoldsAReplyAndNeverGoesAloneWhenItPlays', async () => {
+  const f = new Fake('Book the table for Friday over', 'the table for Friday over', 'y');
+  const live = new FakeLive(f);
+  f.session.judge = async (said) => (/over\W*$/i.test(said) ? verdict('over', 0.95, 0) : verdict('unfinished', 0.2, 0));
+  f.quiet(1000);
+  f.speak();
+  live.say('Book');
+  f.session.reply('r1', 'Your reservation is confirmed, see you there.');
+  f.session.tick();
+  await sleep(200);
+  assert.equal(f.session.held(), 1, 'one word: held, not dropped');
+  assert.equal(f.spoken.length, 0);
+  f.now.addAndGet(HandsFreeSession.LIVE_LAG_MS + 100);
+  f.session.tick();
+  await until(() => f.spoken.length === 1); // One word isn't his turn: it plays.
+  f.speak();
+  live.say('Book the table for Friday over');
+  f.quiet(1200);
+  await sleep(1500);
+  f.now.addAndGet(HandsFreeSession.TAIL_MS + 1);
+  f.quiet(1500);
+  f.session.tick();
+  await sleep(800);
+  assert.ok(!f.sent.includes('Book'), JSON.stringify(f.sent));
+  assert.ok(f.sent.length <= 1, f.logText());
+});
+
 test('overAReplyLiveTranscriptionHearsOnlySoundsAndTwoWordsOfYoursStopIt', async () => {
   const f = new Fake();
   const live = new FakeLive(f);

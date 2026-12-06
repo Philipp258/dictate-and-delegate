@@ -2309,6 +2309,65 @@ public class HandsFreeTest {
   }
 
   @Test
+  public void liveTextSlowerThanTheGraceLetsAReplyStartButYourSpeechIsntCutIntoAMessage() throws Exception {
+    // Failure review of 3.8.9: the reply started and its flush made his speech a message of its
+    // own; his live words then went again (a double send, or half of it).
+    Fake f = new Fake("Book the table for Friday over", "x", "y");
+    FakeLive live = new FakeLive(f);
+    f.session.judge = said -> said.toLowerCase().endsWith("over") ? verdict("over", 0.95, 0) : verdict("unfinished", 0.2, 0);
+    f.quiet(1000);
+    f.speak();
+    f.session.reply("r1", "Your reservation is confirmed, see you there.");
+    f.session.tick();
+    Thread.sleep(200);
+    f.now.addAndGet(HandsFreeSession.LIVE_LAG_MS + 200);
+    f.session.tick();
+    Thread.sleep(300);
+    assertEquals("nothing of his written down to send", 0, f.transcriptions.get());
+    f.speak();
+    live.say("Book the table");
+    Thread.sleep(200);
+    f.speak();
+    live.say("Book the table for Friday over");
+    f.quiet(1200);
+    Thread.sleep(1500);
+    f.now.addAndGet(HandsFreeSession.TAIL_MS + 1);
+    f.quiet(1500);
+    f.session.tick();
+    Thread.sleep(800);
+    assertEquals(String.join("\n", f.log), 1, f.sent.size());
+    assertTrue(f.sent.get(0), f.sent.get(0).contains("Book the table for Friday"));
+  }
+
+  @Test
+  public void oneWordInTheFirstSecondsHoldsAReplyAndNeverGoesAloneWhenItPlays() throws Exception {
+    Fake f = new Fake("Book the table for Friday over", "the table for Friday over", "y");
+    FakeLive live = new FakeLive(f);
+    f.session.judge = said -> said.toLowerCase().endsWith("over") ? verdict("over", 0.95, 0) : verdict("unfinished", 0.2, 0);
+    f.quiet(1000);
+    f.speak();
+    live.say("Book");
+    f.session.reply("r1", "Your reservation is confirmed, see you there.");
+    f.session.tick();
+    Thread.sleep(200);
+    assertEquals("one word: held, not dropped", 1, f.session.held());
+    assertTrue(f.spoken.isEmpty());
+    f.now.addAndGet(HandsFreeSession.LIVE_LAG_MS + 100);
+    f.session.tick();
+    until(() -> f.spoken.size() == 1); // One word isn't his turn: it plays.
+    f.speak();
+    live.say("Book the table for Friday over");
+    f.quiet(1200);
+    Thread.sleep(1500);
+    f.now.addAndGet(HandsFreeSession.TAIL_MS + 1);
+    f.quiet(1500);
+    f.session.tick();
+    Thread.sleep(800);
+    assertFalse(String.valueOf(f.sent), f.sent.contains("Book"));
+    assertTrue(String.join("\n", f.log), f.sent.size() <= 1);
+  }
+
+  @Test
   public void overAReplyLiveTranscriptionHearsOnlySoundsAndTwoWordsOfYoursStopIt() throws Exception {
     Fake f = new Fake();
     FakeLive live = new FakeLive(f);

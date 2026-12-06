@@ -1875,7 +1875,13 @@ public final class MainActivity extends Activity {
         ui.button(
             reportLabel(Outbox.NONE),
             Ui.Kind.QUIET,
-            v -> sendReport("Recording (writing it down)", DictationService.keptReport(this), Outbox.NONE)),
+            v ->
+                io.execute(
+                    () -> {
+                      // The notes are read off the main thread: a recording being saved holds them.
+                      String kept = DictationService.keptReport(this);
+                      main.post(() -> sendReport("Recording (writing it down)", kept, Outbox.NONE));
+                    })),
         0);
     ui.add(
         recovery,

@@ -169,7 +169,7 @@ final class HandsFreeSession {
    */
   static final int BARGE_WORDS = 2;
   /** How long live text may lag the voice: a reply waits this long at the start of a sound. */
-  static final long LIVE_LAG_MS = 2000;
+  static final long LIVE_LAG_MS = 3000;
 
   static final long PROBE_MS = 1500, PROBE_TAIL_MS = 4000;
 
@@ -1923,7 +1923,7 @@ final class HandsFreeSession {
         first.told = true;
         first.toldWhy = waits;
       } else if (first.told) {
-        plays = "silence";
+        plays = first.toldWhy == null ? "" : first.toldWhy;
       }
     }
     if (talkedOver != null) {
@@ -1950,13 +1950,14 @@ final class HandsFreeSession {
       readNext(); // It may play right away after all (it was told, so this doesn't repeat).
       return;
     }
-    if (plays != null) reason("Reply plays: your message went");
+    if (plays != null)
+      reason("speaking".equals(plays) && streaming() ? "Reply plays: that sound brought fewer than 2 words of yours" : "Reply plays: your message went");
     // A sound that hasn't counted as speech yet ends as noise (if it was you, talking on over the
     // reply interrupts it). Without live text, speech going on (a reply past its cap) ends as a
     // part of your turn, so the reset below doesn't lose it. With live text, a reply only plays
     // when that sound brought fewer than 2 words of yours (not your turn): it isn't cut into a
-    // part to check or send; the live text keeps any word of it for your next turn.
-    segmenter.flush(!streaming() && segmenter.speaking());
+    // part to check or send (the reset below drops it); the live text keeps any word of it.
+    if (!streaming()) segmenter.flush(segmenter.speaking());
     synchronized (this) {
       if (state != State.LISTENING || held.isEmpty() || holds(held.peekFirst(), clock.getAsLong()) != null) return;
       next = held.removeFirst();
@@ -2031,6 +2032,8 @@ final class HandsFreeSession {
     // let go by tick instead), and only words that can become a message: not a send or end word
     // on its own ("over" just after your message went), nor what speech models write for noise.
     if (!takenByYou && !hasTurn()) return false;
+    // With live text, a sound in its first seconds (fewer than 2 words yet) only holds a reply.
+    if (streaming() && waits.equals("speaking")) return false;
     return saysSomething(turnPrefix + " " + pending);
   }
 
@@ -2085,7 +2088,7 @@ final class HandsFreeSession {
       if (turn && transcribing.get() > 0) return "writing down";
       if (turn) return "unsent words";
       // Live text comes a second or two after the voice: a sound that just started may be your
-      // first words, so a reply waits that long rather than start into them. After that, still
+      // first words (2.2 s measured in a call), so a reply waits up to 3 s rather than start into them. After that, still
       // fewer than 2 words: it isn't your turn (a TV, noise), and the reply plays.
       if (segmenter.speaking() && now - stretchAt < LIVE_LAG_MS) return "speaking";
     } else {
@@ -2120,7 +2123,7 @@ final class HandsFreeSession {
             case "ours (a reply plays)" -> "the reply ended";
             case "yours (sending)" -> "sent";
             case "yours (writing down)" -> "nothing to send";
-            case "yours (speaking)" -> "no words";
+            case "yours (speaking)" -> "fewer than 2 words";
             default -> "your words were let go";
           } + ")");
   }
