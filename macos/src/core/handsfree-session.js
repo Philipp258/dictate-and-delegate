@@ -1675,7 +1675,7 @@ class HandsFreeSession {
   /**
    * Does what holds a reply mean you're saying something, so it's dropped rather than kept: words
    * of yours this turn (live text, or written down at a pause). Speech without words yet (maybe
-   * noise: a reply then plays if the turn comes to nothing, Philipp, 2 November 2026) and your
+   * noise: a reply then plays if the turn comes to nothing) and your
    * message being sent (the reply may answer it) keep it waiting.
    */
   dropsReplies(waits) {
@@ -1858,7 +1858,7 @@ class HandsFreeSession {
       const words = this._pending !== '' || this.turnPrefix !== '';
       // Speech without words yet holds it as long as it goes on: the live text can lag (2.2 s in
       // his call of 6 December 2026) and a hesitant start has few words, and a reply must never
-      // start while he's talking (docs/PRINCIPLES.md 1); noise only pauses a reply (4).
+      // start while he's talking (docs/PRINCIPLES.md 1).
       if (!words && this.segmenter.speaking()) return 'speaking';
       if (this.transcribing > 0) return 'writing down';
       if (words) return 'unsent words';

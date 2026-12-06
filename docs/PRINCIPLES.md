@@ -1,78 +1,114 @@
 # Dictate & Delegate: principles
 
-These are Philipp's rules for how Dictate & Delegate behaves. Each one is his, in his words where
-they were recorded, with the date he set it. Nothing here was made up by an agent: a rule that
-isn't his doesn't belong in this file.
+Philipp's rules for how Dictate & Delegate behaves. His words are in quotes, with the date; each
+principle starts with one plain line to check a change against (a summary of what he decided).
+Only rules he set belong here: an agent's own idea doesn't, and neither does a design an agent
+proposed that he never confirmed.
 
 **Every change to the app (Android, Mac, the skills it installs) is checked against this file
-before it's released.** The reviewer reads each principle and says, for the change, whether it
-keeps it, breaks it, or doesn't touch it. A change that breaks one isn't released; if a principle
-seems to be in the way, that's a question for Philipp, not a judgment call. When Philipp sets a new
-rule for the app, it's added here (his words, the date).
+before it's released.** A separate reviewer reads each principle and says, for the change, whether
+it keeps it, breaks it, or doesn't touch it. A change that breaks one isn't released; if a
+principle seems to be in the way, ask Philipp, don't decide. When he sets a new rule for the app,
+add it here (his words, the date).
 
 ## Calls (hands-free)
 
-1. **He can interrupt the assistant; the assistant never interrupts him. That always holds.**
-   "make it a rule like I can interrupt you, you can't interrupt me. That should always hold."
-   (6 December 2026). Earlier: "not good if I think about something and you come in with something
-   else"; a reply should only play in the assistant's turn, with three states: "my turn, your
-   turn, silence" (24 October 2026). Thinking pauses are part of his turn.
+1. **He can interrupt the assistant; the assistant never interrupts him. Always.**
+   "So I basically make it a rule like I can interrupt you, you can't interrupt me. That should
+   always hold." (6 December 2026). "I would find it quite annoying if I think and pause and then
+   the model talks." (18 October 2026). "It's not good if I think about something and you come in
+   with something else." and "there are 3 states … my turn … your turn … or it can be silent"
+   (24 October 2026). "the experience I want to have is that I can just talk as long as I want to
+   without you doing anything until I'm done." (2 November 2026).
+   Check: nothing the assistant sends starts playing while he is talking or pausing within his
+   turn; thinking pauses are part of his turn.
 
-2. **He can talk any time, also over a reply.** He wants to interrupt the chief's reply whenever a
-   thought comes; the chief gets the interruption plus what he heard so far (19 October 2026). It
-   must work on the phone speaker, not just headphones (19 October 2026).
+2. **He can interrupt a reply any time, with real words.**
+   "I should always be able to interrupt you. You should always know when I interrupted you."
+   (2 November 2026). He wants to cut into a reply whenever a thought comes, also on the phone
+   speaker, not just headphones (19 October 2026, summary). What counts as an interruption: see 4.
+   Check: his words over a reply stop it, and his next message says how far he heard.
 
-3. **A reply he didn't hear is dropped, never played later; the assistant learns it and brings it
-   up again if needed.** "it should be dropped and you should know it was dropped and if needed
-   tell me again like a natural conversation where STH was interrupted. Playing sth random from
-   before after I talk makes no sense" (6 December 2026). "no queuing, just always canceled"
-   (2 November 2026). "when I interrupt you, it stupidly just plays again what I interrupted"
-   (27 November 2026): an interrupted reply is never replayed.
+3. **A reply he didn't hear is never played later; the assistant knows it was dropped and says it
+   again if needed.**
+   "I want everything to be canceled and you resend everything relevant when I talk … there should
+   be no queuing … It's just always canceled" (2 November 2026). "when I interrupt you, it stupidly
+   just plays again what I interrupted" (27 November 2026). "Wtf why would it wait it should be
+   dropped and you should know it was dropped and if needed tell me again like a natural
+   conversation where STH was interrupted. Playing sth random from before after I talk makes no
+   sense" (6 December 2026).
+   Check: once his turn has words, no reply that hasn't played is kept for later; an interrupted
+   reply is never replayed; the chief is told what didn't play.
 
-4. **Noise is not him.** Noise only pauses a reply, it doesn't cancel it (2 November 2026). "you
-   should see like 2 words or something and know it's real words to know it's an interruption.
-   Not when I do some noise while working in the house" (27 November 2026).
+4. **Noise is not him: a sound is not an interruption, only real words of his are.**
+   "you should see like 2 words or something and know it's real words to know it's an
+   interruption. Not when I do some noise while working in the house, that shouldn't be an
+   interruption." (27 November 2026). The bug he reported: "whenever I make any noise, I stop all
+   the answers forever … then I never hear you." (2 November 2026).
+   Check: noise neither stops a reply nor cancels replies for good. (Whether a waiting reply
+   plays during ongoing noise is not decided by him; open question.)
 
-5. **His message goes exactly when he says so, and fast.** He wants it to send exactly when he
-   says so (20 October 2026). Sending on a spoken word is "by far the best choice" (25 October
-   2026); the send word is a short word ("over"), and when it's heard a quick check (Jev) asks
-   whether he has really finished (27 October 2026). "Over" and "end the call" must react fast
-   (19 October 2026). A word in the middle of a sentence must not cut him off (25 October 2026:
-   "…until the period is over" was sent).
+5. **His turn ends only when he clearly says so, and then fast.**
+   "there should be a very safe way to detect the end of turns. This shouldn't even be a timeout …
+   If I'm silent for 2 minutes … you can end the call. Shouldn't even send in that case. … if I use
+   the keyword or if I'm silent for 5 seconds … you do a decision model call, and only if I clearly
+   indicate at the end of turn, then the turn is over." (2 November 2026). Sending on a spoken word
+   is "by far the best choice" (25 October 2026, after "…until the period is" was sent mid-sentence
+   on "over"); the word is a short "over", checked by the decision model whether he's really done
+   (27 October 2026, summary). "Over" and "end the call" must react fast (19 October 2026,
+   summary).
+   Check: no send on a timeout; "over" acts within about a second; a word inside a sentence
+   doesn't cut him off.
 
-6. **What it is: him relaying information and getting information back.** It's built around him
-   talking whenever he wants, everything relayed to the chief, quick feedback first and more
-   later, lost bits re-sent. Slowness is fine. "It just needs to work; we need to understand why
-   it's not working." (21 October 2026)
+6. **Calls are him relaying information and getting information back, not a conversation.**
+   "it's not meant to be a conversation. It's meant to be kind of me relaying information, all the
+   information I have, and then getting information back. Whenever I interrupt, like, the
+   information could just come later. … It just needs to work, I think. We need to understand why
+   it's not working." (21 October 2026). Slow replies are fine (21 October 2026, summary). No one
+   fills the silence: he turned the talker off (31 October 2026).
 
 ## Everything
 
-7. **Every state and the reason for it is visible; nothing fails silently.** The real problem was
-   that state was invisible and things failed silently; he wants every state and the reason for it
-   visible (21 October 2026). "Failure is still not visible" (11 November 2026). A failure shows
-   where he'll see it, says what failed and why; details (logs, requests, errors) are in the app
-   when he wants them; failing silently is worse than not working.
+7. **Every state and the reason for it is visible; nothing fails silently; the UI stays simple.**
+   "I would like to see for everything why it happens." (21 October 2026). "things should fail
+   loudly, DD just had retries and I can't see any info. I want the responses etc, all info. But
+   apps should be easy to use UI wise, just don't hide details in a way that makes them not
+   accessible at all. … Failing silently is a bigger problem than STH not working at all."
+   (11 November 2026). In a call: "it would be nice if I can see if it transcribes at all or not …
+   if I just talk for 10 minutes and nothing is picked up, that is quite frustrating" (6 November
+   2026).
+   Check: every failure or wait shows where he'll see it, with what and why; details are
+   reachable; retries are visible.
 
-8. **No fancy backup chains: show the error and fix the real cause.** "just show an error; the
-   real fix is making the model work" (23 October 2026). He'd rather have more model options than
-   retries (21 October 2026).
+8. **When a voice or speech model fails, show the error; the fix is making the model work, not a
+   fancy backup chain.**
+   "it's way too fancy, like we can just show an error, and that's, that's all we need. The actual
+   fix is like making the model work." (23 October 2026, about a backup voice). Since then he asked
+   for send retries and an automatic report to the chief (31 October 2026) and kept the paid
+   backup speech model on by default (11 November 2026).
+   Check: no new hidden fallbacks; retries and backups only where he asked for them, and visible.
 
-9. **State isn't lost between steps.** "find a good mechanism … transcription and then the
-   sending … state should not be lost in between … not built on a good model" (11 November 2026);
-   an old message must never be retried by surprise ("Why would this message from ages ago be
-   retried now", same day).
+9. **State isn't lost between steps, and nothing old is sent by surprise.**
+   "There's a transcription and then the sending … it should also not be that the state is lost in
+   between … my feeling is it's not built on a good model" (11 November 2026); a message "from ages
+   ago" must not be retried unexpectedly (same day). "I wouldn't block new dictations because of
+   retries." (5 November 2026).
 
-10. **He routes, not the app.** No automatic routing of what he says to agents; the chief always
-    gets the raw text (17 October 2026).
+10. **He chooses who he talks to; the app doesn't route by what he says.**
+    "I always use the button, so I always choose in the UI who I want to talk to … routing via the
+    content of what I say. It's not needed." (6 November 2026). The chief always gets the raw text
+    (17 October 2026, summary).
 
-11. **Skills are fixed in the app.** A fix made only to the installed skill on the server gets
-    overwritten by the app's skill install, so skill changes go into the app's templates
-    (29 October 2026).
+## How changes are made
 
-12. **Releases are normal releases with a one-tap update, no betas.** "stop having beta versions,
-    it is just me using it for now. Basically a click and then it updates like other apps"
-    (30 October 2026). Fixes are released directly; he tests and it's re-released if broken.
+11. **Skills are fixed in the app.** "Yeah, fix everything in the app." (29 October 2026), after
+    he pointed out that a fix on the server is overwritten by the skill the app installs.
 
-13. **The old private repo stays private.** `Philipp258/drift-dictation` must never be made
-    public, and nothing from it goes to the public repo; public commits use his GitHub noreply
-    address (17 October 2026).
+12. **Normal releases with a one-tap update; fixes are released directly.** "stop having beta
+    versions, it is just me using it for now. Basically a click and then it updates like other
+    apps" (30 October 2026). "we have no users. You can just release it and I test it and then we
+    release again if it's broken." (6 November 2026).
+
+13. **The old private repo stays private.** `Philipp258/drift-dictation` must never be made public
+    and nothing from it goes to the public repo; public commits use his GitHub noreply address
+    (17 October 2026, summary).
