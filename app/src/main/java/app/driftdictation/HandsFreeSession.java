@@ -1950,8 +1950,9 @@ final class HandsFreeSession {
       readNext(); // It may play right away after all (it was told, so this doesn't repeat).
       return;
     }
-    if (plays != null)
-      reason("speaking".equals(plays) && streaming() ? "Reply plays: that sound brought fewer than 2 words of yours" : "Reply plays: your message went");
+    boolean noWords = "speaking".equals(plays) && streaming();
+    if (plays != null && noWords) reason("Reply plays: that sound brought fewer than 2 words of yours");
+    else if (plays != null) reason("Reply plays: your message went");
     // A sound that hasn't counted as speech yet ends as noise (if it was you, talking on over the
     // reply interrupts it). Without live text, speech going on (a reply past its cap) ends as a
     // part of your turn, so the reset below doesn't lose it. With live text, a reply only plays

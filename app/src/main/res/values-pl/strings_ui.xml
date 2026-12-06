@@ -89,6 +89,7 @@
     <string name="t_19269cba" formatted="false">Anruf nach so viel Stille beenden (Sekunden)</string>
     <string name="t_1959e611" formatted="false">Open source, licencja MIT · github.com/Philipp258/dictate-and-delegate</string>
     <string name="t_1964b988" formatted="false">Stop</string>
+    <string name="t_19a5e267" formatted="false">Odpowiedź gra: w tym dźwięku było mniej niż 2 twoje słowa</string>
     <string name="t_1a0dd3f6" formatted="false">Sprawdzanie poleceń · %1$s</string>
     <string name="t_1af68597" formatted="false">Wysłano</string>
     <string name="t_1b0932d1" formatted="false">Tekst na mowę</string>
