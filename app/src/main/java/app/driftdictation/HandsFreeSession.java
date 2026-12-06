@@ -86,12 +86,6 @@ final class HandsFreeSession {
   /** How fast the meter falls back after a loud frame (each 20 ms frame: half in about 130 ms). */
   static final double METER_FALL = 0.9;
 
-  /**
-   * With live transcription, speech without words in the live text holds your turn this long at
-   * most (the live text's delay for the first words): noise or a cough doesn't hold a reply.
-   */
-  static final long WORDLESS_MS = 3000;
-
   /** How long the screen says Sent ✓ after a message went. */
   static final long SENT_SHOWN_MS = 3000;
 
@@ -1980,7 +1974,7 @@ final class HandsFreeSession {
   String yourTurn(long now) {
     if (streaming()) {
       boolean words = !pending.isEmpty() || !turnPrefix.isEmpty();
-      if (!words && segmenter.speaking() && now - stretchAt < WORDLESS_MS) return "speaking";
+      if (!words && segmenter.speaking()) return "speaking";
       if (transcribing.get() > 0) return "writing down";
       if (words) return "unsent words";
     } else {

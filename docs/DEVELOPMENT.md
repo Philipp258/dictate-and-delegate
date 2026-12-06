@@ -1,5 +1,7 @@
 # Build and test
 
+**Before any release: review the change against [docs/PRINCIPLES.md](PRINCIPLES.md)** (the rules for the app, first among them: you can interrupt the assistant, the assistant never interrupts you). A separate reviewer goes through every principle and says whether the change keeps it, breaks it, or doesn't touch it; a change that breaks one isn't released. New rules go into that file.
+
 Dictate & Delegate is an Android app (package `app.driftdictation`, kept from when it was called Drift, so updates install over it) (Java 17, Android SDK 36, AGP 8.13.2, Gradle 8.13). Set `JAVA_HOME` and the SDK path in a local `local.properties`. The Gradle wrapper is included; production has no external runtime dependencies.
 
 ```sh

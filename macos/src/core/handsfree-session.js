@@ -1769,7 +1769,7 @@ class HandsFreeSession {
   yourTurn(now) {
     if (this.streaming()) {
       const words = this._pending !== '' || this.turnPrefix !== '';
-      if (!words && this.segmenter.speaking() && now - this.stretchAt < HandsFreeSession.WORDLESS_MS) return 'speaking';
+      if (!words && this.segmenter.speaking()) return 'speaking';
       if (this.transcribing > 0) return 'writing down';
       if (words) return 'unsent words';
     } else {
@@ -3067,7 +3067,6 @@ Object.assign(HandsFreeSession, {
    * With live transcription, speech without words in the live text holds your turn this long at
    * most (the live text's delay for the first words): noise or a cough doesn't hold a reply.
    */
-  WORDLESS_MS: 3000,
   Hearing,
   NO_WORDS_MS: 5000,
   /** The live line says it hears you while your voice stopped less than this long ago. */
