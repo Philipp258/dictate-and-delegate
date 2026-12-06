@@ -89,6 +89,7 @@
     <string name="t_19269cba" formatted="false">End the call after this much silence (seconds)</string>
     <string name="t_1959e611" formatted="false">Open source, MIT License · github.com/Philipp258/dictate-and-delegate</string>
     <string name="t_1964b988" formatted="false">Stop</string>
+    <string name="t_19a5e267" formatted="false">Reply plays: that sound brought fewer than 2 words of yours</string>
     <string name="t_1a0dd3f6" formatted="false">Request check · %1$s</string>
     <string name="t_1af68597" formatted="false">Sent</string>
     <string name="t_1b0932d1" formatted="false">Text-to-speech</string>
