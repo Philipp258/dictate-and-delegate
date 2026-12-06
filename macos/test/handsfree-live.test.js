@@ -316,6 +316,22 @@ test('aPauseTakenForStuckLiveTextGoesBackToItWhenTheAudioSaysNoMore', async () =
   assert.equal(f.sent[0], 'No. Um. Drop them.');
 });
 
+test('aHesitantTurnIsntTakenForStuckAgainAtItsNextPause', async () => {
+  const f = new Fake('No. Um.');
+  const live = new FakeLive(f);
+  f.session.judge = async () => verdict('unfinished', 0.06, 0);
+  f.quiet(1000);
+  for (let i = 0; i < 8; i++) f.speak();
+  live.say('No. Um.');
+  f.quiet(1200);
+  await until(() => reasons(f).includes('Not sent'));
+  for (let i = 0; i < 8; i++) f.speak(); // Another slow stretch: "So."
+  live.say('No. Um. So.');
+  f.quiet(1200);
+  await sleep(400);
+  assert.equal(f.logText().split('live text looks stuck').length - 1, 1, f.logText());
+});
+
 test('liveTextThatReallyIsStuckStaysWrittenDownFromItsAudio', async () => {
   const f = new Fake('Book the table for four tonight at eight.');
   const live = new FakeLive(f);

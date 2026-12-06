@@ -2124,6 +2124,24 @@ public class HandsFreeTest {
   }
 
   @Test
+  public void aHesitantTurnIsntTakenForStuckAgainAtItsNextPause() throws Exception {
+    Fake f = new Fake("No. Um.");
+    FakeLive live = new FakeLive(f);
+    f.session.judge = said -> verdict("unfinished", 0.06, 0);
+    f.quiet(1000);
+    for (int i = 0; i < 8; i++) f.speak();
+    live.say("No. Um.");
+    f.quiet(1200);
+    for (int i = 0; i < 40 && !reasons(f).contains("Not sent"); i++) Thread.sleep(50);
+    for (int i = 0; i < 8; i++) f.speak(); // Another slow stretch: "So."
+    live.say("No. Um. So.");
+    f.quiet(1200);
+    Thread.sleep(400);
+    String log = String.join("\n", f.log);
+    assertEquals(log, 1, log.split("live text looks stuck", -1).length - 1);
+  }
+
+  @Test
   public void liveTextThatReallyIsStuckStaysWrittenDownFromItsAudio() throws Exception {
     Fake f = new Fake("Book the table for four tonight at eight.");
     FakeLive live = new FakeLive(f);

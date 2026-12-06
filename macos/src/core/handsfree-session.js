@@ -289,6 +289,8 @@ class HandsFreeSession {
     this.live = null;
     /** This turn is written down from its audio: its live text looked stalled. */
     this.batchTurn = false;
+    /** The live text was taken for stuck this turn and proved right: not judged stuck again. */
+    this.stallCleared = false;
     /** A send phrase heard in the live text is being acted on (and when it was heard, for the log). */
     this.keyword = false;
     this.phraseAgain = false;
@@ -2244,7 +2246,7 @@ class HandsFreeSession {
       const l = this.live;
       let streamed = this.streaming() && why !== 'seed';
       let stalledWords = -1; // The live text's words when it was just taken for stuck.
-      if (streamed && why === 'pause' && seconds >= HandsFreeSession.STALL_SECONDS) {
+      if (streamed && why === 'pause' && seconds >= HandsFreeSession.STALL_SECONDS && !this.stallCleared) {
         const nt = HandsFree.normalize(l.text());
         const words = nt === '' ? 0 : nt.split(' ').length;
         if (words < seconds * HandsFreeSession.STALL_WORDS_PER_SECOND) {
@@ -2329,6 +2331,7 @@ class HandsFreeSession {
         const heard = n === '' ? 0 : n.split(' ').length;
         if (heard <= stalledWords + 1) {
           this.batchTurn = false;
+          this.stallCleared = true; // A hesitant turn isn't taken for stuck again at each pause.
           this.log(format('the audio has %d word(s), the live text %d: live transcription wasn\'t stuck, back to it', heard, stalledWords));
           this.reason('Live transcription wasn\'t stuck after all (you paused): back to live words');
         }
@@ -2388,7 +2391,7 @@ class HandsFreeSession {
       }
       const viaLive = streamed;
       const before = prefix;
-      await this.decide(text, audio.length, before, version, async (t) => {
+      await this.decide(text, audio.length, before, version, viaLive, async (t) => {
         if (viaLive) return this.finalLive(t, before);
         this.forgetLive();
         return this.toSend(t, all, before);
@@ -2777,7 +2780,7 @@ class HandsFreeSession {
    * At a longer pause: asks the judge whether your turn is done, and acts: sends it, ends the
    * call, or listens on. Without a judge, or when it fails, the send and end words decide.
    */
-  async decide(text, parts, prefix, version, finalText) {
+  async decide(text, parts, prefix, version, viaLive, finalText) {
     let v = null;
     const start = this.clock();
     let failed = null;
@@ -2837,7 +2840,9 @@ class HandsFreeSession {
       const rest = sent === text ? (over != null ? over : text) : cut != null ? cut : sent;
       if (this.stale(version)) {
         // You went on while it was written down whole: checked at your next pause.
-        if (this.streaming()) {
+        // Only a text taken from live transcription starts the rest of the turn; one written down
+        // from audio stays as parts (its live text was dropped: what you said since would be lost).
+        if (viaLive) {
           // Taken from live transcription: it starts the rest of the turn.
           this.turnAudio.splice(0, Math.min(parts, this.turnAudio.length));
           this.retainWritten();
@@ -2902,6 +2907,7 @@ class HandsFreeSession {
     this.speechSinceWords = 0; // The sound without words was this turn's.
     this.takenByYou = false;
     this.batchTurn = false;
+    this.stallCleared = false;
     this.heldPhrase = '';
     if (forget) this.forgetLive();
     this.sendAfterFlush = false;
@@ -2928,6 +2934,7 @@ class HandsFreeSession {
     this.sendAfterFlush = false;
     this.sendPressed = false;
     this.batchTurn = false;
+    this.stallCleared = false;
     if (this._state === State.ENDED) {
       // Ended while this was written down: the call's end sent these words.
       this.log('the call ended meanwhile: its end sends your words, not this check');
@@ -3175,10 +3182,6 @@ Object.assign(HandsFreeSession, {
   Cue,
   Delivery,
   PartlySent,
-  /**
-   * With live transcription, speech without words in the live text holds your turn this long at
-   * most (the live text's delay for the first words): noise or a cough doesn't hold a reply.
-   */
   Hearing,
   /**
    * With live transcription, this much of your speech (as the segmenter counts it) with no words

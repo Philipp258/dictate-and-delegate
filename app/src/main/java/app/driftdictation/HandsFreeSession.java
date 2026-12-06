@@ -399,6 +399,9 @@ final class HandsFreeSession {
       speech = Executors.newCachedThreadPool();
   /** Live transcription, if it's on (set before the call starts). */
   volatile LiveText live;
+  /** The live text was taken for stuck this turn and proved right: not judged stuck again. */
+  private volatile boolean stallCleared;
+
   /** This turn is written down from its audio: its live text looked stalled. */
   private volatile boolean batchTurn;
   /** A send phrase heard in the live text is being acted on (and when it was heard, for the log). */
@@ -2490,7 +2493,7 @@ final class HandsFreeSession {
       LiveText l = live;
       boolean streamed = streaming() && !why.equals("seed");
       int stalledWords = -1; // The live text's words when it was just taken for stuck.
-      if (streamed && why.equals("pause") && seconds >= STALL_SECONDS) {
+      if (streamed && why.equals("pause") && seconds >= STALL_SECONDS && !stallCleared) {
         int words = HandsFree.normalize(l.text()).isEmpty() ? 0 : HandsFree.normalize(l.text()).split(" ").length;
         if (words < seconds * STALL_WORDS_PER_SECOND) {
           stalledWords = words;
@@ -2564,6 +2567,7 @@ final class HandsFreeSession {
         int heard = n.isEmpty() ? 0 : n.split(" ").length;
         if (heard <= stalledWords + 1) {
           batchTurn = false;
+          stallCleared = true; // A hesitant turn isn't taken for stuck again at each pause.
           log(String.format(java.util.Locale.ROOT, "the audio has %d word(s), the live text %d: live transcription wasn't stuck, back to it", heard, stalledWords));
           reason("Live transcription wasn't stuck after all (you paused): back to live words");
         }
@@ -2630,6 +2634,7 @@ final class HandsFreeSession {
           audio.size(),
           before,
           version,
+          viaLive,
           t -> {
             if (viaLive) return finalLive(t, before);
             forgetLive();
@@ -3013,7 +3018,7 @@ final class HandsFreeSession {
    * At a longer pause: asks the judge whether your turn is done, and acts: sends it, ends the
    * call, or listens on. Without a judge, or when it fails, the send and end words decide.
    */
-  private void decide(String text, int parts, String prefix, int version, java.util.function.UnaryOperator<String> finalText) {
+  private void decide(String text, int parts, String prefix, int version, boolean viaLive, java.util.function.UnaryOperator<String> finalText) {
     Verdict v = null;
     long start = clock.getAsLong();
     String failed = null;
@@ -3059,7 +3064,9 @@ final class HandsFreeSession {
       String sent = finalText.apply(text), cut = HandsFree.endsWith(sent, sendWords);
       String rest = sent.equals(text) ? (over != null ? over : text) : cut != null ? cut : sent;
       if (stale(version)) { // You went on while it was written down whole: checked at your next pause.
-        if (streaming())
+        // Only a text taken from live transcription starts the rest of the turn; one written down
+        // from audio stays as parts (its live text was dropped: what you said since would be lost).
+        if (viaLive)
           synchronized (turnAudio) { // Taken from live transcription: it starts the rest of the turn.
             turnAudio.subList(0, Math.min(parts, turnAudio.size())).clear();
             written.keySet().retainAll(turnAudio);
@@ -3125,6 +3132,7 @@ final class HandsFreeSession {
     speechSinceWords.set(0); // The sound without words was this turn's.
     takenByYou = false;
     batchTurn = false;
+    stallCleared = false;
     heldPhrase = "";
     if (forget) forgetLive();
     sendAfterFlush = false;
@@ -3157,6 +3165,7 @@ final class HandsFreeSession {
     sendAfterFlush = false;
     sendPressed = false;
     batchTurn = false;
+    stallCleared = false;
     if (state == State.ENDED) { // Ended while this was written down: the call's end sent these words.
       log("the call ended meanwhile: its end sends your words, not this check");
       return;
