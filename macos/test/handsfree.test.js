@@ -510,7 +510,9 @@ test('withLiveTranscriptionYourTurnStartsWithTwoWordsAndHoldsThroughPauses', asy
   const live = new FakeLive(f);
   f.quiet(1000);
   f.speak();
-  assert.equal(f.session.yourTurn(f.now.get()), null, 'a sound: not your turn');
+  assert.equal(f.session.yourTurn(f.now.get()), 'speaking', 'a sound just started: waits for live text to catch up');
+  f.now.addAndGet(HandsFreeSession.LIVE_LAG_MS);
+  assert.equal(f.session.yourTurn(f.now.get()), null, 'a sound without words: not your turn');
   live.say('So I');
   assert.equal(f.session.yourTurn(f.now.get()), 'unsent words');
   f.now.addAndGet(60000); // A long thinking pause: still your turn.

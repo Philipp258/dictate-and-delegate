@@ -1485,6 +1485,49 @@ public final class DictationService extends Service {
     return false;
   }
 
+  /**
+   * For a report from the Home box: each kept recording as its note says it (when, how long, its
+   * status, why writing it down stopped, its last log line), not the app's last status line.
+   */
+  static String keptReport(Context context) {
+    java.util.List<String> ids = unfinished(context);
+    if (ids.isEmpty()) return "no recording is kept any more";
+    StringBuilder out = new StringBuilder(ids.size() + " recording(s) kept, not written down:");
+    java.time.format.DateTimeFormatter at = java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm:ss");
+    synchronized (NOTES) {
+      try (HistoryStore history = new HistoryStore(context)) {
+        for (String id : ids) {
+          File f = recording(context, id);
+          out.append("\n- ").append(id.length() > 8 ? id.substring(0, 8) : id).append(": audio ")
+              .append(f.length() / AudioFiles.BYTES_PER_SECOND).append(" s, kept since ")
+              .append(at.format(java.time.Instant.ofEpochMilli(f.lastModified()).atZone(java.time.ZoneId.systemDefault())));
+          HistoryEntry e = history.get(id);
+          if (e == null) {
+            out.append("; no note for it");
+            continue;
+          }
+          out.append("; note from ").append(at.format(java.time.Instant.ofEpochMilli(e.created()).atZone(java.time.ZoneId.systemDefault())))
+              .append(", status ").append(e.json.optString("status", "?"));
+          String why = e.json.optString("transcribeFailed");
+          if (!why.isEmpty()) out.append(", stopped: ").append(why);
+          org.json.JSONArray log = e.json.optJSONArray("log");
+          if (log != null && log.length() > 0) {
+            org.json.JSONObject last = log.optJSONObject(log.length() - 1);
+            if (last != null) {
+              out.append("; last log: ").append(at.format(java.time.Instant.ofEpochMilli(last.optLong("at")).atZone(java.time.ZoneId.systemDefault())))
+                  .append(" ").append(last.optString("step"));
+              String what = last.has("what") ? last.optString("what") : last.optBoolean("ok") ? "ok" : last.optString("error");
+              if (!what.isEmpty()) out.append(": ").append(what);
+            }
+          }
+        }
+      } catch (Exception ex) {
+        out.append("\n(the notes couldn't be read: ").append(ex.getMessage()).append(")");
+      }
+    }
+    return out.toString();
+  }
+
   /** The recordings kept to retry: audio waiting, nothing writing it down. Newest first. */
   static java.util.List<String> unfinished(Context context) {
     File[] files = recordings(context).listFiles();

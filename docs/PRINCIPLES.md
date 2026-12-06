@@ -45,8 +45,12 @@ add it here (his words, the date).
    interruption. Not when I do some noise while working in the house, that shouldn't be an
    interruption." (27 November 2026). The bug he reported: "whenever I make any noise, I stop all
    the answers forever … then I never hear you." (2 November 2026).
-   Check: noise neither stops a reply nor cancels replies for good. (Whether a waiting reply
-   plays during ongoing noise is not decided by him; open question.)
+   What a sound outside his turn does: "If it's my turn, it should wait. If it's not my turn, you
+   can play and the turn detection should use 2 words for cutoff." (6 December 2026).
+   Check: noise neither stops a reply nor cancels replies for good; his turn starts with 2 words
+   of his; outside his turn a waiting reply plays during noise (it waits only the moment live
+   transcription needs to show his first words, about 2 s, so it doesn't start into them); in his
+   turn it waits.
 
 5. **His turn ends only when he clearly says so, and then fast.**
    "there should be a very safe way to detect the end of turns. This shouldn't even be a timeout …

@@ -1875,7 +1875,7 @@ public final class MainActivity extends Activity {
         ui.button(
             reportLabel(Outbox.NONE),
             Ui.Kind.QUIET,
-            v -> sendReport("Recording (writing it down)", "it didn't finish: " + prefs.getString("detail", ""), Outbox.NONE)),
+            v -> sendReport("Recording (writing it down)", DictationService.keptReport(this), Outbox.NONE)),
         0);
     ui.add(
         recovery,

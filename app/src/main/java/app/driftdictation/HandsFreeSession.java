@@ -168,6 +168,8 @@ final class HandsFreeSession {
    * it ends.
    */
   static final int BARGE_WORDS = 2;
+  /** How long live text may lag the voice: a reply waits this long at the start of a sound. */
+  static final long LIVE_LAG_MS = 2000;
 
   static final long PROBE_MS = 1500, PROBE_TAIL_MS = 4000;
 
@@ -1950,9 +1952,11 @@ final class HandsFreeSession {
     }
     if (plays != null) reason("Reply plays: your message went");
     // A sound that hasn't counted as speech yet ends as noise (if it was you, talking on over the
-    // reply interrupts it). Speech going on (a reply past its cap) ends as a part of your turn,
-    // so the reset below doesn't lose it.
-    segmenter.flush(segmenter.speaking());
+    // reply interrupts it). Without live text, speech going on (a reply past its cap) ends as a
+    // part of your turn, so the reset below doesn't lose it. With live text, a reply only plays
+    // when that sound brought fewer than 2 words of yours (not your turn): it isn't cut into a
+    // part to check or send; the live text keeps any word of it for your next turn.
+    segmenter.flush(!streaming() && segmenter.speaking());
     synchronized (this) {
       if (state != State.LISTENING || held.isEmpty() || holds(held.peekFirst(), clock.getAsLong()) != null) return;
       next = held.removeFirst();
@@ -2060,7 +2064,8 @@ final class HandsFreeSession {
    * or "sending" (Send pressed, or a message on its way); null when it isn't. Unsent words come
    * from live transcription while it works for this turn: your turn starts once BARGE_WORDS (2)
    * words of yours are in the live text since your last message (or kept from before; fillers and
-   * noise texts don't count), so loudness alone doesn't give you the turn and doesn't hold a reply;
+   * noise texts don't count), so loudness alone doesn't give you the turn and holds a reply only
+   * the LIVE_LAG_MS live text may need to show your first words;
    * from then on everything holds it, pauses included (Philipp, 6 December 2026: "If it's my turn,
    * it should wait. If it's not my turn, you can play and the turn detection should use 2 words
    * for cutoff."). Without it (off, no key, failed) they come from your
@@ -2073,11 +2078,16 @@ final class HandsFreeSession {
    */
   String yourTurn(long now) {
     if (streaming()) {
-      // Your turn: 2 words of yours. Before that a sound (or one word) doesn't hold a reply; if it
-      // plays, 2 words of yours over it stop it (barge-in).
-      boolean turn = ownWords((turnPrefix + " " + pending).trim(), "", 0) >= BARGE_WORDS;
+      // Your turn: 2 words of yours. Before that a sound (or one word) holds a reply only while
+      // live text may still lag (below); if it plays, 2 words of yours over it stop it (barge-in).
+      // (pending already starts with what's kept from before, turnPrefix; alone it's that.)
+      boolean turn = ownWords(pending.isEmpty() ? turnPrefix : pending, "", 0) >= BARGE_WORDS;
       if (turn && transcribing.get() > 0) return "writing down";
       if (turn) return "unsent words";
+      // Live text comes a second or two after the voice: a sound that just started may be your
+      // first words, so a reply waits that long rather than start into them. After that, still
+      // fewer than 2 words: it isn't your turn (a TV, noise), and the reply plays.
+      if (segmenter.speaking() && now - stretchAt < LIVE_LAG_MS) return "speaking";
     } else {
       if (segmenter.speaking()) return "speaking";
       if (transcribing.get() > 0) return "writing down";

@@ -413,9 +413,10 @@ test('withLiveTranscriptionYourTurnIsYourUnsentWordsNotLoudness', async () => {
   // Philipp, 6 December 2026: "If it's my turn, it should wait. If it's not my turn, you can play
   // and the turn detection should use 2 words for cutoff." A sound, or one word, isn't your turn.
   f.speak();
-  assert.equal(f.session.yourTurn(f.now.get()), null);
+  assert.equal(f.session.yourTurn(f.now.get()), 'speaking', 'a sound just started: its words may not be in the live text yet');
   live.say('Hmm. Okay.');
-  assert.equal(f.session.yourTurn(f.now.get()), null, 'one word of yours: not your turn yet');
+  f.now.addAndGet(HandsFreeSession.LIVE_LAG_MS);
+  assert.equal(f.session.yourTurn(f.now.get()), null, 'one word of yours, and the live text had time: not your turn');
   f.quiet(1200);
   await sleep(150);
   // Words: your turn, however quiet you are.
@@ -428,6 +429,56 @@ test('withLiveTranscriptionYourTurnIsYourUnsentWordsNotLoudness', async () => {
   await sleep(100);
   assert.equal(f.session.yourTurn(f.now.get()), 'unsent words');
   assert.ok(f.logText().includes('turn: yours (unsent words)'));
+});
+
+test('aReplyArrivingAsYouStartTalkingWaitsForYourLiveWordsAndYourMessageGoesOnceWhole', async () => {
+  // Review of the 2-word rule: a reply that came just as you started talking played (live text
+  // hadn't your words yet) and cut your speech into a part of its own: two messages, or half.
+  const f = new Fake('Book the table for Friday over');
+  const live = new FakeLive(f);
+  f.session.judge = async (said) => (/over\W*$/i.test(said) ? verdict('over', 0.95, 0) : verdict('unfinished', 0.2, 0));
+  f.quiet(1000);
+  f.speak();
+  f.session.reply('r1', 'Your reservation is confirmed, see you there.');
+  f.session.tick();
+  await sleep(300);
+  assert.equal(f.spoken.length, 0, 'it waits while live text catches up with your voice');
+  live.say('Book the table');
+  f.now.addAndGet(HandsFreeSession.LIVE_LAG_MS + 1);
+  f.session.tick();
+  await sleep(200);
+  assert.equal(f.spoken.length, 0, 'your words: your turn, it waits');
+  f.speak();
+  live.say('Book the table for Friday over');
+  f.quiet(1200);
+  await until(() => f.sent.length === 1);
+  f.now.addAndGet(HandsFreeSession.TAIL_MS + 1);
+  f.quiet(1500);
+  f.session.tick();
+  await sleep(500);
+  assert.equal(f.sent.length, 1, f.logText());
+  assert.ok(f.sent[0].includes('Book the table for Friday'), f.sent[0]);
+  assert.equal(f.spoken.length, 0, 'not played into your words');
+});
+
+test('aSoundWithoutWordsHoldsAReplyOnlyWhileLiveTextMayLagAndIsntSent', async () => {
+  const f = new Fake('');
+  new FakeLive(f);
+  f.quiet(1000);
+  f.speak(); // A TV: loud, no words.
+  f.session.reply('r1', 'Your table is booked.');
+  f.session.tick();
+  await sleep(200);
+  assert.equal(f.spoken.length, 0);
+  f.now.addAndGet(HandsFreeSession.LIVE_LAG_MS + 1);
+  f.session.tick();
+  await until(() => f.spoken.length === 1);
+  f.speak(); // The TV goes on over it: no words, it plays on.
+  f.done();
+  f.now.addAndGet(HandsFreeSession.TAIL_MS + 1);
+  f.quiet(1500);
+  await sleep(300);
+  assert.deepEqual(f.sent, [], 'the sound isn\'t sent as a message');
 });
 
 test('overAReplyLiveTranscriptionHearsOnlySoundsAndTwoWordsOfYoursStopIt', async () => {

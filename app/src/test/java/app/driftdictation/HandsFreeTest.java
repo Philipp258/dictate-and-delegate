@@ -800,7 +800,9 @@ public class HandsFreeTest {
     FakeLive live = new FakeLive(f);
     f.quiet(1000);
     f.speak();
-    assertNull("a sound: not your turn", f.session.yourTurn(f.now.get()));
+    assertEquals("a sound just started: waits for live text to catch up", "speaking", f.session.yourTurn(f.now.get()));
+    f.now.addAndGet(HandsFreeSession.LIVE_LAG_MS);
+    assertNull("a sound without words: not your turn", f.session.yourTurn(f.now.get()));
     live.say("So I");
     assertEquals("unsent words", f.session.yourTurn(f.now.get()));
     f.now.addAndGet(60_000); // A long thinking pause: still your turn.
@@ -2229,9 +2231,10 @@ public class HandsFreeTest {
     // and the turn detection should use 2 words for cutoff." A sound without words, or one word,
     // isn't your turn: a reply plays.
     f.speak();
-    assertNull(f.session.yourTurn(f.now.get()));
+    assertEquals("a sound just started: its words may not be in the live text yet", "speaking", f.session.yourTurn(f.now.get()));
     live.say("Hmm. Okay.");
-    assertNull("one word of yours: not your turn yet", f.session.yourTurn(f.now.get()));
+    f.now.addAndGet(HandsFreeSession.LIVE_LAG_MS);
+    assertNull("one word of yours, and the live text had time: not your turn", f.session.yourTurn(f.now.get()));
     f.session.reply("r1", "Your table is booked.");
     until(() -> f.spoken.size() == 1);
     f.done.run();
@@ -2251,6 +2254,58 @@ public class HandsFreeTest {
     assertEquals("dropped, not kept for after your words", 0, f.session.held());
     assertTrue(reasons(f), reasons(f).contains("A reply wasn't played: you were saying something. Your next message tells the chief"));
     assertTrue(String.join("\n", f.log).contains("new turn (you went on talking)"));
+  }
+
+  @Test
+  public void aReplyArrivingAsYouStartTalkingWaitsForYourLiveWordsAndYourMessageGoesOnceWhole() throws Exception {
+    // Review of the 2-word rule: a reply that came just as you started talking played (live text
+    // hadn't your words yet) and cut your speech into a part of its own: two messages, or half.
+    Fake f = new Fake("Book the table for Friday over");
+    FakeLive live = new FakeLive(f);
+    f.session.judge = said -> said.toLowerCase().endsWith("over") ? verdict("over", 0.95, 0) : verdict("unfinished", 0.2, 0);
+    f.quiet(1000);
+    f.speak();
+    f.session.reply("r1", "Your reservation is confirmed, see you there.");
+    f.session.tick();
+    Thread.sleep(300);
+    assertEquals("it waits while live text catches up with your voice", 0, f.spoken.size());
+    live.say("Book the table");
+    f.now.addAndGet(HandsFreeSession.LIVE_LAG_MS + 1);
+    f.session.tick();
+    Thread.sleep(200);
+    assertEquals("your words: your turn, it waits", 0, f.spoken.size());
+    f.speak();
+    live.say("Book the table for Friday over");
+    f.quiet(1200);
+    until(() -> f.sent.size() == 1);
+    f.now.addAndGet(HandsFreeSession.TAIL_MS + 1);
+    f.quiet(1500);
+    f.session.tick();
+    Thread.sleep(500);
+    assertEquals(String.join("\n", f.log), 1, f.sent.size());
+    assertTrue(f.sent.get(0), f.sent.get(0).contains("Book the table for Friday"));
+    assertTrue("not played into your words", f.spoken.isEmpty());
+  }
+
+  @Test
+  public void aSoundWithoutWordsHoldsAReplyOnlyWhileLiveTextMayLagAndIsntSent() throws Exception {
+    Fake f = new Fake("");
+    FakeLive live = new FakeLive(f);
+    f.quiet(1000);
+    f.speak(); // A TV: loud, no words.
+    f.session.reply("r1", "Your table is booked.");
+    f.session.tick();
+    Thread.sleep(200);
+    assertEquals(0, f.spoken.size());
+    f.now.addAndGet(HandsFreeSession.LIVE_LAG_MS + 1);
+    f.session.tick();
+    until(() -> f.spoken.size() == 1);
+    f.speak(); // The TV goes on over it: no words, it plays on.
+    f.done.run();
+    f.now.addAndGet(HandsFreeSession.TAIL_MS + 1);
+    f.quiet(1500);
+    Thread.sleep(300);
+    assertTrue("the sound isn't sent as a message: " + f.sent, f.sent.isEmpty());
   }
 
   @Test
