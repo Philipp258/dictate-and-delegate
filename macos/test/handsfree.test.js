@@ -503,13 +503,15 @@ test('aNoteGoesWithOneMessageOnlyWhenTheNextGoesBeforeItsDelivered', async () =>
   assert.equal(f.sent[3], 'Thanks.');
 });
 
-test('withLiveTranscriptionEachStretchOfSpeechHoldsTheTurnAfreshForItsFirstWords', async () => {
+test('withLiveTranscriptionSpeechWithoutWordsHoldsTheTurnWhileItGoesOn', async () => {
+  // Philipp, 6 December 2026: "I can interrupt you, you can't interrupt me. That should always
+  // hold." The live text can lag behind a hesitant start.
   const f = new Fake();
   new FakeLive(f);
   f.quiet(1000);
   f.speak();
-  f.now.addAndGet(HandsFreeSession.WORDLESS_MS + 1);
-  assert.equal(f.session.yourTurn(f.now.get()), null);
+  f.now.addAndGet(10000);
+  assert.equal(f.session.yourTurn(f.now.get()), 'speaking');
   f.quiet(1200); // A pause, then you go on.
   await sleep(150);
   f.speak();

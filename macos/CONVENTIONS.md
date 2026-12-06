@@ -1,5 +1,7 @@
 # Porting conventions (Mac app)
 
+**Before any release: review the change against [docs/PRINCIPLES.md](../docs/PRINCIPLES.md)** (Philipp's rules for the app, first among them: he can interrupt the assistant, the assistant never interrupts him). A separate reviewer goes through every principle and says whether the change keeps it, breaks it, or doesn't touch it; a change that breaks one isn't released. New rules he sets go into that file.
+
 The Mac app is an Electron app in `macos/`. Its logic is a port of the Android app's plain-Java
 classes in `app/src/main/java/app/driftdictation/`; behaviour, texts, defaults, thresholds and
 protocols stay the same unless the Mac needs otherwise (say so in a comment).

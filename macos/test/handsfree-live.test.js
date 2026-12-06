@@ -394,11 +394,11 @@ test('withLiveTranscriptionYourTurnIsYourUnsentWordsNotLoudness', async () => {
   const f = new Fake();
   const live = new FakeLive(f);
   f.quiet(1000);
-  // Speech without words yet: your turn a moment (the live text's delay), then not.
+  // Speech without words yet: your turn while it goes on (never interrupted), then not.
   f.speak();
   assert.equal(f.session.yourTurn(f.now.get()), 'speaking');
-  f.now.addAndGet(HandsFreeSession.WORDLESS_MS);
-  assert.equal(f.session.yourTurn(f.now.get()), null, 'loud, but no words: not your turn');
+  f.now.addAndGet(10000);
+  assert.equal(f.session.yourTurn(f.now.get()), 'speaking', 'still talking: still your turn');
   f.quiet(1200);
   await sleep(150);
   // Words: your turn, however quiet you are.

@@ -71,6 +71,8 @@ https://github.com/user-attachments/assets/1d1d507f-47d5-4513-99e1-ce83b8d83619
 
 ## How it works
 
+The app's rules (first: you can interrupt the assistant, it never interrupts you) are in [docs/PRINCIPLES.md](docs/PRINCIPLES.md); every change is reviewed against them.
+
 <img src="docs/images/how-it-works.svg" width="100%" alt="Your phone sends audio to a speech-to-text model; the transcript always comes back to insert. Then you decide: one text-model call that comes back in seconds to insert, or an independent agent on its own machine (bb) that comes back minutes to hours later through a notification or text to insert.">
 
 Your words always come back to you first, a few seconds after you stop talking. From there, you decide with one tap whether the text goes on to a text model for a finished text, or to an independent agent on its own machine. Nothing goes anywhere by itself. Both come back to your phone.

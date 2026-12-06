@@ -1845,7 +1845,7 @@ class HandsFreeSession {
    * or "sending" (Send pressed, or a message on its way); null when it isn't. Unsent words come
    * from live transcription while it works for this turn: words in the live text since your last
    * message (or kept from before), so loudness alone doesn't give you the turn; speech without
-   * words yet holds it WORDLESS_MS at most. Without it (off, no key, failed) they come from your
+   * words yet holds it while it goes on. Without it (off, no key, failed) they come from your
    * unsent audio parts (and their words written down), and speech holds the turn while it goes on.
    * A sound that hasn't counted as speech (a cough, noise) never does. Unsent words hold it also
    * through a pause Jev called not done: a reply never plays into the middle of what you're saying
@@ -1856,7 +1856,10 @@ class HandsFreeSession {
   yourTurn(now) {
     if (this.streaming()) {
       const words = this._pending !== '' || this.turnPrefix !== '';
-      if (!words && this.segmenter.speaking() && now - this.stretchAt < HandsFreeSession.WORDLESS_MS) return 'speaking';
+      // Speech without words yet holds it as long as it goes on: the live text can lag (2.2 s in
+      // his call of 6 December 2026) and a hesitant start has few words, and a reply must never
+      // start while he's talking (docs/PRINCIPLES.md 1); noise only pauses a reply (4).
+      if (!words && this.segmenter.speaking()) return 'speaking';
       if (this.transcribing > 0) return 'writing down';
       if (words) return 'unsent words';
     } else {
@@ -3176,7 +3179,6 @@ Object.assign(HandsFreeSession, {
    * With live transcription, speech without words in the live text holds your turn this long at
    * most (the live text's delay for the first words): noise or a cough doesn't hold a reply.
    */
-  WORDLESS_MS: 3000,
   Hearing,
   /**
    * With live transcription, this much of your speech (as the segmenter counts it) with no words

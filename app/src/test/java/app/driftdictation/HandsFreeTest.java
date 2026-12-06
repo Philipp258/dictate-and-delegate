@@ -793,13 +793,15 @@ public class HandsFreeTest {
   }
 
   @Test
-  public void withLiveTranscriptionEachStretchOfSpeechHoldsTheTurnAfreshForItsFirstWords() throws Exception {
+  public void withLiveTranscriptionSpeechWithoutWordsHoldsTheTurnWhileItGoesOn() throws Exception {
+    // Philipp, 6 December 2026: "I can interrupt you, you can't interrupt me. That should always
+    // hold." The live text can lag behind a hesitant start.
     Fake f = new Fake();
     new FakeLive(f);
     f.quiet(1000);
     f.speak();
-    f.now.addAndGet(HandsFreeSession.WORDLESS_MS + 1);
-    assertNull(f.session.yourTurn(f.now.get()));
+    f.now.addAndGet(10_000);
+    assertEquals("speaking", f.session.yourTurn(f.now.get()));
     f.quiet(1200); // A pause, then you go on.
     Thread.sleep(150);
     f.speak();
@@ -2206,14 +2208,16 @@ public class HandsFreeTest {
     Fake f = new Fake();
     FakeLive live = new FakeLive(f);
     f.quiet(1000);
-    // Speech without words yet: your turn a moment (the live text's delay), then not.
+    // Speech without words yet: your turn while it goes on; a sound that brings no words then
+    // lets the reply play (it only paused it).
     f.speak();
     assertEquals("speaking", f.session.yourTurn(f.now.get()));
     f.session.reply("r1", "Your table is booked.");
+    f.now.addAndGet(10_000);
+    f.session.tick();
     Thread.sleep(100);
-    assertTrue(f.spoken.isEmpty());
-    f.now.addAndGet(HandsFreeSession.WORDLESS_MS);
-    assertNull("loud, but no words: not your turn", f.session.yourTurn(f.now.get()));
+    assertTrue("never while you're talking", f.spoken.isEmpty());
+    f.quiet(1200);
     f.session.tick();
     until(() -> f.spoken.size() == 1);
     f.done.run();
