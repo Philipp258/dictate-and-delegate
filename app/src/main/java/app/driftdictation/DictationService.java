@@ -1501,7 +1501,13 @@ public final class DictationService extends Service {
           out.append("\n- ").append(id.length() > 8 ? id.substring(0, 8) : id).append(": audio ")
               .append(f.length() / AudioFiles.BYTES_PER_SECOND).append(" s, kept since ")
               .append(at.format(java.time.Instant.ofEpochMilli(f.lastModified()).atZone(java.time.ZoneId.systemDefault())));
-          HistoryEntry e = history.get(id);
+          HistoryEntry e;
+          try {
+            e = history.get(id);
+          } catch (Exception ex) {
+            out.append("; its note couldn't be read: ").append(ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage());
+            continue;
+          }
           if (e == null) {
             out.append("; no note for it");
             continue;
@@ -1522,7 +1528,7 @@ public final class DictationService extends Service {
           }
         }
       } catch (Exception ex) {
-        out.append("\n(the notes couldn't be read: ").append(ex.getMessage()).append(")");
+        out.append("\n(the notes couldn't be read: ").append(ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage()).append(")");
       }
     }
     return out.toString();
