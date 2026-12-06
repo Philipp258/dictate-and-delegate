@@ -1298,14 +1298,6 @@ class HandsFreeSession {
     }
     const ending =
       text === '' ? null : HandsFree.endsWith(text, this.endWords) != null ? 'end' : HandsFree.endsWith(text, this.sendWords) != null ? 'send' : null;
-    if (ending != null && this.batchTurn && this._state === State.LISTENING && this.floorIsYours() && this.segmenter.speaking() && !this.sendAfterFlush) {
-      const lt = this.live;
-      if (lt != null && lt.working()) {
-        this.log('live text ends with the ' + ending + ' phrase while this turn is written down from its audio: what you said is written down and checked now ("' + tail(text) + '")');
-        this.segmenter.flush(true);
-        return;
-      }
-    }
     if (this._state !== State.LISTENING || !this.streaming() || text === '' || !this.floorIsYours()) {
       if (ending != null)
         this.phraseSkipped(
