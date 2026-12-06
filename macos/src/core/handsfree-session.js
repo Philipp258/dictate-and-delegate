@@ -1776,10 +1776,11 @@ class HandsFreeSession {
 
   yourTurn(now) {
     if (this.streaming()) {
-      const words = this._pending !== '' || this.turnPrefix !== '';
-      if (!words && this.segmenter.speaking()) return 'speaking';
-      if (this.transcribing > 0) return 'writing down';
-      if (words) return 'unsent words';
+      // Your turn: 2 words of yours. Before that a sound (or one word) doesn't hold a reply; if it
+      // plays, 2 words of yours over it stop it (barge-in).
+      const turn = HandsFreeSession.ownWords((this.turnPrefix + ' ' + this._pending).trim(), '', 0) >= HandsFreeSession.BARGE_WORDS;
+      if (turn && this.transcribing > 0) return 'writing down';
+      if (turn) return 'unsent words';
     } else {
       if (this.segmenter.speaking()) return 'speaking';
       if (this.transcribing > 0) return 'writing down';

@@ -1982,10 +1982,11 @@ final class HandsFreeSession {
 
   String yourTurn(long now) {
     if (streaming()) {
-      boolean words = !pending.isEmpty() || !turnPrefix.isEmpty();
-      if (!words && segmenter.speaking()) return "speaking";
-      if (transcribing.get() > 0) return "writing down";
-      if (words) return "unsent words";
+      // Your turn: 2 words of yours. Before that a sound (or one word) doesn't hold a reply; if it
+      // plays, 2 words of yours over it stop it (barge-in).
+      boolean turn = ownWords((turnPrefix + " " + pending).trim(), "", 0) >= BARGE_WORDS;
+      if (turn && transcribing.get() > 0) return "writing down";
+      if (turn) return "unsent words";
     } else {
       if (segmenter.speaking()) return "speaking";
       if (transcribing.get() > 0) return "writing down";
