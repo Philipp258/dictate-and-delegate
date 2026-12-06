@@ -256,6 +256,7 @@
     <string name="t_467f1c34" formatted="false">Aufnahme stoppen</string>
     <string name="t_46a7dfd5" formatted="false">Erneut an %1$s senden</string>
     <string name="t_46e4fba1" formatted="false">%1$d s</string>
+    <string name="t_477632ba" formatted="false">Antwort läuft: Dein Zug ist vorbei</string>
     <string name="t_47eaeab4" formatted="false">Freisprechen</string>
     <string name="t_47fbfb16" formatted="false">Ändern</string>
     <string name="t_481510cc" formatted="false">Was OpenRouter für jeden Aufruf berechnet hat.</string>

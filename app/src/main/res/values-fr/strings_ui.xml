@@ -257,6 +257,7 @@
     <string name="t_467f1c34" formatted="false">Arrêter l\'enregistrement</string>
     <string name="t_46a7dfd5" formatted="false">Renvoyer à %1$s</string>
     <string name="t_46e4fba1" formatted="false">%1$d s</string>
+    <string name="t_477632ba" formatted="false">La réponse est lue : ton tour est terminé</string>
     <string name="t_47eaeab4" formatted="false">Mains libres</string>
     <string name="t_47fbfb16" formatted="false">Modifier</string>
     <string name="t_481510cc" formatted="false">Ce qu\'OpenRouter a facturé pour chaque appel.</string>
