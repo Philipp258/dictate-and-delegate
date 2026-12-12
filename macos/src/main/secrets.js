@@ -26,8 +26,13 @@ class FileVault {
       plain = JSON.parse(fs.readFileSync(this.file, 'utf8'));
     } catch (e) {
       if (e.code !== 'ENOENT') {
-        this.broken = e.message; // Shown at start: the keys are gone, not just quietly missing.
-        this.log(`vault: ${PLAIN} couldn't be read (${e.message}); starting without saved keys`);
+        // Shown at start, and kept aside (never overwritten by the next save).
+        this.broken = e.message;
+        const aside = path.join(this.dir, `secrets-unreadable-${Date.now()}.json`);
+        try {
+          fs.renameSync(this.file, aside);
+        } catch {}
+        this.log(`vault: ${PLAIN} couldn't be read (${e.message}); kept as ${path.basename(aside)}; starting without saved keys`);
       }
     }
     if (plain && typeof plain === 'object') {
@@ -77,8 +82,9 @@ class FileVault {
       if (this.unmoved.length) fs.renameSync(old, path.join(this.dir, UNMOVED));
       else fs.rmSync(old, { force: true });
     } catch (e) {
+      // vault.json stays, so the next start tries again; shown at start (moveFailed).
       this.log(`vault: the moved keys couldn't be saved (${e.message})`);
-      this.failure = e;
+      this.moveFailed = e.message;
     }
     if (names.length)
       this.log(`vault: moved ${this.moved} of ${names.length} saved key(s) out of the Keychain into ${PLAIN} (macOS took ${Math.round(this.askedMs / 1000)} s)${this.unmoved.length ? `; not moved: ${this.unmoved.join(', ')}` : ''}`);
@@ -110,7 +116,10 @@ class FileVault {
 
   queue(what) {
     this.writes = this.writes
-      .then(() => this.save())
+      .then(() => {
+        this.save();
+        this.failure = null; // On disk now, whatever failed before.
+      })
       .catch((e) => {
         this.log(`vault: ${what} (${e.message})`);
         this.failure = e;

@@ -485,7 +485,7 @@ function pageKey(root, onboarding) {
     steps(root, false);
     heading(root, 'Your OpenRouter key', 'Dictate & Delegate calls the speech and text models through OpenRouter, with your own key. You pay OpenRouter for what you use; Dictate & Delegate has no server and takes no cut.');
   } else heading(root, 'OpenRouter key', 'Dictate & Delegate calls the speech and text models through OpenRouter with this key.');
-  if (saved) add(root, p('✓  A key is saved on this Mac, readable only by your user account.', 'ok gap-16'));
+  if (saved) add(root, p('✓  A key is saved on this Mac, in the app\'s data folder (not encrypted).', 'ok gap-16'));
   const field = input({ type: 'password', placeholder: saved ? 'Paste a new key to replace it' : 'sk-or-v1-…', id: 'key-input' });
   const result = h('div', { class: 'text gap-8 hidden' });
   const check = btn('Check and save', saved ? 'outline' : 'primary', async () => {
@@ -530,7 +530,7 @@ function pageKey(root, onboarding) {
 function pageAnthropic(root) {
   const saved = S.keys.anthropic;
   heading(root, 'Anthropic key', 'Optional. With your own Anthropic key, ✨ Refine goes to Claude directly and is paid from your Anthropic credits. Speech and Jev stay on OpenRouter. If Anthropic fails, Refine goes through OpenRouter instead.');
-  if (saved) add(root, p('✓  A key is saved on this Mac, readable only by your user account.', 'ok gap-16'));
+  if (saved) add(root, p('✓  A key is saved on this Mac, in the app\'s data folder (not encrypted).', 'ok gap-16'));
   const field = input({ type: 'password', placeholder: saved ? 'Paste a new key to replace it' : 'sk-ant-…' });
   const result = h('div', { class: 'text gap-8 hidden' });
   const check = btn('Check and save', saved ? 'outline' : 'primary', async () => {
@@ -1361,8 +1361,8 @@ function pageSettings(root) {
   add(root, [
     label('Models & providers'),
     card('list',
-      row({ title: 'OpenRouter key', sub: S.keys.openrouter ? 'Saved, encrypted · speech, decisions and Refine' : 'Not set', onclick: () => open('key') }),
-      row({ title: 'Anthropic key', sub: S.keys.anthropic ? 'Saved, encrypted · Refine uses your Anthropic credits' : 'Optional · Refine on your Anthropic credits', onclick: () => open('anthropic') }),
+      row({ title: 'OpenRouter key', sub: S.keys.openrouter ? 'Saved on this Mac · speech, decisions and Refine' : 'Not set', onclick: () => open('key') }),
+      row({ title: 'Anthropic key', sub: S.keys.anthropic ? 'Saved on this Mac · Refine uses your Anthropic credits' : 'Optional · Refine on your Anthropic credits', onclick: () => open('anthropic') }),
       row({ title: 'Voice-to-text', sub: L.speech, onclick: () => open('models') }),
       row({ title: 'Text-to-speech', sub: L.voice, onclick: () => open('voices') }),
       row({ title: 'Refine', sub: L.refineModel, onclick: () => open('refineModel') })),
@@ -1961,7 +1961,7 @@ async function pageLive(root) {
     });
     add(root, [
       strong(k.label, 'gap-24'),
-      k.saved ? p('✓  A key is saved on this Mac, readable only by your user account.', 'ok small gap-4') : null,
+      k.saved ? p('✓  A key is saved on this Mac, in the app\'s data folder (not encrypted).', 'ok small gap-4') : null,
       h('div', { class: 'gap-8' }, field),
       h('div', { class: 'btns gap-8' }, save, btn('Get a key', 'quiet', () => openUrl(k.url)), k.saved ? btn('Remove key', 'quiet', async () => {
         act(() => api('removeLiveKey', k.provider));

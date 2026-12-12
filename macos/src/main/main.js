@@ -152,17 +152,16 @@ function start() {
     notice.done();
     ctx.log(`app: Dictate & Delegate ${app.getVersion()} started (Electron ${process.versions.electron}, macOS ${process.getSystemVersion ? process.getSystemVersion() : ''})`);
     const vault = ctx.vault || {};
-    const what = { openrouterKey: 'your OpenRouter key', assemblyaiKey: 'your live transcription key', anthropicKey: 'your Anthropic key', bbAuth: 'your bb sign-in', ntfyTopic: "your chief's notification topic", transcript: 'the last transcript' };
-    const lost = (vault.unmoved || []).map((n) => what[n] || n);
-    if (lost.length || vault.broken) {
-      ctx.log(vault.broken ? `vault: saved keys lost (${vault.broken})` : `vault: not moved out of the Keychain: ${lost.join(', ')}`);
-      dialog.showMessageBox({
-        type: 'warning',
-        message: vault.broken ? "Dictate & Delegate couldn't read its saved keys" : "Some saved keys couldn't be moved out of the Keychain",
-        detail: vault.broken
-          ? `Its key file (secrets.json) couldn't be read (${vault.broken}), so your keys and bb sign-in are gone from this Mac. Enter them again in Settings and sign in to bb again.`
-          : `Dictate & Delegate no longer uses the Keychain, and macOS didn't let it read these one last time: ${lost.join(', ')}. Enter them again in Settings (sign in to bb again for the bb sign-in). macOS won't ask again.`,
-      }).catch(() => {});
+    // What he'd enter again; the rest (the last transcript, bb's own bookkeeping) comes back by itself.
+    const what = { openrouterKey: 'your OpenRouter key', anthropicKey: 'your Anthropic key', assemblyaiKey: 'your live transcription key (AssemblyAI)', elevenlabsKey: 'your ElevenLabs key', bbAuth: 'your bb sign-in', bbToken: 'your bb sign-in' };
+    const lost = [...new Set((vault.unmoved || []).map((n) => what[n]).filter(Boolean))];
+    const problems = [];
+    if (vault.broken) problems.push(`Its key file (secrets.json) couldn't be read (${vault.broken}); it's kept aside in the app's data folder.${vault.moved ? ' The keys from the Keychain were moved again.' : ' Your keys and bb sign-in are gone from this Mac: enter them again in Settings and sign in to bb again.'}`);
+    if (vault.moveFailed) problems.push(`The keys moved out of the Keychain couldn't be saved (${vault.moveFailed}). They work until you quit; the next start tries again.`);
+    if (lost.length) problems.push(`Dictate & Delegate no longer uses the Keychain, and macOS didn't let it read these one last time: ${lost.join(', ')}. Enter them again in Settings (sign in to bb again for the bb sign-in). macOS won't ask again.`);
+    if (problems.length) {
+      ctx.log(`vault: ${problems.join(' ')}`);
+      dialog.showMessageBox({ type: 'warning', message: "Dictate & Delegate's saved keys", detail: problems.join('\n\n') }).catch(() => {});
     }
     // Fail loudly, never by quitting: a JavaScript error is logged with its stack (Settings → App log)
     // and shown as a notification; the app, your notes and a saved recording stay.
