@@ -18,7 +18,7 @@ The app is signed with its own certificate, not Apple's, so macOS asks once befo
    **Open Anyway** (on macOS 14 and earlier, right-click the app → **Open** works too). Or in
    Terminal: `xattr -dr com.apple.quarantine "/Applications/Dictate & Delegate.app"`.
 3. Setup walks you through the rest:
-   - **OpenRouter key** (stored in the macOS Keychain).
+   - **OpenRouter key** (stored in the app's data folder, readable only by your user account).
    - **Microphone**: allow it when macOS asks.
    - **Accessibility** (System Settings → Privacy & Security → Accessibility → turn on
      Dictate & Delegate): lets Insert type into the app you're in with ⌘V. Without it, Insert
@@ -35,10 +35,10 @@ downloads it, checks it (its SHA-256 from the release, its code signature with t
 certificate, the bundle and the version), replaces the app in place and starts it again. Settings,
 keys and notes stay. The checks are anonymous requests to GitHub's API; nothing else is sent. The
 app must be somewhere it can replace itself, like Applications. Every build is signed with the same
-certificate, so macOS keeps the microphone and Accessibility permissions. On the first start after
-an update, macOS asks whether Dictate & Delegate may use its Keychain item (the app has no Apple
-Team ID, so the Keychain treats each build as new): enter your password and click **Always Allow**,
-and your saved keys stay.
+certificate, so macOS keeps the microphone and Accessibility permissions. Keys and the bb sign-in
+are kept in `secrets.json` in the app's data folder, readable only by your user account, not in
+the Keychain (since 0.5.9: the Keychain made macOS ask after every update, as the app has no Apple
+Team ID). The first start of 0.5.9 moves them out of the Keychain once: macOS asks one last time.
 
 ## Use
 

@@ -1,5 +1,5 @@
 'use strict';
-// Builds the app's services once: settings, the Keychain vault, the model clients, bb, ntfy,
+// Builds the app's services once: settings, the vault (secrets.json), the model clients, bb, ntfy,
 // notes, attachments and audio archive. Main and the settings window's API both use this.
 
 const fs = require('fs');
@@ -7,7 +7,7 @@ const path = require('path');
 const { app, nativeImage } = require('electron');
 
 const { FilePrefs } = require('../core/store');
-const { KeychainVault } = require('./secrets');
+const { FileVault } = require('./secrets');
 const openrouter = require('../core/openrouter');
 const anthropic = require('../core/anthropic');
 const textModel = require('../core/text-model');
@@ -96,7 +96,7 @@ async function createContext({ log: baseLog } = {}) {
   };
 
   const prefs = new FilePrefs(files.prefs);
-  const vault = new KeychainVault(files.vault, { log });
+  const vault = new FileVault(data, { log });
   await vault.load();
   const openRouter = new openrouter.OpenRouter({ vault });
   const anthropicClient = new anthropic.Anthropic({ vault });

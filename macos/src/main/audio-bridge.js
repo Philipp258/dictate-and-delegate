@@ -42,7 +42,7 @@ class AudioBridge {
       if (this.onMicError) this.onMicError('the audio window stopped');
       if (!this.win.isDestroyed()) this.win.webContents.reload();
     });
-    const mine = (e) => e.sender === this.win.webContents;
+    const mine = (e) => !this.win.isDestroyed() && e.sender === this.win.webContents;
     ipcMain.on('audio:ready', (e) => mine(e) && this.readyGate.resolve());
     ipcMain.on('mic:frame', (e, bytes) => {
       if (!mine(e) || !this.onFrame) return;
@@ -88,6 +88,7 @@ class AudioBridge {
 
   async ask(channel, ...args) {
     await this.ready();
+    if (this.win.isDestroyed()) throw new Error('The audio window is closed (the app is quitting).');
     const id = ++this.seq;
     const d = deferred();
     this.waiting.set(id, d);
@@ -144,7 +145,7 @@ class AudioBridge {
 
   /** Keeps the output awake, silently, for a call (Settings → Hands-free → Keep the call audio open). */
   openCall() {
-    this.win.webContents.send('audio:open');
+    if (!this.win.isDestroyed()) this.win.webContents.send('audio:open');
   }
 
   closeCall() {
@@ -177,7 +178,7 @@ class AudioBridge {
     const id = 's' + ++this.seq;
     const p = { callbacks, positionMs: 0, isPlaying: false, chars: 0 };
     this.players.set(id, p);
-    this.win.webContents.send('speak:start', id, text, voiceName);
+    if (!this.win.isDestroyed()) this.win.webContents.send('speak:start', id, text, voiceName);
     return {
       id,
       stop: () => !this.win.isDestroyed() && this.win.webContents.send('speak:stop'),

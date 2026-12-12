@@ -89,7 +89,7 @@ function start() {
   });
   // The window log (opt-in, Settings → Data): what opened windows and took the focus.
   const wlog = (what, detail) => ctx && ctx.windowLog.log(what, detail);
-  const winName = (w) => (!w ? 'none' : w === mainWindow ? 'main window' : w === panel ? 'panel' : `window ${w.id} "${w.getTitle()}"`);
+  const winName = (w) => (!w ? 'none' : w.isDestroyed() ? 'a closed window' : w === mainWindow ? 'main window' : w === panel ? 'panel' : `window ${w.id} "${w.getTitle()}"`);
   const activeNow = () => {
     try {
       const mac = nativeMac.load();
@@ -145,20 +145,23 @@ function start() {
   }));
 
   async function ready() {
-    // A new version's first start: macOS may ask for Keychain access before anything works. Said on
-    // screen before the vault is read (that blocks), never a silent dead app.
+    // Moving the keys out of the Keychain (once, from versions up to 0.5.8): macOS asks before
+    // anything works. Said on screen before the vault is read (that blocks), never a silent dead app.
     const notice = await keychainNotice.showIfNeeded({ BrowserWindow, screen, dataDir: app.getPath('userData'), version: app.getVersion(), skip: !!process.env.DD_E2E });
     ctx = await createContext({ log: (line) => process.env.DD_TRACE && fs.appendFileSync(process.env.DD_TRACE, line + '\n') });
-    const unreadable = (ctx.vault && ctx.vault.unreadable) || [];
-    const waited = notice.done(unreadable.length === 0);
+    notice.done();
     ctx.log(`app: Dictate & Delegate ${app.getVersion()} started (Electron ${process.versions.electron}, macOS ${process.getSystemVersion ? process.getSystemVersion() : ''})`);
-    if (notice.shown) ctx.log(`vault: first start of this version; the Keychain answered after ${waited} s`);
-    if (unreadable.length) {
-      ctx.log(`vault: ${unreadable.length} saved key(s) couldn't be read: ${unreadable.join(', ')}`);
+    const vault = ctx.vault || {};
+    const what = { openrouterKey: 'your OpenRouter key', assemblyaiKey: 'your live transcription key', anthropicKey: 'your Anthropic key', bbAuth: 'your bb sign-in', ntfyTopic: "your chief's notification topic", transcript: 'the last transcript' };
+    const lost = (vault.unmoved || []).map((n) => what[n] || n);
+    if (lost.length || vault.broken) {
+      ctx.log(vault.broken ? `vault: saved keys lost (${vault.broken})` : `vault: not moved out of the Keychain: ${lost.join(', ')}`);
       dialog.showMessageBox({
         type: 'warning',
-        message: "Dictate & Delegate can't read its saved keys",
-        detail: `macOS didn't let this version read its Keychain item ("Dictate & Delegate Safe Storage"), so ${unreadable.length} saved key(s) aren't available (${unreadable.join(', ')}): dictation, your chief and calls may not work. Quit and open the app again: macOS asks again; enter your Mac password and click Always Allow. Or enter the keys again in Settings.`,
+        message: vault.broken ? "Dictate & Delegate couldn't read its saved keys" : "Some saved keys couldn't be moved out of the Keychain",
+        detail: vault.broken
+          ? `Its key file (secrets.json) couldn't be read (${vault.broken}), so your keys and bb sign-in are gone from this Mac. Enter them again in Settings and sign in to bb again.`
+          : `Dictate & Delegate no longer uses the Keychain, and macOS didn't let it read these one last time: ${lost.join(', ')}. Enter them again in Settings (sign in to bb again for the bb sign-in). macOS won't ask again.`,
       }).catch(() => {});
     }
     // Fail loudly, never by quitting: a JavaScript error is logged with its stack (Settings → App log)
@@ -207,7 +210,7 @@ function start() {
       notify: (version) => {
         const { Notification } = require('electron');
         if (!Notification.isSupported()) return;
-        const n = new Notification({ title: `Update to Dictate & Delegate ${version} available`, body: 'Open the app and click Update. After it restarts, macOS asks once for your Mac password: click Always Allow.' });
+        const n = new Notification({ title: `Update to Dictate & Delegate ${version} available`, body: 'Open the app and click Update.' });
         n.on('click', () => openMain('home'));
         n.show();
       },
@@ -499,7 +502,7 @@ function start() {
       ctx.prefs.set('panelX', x);
       ctx.prefs.set('panelY', y);
     });
-    const mine = (e) => e.sender === win.webContents;
+    const mine = (e) => !win.isDestroyed() && e.sender === win.webContents;
     ipcMain.on('panel:ready', (e) => mine(e) && showPanel(panelModel(dictation.snapshot())));
     ipcMain.on('panel:action', (e, id) => {
       if (!mine(e)) return;
