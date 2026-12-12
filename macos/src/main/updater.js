@@ -4,8 +4,8 @@
 // Update it downloads the zip for this Mac's chip, checks it (SHA-256, signature with the app's
 // certificate, bundle ID, version), unpacks it, hands the swap to a small script and quits; the
 // script puts the new app in place once this one has quit and starts it. Settings, keys and notes
-// stay where they are (the app's data folder isn't touched). After an update macOS asks once
-// whether the app may use its Keychain item (the app has no Apple Team ID): Always Allow.
+// stay where they are (the app's data folder isn't touched). Since 0.5.9 the keys aren't in the
+// Keychain, so macOS doesn't ask after an update (see secrets.js).
 //
 // Nothing here imports Electron: main.js passes in fetch, exec, quitting, the notification and
 // where the app is, so tests can drive all of it.

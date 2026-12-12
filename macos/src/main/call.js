@@ -293,7 +293,7 @@ function createCall({ ctx, audio, shell }) {
       ctx.prefs.set('hfPanelX', x);
       ctx.prefs.set('hfPanelY', y);
     });
-    const mine = (e) => e.sender === win.webContents;
+    const mine = (e) => !win.isDestroyed() && e.sender === win.webContents;
     ipcMain.on('callbar:ready', (e) => mine(e) && win.webContents.send('call', api.snapshot()));
     ipcMain.on('callbar:action', (e, what) => {
       if (!mine(e)) return;

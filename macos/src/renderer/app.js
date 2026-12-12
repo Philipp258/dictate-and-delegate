@@ -485,7 +485,7 @@ function pageKey(root, onboarding) {
     steps(root, false);
     heading(root, 'Your OpenRouter key', 'Dictate & Delegate calls the speech and text models through OpenRouter, with your own key. You pay OpenRouter for what you use; Dictate & Delegate has no server and takes no cut.');
   } else heading(root, 'OpenRouter key', 'Dictate & Delegate calls the speech and text models through OpenRouter with this key.');
-  if (saved) add(root, p('✓  A key is saved on this Mac, encrypted in the Keychain.', 'ok gap-16'));
+  if (saved) add(root, p('✓  A key is saved on this Mac, readable only by your user account.', 'ok gap-16'));
   const field = input({ type: 'password', placeholder: saved ? 'Paste a new key to replace it' : 'sk-or-v1-…', id: 'key-input' });
   const result = h('div', { class: 'text gap-8 hidden' });
   const check = btn('Check and save', saved ? 'outline' : 'primary', async () => {
@@ -530,7 +530,7 @@ function pageKey(root, onboarding) {
 function pageAnthropic(root) {
   const saved = S.keys.anthropic;
   heading(root, 'Anthropic key', 'Optional. With your own Anthropic key, ✨ Refine goes to Claude directly and is paid from your Anthropic credits. Speech and Jev stay on OpenRouter. If Anthropic fails, Refine goes through OpenRouter instead.');
-  if (saved) add(root, p('✓  A key is saved on this Mac, encrypted in the Keychain.', 'ok gap-16'));
+  if (saved) add(root, p('✓  A key is saved on this Mac, readable only by your user account.', 'ok gap-16'));
   const field = input({ type: 'password', placeholder: saved ? 'Paste a new key to replace it' : 'sk-ant-…' });
   const result = h('div', { class: 'text gap-8 hidden' });
   const check = btn('Check and save', saved ? 'outline' : 'primary', async () => {
@@ -1019,7 +1019,6 @@ function updateBanner() {
   return card('tint gap-12',
     strong(fmt('Update to %1$s', u.available.version)),
     u.available.notes ? h('p', { class: 'text muted small gap-4', style: 'white-space:pre-line' }, u.available.notes) : null,
-    p('After updating, macOS asks once for your password to let the app use its Keychain item: click Always Allow.', 'muted small gap-8'),
     u.error ? p(u.error, 'warn small gap-8') : null,
     h('div', { class: 'head-row gap-8' },
       busy
@@ -1962,7 +1961,7 @@ async function pageLive(root) {
     });
     add(root, [
       strong(k.label, 'gap-24'),
-      k.saved ? p('✓  A key is saved on this Mac, encrypted in the Keychain.', 'ok small gap-4') : null,
+      k.saved ? p('✓  A key is saved on this Mac, readable only by your user account.', 'ok small gap-4') : null,
       h('div', { class: 'gap-8' }, field),
       h('div', { class: 'btns gap-8' }, save, btn('Get a key', 'quiet', () => openUrl(k.url)), k.saved ? btn('Remove key', 'quiet', async () => {
         act(() => api('removeLiveKey', k.provider));

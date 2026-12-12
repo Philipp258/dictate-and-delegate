@@ -1,53 +1,102 @@
 'use strict';
-// The vault on the Mac: API keys, bb tokens and the ntfy topic, encrypted with Electron's
-// safeStorage, whose key lives in the macOS Keychain ("Dictate & Delegate Safe Storage"). The app
-// has no Apple Team ID, so macOS ties that Keychain item to the exact build: after an update it
-// asks once whether the new version may read it (Always Allow). That's why the vault uses
-// safeStorage's synchronous calls: the asynchronous ones fail instead of letting macOS ask. The
-// encrypted values sit in vault.json in the app's data folder; nothing is stored in plain text on
-// the Mac.
+// The vault on the Mac: API keys, bb tokens and the ntfy topic, in secrets.json in the app's data
+// folder, readable only by your macOS user (file mode 600). Not in the Keychain: Philipp, 12
+// December 2026, after macOS's Keychain dialog had frozen a new version's start: "ok remove it for
+// now". The app has no Apple Team ID, so macOS asked again after every update (and at every start
+// after "Allow" rather than "Always Allow"). What this gives up: any program running as you can
+// read these keys, as it can your notes in the same folder; FileVault still protects a stolen Mac.
 //
-// The core reads secrets synchronously (as Android's Vault does), so load() decrypts everything
-// once at start; set() updates memory at once and writes the encrypted file right after.
+// Versions up to 0.5.8 kept them encrypted with Electron's safeStorage (vault.json, its key in the
+// Keychain item "Dictate & Delegate Safe Storage"). The first start without the Keychain moves
+// them over once: the last time macOS asks (keychain-notice.js says so on screen). Then vault.json
+// goes (kept as vault-keychain-unmoved.json if some couldn't be moved), and the Keychain isn't
+// touched again.
+//
+// The core reads secrets synchronously (as Android's Vault does), so load() reads everything once
+// at start; set() updates memory at once and writes the file right after.
 
 const fs = require('fs');
 const path = require('path');
-const { safeStorage } = require('electron');
 
-class KeychainVault {
-  constructor(file, { log = () => {} } = {}) {
-    this.file = file;
+const PLAIN = 'secrets.json';
+const OLD = 'vault.json';
+const UNMOVED = 'vault-keychain-unmoved.json';
+
+class FileVault {
+  /** dir: the app's data folder. keychain(): electron's safeStorage, only for the one-time move. */
+  constructor(dir, { log = () => {}, keychain = () => require('electron').safeStorage } = {}) {
+    this.dir = dir;
+    this.file = path.join(dir, PLAIN);
     this.log = log;
+    this.keychain = keychain;
     this.values = new Map();
     this.writes = Promise.resolve();
-    this.available = false;
-    this.unreadable = []; // Saved but not decrypted at start (Keychain access denied, or its item changed).
-    try {
-      this.sealed = JSON.parse(fs.readFileSync(file, 'utf8'));
-    } catch {
-      this.sealed = {};
-    }
+    this.unmoved = []; // Keys from the Keychain era that couldn't be moved (shown at start).
+    this.moved = 0;
   }
 
-  /** Decrypts what's saved. Off the Mac (development on Linux) without a keyring, values stay in memory. */
   async load() {
+    let plain = null;
     try {
-      this.available = safeStorage.isEncryptionAvailable();
-    } catch {
-      this.available = false;
-    }
-    if (!this.available) {
-      this.log('vault: the Keychain is not available; secrets are kept in memory only');
-      return;
-    }
-    for (const [name, sealed] of Object.entries(this.sealed)) {
-      try {
-        this.values.set(name, safeStorage.decryptString(Buffer.from(sealed, 'base64')));
-      } catch (e) {
-        this.unreadable.push(name);
-        this.log(`vault: ${name} could not be decrypted (${e.message})`);
+      plain = JSON.parse(fs.readFileSync(this.file, 'utf8'));
+    } catch (e) {
+      if (e.code !== 'ENOENT') {
+        this.broken = e.message; // Shown at start: the keys are gone, not just quietly missing.
+        this.log(`vault: ${PLAIN} couldn't be read (${e.message}); starting without saved keys`);
       }
     }
+    if (plain && typeof plain === 'object') {
+      for (const [k, v] of Object.entries(plain)) if (typeof v === 'string') this.values.set(k, v);
+      return;
+    }
+    this.moveFromKeychain();
+  }
+
+  /** The one-time move from the Keychain-encrypted vault.json. */
+  moveFromKeychain() {
+    const old = path.join(this.dir, OLD);
+    let sealed;
+    try {
+      sealed = JSON.parse(fs.readFileSync(old, 'utf8'));
+    } catch {
+      return; // None (a new install), or unreadable: nothing to move.
+    }
+    const names = Object.keys(sealed || {});
+    const since = Date.now();
+    let keychain = null;
+    let available = false;
+    if (names.length) {
+      try {
+        keychain = this.keychain();
+        available = keychain.isEncryptionAvailable(); // macOS asks here (synchronous, so it can).
+      } catch {}
+    }
+    for (const name of names) {
+      if (!available) {
+        this.unmoved.push(name);
+        continue;
+      }
+      try {
+        this.values.set(name, keychain.decryptString(Buffer.from(sealed[name], 'base64')));
+        this.moved++;
+      } catch (e) {
+        this.unmoved.push(name);
+        this.log(`vault: ${name} couldn't be read from the Keychain (${e.message})`);
+      }
+    }
+    this.askedMs = Date.now() - since;
+    try {
+      this.save();
+      // Moved (or given up): vault.json goes, so macOS isn't asked again. What couldn't be moved
+      // is kept aside, never read automatically.
+      if (this.unmoved.length) fs.renameSync(old, path.join(this.dir, UNMOVED));
+      else fs.rmSync(old, { force: true });
+    } catch (e) {
+      this.log(`vault: the moved keys couldn't be saved (${e.message})`);
+      this.failure = e;
+    }
+    if (names.length)
+      this.log(`vault: moved ${this.moved} of ${names.length} saved key(s) out of the Keychain into ${PLAIN} (macOS took ${Math.round(this.askedMs / 1000)} s)${this.unmoved.length ? `; not moved: ${this.unmoved.join(', ')}` : ''}`);
   }
 
   get(name) {
@@ -56,35 +105,13 @@ class KeychainVault {
 
   set(name, value) {
     if (value === null || value === undefined || value === '') return this.remove(name);
-    if (!this.available && process.platform === 'darwin') throw new Error('The macOS Keychain is not available, so the key could not be saved.');
     this.values.set(name, String(value));
-    if (this.available) this.persist(name, String(value));
-  }
-
-  persist(name, value) {
-    this.writes = this.writes
-      .then(() => {
-        if (this.values.get(name) !== value) return; // Changed or removed meanwhile.
-        this.sealed[name] = safeStorage.encryptString(value).toString('base64');
-        this.save();
-      })
-      .catch((e) => {
-        this.log(`vault: ${name} not saved (${e.message})`);
-        this.failure = e;
-      });
+    this.queue(`${name} not saved`);
   }
 
   remove(name) {
     this.values.delete(name);
-    this.writes = this.writes
-      .then(() => {
-        delete this.sealed[name];
-        this.save();
-      })
-      .catch((e) => {
-        this.log(`vault: ${name} not removed (${e.message})`);
-        this.failure = e;
-      });
+    this.queue(`${name} not removed`);
   }
 
   names() {
@@ -93,13 +120,14 @@ class KeychainVault {
 
   clear() {
     this.values.clear();
+    this.queue('not cleared');
+  }
+
+  queue(what) {
     this.writes = this.writes
-      .then(() => {
-        this.sealed = {};
-        this.save();
-      })
+      .then(() => this.save())
       .catch((e) => {
-        this.log(`vault: not cleared (${e.message})`);
+        this.log(`vault: ${what} (${e.message})`);
         this.failure = e;
       });
   }
@@ -109,15 +137,16 @@ class KeychainVault {
     await this.writes;
     const failure = this.failure;
     this.failure = null;
-    if (failure) throw new Error('The key could not be saved in the Keychain: ' + failure.message);
+    if (failure) throw new Error('The key could not be saved: ' + failure.message);
   }
 
   save() {
-    fs.mkdirSync(path.dirname(this.file), { recursive: true });
+    fs.mkdirSync(this.dir, { recursive: true });
     const tmp = this.file + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify(this.sealed), { mode: 0o600 });
+    fs.writeFileSync(tmp, JSON.stringify(Object.fromEntries(this.values)), { mode: 0o600 });
+    fs.chmodSync(tmp, 0o600);
     fs.renameSync(tmp, this.file);
   }
 }
 
-module.exports = { KeychainVault };
+module.exports = { FileVault, PLAIN, OLD, UNMOVED };
