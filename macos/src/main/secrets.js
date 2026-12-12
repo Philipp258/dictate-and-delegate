@@ -21,6 +21,7 @@ class KeychainVault {
     this.values = new Map();
     this.writes = Promise.resolve();
     this.available = false;
+    this.unreadable = []; // Saved but not decrypted at start (Keychain access denied, or its item changed).
     try {
       this.sealed = JSON.parse(fs.readFileSync(file, 'utf8'));
     } catch {
@@ -43,6 +44,7 @@ class KeychainVault {
       try {
         this.values.set(name, safeStorage.decryptString(Buffer.from(sealed, 'base64')));
       } catch (e) {
+        this.unreadable.push(name);
         this.log(`vault: ${name} could not be decrypted (${e.message})`);
       }
     }
