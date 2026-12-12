@@ -22,6 +22,7 @@ const {
 } = require('electron');
 
 const { createContext } = require('./context');
+const keychainNotice = require('./keychain-notice');
 const { AudioBridge } = require('./audio-bridge');
 const insertion = require('./insert');
 const { Notifier } = require('./notifier');
@@ -144,8 +145,22 @@ function start() {
   }));
 
   async function ready() {
+    // A new version's first start: macOS may ask for Keychain access before anything works. Said on
+    // screen before the vault is read (that blocks), never a silent dead app.
+    const notice = await keychainNotice.showIfNeeded({ BrowserWindow, screen, dataDir: app.getPath('userData'), version: app.getVersion(), skip: !!process.env.DD_E2E });
     ctx = await createContext({ log: (line) => process.env.DD_TRACE && fs.appendFileSync(process.env.DD_TRACE, line + '\n') });
+    const unreadable = (ctx.vault && ctx.vault.unreadable) || [];
+    const waited = notice.done(unreadable.length === 0);
     ctx.log(`app: Dictate & Delegate ${app.getVersion()} started (Electron ${process.versions.electron}, macOS ${process.getSystemVersion ? process.getSystemVersion() : ''})`);
+    if (notice.shown) ctx.log(`vault: first start of this version; the Keychain answered after ${waited} s`);
+    if (unreadable.length) {
+      ctx.log(`vault: ${unreadable.length} saved key(s) couldn't be read: ${unreadable.join(', ')}`);
+      dialog.showMessageBox({
+        type: 'warning',
+        message: "Dictate & Delegate can't read its saved keys",
+        detail: `macOS didn't let this version read its Keychain item ("Dictate & Delegate Safe Storage"), so ${unreadable.length} saved key(s) aren't available (${unreadable.join(', ')}): dictation, your chief and calls may not work. Quit and open the app again: macOS asks again; enter your Mac password and click Always Allow. Or enter the keys again in Settings.`,
+      }).catch(() => {});
+    }
     // Fail loudly, never by quitting: a JavaScript error is logged with its stack (Settings → App log)
     // and shown as a notification; the app, your notes and a saved recording stay.
     process.on('uncaughtException', (e) => {
@@ -192,7 +207,7 @@ function start() {
       notify: (version) => {
         const { Notification } = require('electron');
         if (!Notification.isSupported()) return;
-        const n = new Notification({ title: `Update to Dictate & Delegate ${version} available`, body: 'Open the app and click Update.' });
+        const n = new Notification({ title: `Update to Dictate & Delegate ${version} available`, body: 'Open the app and click Update. After it restarts, macOS asks once for your Mac password: click Always Allow.' });
         n.on('click', () => openMain('home'));
         n.show();
       },
