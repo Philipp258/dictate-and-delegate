@@ -483,7 +483,7 @@ function createMethods(ctx, shell = {}, push = () => {}) {
     clearTimeout(skillsTimer);
     skillsTimer = setTimeout(() => skills.sync(false), 1500);
   };
-  /** Vault writes are on disk before the window hears "saved" (Electron 45's safeStorage is async). */
+  /** Vault writes are on disk before the window hears "saved". */
   const flush = async () => {
     if (typeof vault.flush === 'function') await vault.flush();
   };
@@ -1683,7 +1683,9 @@ function createMethods(ctx, shell = {}, push = () => {}) {
       tryTo(() => {
         for (const k of Object.keys(prefs.all())) prefs.remove(k);
       });
-      await flush().catch(() => {});
+      for (const f of ['vault.json', 'vault-keychain-unmoved.json']) tryTo(() => fs.rmSync(require('path').join(ctx.files.data, f), { force: true }));
+      // Keys are plain text on disk: say so if they couldn't be deleted, never "deleted".
+      await flush();
       ctx.emit('notes', '');
       return tr('Local data deleted');
     },

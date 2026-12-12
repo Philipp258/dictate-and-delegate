@@ -68,7 +68,6 @@ async function createContext({ log: baseLog } = {}) {
   const files = {
     data,
     prefs: path.join(data, 'prefs.json'),
-    vault: path.join(data, 'vault.json'),
     notes: dir('notes'),
     audio: dir('audio'),
     attachments: dir('attachments'),

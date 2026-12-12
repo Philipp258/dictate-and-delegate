@@ -118,5 +118,5 @@ Docker container with libdmg-hfsplus) to `dist/`. The certificate is never commi
 
 How it's put together: `src/core/` is the Android app's logic ported to Node, file by file
 (`CONVENTIONS.md`); `src/main/` is the Electron main process (shortcuts, windows,
-Keychain, insert through koffi FFI); `src/renderer/` the windows, including a hidden audio window
+the key file secrets.json, insert through koffi FFI); `src/renderer/` the windows, including a hidden audio window
 for the microphone and replies.
