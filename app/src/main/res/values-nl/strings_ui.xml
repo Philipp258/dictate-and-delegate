@@ -513,7 +513,6 @@
     <string name="t_92824f24" formatted="false">de stem mislukte (%1$s)</string>
     <string name="t_93fe9d61" formatted="false">Gebruik de zwevende knop of open Dictate &amp; Delegate om het dicteren te bedienen.</string>
     <string name="t_942b3beb" formatted="false">• Je notities, audio, woorden en sjablonen blijven op deze telefoon.\n• Om uit te schrijven wat je zei, gaat je opname direct met je sleutel naar OpenRouter en door naar de provider van het spraakmodel. De tekst gaat op dezelfde manier naar Jev, een snel model dat beslist of het verfijnd moet worden, inclusief je sjabloonnamen. Bij verfijning gaat het naar het tekstmodel, met wat je Dictate &amp; Delegate hebt verteld over jezelf, je woorden, het gekozen sjabloon en wat je hebt bijgevoegd.\n• Als je bb koppelt, gaat een taak die je aan je stafchef geeft naar je eigen bb, samen met de geplakte tekst.\n• Dictate &amp; Delegate heeft geen server en verzamelt niets. OpenRouter en de modelproviders verwerken de gegevens volgens hun eigen beleid.</string>
-    <string name="t_94476a26" formatted="false">bb heeft de skills van de stafchef niet op tijd geïnstalleerd. Probeer het opnieuw.</string>
     <string name="t_94582eee" formatted="false">AssemblyAI-sleutel</string>
     <string name="t_946ab421" formatted="false">Modellen zoeken</string>
     <string name="t_9486247d" formatted="false">Ingevoegd</string>
