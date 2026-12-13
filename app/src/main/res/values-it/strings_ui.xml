@@ -170,6 +170,7 @@
     <string name="t_2dc29d4d" formatted="false">Più tardi</string>
     <string name="t_2dd159ed" formatted="false">Nessun browser disponibile</string>
     <string name="t_2e5c65fd" formatted="false">tramite OpenRouter: %1$s</string>
+    <string name="t_2ec06137" formatted="false">bb non ha installato in tempo le skill del capo (%1$s). Il thread di installazione «%2$s» (%3$s) resta in bb così puoi vedere cosa ha fatto. Riprova.</string>
     <string name="t_2ef3166c" formatted="false">Server ntfy</string>
     <string name="t_2f79a315" formatted="false">Gentile signor Weber,\n\ndesidero informarla che il rubinetto del bagno perde da lunedì.</string>
     <string name="t_2fa2161a" formatted="false">Consenti a Dictate &amp; Delegate di installare aggiornamenti, poi tocca di nuovo Aggiorna.</string>

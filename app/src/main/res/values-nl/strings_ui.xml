@@ -170,6 +170,7 @@
     <string name="t_2dc29d4d" formatted="false">Later</string>
     <string name="t_2dd159ed" formatted="false">Geen browser beschikbaar</string>
     <string name="t_2e5c65fd" formatted="false">via OpenRouter: %1$s</string>
+    <string name="t_2ec06137" formatted="false">bb heeft de skills van de chief niet op tijd geïnstalleerd (%1$s). De installatiethread \"%2$s\" (%3$s) blijft in bb staan, zodat je kunt zien wat hij deed. Probeer het opnieuw.</string>
     <string name="t_2ef3166c" formatted="false">ntfy-server</string>
     <string name="t_2f79a315" formatted="false">Geachte heer Weber,\n\nIk wil u laten weten dat de kraan in de badkamer sinds maandag lekt.</string>
     <string name="t_2fa2161a" formatted="false">Sta Dictate &amp; Delegate toe updates te installeren en tik dan opnieuw op Bijwerken.</string>

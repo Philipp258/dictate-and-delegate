@@ -170,6 +170,7 @@
     <string name="t_2dc29d4d" formatted="false">Later</string>
     <string name="t_2dd159ed" formatted="false">No browser available</string>
     <string name="t_2e5c65fd" formatted="false">via OpenRouter: %1$s</string>
+    <string name="t_2ec06137" formatted="false">bb didn\'t install the chief\'s skills in time (%1$s). The install thread \"%2$s\" (%3$s) is kept in bb so you can see what it did. Try again.</string>
     <string name="t_2ef3166c" formatted="false">ntfy server</string>
     <string name="t_2f79a315" formatted="false">Dear Mr. Weber,\n\nI would like to let you know that the bathroom tap has been dripping since Monday.</string>
     <string name="t_2fa2161a" formatted="false">Allow Dictate &amp; Delegate to install updates, then tap Update again.</string>
@@ -518,7 +519,6 @@
     <string name="t_92824f24" formatted="false">the voice failed (%1$s)</string>
     <string name="t_93fe9d61" formatted="false">Use the bubble or open Dictate &amp; Delegate to control dictation.</string>
     <string name="t_942b3beb" formatted="false">• Your notes, audio, words and templates stay on this phone.\n• To write down what you said, your recording goes straight to OpenRouter with your key, and on to the speech model\'s provider. The text goes the same way to Jev, a fast model that decides whether to refine it, with your template names. When it\'s refined, it goes to the text model, with what you told Dictate &amp; Delegate about you, your words, the template you named and what you attached.\n• If you connect bb, a task you hand to your chief of staff goes to your bb, with the text you pasted.\n• Dictate &amp; Delegate has no server and collects nothing. OpenRouter and the model providers handle the data under their own policies.</string>
-    <string name="t_94476a26" formatted="false">bb didn\'t install the chief\'s skills in time. Try again.</string>
     <string name="t_94582eee" formatted="false">AssemblyAI key</string>
     <string name="t_946ab421" formatted="false">Search models</string>
     <string name="t_9486247d" formatted="false">Inserted</string>

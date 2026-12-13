@@ -320,7 +320,7 @@ class Handler(BaseHTTPRequestHandler):
                     # The old name of the second skill goes, as the prompt asks.
                     skills["installed"].pop("talk-router", None)
                     skills["files"].pop("talk-router", None)
-                    for m in re.finditer(r"===== ~/\.bb/skills/([a-z-]+)/SKILL\.md \(begins on the next line\) =====\n(.*?)===== end of \1 =====",
+                    for m in re.finditer(r"===== (?:~/\.bb/skills/)?([a-z-]+)/SKILL\.md \(begins on the next line\) =====\n(.*?)===== end of \1 =====",
                                          prompt, re.S):
                         if m.group(1) in skills["skip"]:
                             continue

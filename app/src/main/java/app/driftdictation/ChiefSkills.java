@@ -17,19 +17,6 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.json.JSONObject;
 
-/**
- * The instructions as three bb user skills: chief-of-staff and dictate-and-delegate for the chief,
- * dictate-and-delegate-talker for the talker of hands-free calls. Their templates
- * ship in assets/skills; Dictate & Delegate fills in the user's name, the ntfy server and topic and the bb
- * link base. Each filled file ends with a marker holding a hash of its content, e.g.
- * {@code <!-- dictate-and-delegate-skill: 3f2a9c1b04de -->}: a changed template (an app update) or a changed
- * placeholder (topic, server, link, name) gives another hash, so one comparison says whether bb has
- * the current version.
- *
- * <p>Dictate & Delegate reads the installed markers through bb's MCP "read" tool. When one is missing or
- * different, a short-lived bb thread writes the files to ~/.bb/skills (MCP snippets can't write
- * files), Dictate & Delegate waits until bb lists the new versions, then archives that thread.
- */
 final class ChiefSkills {
   private ChiefSkills() {}
 
@@ -154,31 +141,26 @@ final class ChiefSkills {
    * app checks bb itself (both skills listed, talk-router gone) before it says "Installed".
    */
   static String installPrompt(Map<String, String> files) {
+    List<String> names = new ArrayList<>();
+    for (String n : files.keySet()) names.add("`" + n + "`");
+    String listed =
+        names.size() > 1
+            ? String.join(", ", names.subList(0, names.size() - 1)) + " and " + names.get(names.size() - 1)
+            : String.join("", names);
     StringBuilder s =
         new StringBuilder(
-            "Please install or update three bb user skills. They come from Dictate & Delegate, the voice"
-                + " app on the user's phone: `chief-of-staff` describes the role of the user's chief of"
-                + " staff, `dictate-and-delegate` explains the messages the app sends and how to notify the"
-                + " user or send text back through ntfy, and `dictate-and-delegate-talker` is for the"
-                + " talker, the thread that does the talking in the user's hands-free calls.\n\n"
-                + "bb reads user skills from `~/.bb/skills/<name>/SKILL.md`. Put each file below there,"
-                + " replacing what's there now. Each file ends with a line like"
-                + " `<!-- dictate-and-delegate-skill: 3f2a9c1b04de -->`: the app reads that line to tell"
-                + " whether the installed skill is current, so keep it as it is. If something in a file"
-                + " wouldn't load (bb skips a skill whose front matter isn't valid YAML, for example), fix"
-                + " it the way the author obviously meant, and keep the meaning.\n\n"
+            "Please install or update bb user skills from Dictate & Delegate, the voice app on the user's phone: "
+                + listed
+                + ". `chief-of-staff` describes the role of the user's chief of staff, `dictate-and-delegate` explains the messages the app sends and how to notify the user or send text back through ntfy, and `dictate-and-delegate-talker` is for the talker, the thread that does the talking in the user's hands-free calls. Install exactly the files below.\n\n"
+                + "bb loads user skills only from its data folder on the bb server (`<data folder>/skills/<name>/SKILL.md`), which isn't always `~/.bb/skills`: a copy anywhere else isn't loaded. For a skill bb already lists as a user skill (`bb skill list --json`), replace it through bb: save the file to a temporary path, then run `bb skill update <id> --file <path> --revision <revision>` with the revision from `bb skill show <id> --json`. For one bb doesn't list yet, create `<folder>/<name>/SKILL.md`, where `<folder>` is the folder holding the other user skills (from their `filePath`), or `$BB_DATA_DIR/skills` if there are none. Each file ends with a line like `<!-- dictate-and-delegate-skill: 3f2a9c1b04de -->`: the app reads that line to tell whether the installed skill is current, so keep it as it is. If something in a file wouldn't load (bb skips a skill whose front matter isn't valid YAML, for example), fix it the way the author obviously meant, and keep the meaning.\n\n"
                 + "The second skill used to be called `"
                 + OLD_ROUTER
-                + "`; remove `~/.bb/skills/"
+                + "`; if bb lists it, remove it (`bb skill delete <id>`).\n\n"
+                + "You're done when `bb skill list` shows each skill below as a user skill, `bb skill show` of each ends with the marker line of its file below, and there's no `"
                 + OLD_ROUTER
-                + "` if it's there.\n\n"
-                + "You're done when `bb skill list` shows `chief-of-staff`, `dictate-and-delegate` and"
-                + " `dictate-and-delegate-talker` as user skills and no `"
-                + OLD_ROUTER
-                + "`. Then reply with one short line saying so. This is housekeeping, so no"
-                + " notification.\n");
+                + "`. Then reply with one short line saying so; if you couldn't, say what you found and where. This is housekeeping, so no notification.\n");
     for (Map.Entry<String, String> e : files.entrySet())
-      s.append("\n===== ~/.bb/skills/")
+      s.append("\n===== ")
           .append(e.getKey())
           .append("/SKILL.md (begins on the next line) =====\n")
           .append(e.getValue())
@@ -331,6 +313,7 @@ final class ChiefSkills {
     states[assistant] = State.INSTALLING;
     String id = bb.run(spawnSnippet(installPrompt(files))).optString("id");
     if (id.isEmpty()) throw new IOException(tr("bb didn't say which thread it created."));
+    boolean failed = false;
     try {
       long until = SystemClock.elapsedRealtime() + installWaitMs, talkerSince = 0;
       while (true) {
@@ -343,16 +326,29 @@ final class ChiefSkills {
           if (talkerSince == 0) talkerSince = SystemClock.elapsedRealtime();
           if (SystemClock.elapsedRealtime() - talkerSince > talkerGraceMs) return left;
         }
-        if (SystemClock.elapsedRealtime() > until)
-          throw new IOException(tr("bb didn't install the chief's skills in time. Try again."));
+        if (SystemClock.elapsedRealtime() > until) {
+          // What bb has, and the thread kept (not archived) with what it did: never just "try again".
+          failed = true;
+          throw new IOException(tr("bb didn't install the chief's skills in time (%1$s). The install thread \"%2$s\" (%3$s) is kept in bb so you can see what it did. Try again.", whatBbHas(left, skills), INSTALL_TITLE, id));
+        }
       }
     } finally {
       try {
-        bb.run(archiveSnippet(id));
+        if (!failed) bb.run(archiveSnippet(id));
       } catch (Exception ignored) {
         /* The thread stays; it did its job or failed. */
       }
     }
+  }
+
+  /** For a failed install: per skill still not current, what bb has. */
+  static String whatBbHas(List<String> left, JSONObject skills) {
+    List<String> out = new ArrayList<>();
+    for (String n : left) {
+      String h = skills == null || !skills.has(n) ? "" : skills.optString(n);
+      out.add(n + ": " + (h.isEmpty() ? "not in bb" : h.equals("old") ? "bb has a version without the marker" : "bb has another version (" + h + ")"));
+    }
+    return String.join("; ", out);
   }
 
   /** What TALKER_TOLD holds once this talker was told about this version of its skill; "" without a talker. */

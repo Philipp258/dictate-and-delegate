@@ -170,6 +170,7 @@
     <string name="t_2dc29d4d" formatted="false">Plus tard</string>
     <string name="t_2dd159ed" formatted="false">Aucun navigateur disponible</string>
     <string name="t_2e5c65fd" formatted="false">via OpenRouter : %1$s</string>
+    <string name="t_2ec06137" formatted="false">bb n\'a pas installé les skills du chef à temps (%1$s). Le fil d\'installation « %2$s » (%3$s) est conservé dans bb pour que tu voies ce qu\'il a fait. Réessaie.</string>
     <string name="t_2ef3166c" formatted="false">Serveur ntfy</string>
     <string name="t_2f79a315" formatted="false">Bonjour M. Weber,\n\nJe tiens à vous informer que le robinet de la salle de bain goutte depuis lundi.</string>
     <string name="t_2fa2161a" formatted="false">Autorisez Dictate &amp; Delegate à installer des mises à jour, puis touchez à nouveau Mettre à jour.</string>
