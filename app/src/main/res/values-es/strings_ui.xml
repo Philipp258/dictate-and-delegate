@@ -516,7 +516,6 @@
     <string name="t_92824f24" formatted="false">falló la voz (%1$s)</string>
     <string name="t_93fe9d61" formatted="false">Usa la burbuja o abre Dictate &amp; Delegate para controlar el dictado.</string>
     <string name="t_942b3beb" formatted="false">• Tus notas, audios, palabras y plantillas se quedan en este teléfono.\n• Para transcribir lo que dijiste, tu grabación va directa a OpenRouter con tu clave y de ahí al proveedor del modelo de voz. El texto sigue el mismo camino hacia Jev, un modelo rápido que decide si mejorarlo, junto con los nombres de tus plantillas. Al mejorarse, va al modelo de texto con lo que le contaste a Dictate &amp; Delegate sobre ti, tus palabras, la plantilla indicada y lo adjuntado.\n• Si conectas bb, la tarea que pases a tu jefe de gabinete va a tu bb con el texto pegado.\n• Dictate &amp; Delegate no tiene servidor ni recopila nada. OpenRouter y los proveedores gestionan los datos bajo sus propias políticas.</string>
-    <string name="t_94476a26" formatted="false">bb no instaló las habilidades del jefe a tiempo. Inténtalo de nuevo.</string>
     <string name="t_94582eee" formatted="false">Clave de AssemblyAI</string>
     <string name="t_946ab421" formatted="false">Buscar modelos</string>
     <string name="t_9486247d" formatted="false">Insertado</string>

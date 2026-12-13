@@ -519,7 +519,6 @@
     <string name="t_92824f24" formatted="false">błąd głosu (%1$s)</string>
     <string name="t_93fe9d61" formatted="false">Użyj dymka lub otwórz Dictate &amp; Delegate, aby sterować dyktowaniem.</string>
     <string name="t_942b3beb" formatted="false">• Twoje notatki, nagrania, słowa i szablony zostają na tym telefonie.\n• Aby spisać Twoje słowa, nagranie trafia bezpośrednio do OpenRouter z Twoim kluczem, a stamtąd do dostawcy modelu mowy. Tekst trafia tą samą drogą do Jev – szybkiego modelu, który na podstawie nazw Twoich szablonów decyduje, czy go udoskonalić. Podczas udoskonalania trafia do modelu tekstu wraz z tym, co powiesz Dictate &amp; Delegate o sobie, Twoimi słowami, wskazanym szablonem i załącznikami.\n• Jeśli połączysz bb, zadanie przekazane szefowi sztabu trafia do Twojego bb wraz z wklejonym tekstem.\n• Dictate &amp; Delegate nie ma serwera i niczego nie gromadzi. OpenRouter i dostawcy modeli przetwarzają dane zgodnie z własnymi zasadami.</string>
-    <string name="t_94476a26" formatted="false">bb nie zainstalowało umiejętności asystenta na czas. Spróbuj ponownie.</string>
     <string name="t_94582eee" formatted="false">Klucz AssemblyAI</string>
     <string name="t_946ab421" formatted="false">Szukaj modeli</string>
     <string name="t_9486247d" formatted="false">Wstawiono</string>

@@ -516,7 +516,6 @@
     <string name="t_92824f24" formatted="false">a voz falhou (%1$s)</string>
     <string name="t_93fe9d61" formatted="false">Usa a bolha ou abre o Dictate &amp; Delegate para controlar o ditado.</string>
     <string name="t_942b3beb" formatted="false">• As tuas notas, áudio, palavras e modelos ficam neste telemóvel.\n• Para transcrever, a gravação vai diretamente para o OpenRouter com a tua chave e daí para o fornecedor do modelo de voz. O texto segue pelo mesmo caminho até ao Jev, um modelo rápido que decide se deve ser aperfeiçoado, com os teus modelos. Ao aperfeiçoar, segue para o modelo de texto com as tuas informações, palavras-chave, modelo escolhido e anexos.\n• Se ligares o bb, qualquer tarefa entregue ao chefe de gabinete vai para o teu bb com o texto colado.\n• O Dictate &amp; Delegate não tem servidores nem recolhe dados. O OpenRouter e os fornecedores tratam os dados segundo as suas próprias políticas.</string>
-    <string name="t_94476a26" formatted="false">O bb não instalou as habilidades do chefe a tempo. Tenta novamente.</string>
     <string name="t_94582eee" formatted="false">Chave da AssemblyAI</string>
     <string name="t_946ab421" formatted="false">Pesquisar modelos</string>
     <string name="t_9486247d" formatted="false">Inserido</string>
