@@ -181,13 +181,13 @@ public class ChiefSkillsTest {
     String p = ChiefSkills.installPrompt(files);
     assertTrue(p.contains("`chief-of-staff` describes the role of the user's chief of staff"));
     assertTrue(p.contains("`dictate-and-delegate-talker` is for the talker"));
-    assertTrue(p.contains("shows `chief-of-staff`, `dictate-and-delegate` and `dictate-and-delegate-talker` as user skills and no `talk-router`"));
-    assertTrue(p.contains("===== ~/.bb/skills/dictate-and-delegate-talker/SKILL.md (begins on the next line) =====\ntalker file\n"));
+    assertTrue(p.contains("shows each skill below as a user skill, `bb skill show` of each ends with the marker line of its file below, and there's no `talk-router`"));
+    assertTrue(p.contains("===== dictate-and-delegate-talker/SKILL.md (begins on the next line) =====\ntalker file\n"));
     assertTrue(ChiefSkills.checkSnippet().contains("\"dictate-and-delegate-talker\""));
     assertTrue(
         p.contains(
-            "===== ~/.bb/skills/dictate-and-delegate/SKILL.md (begins on the next line) =====\nrouter file\n===== end of dictate-and-delegate ====="));
-    assertTrue(p.contains("remove `~/.bb/skills/talk-router` if it's there"));
+            "===== dictate-and-delegate/SKILL.md (begins on the next line) =====\nrouter file\n===== end of dictate-and-delegate ====="));
+    assertTrue(p.contains("used to be called `talk-router`; if bb lists it, remove it (`bb skill delete <id>`)"));
     assertTrue(p.contains("so keep it as it is"));
     assertTrue(p.contains("fix it the way the author obviously meant"));
     assertFalse(p.contains("byte for byte"));

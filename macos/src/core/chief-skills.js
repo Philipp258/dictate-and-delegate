@@ -8,7 +8,8 @@
 // whether bb has the current version.
 //
 // The app reads the installed markers through bb's MCP "read" tool. When one is missing or
-// different, a short-lived bb thread writes the files to ~/.bb/skills (MCP snippets can't write
+// different, a short-lived bb thread writes the files to bb's data folder ($BB_DATA_DIR/skills, not
+// always ~/.bb/skills: 13 December 2026, they went where bb didn't read them) (MCP snippets can't write
 // files), the app waits until bb lists the new versions, then archives that thread.
 //
 // Mac: the phone and the Mac install the same skills into the same bb. Filled differently (another
@@ -159,32 +160,33 @@ function contentsSnippet() {
  * needs the files byte for byte: it only reads each file's marker line.
  */
 function installPrompt(files) {
+  const names = Object.keys(files).map((n) => '`' + n + '`');
+  const listed = names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names.join('');
   let s =
-    'Please install or update three bb user skills. They come from Dictate & Delegate, the voice' +
-    " app on the user's phone: `chief-of-staff` describes the role of the user's chief of" +
-    ' staff, `dictate-and-delegate` explains the messages the app sends and how to notify the' +
-    ' user or send text back through ntfy, and `dictate-and-delegate-talker` is for the' +
-    " talker, the thread that does the talking in the user's hands-free calls.\n\n" +
-    'bb reads user skills from `~/.bb/skills/<name>/SKILL.md`. Put each file below there,' +
-    " replacing what's there now. Each file ends with a line like" +
-    ' `<!-- dictate-and-delegate-skill: 3f2a9c1b04de -->`: the app reads that line to tell' +
-    ' whether the installed skill is current, so keep it as it is. If something in a file' +
-    " wouldn't load (bb skips a skill whose front matter isn't valid YAML, for example), fix" +
-    ' it the way the author obviously meant, and keep the meaning.\n\n' +
-    'The second skill used to be called `' +
+    "Please install or update bb user skills from Dictate & Delegate, the voice app on the user's phone: " +
+    listed +
+    ". `chief-of-staff` describes the role of the user's chief of staff, `dictate-and-delegate` explains the messages the app sends and how to notify the user or send text back through ntfy, and `dictate-and-delegate-talker` is for the talker, the thread that does the talking in the user's hands-free calls. Install exactly the files below.\n\n" +
+    "bb loads user skills only from its data folder on the bb server (`<data folder>/skills/<name>/SKILL.md`), which isn't always `~/.bb/skills`: a copy anywhere else isn't loaded. For a skill bb already lists as a user skill (`bb skill list --json`), replace it through bb: save the file to a temporary path, then run `bb skill update <id> --file <path> --revision <revision>` with the revision from `bb skill show <id> --json`. For one bb doesn't list yet, create `<folder>/<name>/SKILL.md`, where `<folder>` is the folder holding the other user skills (from their `filePath`), or `$BB_DATA_DIR/skills` if there are none. Each file ends with a line like `<!-- dictate-and-delegate-skill: 3f2a9c1b04de -->`: the app reads that line to tell whether the installed skill is current, so keep it as it is. If something in a file wouldn't load (bb skips a skill whose front matter isn't valid YAML, for example), fix it the way the author obviously meant, and keep the meaning.\n\n" +
+    "The second skill used to be called `" +
     OLD_ROUTER +
-    '`; remove `~/.bb/skills/' +
+    "`; if bb lists it, remove it (`bb skill delete <id>`).\n\n" +
+    "You're done when `bb skill list` shows each skill below as a user skill, `bb skill show` of each ends with the marker line of its file below, and there's no `" +
     OLD_ROUTER +
-    "` if it's there.\n\n" +
-    "You're done when `bb skill list` shows `chief-of-staff`, `dictate-and-delegate` and" +
-    ' `dictate-and-delegate-talker` as user skills and no `' +
-    OLD_ROUTER +
-    '`. Then reply with one short line saying so. This is housekeeping, so no' +
-    ' notification.\n';
+    "`. Then reply with one short line saying so; if you couldn't, say what you found and where. This is housekeeping, so no notification.\n";
   for (const [name, content] of Object.entries(files)) {
-    s += '\n===== ~/.bb/skills/' + name + '/SKILL.md (begins on the next line) =====\n' + content + '===== end of ' + name + ' =====\n';
+    s += '\n===== ' + name + '/SKILL.md (begins on the next line) =====\n' + content + '===== end of ' + name + ' =====\n';
   }
   return s;
+}
+
+/** For a failed install: per skill still not current, what bb has. */
+function whatBbHas(left, skills) {
+  return left
+    .map((n) => {
+      const h = skills && typeof skills === 'object' ? skills[n] : undefined;
+      return n + ': ' + (h === undefined || h === '' ? 'not in bb' : h === 'old' ? 'bb has a version without the marker' : 'bb has another version (' + h + ')');
+    })
+    .join('; ');
 }
 
 function spawnSnippet(prompt) {
@@ -394,6 +396,7 @@ class ChiefSkills {
     this.setState(State.INSTALLING);
     const id = (await bb.run(spawnSnippet(installPrompt(files)))).id || '';
     if (!id) throw new Error(tr("bb didn't say which thread it created."));
+    let failed = false;
     try {
       const until = this.clock() + this.installWaitMs;
       let talkerSince = 0;
@@ -407,11 +410,15 @@ class ChiefSkills {
           if (talkerSince === 0) talkerSince = this.clock();
           if (this.clock() - talkerSince > this.talkerGraceMs) return left;
         }
-        if (this.clock() > until) throw new Error(tr("bb didn't install the chief's skills in time. Try again."));
+        if (this.clock() > until) {
+          // What bb has, and the thread kept (not archived) with what it did: never just "try again".
+          failed = true;
+          throw new Error(tr("bb didn't install the chief's skills in time (%1$s). The install thread \"%2$s\" (%3$s) is kept in bb so you can see what it did. Try again.", whatBbHas(left, skills), INSTALL_TITLE, id));
+        }
       }
     } finally {
       try {
-        await bb.run(archiveSnippet(id));
+        if (!failed) await bb.run(archiveSnippet(id));
       } catch {
         /* The thread stays; it did its job or failed. */
       }

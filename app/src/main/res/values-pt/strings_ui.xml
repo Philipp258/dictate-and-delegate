@@ -170,6 +170,7 @@
     <string name="t_2dc29d4d" formatted="false">Mais tarde</string>
     <string name="t_2dd159ed" formatted="false">Nenhum navegador disponível</string>
     <string name="t_2e5c65fd" formatted="false">via OpenRouter: %1$s</string>
+    <string name="t_2ec06137" formatted="false">O bb não instalou a tempo as skills do chefe (%1$s). O tópico de instalação «%2$s» (%3$s) fica no bb para veres o que fez. Tenta de novo.</string>
     <string name="t_2ef3166c" formatted="false">Servidor ntfy</string>
     <string name="t_2f79a315" formatted="false">Caro Sr. Weber,\n\nGostaria de informar que a torneira da casa de banho está a pingar desde segunda-feira.</string>
     <string name="t_2fa2161a" formatted="false">Permita que a Dictate &amp; Delegate instale atualizações e toque novamente em Atualizar.</string>

@@ -157,11 +157,14 @@ test('theInstallThreadGetsTheFilesVerbatim', () => {
   const p = ChiefSkills.installPrompt(files);
   assert.ok(p.includes("`chief-of-staff` describes the role of the user's chief of staff"));
   assert.ok(p.includes('`dictate-and-delegate-talker` is for the talker'));
-  assert.ok(p.includes('shows `chief-of-staff`, `dictate-and-delegate` and `dictate-and-delegate-talker` as user skills and no `talk-router`'));
-  assert.ok(p.includes('===== ~/.bb/skills/dictate-and-delegate-talker/SKILL.md (begins on the next line) =====\ntalker file\n'));
+  assert.ok(p.includes("shows each skill below as a user skill, `bb skill show` of each ends with the marker line of its file below, and there's no `talk-router`"));
+  assert.ok(p.includes('===== dictate-and-delegate-talker/SKILL.md (begins on the next line) =====\ntalker file\n'));
   assert.ok(ChiefSkills.checkSnippet().includes('"dictate-and-delegate-talker"'));
-  assert.ok(p.includes('===== ~/.bb/skills/dictate-and-delegate/SKILL.md (begins on the next line) =====\nrouter file\n===== end of dictate-and-delegate ====='));
-  assert.ok(p.includes("remove `~/.bb/skills/talk-router` if it's there"));
+  assert.ok(p.includes('===== dictate-and-delegate/SKILL.md (begins on the next line) =====\nrouter file\n===== end of dictate-and-delegate ====='));
+  assert.ok(p.includes("used to be called `talk-router`; if bb lists it, remove it (`bb skill delete <id>`)"));
+  assert.ok(p.includes('`bb skill update <id> --file <path> --revision <revision>`'), 'through bb, not a folder guess');
+  assert.ok(p.includes('`$BB_DATA_DIR/skills` if there are none'));
+  assert.ok(p.includes('the user\'s phone: `chief-of-staff`, `dictate-and-delegate` and `dictate-and-delegate-talker`.'), 'names exactly the files it carries');
   assert.ok(p.includes('so keep it as it is'));
   assert.ok(p.includes('fix it the way the author obviously meant'));
   assert.ok(!p.includes('byte for byte'));

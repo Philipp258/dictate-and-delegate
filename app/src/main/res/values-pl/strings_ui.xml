@@ -170,6 +170,7 @@
     <string name="t_2dc29d4d" formatted="false">Później</string>
     <string name="t_2dd159ed" formatted="false">Brak dostępnej przeglądarki</string>
     <string name="t_2e5c65fd" formatted="false">przez OpenRouter: %1$s</string>
+    <string name="t_2ec06137" formatted="false">bb nie zainstalował na czas skilli szefa (%1$s). Wątek instalacji „%2$s” (%3$s) zostaje w bb, żebyś mógł zobaczyć, co zrobił. Spróbuj ponownie.</string>
     <string name="t_2ef3166c" formatted="false">Serwer ntfy</string>
     <string name="t_2f79a315" formatted="false">Szanowny Panie Weber,\n\nchciałbym poinformować, że kran w łazience cieknie od poniedziałku.</string>
     <string name="t_2fa2161a" formatted="false">Zezwól Dictate &amp; Delegate na instalowanie aktualizacji, a potem dotknij ponownie Aktualizuj.</string>

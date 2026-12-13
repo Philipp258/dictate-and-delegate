@@ -295,13 +295,14 @@ test('aForcedSyncOnlyChecksWhenBbIsCurrent', async () => {
   assert.equal(b.skills.state, 'INSTALLED');
 });
 
-test('aStalledInstallFailsInTimeAndTheThreadIsArchived', async () => {
+test('aStalledInstallFailsInTimeSaysWhatBbHasAndKeepsItsThread', async () => {
   await bb.post('/test/skills', { stall: true });
   const b = bridge({ skillOptions: { installWaitMs: 150 } });
   await b.skills.sync();
   assert.equal(b.skills.state, 'FAILED');
-  assert.match(b.skills.problem, /didn't install the chief's skills in time/);
-  assert.ok((await calls()).some((c) => c.code.includes('"thread","archive","thr_fakeinstall"')));
+  assert.match(b.skills.problem, /didn't install the chief's skills in time \(chief-of-staff: /);
+  assert.match(b.skills.problem, /\(thr_fakeinstall\) is kept in bb so you can see what it did/);
+  assert.ok(!(await calls()).some((c) => c.code.includes('"thread","archive","thr_fakeinstall"')), 'a failed install thread is kept');
 });
 
 test('theTalkerSkillMissingIsSaidApartAndTheTalkerToldOnce', async () => {
