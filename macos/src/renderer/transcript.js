@@ -16,6 +16,8 @@ let shown = null; // A past transcript, loaded.
 let list = [];
 let rendered = { id: null, count: 0, speaker: null, partial: null };
 let callError = '';
+/** What the meeting bar is waiting for (bb checking or making a thread), '' when nothing. */
+let meetingBusy = '';
 
 async function call(method, ...args) {
   const r = await dd.invoke('transcript', method, ...args);
@@ -278,6 +280,14 @@ function renderMeeting() {
   const m = t ? t.meeting : null;
   $('meetingbar').hidden = !t || !t.id;
   $('linkrow').hidden = !!m;
+  const liveOne = viewing === '';
+  $('linkwhat').hidden = !liveOne;
+  $('newthread').hidden = !liveOne;
+  $('linkor').hidden = !liveOne;
+  for (const b of ['newthread', 'link', 'thread']) $(b).disabled = !!meetingBusy;
+  $('new').disabled = !!meetingBusy; // Ending now would leave the new thread without "[meeting ended]".
+  $('meetingbusy').hidden = !meetingBusy;
+  $('meetingbusy').textContent = meetingBusy;
   $('linked').hidden = !m;
   $('pane').hidden = !m && !$('page').src;
   $('artifact').hidden = !(m && m.artifact);
@@ -302,15 +312,34 @@ function showPage(url) {
   renderMeeting();
 }
 
-$('link').onclick = () =>
-  act(async () => {
-    const t = await call('link', current().id, $('thread').value.trim());
-    if (viewing === '') live.meeting = t.meeting;
-    else shown = t;
-    $('thread').value = '';
+/** Runs a meeting bar action, saying what it waits for; one at a time. */
+async function meetingAct(waiting, fn) {
+  if (meetingBusy) return;
+  meetingBusy = waiting;
+  renderMeeting();
+  try {
+    await act(fn);
+  } finally {
+    meetingBusy = '';
     renderMeeting();
+  }
+}
+
+function linked(t) {
+  if (viewing === '') live.meeting = t.meeting;
+  else shown = t;
+}
+
+$('link').onclick = () =>
+  meetingAct('Checking the thread in bb…', async () => {
+    linked(await call('link', current().id, $('thread').value.trim()));
+    $('thread').value = '';
   });
 $('thread').addEventListener('keydown', (e) => e.key === 'Enter' && $('link').click());
+$('newthread').onclick = () =>
+  meetingAct("Creating the meeting's thread in bb…", async () => {
+    linked(await call('startNew', current().id));
+  });
 $('unlink').onclick = () =>
   act(async () => {
     const t = await call('unlink', current().id);

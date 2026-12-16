@@ -8,9 +8,14 @@ const M = require('../src/core/meeting');
 const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
 
 /** A bb that knows one thread, keeps what was told, and runs snippets against fake bb commands. */
-function fakeBb({ files = {}, failTell = false } = {}) {
-  const bb = { told: [], files };
-  const json = async (argv) => {
+function fakeBb({ files = {}, failTell = false, spawned = 'thr_new123', failSpawn = null } = {}) {
+  const bb = { told: [], files, spawns: [] };
+  const json = async (argv, opts = {}) => {
+    if (argv[0] === 'thread' && argv[1] === 'spawn') {
+      if (failSpawn) throw new Error(failSpawn);
+      bb.spawns.push({ argv, prompt: opts.stdin });
+      return { id: spawned, title: argv[argv.indexOf('--title') + 1], status: 'running' };
+    }
     if (argv[0] === 'thread' && argv[1] === 'show') return { thread: { id: argv[2], title: 'Weekly sync', status: 'idle', archivedAt: null } };
     if (argv[0] === 'status') return { dataDir: '/data' };
     if (argv[0] === 'file' && argv[1] === 'read') {
@@ -121,4 +126,41 @@ test('thePageAndItsArtifactLinkAreReadFromTheThreadStorageOnlyWhenTheyChanged', 
   assert.deepEqual(await feed.page(t), { html: null, artifact: 'https://claude.ai/artifact/abc' }); // Only the link is new.
   assert.equal(t.meeting.artifact, 'https://claude.ai/artifact/abc');
   assert.equal(await feed.page(t), null);
+});
+
+test('aNewThreadStartsWithTheBriefingAndGetsOnlyWhatIsSaidAfterIt', async () => {
+  const bb = fakeBb();
+  const clock = { now: at(5) };
+  const feed = feedFor(bb, clock);
+  const t = transcript([{ speaker: 'A', text: 'Before the thread.', at: at(1) }]);
+  t.startedAt = at(0);
+  await feed.startNew(t);
+  assert.equal(bb.spawns.length, 1);
+  const argv = bb.spawns[0].argv;
+  assert.deepEqual(argv.slice(0, 4), ['thread', 'spawn', '--project', 'proj_personal']);
+  assert.equal(argv[argv.indexOf('--title') + 1], 'Meeting, Tue 8 Dec, 14:00');
+  assert.match(bb.spawns[0].prompt, /^\[meeting started\] .*Philipp's Mac/);
+  assert.match(bb.spawns[0].prompt, /\n\n\[meeting 20261208-140000\]$/);
+  assert.deepEqual(t.meeting, { threadId: 'thr_new123', title: 'Meeting, Tue 8 Dec, 14:00', sent: 1, sentAt: at(5), briefed: true, pageSha: '', artifact: '', created: true });
+
+  // The briefing went with the thread: the first update is the words alone.
+  t.turns.push({ speaker: 'B', text: 'Friday works.', at: at(6) });
+  clock.now = at(8);
+  assert.equal(feed.due(t), true);
+  await feed.send(t);
+  assert.equal(bb.told[0].id, 'thr_new123');
+  assert.equal(bb.told[0].msg, '[meeting 20261208-140000] [transcript 14:06–14:06]\n\n**Speaker B** (14:06)\n\nFriday works.');
+  await assert.rejects(feed.startNew(t), /already has a meeting agent/);
+  assert.equal(bb.spawns.length, 1);
+});
+
+test('aNewThreadThatFailsLeavesTheTranscriptWithoutAnAgentAndSaysWhy', async () => {
+  const bb = fakeBb({ failSpawn: "bb couldn't do it: project not found" });
+  const feed = feedFor(bb, { now: at(0) });
+  const t = transcript();
+  await assert.rejects(feed.startNew(t), /project not found/);
+  assert.equal(t.meeting, undefined);
+  const silent = fakeBb({ spawned: '' });
+  await assert.rejects(feedFor(silent, { now: at(0) }).startNew(t), /didn't say which thread it created/);
+  assert.equal(t.meeting, undefined);
 });
