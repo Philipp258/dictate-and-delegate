@@ -367,6 +367,36 @@ test('aReplyThatWouldPlayIntoYourWordsIsDroppedAndYourNextMessageSaysSo', async 
   assert.equal(f.spoken.length, 0);
 });
 
+test('aPauseNeverSendsNorLetsAReplyPlayOverYourUnsentWords', async () => {
+  // Philipp, 10 December 2026: a pause sent half a thought (Jev was 72% sure it was a finished
+  // question), and at the next pause Jev's "not done" let a waiting reply play over him.
+  const f = new Fake('Okay, we have a plan to monitor them?', 'But what we really want is tracking. Over.');
+  const asked = [];
+  f.session.judge = async (said) => {
+    asked.push(said);
+    return said.endsWith('Over.') ? verdict('over', 0.95, 0) : verdict('question', 0.99, 0);
+  };
+  f.quiet(1000);
+  await f.talk();
+  await sleep(150);
+  f.quiet(5000);
+  f.session.tick();
+  await sleep(100);
+  assert.equal(f.sent.length, 0, 'a pause doesn\'t send, however sure Jev would be');
+  assert.deepEqual(asked, [], 'no send word: Jev isn\'t asked');
+  assert.ok(reasons(f).includes('Not sent: no "over" yet'), reasons(f));
+  f.session.reply('r0', 'Your table is booked.');
+  await sleep(100);
+  f.quiet(3000);
+  f.session.tick();
+  await sleep(100);
+  assert.equal(f.spoken.length, 0, 'never over your unsent words');
+  await f.talk();
+  await until(() => f.sent.length === 1);
+  assert.equal(f.sent[0], 'Okay, we have a plan to monitor them? But what we really want is tracking.\n\n[not played: "Your table is booked."]');
+});
+
+
 test('aReplyDroppedForYourWordsIsToldWithTheCallsEndIfNoMessageGoes', async () => {
   const f = new Fake('I\'m still thinking about');
   f.session.judge = async () => verdict('unfinished', 0.1, 0);
@@ -542,7 +572,7 @@ test('onlyTheNewPartIsWrittenDownAtAPauseButTheWholeTurnInOnePassIsWhatGoes', as
   await until(() => f.sent.length === 1);
   assert.equal(f.sent[0], 'Book the hotel for Friday.');
   assert.equal(f.transcriptions, 2, 'each part written down once, on its own');
-  assert.deepEqual(asked, ['Book that', 'Book that hotel for Friday. Over.'], 'Jev judges the parts\' text, whole');
+  assert.deepEqual(asked, ['Book that hotel for Friday. Over.'], 'Jev judges the parts\' text, whole, once there\'s a send word');
   const log = f.logText();
   assert.ok(log.includes('check (pause): 2 part(s), '), log);
   assert.ok(log.includes('1 new (1.') && log.includes(' s) written down in '), log);
@@ -596,8 +626,8 @@ test('whenThePartsHaveNoWordsButTheWholePassHasThemTheyGo', async () => {
   // Each part alone came out empty (the first kept: you talked on while it was checked); in one
   // pass the words are there.
   const f = new Fake('', '');
-  f.wholeAs = () => 'Book the table.';
-  f.session.judge = async () => verdict('request', 0.95, 0);
+  f.wholeAs = () => 'Book the table. Over.';
+  f.session.judge = async () => verdict('over', 0.95, 0);
   f.slow = latch();
   await f.talk();
   await until(() => f.session.checkStep() === 'writing');

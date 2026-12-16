@@ -66,10 +66,22 @@ final class Jev {
 
   // ------------------------------------------------------------------ hands-free: is the turn done?
 
-  /** The hands-free question: where the speaker is at a pause, one choice with its reason. */
+  /**
+   * The hands-free question: where the speaker is at a pause, one choice with its reason. The send
+   * word is judged from its context, not by rules on its spelling or punctuation, which change with
+   * the speech model (Philipp, 3 December 2026: "no hard rule"). The examples are made up, so the
+   * test set from his calls (macos/scripts/qa/turn-eval.js) measures how this generalizes.
+   */
   static final String TURN =
       "The speaker talks to their AI chief of staff on a hands-free phone call. This is everything"
           + " they've said in this turn so far, and they just paused. Which describes where they are?";
+
+  /** The same, when the last word may be a send word: what's known about it. */
+  static final String TURN_WITH_WORD =
+      TURN
+          + " They send a turn by saying a send word (\"send_words\") as the very last word; the speech model may"
+          + " write it oddly (\"or\", \"Ova\", any punctuation). \"send_word_at_end\" is that last word,"
+          + " \"pause_before_ms\" the silence before it and \"quiet_after_ms\" the silence since (null: unknown).";
 
   /** The choices, in this order: the first ones mean the turn is done. */
   static final String[] TURN_CHOICES = {"over", "question", "request", "end", "unfinished", "more"};
@@ -78,14 +90,18 @@ final class Jev {
     return switch (choice) {
       case "over" ->
           "Ends with a cue that this turn is finished and can go: " + quoted(sendWords, "\"over\"")
-              + ", \"send it\", \"go ahead\", \"that's it\", \"that's all\". The speaker says it on purpose to"
-              + " send, so it counts even when what came before rambles or trails off (\"Well, over.\")."
-              + " Said twice or more (\"Over. Over.\") it's emphasis: they're surely done.";
+              + " (also mis-heard, like \"…ship it on Monday, or.\" or \"…still there, Ova?\"), \"send it\", \"go ahead\","
+              + " \"that's it\", \"that's all\". The speaker says it on purpose to send, so it counts even when what"
+              + " came before rambles or trails off (\"Well, over.\"). Said twice or more (\"Over. Over.\") it's"
+              + " emphasis: they're surely done.";
       case "question" -> "Has fully asked a question and is now waiting for the answer.";
       case "request" -> "Has said a complete request, instruction or statement and is clearly finished with it.";
       case "end" ->
           "Wants to end the whole call: " + quoted(endWords, "\"end the call\"") + ", \"hang up\", \"bye\", \"talk later\".";
-      case "unfinished" -> "Stopped in the middle of a sentence or thought: the last sentence is cut off.";
+      case "unfinished" ->
+          "Stopped in the middle of a sentence or thought: the last sentence is cut off. Also when its last"
+              + " word looks like a send word but belongs to an unfinished phrase whose next words are missing"
+              + " (\"…then we hand over\", \"…we have authority over\", \"…I keep saying over\", \"…do it today or\").";
       default ->
           "Is still thinking aloud, listing, or has announced more to come (\"and also\", \"first\","
               + " \"wait\", \"let me think\").";
@@ -98,15 +114,37 @@ final class Jev {
     return s.length() == 0 ? fallback : s.toString();
   }
 
+  /** The end of what was said is enough to judge it, and keeps the request small. */
+  static final int SAID_CHARS = 1500;
+
   static JSONObject turnBody(String said, List<String> sendWords, List<String> endWords) throws Exception {
+    return turnBody(said, sendWords, endWords, HandsFreeSession.Ending.NONE);
+  }
+
+  /** ending: the send-word candidate at the very end and the pauses around it (Ending.NONE: none). */
+  static JSONObject turnBody(String said, List<String> sendWords, List<String> endWords, HandsFreeSession.Ending ending) throws Exception {
     JSONObject criteria = new JSONObject();
     for (String c : TURN_CHOICES) criteria.put(c, turnCriterion(c, sendWords, endWords));
+    String text = said.length() > SAID_CHARS ? "…" + said.substring(said.length() - SAID_CHARS) : said;
+    JSONObject state = new JSONObject().put("said", text);
+    boolean word = ending != null && !ending.candidate().isEmpty();
+    // The send-word fields go in only when there is a candidate. Sent empty, they made Jev pick
+    // "over" for turns without a send word (4 of 6 such pauses in the test set were sent).
+    if (word) {
+      org.json.JSONArray words = new org.json.JSONArray();
+      for (String w : sendWords == null || sendWords.isEmpty() ? List.of("over") : sendWords) words.put(w);
+      state.put("send_words", words)
+          .put("send_word_at_end", ending.candidate())
+          .put("pause_before_ms", ending.pauseBeforeMs() == null ? JSONObject.NULL : (Object) Math.round(ending.pauseBeforeMs()))
+          .put("quiet_after_ms", ending.quietAfterMs() == null ? JSONObject.NULL : (Object) Math.round(ending.quietAfterMs()));
+    }
     return new JSONObject()
         .put("model", MODEL)
-        .put("state", new JSONObject().put("said", said))
+        .put("state", state)
         .put(
             "questions",
-            new JSONObject().put("turn", new JSONObject().put("type", "choice").put("instructions", TURN).put("criteria", criteria)));
+            new JSONObject()
+                .put("turn", new JSONObject().put("type", "choice").put("instructions", word ? TURN_WITH_WORD : TURN).put("criteria", criteria)));
   }
 
   /**
@@ -132,8 +170,9 @@ final class Jev {
   }
 
   /** Hands-free: asks Jev whether the turn is done; throws when it fails or is slower than TIMEOUT_MS. */
-  static HandsFreeSession.Verdict turn(Context context, String said, List<String> sendWords, List<String> endWords) throws Exception {
-    return turnVerdict(new OpenRouter(context).decide(turnBody(said, sendWords, endWords), TIMEOUT_MS));
+  static HandsFreeSession.Verdict turn(Context context, String said, List<String> sendWords, List<String> endWords, HandsFreeSession.Ending ending)
+      throws Exception {
+    return turnVerdict(new OpenRouter(context).decide(turnBody(said, sendWords, endWords, ending), TIMEOUT_MS));
   }
 
   /** Asks Jev which template the dictation names; throws when it fails or takes longer than TIMEOUT_MS. */

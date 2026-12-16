@@ -213,13 +213,13 @@ public final class MainActivity extends Activity {
     String[][] samples =
         de
             ? new String[][] {
-              {"microsoft/mai-transcribe-2", "Tag eins früh Alfama, an Tag zwei die Fähre nach Cacilhas. Den Aussichtspunkt für Donnerstag einplanen, nicht Freitag.", "42"},
-              {"microsoft/mai-transcribe-2", "Morgen um zehn mit Jana telefonieren, danach die Rechnung für September schicken.", "18"},
+              {"microsoft/mai-transcribe-2.5", "Tag eins früh Alfama, an Tag zwei die Fähre nach Cacilhas. Den Aussichtspunkt für Donnerstag einplanen, nicht Freitag.", "42"},
+              {"microsoft/mai-transcribe-2.5", "Morgen um zehn mit Jana telefonieren, danach die Rechnung für September schicken.", "18"},
               {"openai/gpt-transcribe", "Idee fürs Onboarding: zuerst den Button zeigen, den Schlüssel später erklären.", "72"}
             }
             : new String[][] {
-              {"microsoft/mai-transcribe-2", "Day one Alfama early, then the ferry to Cacilhas on day two. Plan the viewpoint for Thursday, not Friday.", "42"},
-              {"microsoft/mai-transcribe-2", "Call Jana tomorrow at ten, then send the invoice for September.", "18"},
+              {"microsoft/mai-transcribe-2.5", "Day one Alfama early, then the ferry to Cacilhas on day two. Plan the viewpoint for Thursday, not Friday.", "42"},
+              {"microsoft/mai-transcribe-2.5", "Call Jana tomorrow at ten, then send the invoice for September.", "18"},
               {"openai/gpt-transcribe", "Idea for the onboarding: show the button first, explain the key later.", "72"}
             };
     String said =
@@ -3494,7 +3494,7 @@ public final class MainActivity extends Activity {
         4);
     Ui.Flow fallbacks = ui.add(content, ui.flow(), 6);
     String saved = prefs.getString("fallbackModel", "");
-    for (String id : new String[] {"", "openai/gpt-transcribe", "microsoft/mai-transcribe-2", "assemblyai/universal-3-5-pro", "none"}) {
+    for (String id : new String[] {"", "openai/gpt-transcribe", "microsoft/mai-transcribe-2.5", "assemblyai/universal-3-5-pro", "none"}) {
       if (id.equals(chosen)) continue;
       String standard = Profile.FALLBACK_DEFAULT.equals(chosen) ? Profile.DEFAULT_MODEL : Profile.FALLBACK_DEFAULT;
       String label = id.isEmpty() ? tr("Default (%1$s)", modelName(standard)) : id.equals("none") ? tr("None") : modelName(id);
@@ -3645,7 +3645,7 @@ public final class MainActivity extends Activity {
     ui.add(
         content,
         ui.text(
-            tr("Talk, then pause: when you're clearly done (a question asked, %1$s), it's sent; say %2$s to end. Send and the headset button send at once. A reply waits while you talk and plays when you pause; talk over it to stop it, and it plays again later.",
+            tr("Talk as long as you like, pauses included: say %1$s at the end to send, %2$s to end. Send and the headset button send at once. A reply plays only while you're quiet with nothing unsent; one that comes while you talk is dropped, and your next message tells the chief. Talk over a reply to stop it.",
                 quoteList(HandsFree.words(prefs, HandsFree.SEND_WORDS, HandsFree.DEFAULT_SEND)),
                 quoteList(HandsFree.list(HandsFree.endSetting(prefs)))),
             13,
@@ -3768,10 +3768,10 @@ public final class MainActivity extends Activity {
 
   /** Settings → Hands-free: the words, the timing and the voice. */
   private void handsFreeSettingsPage() {
-    heading(tr("Hands-free"), tr("Hands-free settings"), tr("A send word or a longer pause asks Jev whether you're done; only a clear yes sends (the send word alone, without Jev). Separate several with commas."));
+    heading(tr("Hands-free"), tr("Hands-free settings"), tr("Only a send word at the end sends (a pause never does): Jev checks it was meant, after a moment of quiet (the send word alone, without Jev). Separate several with commas."));
     wordsField(tr("Send words"), HandsFree.SEND_WORDS, HandsFree.DEFAULT_SEND);
     wordsField(tr("End words (send what came before, then end hands-free)"), HandsFree.END_WORDS, HandsFree.DEFAULT_END);
-    secondsField(tr("Pause after which it checks whether you're done (seconds)"), HandsFree.PAUSE_MS, HandsFree.pauseMs(prefs));
+    secondsField(tr("Pause after which what you said is checked for a send word it missed (seconds)"), HandsFree.PAUSE_MS, HandsFree.pauseMs(prefs));
     secondsField(tr("End the call after this much silence (seconds)"), HandsFree.SILENCE_END_MS, HandsFree.silenceEndMs(prefs));
     ui.add(content, ui.strong(tr("Telling your voice from the background"), 15), 24);
     ui.add(
@@ -4149,7 +4149,7 @@ public final class MainActivity extends Activity {
     heading(
         tr("Back"),
         tr("Decisions"),
-        tr("Nothing happens by itself after a transcript: you tap ✨ to refine and choose who gets it. Jev, a fast decision model, only picks the template you named (\"use my apartment application\") for a Refine you tap, and in hands-free calls checks whether you're done. It takes about a third of a second and runs on your OpenRouter key."));
+        tr("Nothing happens by itself after a transcript: you tap ✨ to refine and choose who gets it. Jev, a fast decision model, only picks the template you named (\"use my apartment application\") for a Refine you tap, and in hands-free calls checks whether a send word was meant to send. It takes about a third of a second and runs on your OpenRouter key."));
     LinearLayout card = ui.add(content, ui.card(Ui.BG, Ui.LINE), 18);
     card.setPadding(0, 0, 0, 0);
     card.addView(ui.row(tr("Model"), "Jev · " + Jev.MODEL, null, null));

@@ -245,6 +245,11 @@ function networkChanged(now) {
   append(stamp(state.clock()) + SEP + 'network now' + SEP + now);
 }
 
+/** The network watcher couldn't look (route failed or didn't answer in time): the last known network is kept. */
+function networkLookFailed(why) {
+  append(stamp(state.clock()) + SEP + 'network look failed' + SEP + why);
+}
+
 // ------------------------------------------------------------------ the line
 
 const pad = (n, w = 2) => String(n).padStart(w, '0');
@@ -387,6 +392,11 @@ function classify(ex) {
   return 'app error (' + ((ex && ex.name) || (ex && ex.constructor && ex.constructor.name) || typeof ex) + ')';
 }
 
+/** The request never got to its server: no DNS, no connection, no route. */
+function unreached(ex) {
+  return ['DNS failure', 'connect timeout', 'connection refused', 'network unreachable', 'no route to host'].includes(classify(ex));
+}
+
 function kind(e) {
   const code = String(e.code || '');
   const m = String(e.message || '').toLowerCase();
@@ -505,6 +515,7 @@ module.exports = {
   event,
   callStarted,
   networkChanged,
+  networkLookFailed,
   stamp,
   time,
   line,
@@ -512,6 +523,7 @@ module.exports = {
   target,
   requestIn,
   classify,
+  unreached,
   append,
   bounded,
   read,

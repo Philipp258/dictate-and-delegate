@@ -535,7 +535,8 @@ test('closedWhileItConnectsTheNewConnectionIsClosedAtOnce', async () => {
   }
 });
 
-test('askingForTheFinalTextThatHangsFailsInsteadOfFiringLater', async () => {
+test('askingForTheFinalTextThatHangsFailsThatTurnAndTheConnectionOpensAgainLater', async () => {
+  // Philipp's call, 7 December 2026: one stall ended live transcription for the whole call.
   const srv = await server(0, true);
   try {
     await pointed(srv.url(), async () => {
@@ -551,7 +552,7 @@ test('askingForTheFinalTextThatHangsFailsInsteadOfFiringLater', async () => {
       const start = Date.now();
       await assert.rejects(s.take(300), (ex) => ex.message.includes("couldn't ask for the final text"));
       assert.ok(Date.now() - start < 2000);
-      assert.equal(s.working(), false);
+      assert.equal(s.working(), true, 'only this turn failed: it opens again when you speak');
       assert.equal(await Promise.race([srv.ended, sleep(2000).then(() => false)]), true, "the stuck connection is closed (it's billed while open)");
       s.close();
     });
@@ -681,7 +682,7 @@ test('theFakeProvidersWriteDownAStretchAndATakeEndsIt', async (t) => {
     }
     const log = (await (await fetch(base + '/test/log')).json()).log;
     const opened = log.filter((e) => e.kind === 'open');
-    assert.ok(opened[0].query.includes('speech_model=universal-3-6-pro'), opened[0].query);
+    assert.ok(opened[0].query.includes('speech_model=assemblyai-stt-3-7-realtime-agent'), opened[0].query);
     assert.ok(opened[0].query.includes('keyterms_prompt=%5B%22over%22%5D'), opened[0].query);
     assert.ok(opened[1].query.includes('model_id=scribe_v2_realtime'), opened[1].query);
     assert.equal(log.filter((e) => e.kind === 'force').length, 2);
@@ -695,5 +696,62 @@ test('theFakeProvidersWriteDownAStretchAndATakeEndsIt', async (t) => {
     bad.close();
   } finally {
     fake.kill();
+  }
+});
+
+test('noInternetIsntAFailureItConnectsWhenYouSpeakAgainAndADroppedConnectionReopens', async () => {
+  // Philipp's call, 1 December 2026: offline, live transcription gave up for the whole call.
+  const nobody = await rawServer(() => {});
+  const refused = `ws://127.0.0.1:${nobody.port}/v3/ws`;
+  await nobody.close(); // Nobody listens there now: the connection is refused.
+  const p = await Provider.start();
+  try {
+    await pointed(refused, async () => {
+      const events = [];
+      let now = 1_000_000;
+      const s = S.create(S.AAI_PRO, 'k', []);
+      s.clock = () => now;
+      s.events = (e) => events.push(e);
+      s.speech();
+      await until(() => events.some((e) => e.includes("couldn't reach the provider")));
+      assert.ok(s.working(), 'not a failure: ' + events.join('\n'));
+      StreamingSpeech.assemblyAiUrl = p.url(); // The connection is back.
+      s.speech();
+      await sleep(50);
+      assert.equal(p.connections, 0, 'not tried again before RETRY_MS');
+      now += S.RETRY_MS;
+      s.speech();
+      await until(() => p.connections === 1);
+      await until(() => s.openedMs >= 0);
+      p.latest.terminate(); // The network drops it (1006).
+      await until(() => events.some((e) => e.includes('the connection was lost')));
+      assert.ok(s.working());
+      s.speech();
+      await until(() => p.connections === 2);
+      s.close();
+    });
+  } finally {
+    await p.close();
+  }
+});
+
+test('theModelAssemblyAiSaysItUsesIsLoggedAndADifferentOneIsFlagged', async () => {
+  // AssemblyAI ignores a parameter it doesn't know, so a misspelt model would fall back silently.
+  const p = await Provider.start();
+  try {
+    await pointed(p.url(), async () => {
+      const events = [];
+      const s = S.create(S.AAI_PRO, 'k', []);
+      s.events = (e) => events.push(e);
+      s.speech();
+      await until(() => s.openedMs >= 0);
+      p.send(`{"type":"Begin","id":"x","configuration":{"model":"${S.AAI_PRO.model}"}}`);
+      await until(() => events.some((e) => e.endsWith('AssemblyAI uses ' + S.AAI_PRO.model)));
+      p.send('{"type":"Begin","id":"y","configuration":{"model":"universal-3-6-pro"}}');
+      await until(() => events.some((e) => e.endsWith(`AssemblyAI uses universal-3-6-pro, not ${S.AAI_PRO.model} as asked`)));
+      s.close();
+    });
+  } finally {
+    await p.close();
   }
 });

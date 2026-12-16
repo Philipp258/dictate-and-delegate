@@ -61,12 +61,12 @@
     <string name="t_0dd1e692" formatted="false">Couldn\'t tell the talker to use its skill: %1$s</string>
     <string name="t_0de44d68" formatted="false">1 message</string>
     <string name="t_0e1c0935" formatted="false">bb answers, but it doesn\'t offer the run tool. Update bb and check that the MCP plugin is on.</string>
-    <string name="t_0fe6675c" formatted="false">Pause after which it checks whether you\'re done (seconds)</string>
     <string name="t_1058bd61" formatted="false">Call ended after %1$d s of silence; nothing was sent</string>
     <string name="t_10aef2d8" formatted="false">Chief of staff</string>
     <string name="t_112a7174" formatted="false">Usage</string>
     <string name="t_115acf0a" formatted="false">Allow the microphone first</string>
     <string name="t_115f8e33" formatted="false">No words yet.</string>
+    <string name="t_1275cb2b" formatted="false">No internet connection</string>
     <string name="t_12a53da0" formatted="false">(inside an HTTP %1$d answer)</string>
     <string name="t_12e4c8a9" formatted="false">Voice failed · %1$s</string>
     <string name="t_13f11ba3" formatted="false">Off</string>
@@ -91,6 +91,7 @@
     <string name="t_1964b988" formatted="false">Stop</string>
     <string name="t_19a5e267" formatted="false">Reply plays: that sound brought fewer than 2 words of yours</string>
     <string name="t_1a0dd3f6" formatted="false">Request check · %1$s</string>
+    <string name="t_1af62ee3" formatted="false">No internet connection: %1$.0f s of what you said is kept</string>
     <string name="t_1af68597" formatted="false">Sent</string>
     <string name="t_1b0932d1" formatted="false">Text-to-speech</string>
     <string name="t_1b81f4cf" formatted="false">Later ›</string>
@@ -128,6 +129,7 @@
     <string name="t_236a5def" formatted="false">What you said</string>
     <string name="t_2427c428" formatted="false">All notes</string>
     <string name="t_244d0dc6" formatted="false">“Use my apartment application for the two-room flat on Hauptstraße 5, the viewing is on Saturday, and mention that I work from home.”</string>
+    <string name="t_246b6296" formatted="false">Pause after which what you said is checked for a send word it missed (seconds)</string>
     <string name="t_24c47eae" formatted="false">No MCP server at this address (HTTP 404). Check the address, and that bb\'s MCP plugin is on.</string>
     <string name="t_24c7367a" formatted="false">Paste what you copied</string>
     <string name="t_252c6bbe" formatted="false">neither the chief nor the talker got it: %1$s</string>
@@ -221,6 +223,7 @@
     <string name="t_3dbbd3aa" formatted="false">Anthropic key</string>
     <string name="t_3dbe79b1" formatted="false">Delete</string>
     <string name="t_3de28b99" formatted="false">Tap Dictate &amp; Delegate there and switch it on. If Android says the setting is restricted, open App info → ⋮ → Allow restricted settings, then try again.</string>
+    <string name="t_3e0c9392" formatted="false">Your last words couldn\'t be written down without internet: not sent</string>
     <string name="t_3e12df1c" formatted="false">Attach a file</string>
     <string name="t_3e15b1f4" formatted="false">$%1$s in / $%2$s out per 1M tokens</string>
     <string name="t_3e458553" formatted="false">Asking bb…</string>
@@ -239,6 +242,7 @@
     <string name="t_404cbd3b" formatted="false">Redo failed: %1$s The note is unchanged; you can redo it again.</string>
     <string name="t_40de4e2a" formatted="false">Copied. Paste it where you report the problem.</string>
     <string name="t_41265b45" formatted="false">Hold for</string>
+    <string name="t_4172c64e" formatted="false">Live transcription couldn\'t give this turn\'s text (%1$s): it\'s written down from its audio</string>
     <string name="t_417750b1" formatted="false">Send: your message had already gone</string>
     <string name="t_41b9441d" formatted="false">fast, cheap</string>
     <string name="t_41c5ed6f" formatted="false">Microphone allowed</string>
@@ -263,7 +267,6 @@
     <string name="t_47eaeab4" formatted="false">Hands-free</string>
     <string name="t_47fbfb16" formatted="false">Change</string>
     <string name="t_481510cc" formatted="false">What OpenRouter charged for each call.</string>
-    <string name="t_487286f2" formatted="false">Sent: you asked your question (%1$d%%)</string>
     <string name="t_48b31da3" formatted="false">The update couldn\'t be installed: %1$s</string>
     <string name="t_49d66dde" formatted="false">Mic: a sound, not counted as speech</string>
     <string name="t_49db38fb" formatted="false">Live off · no %1$s key</string>
@@ -295,6 +298,7 @@
     <string name="t_50a58af6" formatted="false">Set up your chief of staff in Settings → bb first.</string>
     <string name="t_50ae2378" formatted="false">It waits for you: open the note to read it, then Send.</string>
     <string name="t_510e0171" formatted="false">Installing the chief\'s skills in bb…</string>
+    <string name="t_516f49e1" formatted="false">No internet connection: what you say is kept, and goes once it\'s back</string>
     <string name="t_51a8b5d9" formatted="false">Checking the thread and the skills in bb…</string>
     <string name="t_51bac044" formatted="false">Cancel</string>
     <string name="t_51eabb10" formatted="false">Waiting for the chief · you can talk</string>
@@ -314,7 +318,6 @@
     <string name="t_53862dd4" formatted="false">Copied instead, paste with a long press. Insert needs the Accessibility permission (Settings → Start).</string>
     <string name="t_53e69361" formatted="false">Bluetooth</string>
     <string name="t_53e8d50f" formatted="false">Hands-free with your chief</string>
-    <string name="t_54964c79" formatted="false">A send word or a longer pause asks Jev whether you\'re done; only a clear yes sends (the send word alone, without Jev). Separate several with commas.</string>
     <string name="t_55026b0c" formatted="false">Activity</string>
     <string name="t_551d8c4b" formatted="false">No app to pick files with.</string>
     <string name="t_554ed1d4" formatted="false">Remove %1$s?</string>
@@ -405,7 +408,6 @@
     <string name="t_707aa7bf" formatted="false">Heard %1$s · waiting for a pause</string>
     <string name="t_7143d377" formatted="false">Add a second assistant</string>
     <string name="t_71cc04b4" formatted="false">bb sent no sign-in code. Start it again.</string>
-    <string name="t_720e8712" formatted="false">Nothing happens by itself after a transcript: you tap ✨ to refine and choose who gets it. Jev, a fast decision model, only picks the template you named (\"use my apartment application\") for a Refine you tap, and in hands-free calls checks whether you\'re done. It takes about a third of a second and runs on your OpenRouter key.</string>
     <string name="t_721589c1" formatted="false">Today</string>
     <string name="t_722c6f22" formatted="false">Heard %1$s…</string>
     <string name="t_725fbd47" formatted="false">waiting for the transcript.</string>
@@ -454,7 +456,6 @@
     <string name="t_7fd53415_one" formatted="false">%1$d template</string>
     <string name="t_7fd53415_other" formatted="false">%1$d templates</string>
     <string name="t_80254deb" formatted="false">not written down: the recording was cut off without Stop. The audio is kept.</string>
-    <string name="t_8053d9fa" formatted="false">Talk, then pause: when you\'re clearly done (a question asked, %1$s), it\'s sent; say %2$s to end. Send and the headset button send at once. A reply waits while you talk and plays when you pause; talk over it to stop it, and it plays again later.</string>
     <string name="t_808a4ee8" formatted="false">Send report to %1$s</string>
     <string name="t_80b095f9" formatted="false">🧑‍💼 Send again</string>
     <string name="t_8108fc2e" formatted="false">No connection to Anthropic.</string>
@@ -530,10 +531,12 @@
     <string name="t_9793cae3" formatted="false">redone</string>
     <string name="t_980cb9e2" formatted="false">Anthropic took too long.</string>
     <string name="t_9931e57c" formatted="false">Could not start. Check permissions and try again.</string>
+    <string name="t_99743864" formatted="false">Only a send word at the end sends (a pause never does): Jev checks it was meant, after a moment of quiet (the send word alone, without Jev). Separate several with commas.</string>
     <string name="t_998a8ce0" formatted="false">Copied instead, paste with a long press</string>
     <string name="t_99cccfe5" formatted="false">Discard audio</string>
     <string name="t_9ae57457" formatted="false">Check for updates</string>
     <string name="t_9aefa862" formatted="false">Get a key on openrouter.ai</string>
+    <string name="t_9b24e22d" formatted="false">Internet connection back</string>
     <string name="t_9b464b7c_few" formatted="false">%1$d attachments for this dictation</string>
     <string name="t_9b464b7c_many" formatted="false">%1$d attachments for this dictation</string>
     <string name="t_9b464b7c_one" formatted="false">%1$d attachment for this dictation</string>
@@ -561,9 +564,9 @@
     <string name="t_a07ff1f4" formatted="false">Hold a volume key</string>
     <string name="t_a0d36cf7" formatted="false">bb\'s sign-in server answered with HTTP %1$d: %2$s</string>
     <string name="t_a1b47f25" formatted="false">Dictate &amp; Delegate can\'t dictate until you add a key again.</string>
-    <string name="t_a20c9e70" formatted="false">Sent: you finished what you were saying (%1$d%%)</string>
     <string name="t_a23585a4" formatted="false">Read aloud</string>
     <string name="t_a26731c2" formatted="false">Every note\'s steps: which model did what, how long it took and what it cost. Kept on this device with your notes; times include the connection.</string>
+    <string name="t_a27a6ec9" formatted="false">No internet connection.</string>
     <string name="t_a2878767" formatted="false">Choose a model first.</string>
     <string name="t_a2dc1b11" formatted="false">Delete saved audio</string>
     <string name="t_a2e6cadf" formatted="false">Android asks you to confirm the update.</string>
@@ -574,7 +577,6 @@
     <string name="t_a43d1375" formatted="false">Keep texts you write again and again, like an application for an apartment. Then dictate which one you want and what\'s different this time.</string>
     <string name="t_a47dbae1" formatted="false">This note already used the most accurate model.</string>
     <string name="t_a4af23b6" formatted="false">A reply wasn\'t played: your new message went. It tells the chief</string>
-    <string name="t_a4f48b05" formatted="false">Sent: you said you\'re done (%1$d%%)</string>
     <string name="t_a5b51395" formatted="false">Anthropic had a problem (HTTP %1$d).</string>
     <string name="t_a5d3d8cf" formatted="false">Needs you</string>
     <string name="t_a5f9f49f" formatted="false">Connect bb</string>
@@ -595,6 +597,7 @@
     <string name="t_aadc023e" formatted="false">Could not start microphone.</string>
     <string name="t_aafc2622" formatted="false">No notes yet.</string>
     <string name="t_aafdfd52" formatted="false">Refine now uses %1$s</string>
+    <string name="t_ab0ed46c" formatted="false">Connection is back.</string>
     <string name="t_ab247fbe" formatted="false">Your voice and text go only to the providers you choose. There\'s no Dictate &amp; Delegate server.</string>
     <string name="t_ab7143b8" formatted="false">Permissions</string>
     <string name="t_ab754703" formatted="false">Hearing you</string>
@@ -632,6 +635,7 @@
     <string name="t_b214280c" formatted="false">Delete template</string>
     <string name="t_b2f0175f" formatted="false">No words for %1$d s of sound: live transcription may not be working</string>
     <string name="t_b30347e8" formatted="false">not written down, and its audio is gone (%1$s).</string>
+    <string name="t_b30e2311" formatted="false">Nothing happens by itself after a transcript: you tap ✨ to refine and choose who gets it. Jev, a fast decision model, only picks the template you named (\"use my apartment application\") for a Refine you tap, and in hands-free calls checks whether a send word was meant to send. It takes about a third of a second and runs on your OpenRouter key.</string>
     <string name="t_b3410a1e" formatted="false">Not sent: you seem mid-sentence (%1$d%% done)</string>
     <string name="t_b36a2ca5" formatted="false">Reply waiting</string>
     <string name="t_b3a08580" formatted="false">Nothing to send: no words were written down</string>
@@ -930,8 +934,10 @@
     <string name="t_fa8361bc" formatted="false">Add tile</string>
     <string name="t_fab497fe" formatted="false">Talk anywhere.</string>
     <string name="t_fac75a8c" formatted="false">Credits and usage on openrouter.ai</string>
+    <string name="t_fae78e35" formatted="false">Your last words couldn\'t be written down: not sent</string>
     <string name="t_fb6e7c77" formatted="false">3 · Floating panel</string>
     <string name="t_fbe86bc2" formatted="false">Hands-free with %1$s</string>
+    <string name="t_fbfa9fac" formatted="false">Talk as long as you like, pauses included: say %1$s at the end to send, %2$s to end. Send and the headset button send at once. A reply plays only while you\'re quiet with nothing unsent; one that comes while you talk is dropped, and your next message tells the chief. Talk over a reply to stop it.</string>
     <string name="t_fc1cb01e" formatted="false">Start recording</string>
     <string name="t_fc31df0c" formatted="false">%1$d messages</string>
     <string name="t_fc4b6317" formatted="false">✓  Allowed</string>

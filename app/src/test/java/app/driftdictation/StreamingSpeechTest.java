@@ -2,6 +2,7 @@ package app.driftdictation;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.io.InputStream;
@@ -560,7 +561,8 @@ public class StreamingSpeechTest {
   }
 
   @Test
-  public void askingForTheFinalTextThatHangsFailsInsteadOfFiringLater() throws Exception {
+  public void askingForTheFinalTextThatHangsFailsThatTurnAndTheConnectionOpensAgainLater() throws Exception {
+    // Philipp's call, 7 December 2026: one stall ended live transcription for the whole call.
     String was = StreamingSpeech.assemblyAiUrl;
     try (Server server = new Server(0, true)) {
       StreamingSpeech.assemblyAiUrl = server.url();
@@ -583,12 +585,63 @@ public class StreamingSpeechTest {
         assertTrue(expected.getMessage(), expected.getMessage().contains("couldn't ask for the final text"));
       }
       assertTrue(System.currentTimeMillis() - start < 2000);
-      assertFalse(s.working());
+      assertTrue("only this turn failed: it opens again when you speak", s.working());
       assertTrue("the stuck connection is closed (it's billed while open)", server.ended.await(2, java.util.concurrent.TimeUnit.SECONDS));
       s.close();
     } finally {
       StreamingSpeech.assemblyAiUrl = was;
     }
+  }
+
+  @Test
+  public void noInternetIsntAFailureItConnectsWhenYouSpeakAgain() throws Exception {
+    // Philipp's call, 1 December 2026: offline, live transcription gave up for the whole call.
+    String was = StreamingSpeech.assemblyAiUrl;
+    int port;
+    try (ServerSocket gone = new ServerSocket(0)) {
+      port = gone.getLocalPort();
+    } // Nobody listens there now: the connection is refused.
+    try (Provider p = new Provider()) {
+      StreamingSpeech.assemblyAiUrl = "ws://127.0.0.1:" + port + "/v3/ws";
+      java.util.concurrent.atomic.AtomicLong now = new java.util.concurrent.atomic.AtomicLong(1_000_000);
+      List<String> events = new CopyOnWriteArrayList<>();
+      StreamingSpeech s = StreamingSpeech.create(StreamingSpeech.AAI_PRO, "k", List.of());
+      s.clock = now::get;
+      s.events = events::add;
+      s.speech();
+      until(() -> String.join("\n", events).contains("couldn't reach the provider"));
+      assertTrue("not a failure: " + events, s.working());
+      StreamingSpeech.assemblyAiUrl = p.url(); // The connection is back.
+      s.speech();
+      Thread.sleep(100);
+      assertEquals("not tried again before UNREACHED_RETRY_MS", 0, p.connections.get());
+      now.addAndGet(StreamingSpeech.UNREACHED_RETRY_MS);
+      s.speech();
+      until(() -> p.connections.get() == 1);
+      s.close();
+    } finally {
+      StreamingSpeech.assemblyAiUrl = was;
+    }
+  }
+
+  @Test
+  public void theModelAssemblyAiSaysItUsesIsLoggedAndADifferentOneIsFlaggedAndWordTimesGiveTheGap() throws Exception {
+    // AssemblyAI ignores a parameter it doesn't know, so a misspelt model would fall back silently.
+    List<String> events = new CopyOnWriteArrayList<>();
+    StreamingSpeech s = StreamingSpeech.create(StreamingSpeech.AAI_PRO, "k", List.of());
+    s.events = events::add;
+    s.message("{\"type\":\"Begin\",\"id\":\"x\",\"configuration\":{\"model\":\"" + StreamingSpeech.AAI_PRO.model() + "\"}}");
+    assertTrue(events.toString(), events.get(0).endsWith("AssemblyAI uses " + StreamingSpeech.AAI_PRO.model()));
+    s.message("{\"type\":\"Begin\",\"id\":\"y\",\"configuration\":{\"model\":\"universal-3-6-pro\"}}");
+    assertTrue(events.toString(), events.get(1).endsWith("AssemblyAI uses universal-3-6-pro, not " + StreamingSpeech.AAI_PRO.model() + " as asked"));
+    // The silence before the last word, from the words' times.
+    assertNull(s.gapBeforeLastWord());
+    s.message("{\"type\":\"Turn\",\"turn_order\":0,\"end_of_turn\":false,\"transcript\":\"\",\"words\":[{\"text\":\"ready\",\"start\":100,\"end\":400},{\"text\":\"or\",\"start\":1040,\"end\":1200}]}");
+    assertEquals(640.0, s.gapBeforeLastWord(), 0.01);
+    // A turn of one word: the gap since the turn before ended.
+    s.message("{\"type\":\"Turn\",\"turn_order\":1,\"end_of_turn\":false,\"transcript\":\"\",\"words\":[{\"text\":\"over\",\"start\":3200,\"end\":3400}]}");
+    assertEquals(2000.0, s.gapBeforeLastWord(), 0.01);
+    s.close();
   }
 
   @Test

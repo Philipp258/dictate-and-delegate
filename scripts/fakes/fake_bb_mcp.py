@@ -29,9 +29,11 @@ The MCP snippet "project","attachment","upload" (the base64 fallback) stores its
 
 Test control (not part of bb):
 
-  POST /test/fail     {"kind": "spawn"|"tell"|"show"|"any", "error": "tool"|"http401"|"http503"|"rpc"|"lost"}
+  POST /test/fail     {"kind": "spawn"|"tell"|"show"|"any", "error": "tool"|"killed"|"http401"|"http503"|"rpc"|"lost"}
                       queues one failure for the next matching call: "tool" is an isError result
-                      ("bb thread tell failed: …"), "httpNNN" answers that HTTP status, "rpc" a
+                      ("bb thread tell failed: …"), "killed" the isError result bb gives when its
+                      run tool stops a snippet's bb command at the time limit ("bb exited with
+                      null"), "httpNNN" answers that HTTP status, "rpc" a
                       JSON-RPC error, "lost" does the call and then answers 502 (the answer lost on
                       the way, as when bb Connect's tunnel drops); with "thread": "thr_…", only a
                       call for that thread (a tell to the talker, not the chief).
@@ -286,8 +288,10 @@ class Handler(BaseHTTPRequestHandler):
             if error == "rpc":
                 return self.send_event({"jsonrpc": "2.0", "id": rid,
                                         "error": {"code": -32000, "message": "Fake bb error"}})
+            text = ("Error: bb exited with null" if error == "killed"
+                    else "Error: bb thread %s failed: thread not found" % kind)
             return self.send_event({"jsonrpc": "2.0", "id": rid, "result": {
-                "content": [{"type": "text", "text": "Error: bb thread %s failed: thread not found" % kind}],
+                "content": [{"type": "text", "text": text}],
                 "isError": True}})
         value = self.answer(rid, code, kind)
         self.send_event({"jsonrpc": "2.0", "id": rid, "result": {

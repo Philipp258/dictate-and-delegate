@@ -8,6 +8,13 @@ const HandsFree = require('../../src/core/handsfree');
 const { HandsFreeSession, PartlySent } = require('../../src/core/handsfree-session');
 const { sleep, deferred } = require('../../src/core/util');
 
+// The fake's pause ends a stretch after 1 s (the app's after 5 s). The quiet a send or end word
+// waits for is lowered here to stay under it; tests of that quiet restore the app's values
+// (APP_QUIET_MS).
+const APP_QUIET_MS = { send: HandsFreeSession.sendQuietMs, end: HandsFreeSession.endQuietMs };
+HandsFreeSession.sendQuietMs = 300;
+HandsFreeSession.endQuietMs = 700;
+
 /** A CountDownLatch of one: await l.promise, l.countDown(). */
 function latch() {
   const d = deferred();
@@ -267,6 +274,10 @@ class FakeLive {
 
   speech() {}
 
+  gapBeforeLastWord() {
+    return this.gap == null ? null : this.gap;
+  }
+
   text() {
     return this.current;
   }
@@ -378,6 +389,7 @@ function optional(p) {
 }
 
 module.exports = {
+  APP_QUIET_MS,
   latch,
   Clock,
   frame,

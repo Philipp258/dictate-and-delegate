@@ -95,7 +95,8 @@ public class BbBridgeTest {
 
   @Test
   public void theCallStartNamesTheTalkerOnlyWhenThereIsOne() {
-    assertEquals("[hands-free call started]", HandsFree.callStarted(""));
+    // Without a talker it names the skill instead (a compacted chief may have lost it).
+    assertEquals("[hands-free call started] " + HandsFree.SPEAK_YOURSELF, HandsFree.callStarted(""));
     assertEquals("[hands-free call started] [talker: thr_talk1]", HandsFree.callStarted("thr_talk1"));
   }
 

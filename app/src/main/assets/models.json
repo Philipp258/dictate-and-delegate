@@ -1,5 +1,5 @@
 {
-  "verified": "2026-10-03",
+  "verified": "2026-12-09",
   "models": [
     {
       "id": "assemblyai/universal-3-5-pro",
@@ -23,6 +23,27 @@
       "codeSwitch": true
     },
     {
+      "id": "microsoft/mai-transcribe-2.5",
+      "name": "Microsoft AI: MAI-Transcribe 2.5",
+      "quality": "High accuracy",
+      "languages": "🌐 65 languages",
+      "languageDetails": "Automatic language identification and mixed-language speech. Provider reports first place on FLEURS (4.5% average word error rate over 64 languages); not a Drift benchmark.",
+      "unit": "hour",
+      "pricing": {
+        "prompt": "0.1",
+        "completion": "0"
+      },
+      "source": "https://openrouter.ai/microsoft/mai-transcribe-2.5",
+      "languageSource": "https://microsoft.ai/news/mai-transcribe-2-5/",
+      "supportsDe": true,
+      "supportsEn": true,
+      "accuracyTier": 5,
+      "speedTier": 5,
+      "ratingNote": "Provider reports first place on FLEURS and an hour of audio in under 6 seconds; faster than MAI-Transcribe 2 at the same price.",
+      "ratingSource": "https://microsoft.ai/news/mai-transcribe-2-5/",
+      "codeSwitch": true
+    },
+    {
       "id": "microsoft/mai-transcribe-2",
       "name": "Microsoft AI: MAI-Transcribe 2",
       "quality": "High accuracy",
@@ -39,7 +60,7 @@
       "supportsEn": true,
       "accuracyTier": 5,
       "speedTier": 4,
-      "ratingNote": "High reported multilingual accuracy; faster than the previous MAI generation.",
+      "ratingNote": "High reported multilingual accuracy; previous MAI generation.",
       "ratingSource": "https://openrouter.ai/microsoft/mai-transcribe-2",
       "codeSwitch": true
     },

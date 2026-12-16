@@ -97,7 +97,7 @@ Dictate & Delegate sends your dictation to an agent running on its own machine, 
 
 ### Models and cost
 
-The latest speech models: MAI-Transcribe 2 by default, 60 languages, and you can switch languages mid-sentence. You pay per use at the providers' prices, about $0.10 per hour of audio, so half an hour of talking a day comes to about $1.50 a month. There's no subscription, and every note shows what it cost.
+The latest speech models: MAI-Transcribe 2.5 by default, 65 languages, and you can switch languages mid-sentence. You pay per use at the providers' prices, about $0.10 per hour of audio, so half an hour of talking a day comes to about $1.50 a month. There's no subscription, and every note shows what it cost.
 
 ### Open source
 

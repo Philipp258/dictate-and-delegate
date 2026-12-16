@@ -5,6 +5,9 @@
 // with whether it has IPv4 and a global IPv6 address. No Wi-Fi name. Looking costs two small
 // processes, so the description is kept and refreshed in the background (every 15 s, and soon
 // after a failed request): logging never waits for it. Changes go into the log as they happen.
+// Only route saying there's no default route means offline: when route itself fails or doesn't
+// answer in time (e.g. the Mac is too busy to start it), the last description stays and the
+// failure is logged.
 
 const { execFile } = require('child_process');
 const os = require('os');
@@ -59,11 +62,16 @@ function describe(iface, ports, interfaces) {
   return kindOf(iface, ports[iface]) + ' (' + iface + '), ' + families(interfaces[iface]);
 }
 
+/** { out } when the command worked, else { failed }: what it wrote to stderr, or the error message when stderr is empty. */
 function run(exec, cmd, args) {
   return new Promise((resolve) => {
-    exec(cmd, args, { timeout: 3000 }, (err, stdout) => resolve(err ? null : String(stdout)));
+    exec(cmd, args, { timeout: 3000 }, (err, stdout, stderr) =>
+      resolve(err ? { failed: (String(stderr || '').trim() || err.message) } : { out: String(stdout) }));
   });
 }
+
+/** route's answer when there's no default route: "route: writing to routing socket: not in table". */
+const NO_ROUTE = /not in table/;
 
 /** The watcher: { exec, interfaces, everyMs, portsEveryMs, onChange }; describe() never waits. */
 class NetState {
@@ -73,18 +81,32 @@ class NetState {
     everyMs = 15_000,
     portsEveryMs = 5 * 60_000,
     onChange = (d) => netLog.networkChanged(d),
+    onFailed = (why) => netLog.networkLookFailed(why),
   } = {}) {
     this.exec = exec;
     this.interfaces = interfaces;
     this.everyMs = everyMs;
     this.portsEveryMs = portsEveryMs;
     this.onChange = onChange;
+    this.onFailed = onFailed;
+    this.watchers = new Set();
     this.current = '';
     this.ports = null;
     this.portsAt = 0;
     this.refreshing = null;
     this.soon = null;
     this.timer = null;
+  }
+
+  /** No network at the last look (route has no default): no internet. */
+  offline() {
+    return this.current === 'offline';
+  }
+
+  /** fn(online) on each change between offline and online; returns the function that stops it. */
+  watch(fn) {
+    this.watchers.add(fn);
+    return () => this.watchers.delete(fn);
   }
 
   /** The last description; "" until the first look. */
@@ -99,16 +121,22 @@ class NetState {
       try {
         if (!this.ports || Date.now() - this.portsAt > this.portsEveryMs) {
           const p = await run(this.exec, '/usr/sbin/networksetup', ['-listallhardwareports']);
-          if (p != null) {
-            this.ports = parsePorts(p);
+          if (p.out != null) {
+            this.ports = parsePorts(p.out);
             this.portsAt = Date.now();
           }
         }
         const r = await run(this.exec, '/sbin/route', ['-n', 'get', 'default']);
-        const d = describe(r == null ? '' : parseRoute(r), this.ports || {}, this.interfaces() || {});
+        if (r.failed != null && !NO_ROUTE.test(r.failed)) {
+          this.onFailed('route: ' + r.failed);
+          return this.current;
+        }
+        const d = describe(r.out == null ? '' : parseRoute(r.out), this.ports || {}, this.interfaces() || {});
         if (d !== this.current) {
+          const was = this.offline();
           this.current = d;
           this.onChange(d);
+          if (this.offline() !== was) for (const fn of this.watchers) fn(!this.offline());
         }
       } catch {
         /* Keep the last one. */

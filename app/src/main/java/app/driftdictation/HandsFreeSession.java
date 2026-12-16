@@ -17,20 +17,21 @@ import java.util.concurrent.atomic.AtomicInteger;
  * <ul>
  *   <li>You take the floor by speaking (the segmenter's three layers decide what counts). You hold
  *       it while you talk, while your words are written down, and while you have unsent text,
- *       until the message goes (Jev says you're clearly done, or Send now) or your turn comes to
- *       nothing. Two minutes of silence end the call, sending nothing.
+ *       until the message goes or your turn comes to nothing. Only the send word (Jev checks it
+ *       was meant; it acts after sendQuietMs of quiet with no word added), Send now or the call's
+ *       end send it: a pause never does, however long, since you may only be thinking (Philipp,
+ *       16 December 2026: "A pause should never end."). Two minutes of silence end the call,
+ *       sending nothing.
  *   <li>A chief message arriving on an open floor is read aloud, as call audio the phone's echo
- *       cancellation removes from the microphone; your speech over it stops it (BARGE_MS), and the
- *       microphone is off a moment after it.
- *   <li>No queue: once your next message goes, every reply not played yet is dropped, also one
- *       arriving later for a message before it. Until then a reply waits while it's your turn,
- *       and if your turn comes to nothing (noise, no words) it plays. Once your turn has words
- *       (also in a pause Jev called not done) waiting replies are dropped at once, never played
- *       later, and noted in your next message (6 December 2026). Only
- *       replies to your newest message play. Your next message (or the call's end) tells the chief
- *       how far you heard and what didn't play, so it says again what still matters (Philipp's
- *       design, 2 November 2026: "no queuing, just always canceled"; at 22:46 the same day:
- *       noise only pauses a reply, it's dropped once your message goes).
+ *       cancellation removes from the microphone; a sound over it stops it for good only once
+ *       BARGE_WORDS words of yours are heard in it, and the microphone is off a moment after it.
+ *   <li>Never over you, no queue: your turn starts with BARGE_WORDS words of yours; a sound before
+ *       that holds a reply LIVE_LAG_MS at most. Once your turn has words, every reply not played
+ *       yet is dropped (also one arriving meanwhile), never played later, and noted in your next
+ *       message (6 December 2026). Only replies to your newest message play. Your next message (or
+ *       the call's end) tells the chief how far you heard and what didn't play, so it says again
+ *       what still matters (Philipp's design, 2 November 2026: "no queuing, just always
+ *       canceled").
  *   <li>Every decision it makes is a reason on screen ({@link #reasons}), in plain words, and in
  *       the log; a few moments get a quiet sound ({@link Cue}).
  * </ul>
@@ -126,6 +127,9 @@ final class HandsFreeSession {
   /** While a sound plays (and a moment after) the microphone can't start your speech with it. */
   static final int CUE_MS = 300;
 
+  /** About how long a spoken notice ("No internet connection.") plays: its echo isn't your speech. */
+  static final long NOTICE_MS = 2000;
+
   /** How many reasons the screen keeps. */
   static final int REASONS = 8;
 
@@ -196,7 +200,17 @@ final class HandsFreeSession {
    * Throws when it can't tell (failed, too slow).
    */
   interface Judge {
-    Verdict judge(String said) throws Exception;
+    /** ending: the send-word candidate at the very end and the pauses around it (Ending.NONE: none). */
+    Verdict judge(String said, Ending ending) throws Exception;
+  }
+
+  /**
+   * What Jev hears about the end of what you said: the send-word candidate at the very end (as
+   * heard: "or" may be "over"; "" none), the silence before it (from live transcription's word
+   * times) and the quiet since (null: not known).
+   */
+  record Ending(String candidate, Double pauseBeforeMs, Double quietAfterMs) {
+    static final Ending NONE = new Ending("", null, null);
   }
 
   /**
@@ -225,6 +239,11 @@ final class HandsFreeSession {
 
     boolean working();
 
+    /** The silence before the last word heard, in ms (from the provider's word times); null unknown. */
+    default Double gapBeforeLastWord() {
+      return null;
+    }
+
     /** Lost its connection and connecting again: words said now may be missing. */
     default boolean reconnecting() {
       return false;
@@ -240,12 +259,15 @@ final class HandsFreeSession {
   static final long TAKE_MS = 1500;
 
   /**
-   * A send or end phrase is an ending, not a hesitation ("should we end the call … tomorrow"), once
-   * you've been quiet this long after it with the live text still ending in it; hanging up waits
-   * longer (and asks Jev), it's the worse mistake. Without that quiet within PHRASE_WAIT_MS the
-   * phrase is left to your next pause.
+   * A send or end phrase is an ending, not a word of the sentence, once you've been quiet this
+   * long after it with no word added (and Jev agrees). Said mid-sentence ("…an instruction to hand
+   * over", "let me try it over") the next words came within a second, also when Jev was sure (up
+   * to 0.96); after a real send word they came 6 s or more later (macos/scripts/qa/turn-eval.js
+   * and Philipp's calls, 10 December 2026; his decision for this rule, 16 December 2026). Without
+   * that quiet within PHRASE_WAIT_MS the phrase is left to your next pause. Tests lower them.
    */
-  static final long SEND_QUIET_MS = 300, END_QUIET_MS = 700, PHRASE_WAIT_MS = 3000;
+  static volatile long sendQuietMs = 1500, endQuietMs = 1500;
+  static final long PHRASE_WAIT_MS = 3000;
 
   /**
    * A turn of this many seconds of speech with fewer words a second than this in the live text
@@ -263,24 +285,24 @@ final class HandsFreeSession {
   record Verdict(String choice, double send, double end, java.math.BigDecimal cost) {}
 
   /**
-   * At these probabilities a turn is sent, or the call ended: Jev is clearly sure. A pause only
-   * asks (a send word asks too, but needs much less: PHRASE_HOLD_BELOW); when Jev can't answer
-   * nothing is sent (the send word decides only without Jev, or said twice).
+   * At this probability Jev confirms an end word is a goodbye: the call ends. When Jev can't
+   * answer nothing is sent or ended (the words decide only without Jev; the send word said twice
+   * goes).
    */
-  static final double SEND_AT = 0.7, END_AT = 0.8;
+  static final double END_AT = 0.8;
 
   /**
-   * A turn ending with the send word goes unless Jev is clearly sure you're mid-sentence (done
-   * below this): saying it is a clear wish to send. Said twice or more in a row ("Over. Over.") it
-   * goes without asking Jev. Philipp's calls, 6 November 2026: Jev gave "…the advantages of those
-   * options. Over." 0.68 and "…Well, over." 0.37, and saying it again made it less sure (0.66,
-   * 0.50), so it took the Send button. The one it was right to hold that morning, "…switch between
-   * them. End the over." (he went on: "End the robot. Overlay."), got 0.26.
+   * A turn ending with a send word (as heard: "or" for "over" too) goes when Jev, told about it and
+   * the pauses around it, is at least this sure it was meant to send. Said twice or more in a row
+   * ("Over. Over.") it goes without asking Jev. On 99 labelled turns from Philipp's calls and
+   * dictations (macos/scripts/qa/turn-eval.js, 3 December 2026) 0.6 sent 56 of 62 and misfired on
+   * 3 of 37; the earlier rule (send unless under 0.3, exact "over" only) sent 52 and misfired on 4.
    */
-  static final double PHRASE_HOLD_BELOW = 0.3;
+  static final double PHRASE_SEND_AT = 0.6;
 
   /** Whether a turn's text ends with the send word said twice or more in a row. */
   boolean repeatedSend(String text) {
+    // Exact send words only: a mishearing ("…accept the offer or") always goes to Jev.
     return HandsFree.endings(text, sendWords) >= 2;
   }
 
@@ -382,6 +404,8 @@ final class HandsFreeSession {
   }
 
   final List<String> sendWords, endWords;
+  /** The send words as the speech model may write them ("or" for "over"): candidates Jev judges. */
+  final List<String> sendHeard;
   /** This long without speech or a reply playing ends the call, sending nothing. */
   final int silenceEndMs;
   private final Transcriber transcriber;
@@ -566,6 +590,14 @@ final class HandsFreeSession {
   private volatile java.util.function.Consumer<String> events = e -> {};
   /** Plays a sound, true if it did; HandsFreeService's are quiet and short, and may be off. */
   volatile java.util.function.Predicate<Cue> cues = c -> false;
+  /** Says a short notice aloud in a voice that needs no internet (Android's). */
+  volatile java.util.function.Consumer<String> say = t -> {};
+  /** No internet connection (connection()): what you say waits for it. */
+  private volatile boolean offline;
+  /** Send was pressed while offline: it goes once the connection is back. */
+  private volatile boolean sendWhenOnline;
+  /** The turn has audio kept while offline: live transcription never heard it. */
+  private volatile boolean keptOffline;
   private int reading, sent;
   private Held current;
   private boolean playing;
@@ -603,6 +635,7 @@ final class HandsFreeSession {
     this.pauseFrames = Math.max(1, pauseMs / HandsFree.Segmenter.FRAME_MS);
     this.gate = gate;
     this.sendWords = sendWords;
+    this.sendHeard = HandsFree.sendCandidates(sendWords);
     this.endWords = endWords;
     this.transcriber = transcriber;
     this.sender = sender;
@@ -800,6 +833,7 @@ final class HandsFreeSession {
    * has no key (the whole call), or it brought no words for NO_WORDS_MS of your speech.
    */
   String trouble() {
+    if (offline) return tr("No internet connection: what you say is kept, and goes once it's back");
     LiveText l = live;
     if (l != null && !l.working()) return tr("Live transcription failed: %1$s", l.failure());
     if (!liveOff.isEmpty()) return tr("Live transcription is off: no %1$s key (Settings → Hands-free)", liveOff);
@@ -813,6 +847,7 @@ final class HandsFreeSession {
    * call bar says that in the call's first minute (liveOffRecent).
    */
   String troubleShort() {
+    if (offline) return tr("No internet connection");
     LiveText l = live;
     if (l != null && !l.working()) return tr("No live text · words at pauses");
     if (!liveOff.isEmpty()) return tr("Live off · no %1$s key", liveOff); // The whole call, not only its start.
@@ -1449,7 +1484,8 @@ final class HandsFreeSession {
     if (state == State.LISTENING && !segmenter.candidate() && transcribing.get() == 0 && outgoing.get() == 0 && !sendPressed
         && (held() == 0 || "unsent words".equals(yourTurn(now))) && now - activeAt >= silenceEndMs) {
       // Nobody talked and nothing played for so long: the call is over. Nothing is sent, also no
-      // words of yours Jev didn't call done (Philipp's design, 2 November 2026). A reply held
+      // words of yours without a send word (Philipp's design, 2 November 2026; a pause never
+      // sends, 16 December 2026), nor any kept while there was no internet. A reply held
       // behind those words doesn't keep the call open: it's noted with the call's end.
       log(String.format(java.util.Locale.ROOT, "%d s of silence: ending the call, sending nothing%s", silenceEndMs / 1000,
           hasTurn() || !pending.isEmpty() ? " (your unsent words \"" + tail(pending) + "\" are let go)" : ""));
@@ -1503,7 +1539,7 @@ final class HandsFreeSession {
         log(String.format(java.util.Locale.ROOT, "heard over the reply: \"%s\" (%d word(s) of yours, %d needed): it plays on", tail(text), own, BARGE_WORDS));
       }
     }
-    String ending = text.isEmpty() ? null : HandsFree.endsWith(text, endWords) != null ? "end" : HandsFree.endsWith(text, sendWords) != null ? "send" : null;
+    String ending = text.isEmpty() ? null : HandsFree.endsWith(text, endWords) != null ? "end" : HandsFree.endsWith(text, sendHeard) != null ? "send" : null;
     if (state != State.LISTENING || !streaming() || text.isEmpty() || !floorIsYours()) {
       if (ending != null)
         phraseSkipped(ending, text,
@@ -1541,7 +1577,7 @@ final class HandsFreeSession {
     }
     keyword = true;
     keywordAt = clock.getAsLong();
-    phraseWord = matched(text, phrase.equals("end") ? endWords : sendWords);
+    phraseWord = matched(text, phrase.equals("end") ? endWords : sendHeard);
     log("live text ends with the " + phrase + " phrase: \"" + tail(text) + "\"");
     check(phrase.equals("end") ? "end phrase" : "send phrase");
   }
@@ -1594,7 +1630,7 @@ final class HandsFreeSession {
     }
     log(line);
     if (why.startsWith("nobody had the floor"))
-      reason("Heard %1$s, but your voice didn't count as speech (too quiet against the background?): not sent", quote(matched(text, phrase.equals("end") ? endWords : sendWords)));
+      reason("Heard %1$s, but your voice didn't count as speech (too quiet against the background?): not sent", quote(matched(text, phrase.equals("end") ? endWords : sendHeard)));
   }
 
   private static String quote(String word) {
@@ -1791,7 +1827,7 @@ final class HandsFreeSession {
   }
 
   /**
-   * As above; untagged: the talker's update without a request ID. Its request is then the latest
+   * As above; untagged: an update without a request ID. Its request is then the latest
    * one handed over (lastRequest), also while that message is on its way: it answers that one.
    */
   void reply(String request, String text, long published, boolean untagged) {
@@ -1802,6 +1838,7 @@ final class HandsFreeSession {
     Held h = new Held(request, text, clock.getAsLong());
     long since;
     boolean old;
+    String dropped = null;
     synchronized (this) {
       if (state == State.ENDED) { // Ended meanwhile: end() took what was waiting.
         replyAfterEnd(request, text);
@@ -1812,13 +1849,17 @@ final class HandsFreeSession {
       since = w == null ? -1 : clock.getAsLong() - w[1];
       Integer n = requestNumber.get(request);
       h.answers = n == null ? 0 : n;
-      old = outdated(h);
+      // Not kept for later (its voice isn't even fetched): a reply for an older message, or one
+      // arriving while you're saying something (words of yours this turn: dropsReplies).
+      if (outdated(h)) dropped = "it answers an older message than your latest";
+      else if (dropsReplies(yourTurn(clock.getAsLong()))) dropped = "it came during your turn";
+      old = dropped != null;
       if (old) outdated.add(new Note(text));
       else held.addLast(h);
     }
     if (old) {
       log("chief message " + request + " dropped unplayed (" + text.length() + " characters): "
-          + "it answers an older message than your latest"
+          + dropped
           + "; your next message says it didn't play");
       reason("A reply wasn't played: you've said more since. Your next message tells the chief");
       listener.changed();
@@ -1837,7 +1878,8 @@ final class HandsFreeSession {
    * Is this reply for a turn before your newest: it answers an older message than the latest
    * handed over (also one still on its way; a reply without a request of ours counts as older
    * once a message went)? Such a reply is never played. One answering the message on its way
-   * waits until it's delivered, then plays; one arriving while you talk waits for your turn.
+   * waits until it's delivered, then plays; one arriving while words of yours are this turn's is
+   * dropped too (reply(): dropsReplies).
    */
   private synchronized boolean outdated(Held h) {
     return h.answers < handedOff;
@@ -2165,7 +2207,7 @@ final class HandsFreeSession {
       // Never given up at once: its voice is fetched again (the voice model, else Android's).
       again = new Held(failed.request, failed.text, clock.getAsLong());
       again.failures = failed.failures + 1;
-      again.told = true;
+      again.answers = failed.answers; // Still the answer to the same message: not taken for outdated.
       log("reply not played (" + why + "): trying again (" + again.failures + " of " + RETRIES + ")");
       reason("Reply couldn't be played (%1$s): trying again", why);
     } else {
@@ -2282,6 +2324,9 @@ final class HandsFreeSession {
           }
           if (text.isEmpty()) {
             log(missing ? "your last words couldn't be written down: not sent" : "your last words had no words in them: nothing sent");
+            // Said on screen too (e.g. kept while there was no internet): lost, never silently.
+            if (missing && offline) reason("Your last words couldn't be written down without internet: not sent");
+            else if (missing) reason("Your last words couldn't be written down: not sent");
             outgoing.decrementAndGet();
             return;
           }
@@ -2312,9 +2357,9 @@ final class HandsFreeSession {
   }
 
   /**
-   * Checks your turn, on the work queue: why is "pause" (a longer pause: written down, then Jev
-   * asked whether you're done), "button" or "silence" (written down and sent, no question) or
-   * "seed" (written down to show it).
+   * Checks your turn, on the work queue: why is "pause" (a longer pause: written down; Jev is
+   * asked only when it ends with a send or end word, a pause alone never sends), "button" (written
+   * down and sent, no question) or "seed" (written down to show it).
    */
   private void check(String why) {
     transcribing.incrementAndGet();
@@ -2516,8 +2561,24 @@ final class HandsFreeSession {
       Written w = new Written("", 0, 0, 0);
       LiveText l = live;
       boolean streamed = streaming() && !why.equals("seed");
+      if (!audio.isEmpty() && offline) {
+        // No internet: kept for when it's back (connection()); sending it now would only time
+        // out. Live transcription heard none of it, so it's written down from its audio then, not
+        // taken as noise.
+        keptOffline = true;
+        // Live transcription never heard it: the whole turn is written down from its audio, also a
+        // send word or Send after the connection is back (the live text alone would lose it).
+        batchTurn("had no internet connection");
+        log(String.format(java.util.Locale.ROOT, "check (%s): %.1f s kept, not written down: no internet connection", why, seconds));
+        reason("No internet connection: %1$.0f s of what you said is kept", seconds);
+        if (button) sendWhenOnline = true;
+        sendAfterFlush = false;
+        sendPressed = false;
+        listener.changed();
+        return;
+      }
       int stalledWords = -1; // The live text's words when it was just taken for stuck.
-      if (streamed && why.equals("pause") && seconds >= STALL_SECONDS && !stallCleared) {
+      if (streamed && why.equals("pause") && !keptOffline && seconds >= STALL_SECONDS && !stallCleared) {
         int words = HandsFree.normalize(l.text()).isEmpty() ? 0 : HandsFree.normalize(l.text()).split(" ").length;
         if (words < seconds * STALL_WORDS_PER_SECOND) {
           stalledWords = words;
@@ -2639,6 +2700,7 @@ final class HandsFreeSession {
         // next stretch, and would swallow what you say next. Not when you went on: what it has
         // now may be your new words.
         if (!wentOn && l.text().length() > liveWas) forgetLive();
+        keptOffline = false;
         log("these words start your turn: live transcription didn't hear them" + (wentOn ? " (you went on: what it hears next follows them)" : ""));
         if (wentOn) { // The check queued for what you said since decides, about all of it.
           log("you went on talking: checked again at your next pause");
@@ -2688,11 +2750,12 @@ final class HandsFreeSession {
 
   /**
    * The live text ended with a send (or end) phrase. Jev is asked at once whether you're done (or
-   * saying goodbye), while the short quiet after the phrase is waited for, so it adds little to
-   * the wait; then the model is asked for its final text, and if that still ends with the phrase
-   * the turn goes (or the call ends) without waiting for a pause. A phrase mid-sentence ("until
-   * the period is over", "game over and …") sends nothing when you go on after it, or when Jev is
-   * sure you're mid-sentence (PHRASE_HOLD_BELOW).
+   * saying goodbye), while the quiet after the phrase (sendQuietMs, endQuietMs) is waited for, so
+   * it adds nothing to the wait; then the model is asked for its final text, and if that still
+   * ends with the phrase the turn goes (or the call ends) without waiting for your longer pause. A
+   * phrase mid-sentence ("until the period is over", "hand over once …") sends nothing when you
+   * add a word within that quiet, or when Jev is not sure enough that it was meant to send
+   * (PHRASE_SEND_AT).
    */
   private void phrase(boolean end) {
     LiveText l = live;
@@ -2706,44 +2769,17 @@ final class HandsFreeSession {
     // Asked at once: its answer comes while the quiet after the phrase is waited for. The send
     // word said twice or more in a row isn't asked about (null): it goes.
     String said = (turnPrefix + " " + l.text()).trim();
-    Asked asked = !end && repeatedSend(said) ? null : ask(said);
+    Asked asked = !end && repeatedSend(said) ? null : ask(said, endingContext(said, null));
     try {
-      phrase(end, l, asked);
+      phrase(end, l, asked, said);
     } finally {
       if (asked != null) asked.cancel(); // You went on, or the call ended: its answer is no longer wanted.
     }
   }
 
-  private void phrase(boolean end, LiveText l, Asked asked) {
-    List<String> words = end ? endWords : sendWords;
-    long need = end ? END_QUIET_MS : SEND_QUIET_MS, waited = System.nanoTime(), until = waited + PHRASE_WAIT_MS * 1_000_000;
-    checkStep = "pause";
-    listener.changed();
-    while (segmenter.silentMs() < need) {
-      if (state != State.LISTENING) return;
-      if (HandsFree.endsWith(l.text(), words) == null) {
-        log("you went on after the phrase: not an ending, the turn goes on");
-        return;
-      }
-      if (System.nanoTime() > until) {
-        // The live text still ends with it, but sound went on: noise counted as speech (the car)
-        // looks like this, and so does talking on before its words came. Said on screen, with the
-        // levels in the log.
-        log(String.format(java.util.Locale.ROOT, "no pause after the phrase in %d ms (sound went on: level %.0f, background %.0f, gate ×%.1f): it's left to your next pause",
-            PHRASE_WAIT_MS, meterLevel, segmenter.background(), gate));
-        if (!end) reason("Heard %1$s, but sound went on after it (noise?): not sent. Pause a moment, or press Send", quote(phraseWord));
-        return;
-      }
-      try {
-        Thread.sleep(10);
-      } catch (InterruptedException ex) {
-        return;
-      }
-    }
-    if (HandsFree.endsWith(l.text(), words) == null) {
-      log("you went on after the phrase: not an ending, the turn goes on");
-      return;
-    }
+  private void phrase(boolean end, LiveText l, Asked asked, String said) {
+    long waited = System.nanoTime();
+    if (!quietAfterPhrase(end, l, end ? endQuietMs : sendQuietMs, said)) return;
     long quiet = (System.nanoTime() - waited) / 1_000_000;
     checkStep = "asking";
     listener.changed();
@@ -2753,7 +2789,7 @@ final class HandsFreeSession {
     if (asked == null) log("the send word said again and again: sent without asking Jev");
     else if (end) {
       // Hanging up by mistake is the worst: only when Jev confirms it's a goodbye. Without that
-      // (no Jev, it failed, or not a goodbye) the turn goes on as it is, and your pause decides.
+      // (no Jev, it failed, or not a goodbye) the turn goes on as it is.
       String why =
           v == null ? "Jev couldn't confirm the goodbye (" + asked.failed() + ")"
               : v.end() >= END_AT ? null : String.format(java.util.Locale.ROOT, "Jev: not a goodbye (end the call %.2f)", v.end());
@@ -2761,12 +2797,11 @@ final class HandsFreeSession {
         log(why + ": not ended, the turn goes on");
         return;
       }
-    } else if (v != null && v.send() < PHRASE_HOLD_BELOW) {
-      // "Over" as a word of the sentence ("until the period is over"), Jev clearly sure: the turn
-      // goes on, and the same text doesn't ask again (the live text repeats it until you say more).
-      // Say it again to send anyway.
+    } else if (v != null && v.send() < PHRASE_SEND_AT) {
+      // "Over" as a word of the sentence ("let's go over"): the turn goes on, and the same text
+      // doesn't ask again (the live text repeats it until you say more). Say it again to send.
       heldPhrase = HandsFree.normalize(asked.said);
-      log(String.format(java.util.Locale.ROOT, "send phrase: Jev is sure you're mid-sentence (done %.2f): not sent, the turn goes on", v.send()));
+      log(String.format(java.util.Locale.ROOT, "send phrase: Jev says you're not done (done %.2f): not sent, the turn goes on", v.send()));
       notDone(v);
       listener.changed();
       return;
@@ -2777,8 +2812,56 @@ final class HandsFreeSession {
       listener.changed();
       return;
     } else if (v == null) log("no Jev: the send word decides");
-    else if (v.send() < SEND_AT)
-      log(String.format(java.util.Locale.ROOT, "send phrase: Jev isn't sure you're done (done %.2f), but you said the send word: sent", v.send()));
+    phraseTaken(end, l, quiet);
+  }
+
+  /**
+   * True once you've been quiet for need ms and the live text still ends with the phrase. False
+   * when you went on, the call stopped listening, or sound went on for PHRASE_WAIT_MS (left to
+   * your next pause). Given said (the turn text Jev judged), any word added after it counts as
+   * going on, even when the text again ends with the send word ("…hand over once it's done. Over.").
+   */
+  private boolean quietAfterPhrase(boolean end, LiveText l, long need, String said) {
+    List<String> words = end ? endWords : sendHeard;
+    long until = System.nanoTime() + PHRASE_WAIT_MS * 1_000_000;
+    checkStep = "pause";
+    listener.changed();
+    while (segmenter.silentMs() < need) {
+      if (state != State.LISTENING) return false;
+      if (wentOn(l, words, said)) {
+        log("you went on after the phrase: not an ending, the turn goes on");
+        return false;
+      }
+      if (System.nanoTime() > until) {
+        // The live text still ends with it, but sound went on: noise counted as speech (the car)
+        // looks like this, and so does talking on before its words came. Said on screen, with the
+        // levels in the log.
+        log(String.format(java.util.Locale.ROOT, "no pause after the phrase in %d ms (sound went on: level %.0f, background %.0f, gate ×%.1f): it's left to your next pause",
+            PHRASE_WAIT_MS, meterLevel, segmenter.background(), gate));
+        if (!end) reason("Heard %1$s, but sound went on after it (noise?): not sent. Pause a moment, or press Send", quote(phraseWord));
+        return false;
+      }
+      try {
+        Thread.sleep(10);
+      } catch (InterruptedException ex) {
+        return false;
+      }
+    }
+    if (wentOn(l, words, said)) {
+      log("you went on after the phrase: not an ending, the turn goes on");
+      return false;
+    }
+    return state == State.LISTENING;
+  }
+
+  /** The live text no longer ends with the phrase, or has words added since Jev was asked (said). */
+  private boolean wentOn(LiveText l, List<String> words, String said) {
+    String t = l.text();
+    return HandsFree.endsWith(t, words) == null || said != null && !HandsFree.normalize(turnPrefix + " " + t).equals(HandsFree.normalize(said));
+  }
+
+  /** The phrase ends the turn: its final text is taken and sent, or the call ends. */
+  private void phraseTaken(boolean end, LiveText l, long quiet) {
     long start = clock.getAsLong();
     writingSince = start;
     checkStep = "writing";
@@ -2791,7 +2874,7 @@ final class HandsFreeSession {
       return;
     }
     long took = clock.getAsLong() - start;
-    String cut = HandsFree.endsWith(text, end ? endWords : sendWords);
+    String cut = HandsFree.endsWith(text, end ? endWords : sendHeard);
     List<byte[]> audio;
     String prefix;
     synchronized (turnAudio) {
@@ -2825,8 +2908,9 @@ final class HandsFreeSession {
       end();
       return;
     }
-    if (rest.isEmpty()) {
-      // The live text was just taken: nothing of it to drop (dropping would lose what you say next).
+    if (rest.isEmpty() || HandsFree.onlySendWords(rest, sendWords)) {
+      // Nothing but send words ("Over, over") is never a message. The live text was just taken:
+      // nothing of it to drop (dropping would lose what you say next).
       if (clock.getAsLong() - sentAt < 10_000) {
         log("the send word came after your message went: nothing more to send");
         reason("Send word heard: your message had already gone");
@@ -2858,7 +2942,7 @@ final class HandsFreeSession {
     private volatile long answered;
     private String failed = "no judge";
 
-    Asked(String said) {
+    Asked(String said, Ending ending) {
       this.said = said;
       java.util.concurrent.Future<Verdict> f = null;
       Judge j = judge;
@@ -2866,7 +2950,7 @@ final class HandsFreeSession {
         try {
           f = speech.submit(() -> {
             try {
-              return j.judge(said);
+              return j.judge(said, ending);
             } finally {
               answered = clock.getAsLong();
             }
@@ -2908,8 +2992,24 @@ final class HandsFreeSession {
     }
   }
 
-  private Asked ask(String said) {
-    return new Asked(said);
+  /**
+   * What Jev hears about the end of what you said: the send-word candidate at the very end (as
+   * heard: "or" may be "over"), the silence before it (from live transcription's word times) and
+   * the quiet since (null: not known yet).
+   */
+  Ending endingContext(String said, Double quietAfterMs) {
+    if (HandsFree.endsWith(said, sendHeard) == null) return Ending.NONE;
+    LiveText l = live;
+    Double gap = l != null && streaming() ? l.gapBeforeLastWord() : null;
+    String[] w = HandsFree.normalize(said).split(" ");
+    return new Ending(w[w.length - 1], gap, quietAfterMs);
+  }
+
+  private Asked ask(String said, Ending ending) {
+    if (!ending.candidate().isEmpty())
+      log(String.format(java.util.Locale.ROOT, "asking Jev about \"%s\" at the end (%s silence before it)", ending.candidate(),
+          ending.pauseBeforeMs() == null ? "unknown" : Math.round(ending.pauseBeforeMs()) + " ms"));
+    return new Asked(said, ending);
   }
 
   /** Logs Jev's answer: what it chose, how sure it is, what it cost. */
@@ -2998,7 +3098,65 @@ final class HandsFreeSession {
     execute(say, say);
   }
 
+  /**
+   * The internet connection went or came back. Said plainly, on screen and aloud (Philipp's call,
+   * 1 December 2026: offline, all he got was "No live text"). Offline, what you say is kept, not
+   * written down; once it's back your kept words are checked (sent with Send pressed meanwhile),
+   * and live transcription opens again when you speak.
+   */
+  void connection(boolean online) {
+    boolean kept;
+    synchronized (turnAudio) {
+      kept = !turnAudio.isEmpty();
+    }
+    if (online == !offline || state == State.ENDED) return;
+    offline = !online;
+    log(online ? "internet connection back" : "no internet connection: what you say is kept until it's back");
+    if (online) reason("Internet connection back");
+    else reason("No internet connection: what you say is kept, and goes once it's back");
+    if (!online) cue(Cue.FAILED);
+    notice(online ? tr("Connection is back.") : tr("No internet connection."));
+    listener.changed();
+    if (online && (kept || sendWhenOnline)) {
+      boolean button = sendWhenOnline;
+      sendWhenOnline = false;
+      check(button ? "button" : "pause");
+    }
+  }
+
+  /**
+   * Says a short notice aloud, only when it can't talk over you (P1): not while the floor is yours
+   * or words of yours wait to be sent; then it's on screen only (reason()). A failure is logged.
+   */
+  private void notice(String text) {
+    boolean kept;
+    synchronized (turnAudio) {
+      kept = !turnAudio.isEmpty();
+    }
+    if (floor() == Floor.YOU || !pending.isEmpty() || kept) {
+      log("not said aloud, you're talking: " + text);
+      return;
+    }
+    cueUntil = clock.getAsLong() + NOTICE_MS; // Its echo isn't your speech.
+    try {
+      say.accept(text);
+    } catch (RuntimeException ex) {
+      log("couldn't say \"" + text + "\" aloud: " + ex);
+    }
+  }
+
   void liveFailed(String why) {
+    LiveText l = live;
+    if (l != null && l.working()) {
+      batchTurn("couldn't give this turn's text");
+      // Still working (a stalled connection it opens again): only this turn is written down from
+      // its audio (Philipp's call, 7 December 2026: one stall ended live transcription for the
+      // whole call).
+      log("live transcription couldn't give this turn's text (" + why + "): it's written down from its audio");
+      Runnable turn = () -> reason("Live transcription couldn't give this turn's text (%1$s): it's written down from its audio", why);
+      execute(turn, turn);
+      return;
+    }
     if (liveFailedSaid) return;
     liveFailedSaid = true;
     log("live transcription failed (" + why + "): your words are written down from their audio from now on");
@@ -3039,10 +3197,20 @@ final class HandsFreeSession {
   }
 
   /**
-   * At a longer pause: asks the judge whether your turn is done, and acts: sends it, ends the
-   * call, or listens on. Without a judge, or when it fails, the send and end words decide.
+   * At a longer pause: a pause alone never sends or ends anything, you may only be thinking
+   * (Philipp, 10 December 2026: "I thought it would just keep listening until I'm done"; 16
+   * December 2026: "A pause should never end."). Only when your words end with a send or end word
+   * (live transcription missed it, or Jev wasn't sure enough when you said it) is the judge asked
+   * whether it was meant, and it acts: sends, ends the call, or listens on. Without a judge the
+   * words decide.
    */
   private void decide(String text, int parts, String prefix, int version, boolean viaLive, java.util.function.UnaryOperator<String> finalText) {
+    String ended = HandsFree.endsWith(text, endWords), over = HandsFree.endsWith(text, sendHeard);
+    if (ended == null && over == null) {
+      log("pause without a send word: your turn goes on");
+      reason("Not sent: no %1$s yet", sendWords.isEmpty() ? "send word" : "\"" + sendWords.get(0) + "\"");
+      return;
+    }
     Verdict v = null;
     long start = clock.getAsLong();
     String failed = null;
@@ -3052,7 +3220,7 @@ final class HandsFreeSession {
     boolean repeated = repeatedSend(text);
     if (judge != null && !repeated) {
       try {
-        v = judge.judge(text);
+        v = judge.judge(text, endingContext(text, (double) segmenter.silentMs()));
       } catch (Exception ex) {
         failed = String.valueOf(ex.getMessage());
       }
@@ -3066,12 +3234,11 @@ final class HandsFreeSession {
       log("you went on talking: checked again at your next pause");
       return;
     }
-    String ended = HandsFree.endsWith(text, endWords), over = HandsFree.endsWith(text, sendWords);
-    // Only Jev's clear answer sends or ends; the words decide only without Jev at all. Ending with
-    // the send word, the turn goes unless Jev is sure you're mid-sentence; said twice, it goes.
+    // Only Jev's clear answer sends or ends; the words decide only without Jev at all. Said
+    // twice, the send word goes.
     boolean noJev = judge == null;
-    boolean end = v != null ? v.end() >= END_AT : noJev && ended != null;
-    boolean done = repeated || (v != null ? v.send() >= (over != null ? PHRASE_HOLD_BELOW : SEND_AT) : noJev && over != null && !HandsFree.normalize(text).equals(heldPhrase));
+    boolean end = ended != null && (v != null ? v.end() >= END_AT : noJev);
+    boolean done = repeated || over != null && (v != null ? v.send() >= PHRASE_SEND_AT : noJev && !HandsFree.normalize(text).equals(heldPhrase));
     if (failed != null) reason("Couldn't ask whether you're done (%1$s): not sent; say %2$s or press Send", failed, sendWords.isEmpty() ? "Send" : "\"" + sendWords.get(0) + "\"");
     if (end) {
       log("end of the call");
@@ -3082,11 +3249,11 @@ final class HandsFreeSession {
       end();
       return;
     }
-    int pct = v == null ? 0 : (int) Math.round(100 * v.send());
     if (done) {
       // What goes is the whole pass's text: it decides what's left once the send word is off.
-      String sent = finalText.apply(text), cut = HandsFree.endsWith(sent, sendWords);
-      String rest = sent.equals(text) ? (over != null ? over : text) : cut != null ? cut : sent;
+      String sent = finalText.apply(text), cut = HandsFree.endsWith(sent, sendHeard);
+      String kept = sent.equals(text) ? (over != null ? over : text) : cut != null ? cut : sent;
+      String rest = HandsFree.onlySendWords(kept, sendWords) ? "" : kept; // "Over, over": never a message.
       if (stale(version)) { // You went on while it was written down whole: checked at your next pause.
         // Only a text taken from live transcription starts the rest of the turn; one written down
         // from audio stays as parts (its live text was dropped: what you said since would be lost).
@@ -3112,21 +3279,13 @@ final class HandsFreeSession {
         giveUpTurn("only the send word", false);
         return;
       }
-      if (v == null || over != null && v.send() < SEND_AT) reason("Sent: you said %1$s", "\"" + sendWords.get(0) + "\"");
-      else
-        switch (v.choice()) {
-          case "question" -> reason("Sent: you asked your question (%1$d%%)", pct);
-          case "request" -> reason("Sent: you finished what you were saying (%1$d%%)", pct);
-          default -> reason("Sent: you said you're done (%1$d%%)", pct);
-        }
-      send(rest, "jev", parts, prefix);
+      reason("Sent: you said %1$s", "\"" + sendWords.get(0) + "\"");
+      send(rest, "send word at a pause", parts, prefix);
       return;
     }
-    if (v == null) {
-      if (failed == null) reason("Not sent: no %1$s yet", sendWords.isEmpty() ? "send word" : "\"" + sendWords.get(0) + "\"");
-    } else notDone(v);
-    // Jev says you're not done (or couldn't tell): your words still hold the turn; a reply waiting
-    // is dropped (readNext) if they're words of yours, never played into what you're saying.
+    if (v != null) notDone(v);
+    // Not sent: your words still hold the turn; a reply waiting is dropped (readNext) if they're
+    // words of yours, never played into what you're saying.
     int waiting;
     synchronized (this) {
       waiting = held.size();
@@ -3157,6 +3316,7 @@ final class HandsFreeSession {
     takenByYou = false;
     batchTurn = false;
     stallCleared = false;
+    keptOffline = false;
     heldPhrase = "";
     if (forget) forgetLive();
     sendAfterFlush = false;
@@ -3190,6 +3350,7 @@ final class HandsFreeSession {
     sendPressed = false;
     batchTurn = false;
     stallCleared = false;
+    keptOffline = false;
     if (state == State.ENDED) { // Ended while this was written down: the call's end sent these words.
       log("the call ended meanwhile: its end sends your words, not this check");
       return;
@@ -3377,7 +3538,7 @@ final class HandsFreeSession {
         if (partly.chiefMissed) reason("Sent to the talker only. The chief didn't get it: %1$s", partly.getMessage());
         else reason("Sent ✓ to the chief. The talker didn't get it: %1$s", partly.getMessage());
       } else switch (why) {
-        case "jev", "send phrase" -> reason("Sent ✓");
+        case "send word at a pause", "send phrase" -> reason("Sent ✓");
         case "end phrase", "end of the call" -> reason("Sent ✓ before the call ended");
         default -> reason("Sent ✓ by the Send button");
       }

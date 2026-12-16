@@ -24,7 +24,7 @@ Eight languages in the app: English, German, French, Spanish, Italian, Portugues
 
 ```mermaid
 flowchart LR
-    rec["🎙️ You talk<br/>(volume key or tile, over any app)"] --> stt["Speech model<br/>MAI-Transcribe 2"]
+    rec["🎙️ You talk<br/>(volume key or tile, over any app)"] --> stt["Speech model<br/>MAI-Transcribe 2.5"]
     stt --> panel["Floating panel<br/>✕ · 📥 Insert · ✨ Refine · 🧑‍💼 Chief"]
     stt -.->|"only with templates"| jev{"Jev<br/>decision model"}
     jev -.->|"the template<br/>you named"| x

@@ -7,19 +7,18 @@
 //
 //  - You take the floor by speaking (the segmenter's three layers decide what counts). You hold
 //    it while you talk, while your words are written down, and while you have unsent text,
-//    until the message goes (Jev says you're clearly done, or Send now) or your turn comes to
-//    nothing. Two minutes of silence end the call, sending nothing.
-//  - A chief message arriving on an open floor is read aloud; your speech over it stops it
-//    (BARGE_MS), and the microphone is off a moment after it.
-//  - No queue: once your next message goes, every reply not played yet is dropped, also one
-//    arriving later for a message before it. Until then a reply waits while it's your turn, and a
-//    if your turn comes to nothing (noise, no words) it plays. Once your turn has words (also in
-//    a pause Jev called not done) waiting replies are dropped at once, never played later, and
-//    noted in your next message (6 December 2026). Only replies
-//    to your newest message play. Your next message (or the call's end) tells the chief how far
-//    you heard and what didn't play, so it says again what still matters (Philipp's design,
-//    2 November 2026: "no queuing, just always canceled"; at 22:46 the same day: noise only
-//    pauses a reply, it's dropped once your message goes).
+//    until the message goes or your turn comes to nothing. Only the send word (Jev checks it was
+//    meant; it acts after sendQuietMs of quiet with no word added), Send now or the call's end
+//    send it: a pause never does, however long, since you may only be thinking (Philipp,
+//    16 December 2026: "A pause should never end."). Two minutes of silence end the call,
+//    sending nothing.
+//  - Never over you: a reply plays only on an open floor. Your turn starts with BARGE_WORDS words
+//    of yours; a sound before that holds a reply LIVE_LAG_MS at most. Once your turn has words,
+//    every reply not played yet is dropped (also one arriving meanwhile); it doesn't wait to play
+//    later. A sound over a reply stops it for good only once BARGE_WORDS words of yours are heard
+//    in it (6 December 2026). Only replies to your newest message play. Your next message (or the
+//    call's end) tells the chief how far you heard and what didn't play, so it says again what
+//    still matters (Philipp's design, 2 November 2026: "no queuing, just always canceled").
 //  - Every decision it makes is a reason on screen (reasons()), in plain words, and in the log;
 //    a few moments get a quiet sound (Cue).
 //
@@ -34,9 +33,12 @@
 // reply() (the text being read) → replyText(); the LiveText stays the `live` property.
 //
 // Injected interfaces (all may return promises where marked async):
-//   transcriber: (wav: Buffer) → async string, or { transcribe(wav) }. Throws when it fails.
-//   judge (property): (said) → async Verdict { choice, send, end, cost (Number|null) }, or
-//     { judge(said) }; null: the send and end words decide. Throws when it can't tell.
+//   transcriber: (wav: Buffer, signal: AbortSignal or null) → async string, or
+//     { transcribe(wav, signal) }. Throws when it fails; the signal aborts a try that was given up.
+//   judge (property): (said, context) → async Verdict { choice, send, end, cost (Number|null) },
+//     or { judge(said, context) }; context: { candidate, pauseBeforeMs, quietAfterMs } about a
+//     send word at the end ({} without one). null: the send and end words decide. Throws when it
+//     can't tell.
 //   sender: { newRequest?() → string, async send(said, request) } — send throws PartlySent when
 //     only one of the chief and the talker got it, anything else when nobody did.
 //   speaker: { async prepare(request, text) → prepared (never throws), play(request, text,
@@ -188,11 +190,6 @@ class Held {
     this.dropped = false;
     /** The number of the message it answers (0: none). */
     this.answers = 0;
-    /**
-     * The rest of a reply you talked over: what your message says if it's dropped ("[heard up
-     * to: …] [not played from there: …]"); null for a reply not played at all.
-     */
-    this.note = null;
   }
 }
 
@@ -267,8 +264,10 @@ class HandsFreeSession {
     this.pauseFrames = Math.max(1, Math.trunc(pauseMs / Segmenter.FRAME_MS));
     this.gate = gate;
     this.sendWords = sendWords;
+    /** The send words as the speech model may write them ("or" for "over"): candidates Jev judges. */
+    this.sendHeard = HandsFree.sendCandidates(sendWords);
     this.endWords = endWords;
-    this.transcriber = typeof transcriber === 'function' ? transcriber : (wav) => transcriber.transcribe(wav);
+    this.transcriber = typeof transcriber === 'function' ? transcriber : (wav, signal) => transcriber.transcribe(wav, signal);
     this.sender = sender;
     this.speaker = speaker;
     this.changedListener = changed;
@@ -305,7 +304,8 @@ class HandsFreeSession {
     this.activeAt = 0;
     /**
      * You started talking since your latest message was handed over (a new turn): every reply not
-     * played yet is dropped, and one arriving now is too. Cleared when your next message goes.
+     * played yet is dropped, and one arriving now is too. Cleared when your message goes or your
+     * turn comes to nothing.
      */
     this.newTurn = false;
     /** Replies handOff dropped, their voices to let go. */
@@ -393,6 +393,14 @@ class HandsFreeSession {
     this.events = () => {};
     /** Plays a sound, true if it did; handsfree-call's are quiet and short, and may be off. */
     this.cues = () => false;
+    /** Says a short notice aloud in a voice that needs no internet (the Mac's own). */
+    this.say = () => {};
+    /** No internet connection (connection()): what you say waits for it. */
+    this.offline = false;
+    /** Send was pressed while offline: it goes once the connection is back. */
+    this.sendWhenOnline = false;
+    /** The turn has audio kept while offline: live transcription never heard it. */
+    this.keptOffline = false;
     this.reading = 0;
     /**
      * Sounds over the reply being read (BARGE_WORDS): overLive, they go to live transcription (its
@@ -662,6 +670,7 @@ class HandsFreeSession {
    * has no key (the whole call), or it brought no words for NO_WORDS_MS of your speech.
    */
   trouble() {
+    if (this.offline) return tr('No internet connection: what you say is kept, and goes once it\'s back');
     const l = this.live;
     if (l != null && !l.working()) return tr('Live transcription failed: %1$s', l.failure());
     if (this.liveOff !== '') return tr('Live transcription is off: no %1$s key (Settings → Hands-free)', this.liveOff);
@@ -675,6 +684,7 @@ class HandsFreeSession {
    * call bar says that in the call's first minute (liveOffRecent).
    */
   troubleShort() {
+    if (this.offline) return tr('No internet connection');
     const l = this.live;
     if (l != null && !l.working()) return tr('No live text · words at pauses');
     const ms = this.speechSinceWords;
@@ -1044,7 +1054,7 @@ class HandsFreeSession {
     const audio = Buffer.from(pcm.length <= tailBytes ? pcm : pcm.subarray(pcm.length - tailBytes));
     (async () => {
       try {
-        const t = String(await this.transcriber(HandsFree.wav(audio))).trim();
+        const t = String(await this.transcriber(HandsFree.wav(audio), null)).trim();
         const own = HandsFreeSession.ownWords(t, r, at);
         if (token !== this.reading || this._state !== State.READING) return;
         this.log(
@@ -1128,8 +1138,7 @@ class HandsFreeSession {
   bargeIn(token, heard, own) {
     const at = this.heardChars();
     if (token !== this.reading || this._state !== State.READING || this.current == null) return;
-    const was = this.current;
-    const text = was.text;
+    const text = this.current.text;
     const speech = this.segmenter.voicedMs();
     const since = this.clock();
     const note = HandsFreeSession.heardUpTo(text, at);
@@ -1155,7 +1164,6 @@ class HandsFreeSession {
     // The rest isn't played again (Philipp, 27 November 2026: "when I interrupt you, it stupidly
     // just plays again what I interrupted"): your next message (or the call's end) tells the
     // chief how far you heard, so it says again what still matters.
-    const waits = false;
     if (rest !== '') this._unheard.push(new Note(note));
     for (const p of parts) this.addPart(p);
     // What ended already is checked now; a sound going on is, once it ends.
@@ -1164,12 +1172,11 @@ class HandsFreeSession {
     this.bargeUnchecked = going;
     this.log(
       format(
-        'barge-in: paused (sound %d ms by level, stopped in %d ms, at character %d of %d)%s',
+        'barge-in: stopped (sound %d ms by level, stopped in %d ms, at character %d of %d)',
         speech,
         this.clock() - since,
         at,
         text.length,
-        waits ? '; it plays on from "' + firstWords(rest, HandsFreeSession.MISSED_WORDS) + '" if your turn comes to nothing, dropped once your message goes' : '',
       ),
     );
     this.reason('Reply stopped: you talked over it. Your next message tells the chief how far you heard');
@@ -1284,7 +1291,8 @@ class HandsFreeSession {
       now - this.activeAt >= this.silenceEndMs
     ) {
       // Nobody talked and nothing played for so long: the call is over. Nothing is sent, also no
-      // words of yours Jev didn't call done (Philipp's design, 2 November 2026). A reply held
+      // words of yours without a send word (Philipp's design, 2 November 2026; a pause never
+      // sends, 16 December 2026), nor any kept while there was no internet. A reply held
       // behind those words doesn't keep the call open: it's noted with the call's end.
       this.log(
         format('%d s of silence: ending the call, sending nothing%s', Math.trunc(this.silenceEndMs / 1000),
@@ -1351,7 +1359,7 @@ class HandsFreeSession {
       }
     }
     const ending =
-      text === '' ? null : HandsFree.endsWith(text, this.endWords) != null ? 'end' : HandsFree.endsWith(text, this.sendWords) != null ? 'send' : null;
+      text === '' ? null : HandsFree.endsWith(text, this.endWords) != null ? 'end' : HandsFree.endsWith(text, this.sendHeard) != null ? 'send' : null;
     if (this._state !== State.LISTENING || !this.streaming() || text === '' || !this.floorIsYours()) {
       if (ending != null)
         this.phraseSkipped(
@@ -1401,7 +1409,7 @@ class HandsFreeSession {
     }
     this.keyword = true;
     this.keywordAt = this.clock();
-    this.phraseWord = HandsFreeSession.matched(text, phrase === 'end' ? this.endWords : this.sendWords);
+    this.phraseWord = HandsFreeSession.matched(text, phrase === 'end' ? this.endWords : this.sendHeard);
     this.log('live text ends with the ' + phrase + ' phrase: "' + tail(text) + '"');
     this.check(phrase === 'end' ? 'end phrase' : 'send phrase');
   }
@@ -1433,7 +1441,7 @@ class HandsFreeSession {
     if (why.startsWith('nobody had the floor'))
       this.reason(
         'Heard %1$s, but your voice didn\'t count as speech (too quiet against the background?): not sent',
-        quote(HandsFreeSession.matched(text, phrase === 'end' ? this.endWords : this.sendWords)),
+        quote(HandsFreeSession.matched(text, phrase === 'end' ? this.endWords : this.sendHeard)),
       );
   }
 
@@ -1537,8 +1545,7 @@ class HandsFreeSession {
     if (this._state === State.READING && this.current != null) note += '\n\n' + HandsFreeSession.heardUpTo(this.current.text, at);
     // Replies still waiting: noted with your last words if they go, else with the end (endNote).
     for (const h of this._held) {
-      if (h.note != null) this._unheard.push(new Note(h.note));
-      else this.outdatedNotes.push(new Note(h.text));
+      this.outdatedNotes.push(new Note(h.text));
       h.dropped = true; // A voice still being fetched is let go when it comes.
     }
     const dropped = this._held.slice();
@@ -1575,7 +1582,7 @@ class HandsFreeSession {
   /**
    * A spoken message from the chief: its audio is fetched right away, while the floor stays open;
    * once ready it's read on an open floor, else held. published is when ntfy got it (unix ms, 0 if
-   * unknown), for the log's timings; untagged: the talker's update without a request ID. Its
+   * unknown), for the log's timings; untagged: an update without a request ID. Its
    * request is then the latest one handed over (lastRequest), also while that message is on its
    * way: it answers that one.
    */
@@ -1590,23 +1597,17 @@ class HandsFreeSession {
     const since = w == null ? -1 : this.clock() - w[1];
     const n = this.requestNumber.get(request);
     h.answers = n == null ? 0 : n;
-    const old = this.outdated(h);
-    if (old) this.outdatedNotes.push(new Note(text));
-    else this._held.push(h);
-    if (old) {
-      this.log(
-        'chief message ' +
-          request +
-          ' dropped unplayed (' +
-          text.length +
-          ' characters): ' +
-          'it answers an older message than your latest' +
-          '; your next message says it didn\'t play',
-      );
+    // Not kept for later: a reply for an older message, or one arriving while you're saying
+    // something (words of yours this turn: dropsReplies) is dropped at once.
+    const dropped = this.outdated(h) ? 'it answers an older message than your latest' : this.dropsReplies(this.yourTurn(this.clock())) ? 'it came during your turn' : null;
+    if (dropped != null) {
+      this.outdatedNotes.push(new Note(text));
+      this.log('chief message ' + request + ' dropped unplayed (' + text.length + ' characters): ' + dropped + '; your next message says it didn\'t play');
       this.reason('A reply wasn\'t played: you\'ve said more since. Your next message tells the chief');
       this.changed();
       return;
     }
+    this._held.push(h);
     // ntfy's time is in whole seconds (and the server's clock): about how long delivery took.
     const ntfy = published <= 0 ? -1 : Math.max(0, Date.now() - published);
     this.log(
@@ -1629,7 +1630,7 @@ class HandsFreeSession {
    * Is this reply for a turn before your newest: it answers an older message than the latest
    * handed over (also one still on its way; a reply without a request of ours counts as older
    * once a message went)? Such a reply is never played. One answering the message on its way
-   * waits until it's delivered, then plays; one arriving while you talk waits for your turn.
+   * waits until it's delivered, then plays.
    */
   outdated(h) {
     return h.answers < this.handedOff;
@@ -1730,8 +1731,7 @@ class HandsFreeSession {
       const talkedOver = this._held.splice(0);
       for (const w of talkedOver) {
         w.dropped = true;
-        if (w.note != null) this._unheard.push(new Note(w.note));
-        else this.outdatedNotes.push(new Note(w.text));
+        this.outdatedNotes.push(new Note(w.text));
         this.speakerDrop(w.prepared); // Let go when it comes, if it's still fetched.
         this.log('chief message ' + w.request + ' dropped unplayed (' + w.text.length + ' characters): you\'re saying something (' + waits + '); your next message says it didn\'t play');
       }
@@ -1951,7 +1951,7 @@ class HandsFreeSession {
       // Never given up at once: its voice is fetched again (the voice model, else the system's).
       again = new Held(failed.request, failed.text, this.clock());
       again.failures = failed.failures + 1;
-      again.told = true;
+      again.answers = failed.answers;
       this.log('reply not played (' + why + '): trying again (' + again.failures + ' of ' + HandsFreeSession.RETRIES + ')');
       this.reason('Reply couldn\'t be played (%1$s): trying again', why);
     } else {
@@ -2052,6 +2052,9 @@ class HandsFreeSession {
       }
       if (text === '') {
         this.log(missing ? 'your last words couldn\'t be written down: not sent' : 'your last words had no words in them: nothing sent');
+        // Said on screen too (e.g. kept while there was no internet): lost, never silently.
+        if (missing && this.offline) this.reason('Your last words couldn\'t be written down without internet: not sent');
+        else if (missing) this.reason('Your last words couldn\'t be written down: not sent');
         this.outgoing--;
         return;
       }
@@ -2074,9 +2077,10 @@ class HandsFreeSession {
   }
 
   /**
-   * Checks your turn, on the work queue: why is "pause" (a longer pause: written down, then Jev
-   * asked whether you're done), "button" or "silence" (written down and sent, no question), "seed"
-   * (written down to show it), "rest", or "send phrase"/"end phrase".
+   * Checks your turn, on the work queue: why is "pause" (a longer pause: written down; Jev is
+   * asked only when it ends with a send or end word, a pause alone never sends), "button" (written
+   * down and sent, no question), "seed" (written down to show it), "rest", or "send phrase"/"end
+   * phrase".
    */
   check(why) {
     this.transcribing++;
@@ -2092,8 +2096,12 @@ class HandsFreeSession {
   }
 
   /**
-   * Writes down audio with the speech model, at most writeTimeoutMs a try, twice: a request that
-   * hangs is given up (and logged) rather than waited for.
+   * Writes down audio with the speech model, twice at most: a try that takes longer than
+   * writeTimeoutMs plus WRITE_MS_PER_SECOND for each second of audio is given up (and logged) and
+   * its upload aborted, rather than waited for. Longer audio takes longer to upload and write
+   * down, hence the per-second allowance; tries left running slowed the next ones down (Philipp's
+   * call, 27 November 2026: about ten uploads at once, so a turn ending "…Over. Over." timed out
+   * at two pauses in a row).
    */
   async writeDown(pcm, why) {
     const file = HandsFree.wav(pcm);
@@ -2101,15 +2109,17 @@ class HandsFreeSession {
     // Philipp's call of 27 November 2026 an 80 to 115 s turn was given up after 6 s, every time).
     const seconds = pcm.length / HandsFree.BYTES_PER_SECOND;
     const limit = HandsFreeSession.writeTimeoutMs + Math.floor(seconds * HandsFreeSession.WRITE_MS_PER_SECOND);
-    if (!this.speechOpen) return String(await this.transcriber(file)).trim(); // The call ended: your last words, here.
+    if (!this.speechOpen) return String(await this.transcriber(file, null)).trim(); // The call ended: your last words, here.
     let last = null;
     for (let attempt = 1; attempt <= 2; attempt++) {
-      const f = Promise.resolve().then(() => this.transcriber(file));
-      f.catch(() => {}); // A try given up may still fail later.
+      const abort = new AbortController();
+      const f = Promise.resolve().then(() => this.transcriber(file, abort.signal));
+      f.catch(() => {}); // A try given up fails later, aborted.
       try {
         return String(await withTimeout(f, limit)).trim();
       } catch (ex) {
         if (!(ex instanceof TimeoutError)) throw ex;
+        abort.abort();
         const secs = limit / 1000.0;
         this.log(format('writing down (%s, %.1f s of audio) took over %.0f s: %s', why, seconds, secs, attempt === 1 ? 'trying once more' : 'given up'));
         if (attempt === 1) this.reason('Writing down took over %1$.0f s: trying once more', secs);
@@ -2266,10 +2276,29 @@ class HandsFreeSession {
       let w = { text: '', parts: 0, seconds: 0, ms: 0 };
       const l = this.live;
       let streamed = this.streaming() && why !== 'seed';
+      if (audio.length && this.offline) {
+        // No internet: kept for when it's back (connection()); sending it now would only time
+        // out. Live transcription heard none of it, so it's written down from its audio then, not
+        // taken as noise.
+        this.keptOffline = true;
+        // Live transcription never heard it: the whole turn is written down from its audio, also a
+        // send word or Send after the connection is back (the live text alone would lose it).
+        this.writeTurnDown('had no internet connection');
+        this.log(format('check (%s): %.1f s kept, not written down: no internet connection', why, seconds));
+        this.reason('No internet connection: %1$.0f s of what you said is kept', seconds);
+        if (button) this.sendWhenOnline = true;
+        this.sendAfterFlush = false;
+        this.sendPressed = false;
+        this.changed();
+        return;
+      }
       let stalledWords = -1; // The live text's words when it was just taken for stuck.
-      if (streamed && why === 'pause' && seconds >= HandsFreeSession.STALL_SECONDS && !this.stallCleared) {
+      if (streamed && why === 'pause' && !this.keptOffline && seconds >= HandsFreeSession.STALL_SECONDS && !this.stallCleared) {
         const nt = HandsFree.normalize(l.text());
         const words = nt === '' ? 0 : nt.split(' ').length;
+        // Also with no words at all: written down from its audio rather than dropped as noise, so
+        // a live text that stopped bringing words loses none of yours; audio without words then
+        // goes back to live text (stallCleared) and the turn comes to nothing.
         if (words < seconds * HandsFreeSession.STALL_WORDS_PER_SECOND) {
           stalledWords = words;
           this.batchTurn = true;
@@ -2397,6 +2426,7 @@ class HandsFreeSession {
         // next stretch, and would swallow what you say next. Not when you went on: what it has
         // now may be your new words.
         if (!wentOn && l.text().length > liveWas) this.forgetLive();
+        this.keptOffline = false;
         this.log('these words start your turn: live transcription didn\'t hear them' + (wentOn ? ' (you went on: what it hears next follows them)' : ''));
         if (wentOn) {
           // The check queued for what you said since decides, about all of it.
@@ -2441,11 +2471,12 @@ class HandsFreeSession {
 
   /**
    * The live text ended with a send (or end) phrase. Jev is asked at once whether you're done (or
-   * saying goodbye), while the short quiet after the phrase is waited for, so it adds little to
-   * the wait; then the model is asked for its final text, and if that still ends with the phrase
-   * the turn goes (or the call ends) without waiting for a pause. A phrase mid-sentence ("until
-   * the period is over", "game over and …") sends nothing when you go on after it, or when Jev is
-   * sure you're mid-sentence (PHRASE_HOLD_BELOW).
+   * saying goodbye), while the quiet after the phrase (sendQuietMs, endQuietMs) is waited for, so it adds
+   * nothing to the wait; then the model is asked for its final text, and if that still ends with
+   * the phrase the turn goes (or the call ends) without waiting for your longer pause. A phrase
+   * mid-sentence ("until the period is over", "hand over once …") sends nothing when you add a
+   * word within that quiet, or when Jev is not sure enough that it was meant to send
+   * (PHRASE_SEND_AT).
    */
   async phrase(end) {
     const l = this.live;
@@ -2468,49 +2499,17 @@ class HandsFreeSession {
     // Asked at once: its answer comes while the quiet after the phrase is waited for. The send
     // word said twice or more in a row isn't asked about (null): it goes.
     const said = (this.turnPrefix + ' ' + l.text()).trim();
-    const asked = !end && this.repeatedSend(said) ? null : this.ask(said);
+    const asked = !end && this.repeatedSend(said) ? null : this.ask(said, this.endingContext(said, null));
     try {
-      await this.phraseChecked(end, l, asked);
+      await this.phraseChecked(end, l, asked, said);
     } finally {
       if (asked != null) asked.cancel(); // You went on, or the call ended: its answer is no longer wanted.
     }
   }
 
-  async phraseChecked(end, l, asked) {
-    const words = end ? this.endWords : this.sendWords;
-    const need = end ? HandsFreeSession.END_QUIET_MS : HandsFreeSession.SEND_QUIET_MS;
+  async phraseChecked(end, l, asked, said) {
     const waited = performance.now();
-    const until = waited + HandsFreeSession.PHRASE_WAIT_MS;
-    this._checkStep = 'pause';
-    this.changed();
-    while (this.segmenter.silentMs() < need) {
-      if (this._state !== State.LISTENING) return;
-      if (HandsFree.endsWith(l.text(), words) == null) {
-        this.log('you went on after the phrase: not an ending, the turn goes on');
-        return;
-      }
-      if (performance.now() > until) {
-        // The live text still ends with it, but sound went on: noise counted as speech (the car)
-        // looks like this, and so does talking on before its words came. Said on screen, with the
-        // levels in the log.
-        this.log(
-          format(
-            'no pause after the phrase in %d ms (sound went on: level %.0f, background %.0f, gate ×%.1f): it\'s left to your next pause',
-            HandsFreeSession.PHRASE_WAIT_MS,
-            this.meterLevel,
-            this.segmenter.background(),
-            this.gate,
-          ),
-        );
-        if (!end) this.reason('Heard %1$s, but sound went on after it (noise?): not sent. Pause a moment, or press Send', quote(this.phraseWord));
-        return;
-      }
-      await sleep(10);
-    }
-    if (HandsFree.endsWith(l.text(), words) == null) {
-      this.log('you went on after the phrase: not an ending, the turn goes on');
-      return;
-    }
+    if (!(await this.quietAfterPhrase(end, l, end ? HandsFreeSession.endQuietMs : HandsFreeSession.sendQuietMs, said))) return;
     const quiet = Math.trunc(performance.now() - waited);
     this._checkStep = 'asking';
     this.changed();
@@ -2531,12 +2530,11 @@ class HandsFreeSession {
         this.log(why + ': not ended, the turn goes on');
         return;
       }
-    } else if (v != null && v.send < HandsFreeSession.PHRASE_HOLD_BELOW) {
-      // "Over" as a word of the sentence ("until the period is over"), Jev clearly sure: the turn
-      // goes on, and the same text doesn't ask again (the live text repeats it until you say more).
-      // Say it again to send anyway.
+    } else if (v != null && v.send < HandsFreeSession.PHRASE_SEND_AT) {
+      // "Over" as a word of the sentence ("let's go over"): the turn goes on, and the same text
+      // doesn't ask again (the live text repeats it until you say more). Say it again to send.
       this.heldPhrase = HandsFree.normalize(asked.said);
-      this.log(format('send phrase: Jev is sure you\'re mid-sentence (done %.2f): not sent, the turn goes on', v.send));
+      this.log(format('send phrase: Jev says you\'re not done (done %.2f): not sent, the turn goes on', v.send));
       this.notDone(v);
       this.changed();
       return;
@@ -2547,8 +2545,56 @@ class HandsFreeSession {
       this.changed();
       return;
     } else if (v == null) this.log('no Jev: the send word decides');
-    else if (v.send < HandsFreeSession.SEND_AT)
-      this.log(format('send phrase: Jev isn\'t sure you\'re done (done %.2f), but you said the send word: sent', v.send));
+    await this.phraseTaken(end, l, quiet);
+  }
+
+  /**
+   * True once you've been quiet for need ms and the live text still ends with the phrase. False
+   * when you went on, the call stopped listening, or sound went on for PHRASE_WAIT_MS (left to
+   * your next pause). Given said (the turn text Jev judged), any word added after it counts as
+   * going on, even when the text again ends with the send word ("…hand over once it's done. Over.").
+   */
+  async quietAfterPhrase(end, l, need, said) {
+    const words = end ? this.endWords : this.sendHeard;
+    const wentOn = () =>
+      HandsFree.endsWith(l.text(), words) == null ||
+      (said != null && HandsFree.normalize(this.turnPrefix + ' ' + l.text()) !== HandsFree.normalize(said));
+    const until = performance.now() + HandsFreeSession.PHRASE_WAIT_MS;
+    this._checkStep = 'pause';
+    this.changed();
+    while (this.segmenter.silentMs() < need) {
+      if (this._state !== State.LISTENING) return false;
+      if (wentOn()) {
+        this.log('you went on after the phrase: not an ending, the turn goes on');
+        return false;
+      }
+      if (performance.now() > until) {
+        // The live text still ends with it, but sound went on: noise counted as speech (the car)
+        // looks like this, and so does talking on before its words came. Said on screen, with the
+        // levels in the log.
+        this.log(
+          format(
+            'no pause after the phrase in %d ms (sound went on: level %.0f, background %.0f, gate ×%.1f): it\'s left to your next pause',
+            HandsFreeSession.PHRASE_WAIT_MS,
+            this.meterLevel,
+            this.segmenter.background(),
+            this.gate,
+          ),
+        );
+        if (!end) this.reason('Heard %1$s, but sound went on after it (noise?): not sent. Pause a moment, or press Send', quote(this.phraseWord));
+        return false;
+      }
+      await sleep(10);
+    }
+    if (wentOn()) {
+      this.log('you went on after the phrase: not an ending, the turn goes on');
+      return false;
+    }
+    return this._state === State.LISTENING;
+  }
+
+  /** The phrase ends the turn: its final text is taken and sent, or the call ends. */
+  async phraseTaken(end, l, quiet) {
     const start = this.clock();
     this.writingSince = start;
     this._checkStep = 'writing';
@@ -2561,7 +2607,7 @@ class HandsFreeSession {
       return;
     }
     const took = this.clock() - start;
-    const cut = HandsFree.endsWith(text, end ? this.endWords : this.sendWords);
+    const cut = HandsFree.endsWith(text, end ? this.endWords : this.sendHeard);
     const audio = this.turnAudio.slice();
     const prefix = this.turnPrefix;
     const notEnding = cut == null ? format('the final text in %d ms doesn\'t end with the phrase ("%s")', took, tail(text)) : null;
@@ -2598,8 +2644,9 @@ class HandsFreeSession {
       this.end();
       return;
     }
-    if (rest === '') {
-      // The live text was just taken: nothing of it to drop (dropping would lose what you say next).
+    if (rest === '' || HandsFree.onlySendWords(rest, this.sendWords)) {
+      // Nothing but send words ("Over, over") is never a message. The live text was just taken:
+      // nothing of it to drop (dropping would lose what you say next).
       if (this.clock() - this.sentAt < 10_000) {
         this.log('the send word came after your message went: nothing more to send');
         this.reason('Send word heard: your message had already gone');
@@ -2614,9 +2661,29 @@ class HandsFreeSession {
     this.send(rest, 'send phrase', audio.length, prefix);
   }
 
+  /**
+   * What Jev hears about the end of what you said: the send-word candidate at the very end (as
+   * heard: "or" may be "over"), the silence before it (from live transcription's word times) and
+   * the quiet since (null: not known yet).
+   */
+  endingContext(said, quietAfterMs) {
+    if (HandsFree.endsWith(said, this.sendHeard) == null) return {};
+    const l = this.live;
+    const gap = l != null && this.streaming() ? l.gapBeforeLastWord() : null;
+    return { candidate: HandsFree.normalize(said).split(' ').pop(), pauseBeforeMs: gap, quietAfterMs };
+  }
+
   /** A question to Jev on its way (in the background): its answer, or why there is none. */
-  ask(said) {
+  ask(said, context = {}) {
     const session = this;
+    if (context.candidate)
+      this.log(
+        format(
+          'asking Jev about "%s" at the end (%s silence before it)',
+          context.candidate,
+          context.pauseBeforeMs == null ? 'unknown' : Math.round(context.pauseBeforeMs) + ' ms',
+        ),
+      );
     const asked = {
       said,
       answer: null,
@@ -2653,7 +2720,7 @@ class HandsFreeSession {
       else {
         asked.answer = (async () => {
           try {
-            return await j(said);
+            return await j(said, context);
           } finally {
             asked.answered = session.clock();
           }
@@ -2668,7 +2735,7 @@ class HandsFreeSession {
   judgeFn() {
     const j = this.judge;
     if (j == null) return null;
-    return typeof j === 'function' ? j : (said) => j.judge(said);
+    return typeof j === 'function' ? j : (said, context) => j.judge(said, context);
   }
 
   /** Logs Jev's answer: what it chose, how sure it is, what it cost. */
@@ -2688,6 +2755,7 @@ class HandsFreeSession {
 
   /** Whether a turn's text ends with the send word said twice or more in a row. */
   repeatedSend(text) {
+    // Exact send words only: a mishearing ("…accept the offer or") always goes to Jev.
     return HandsFree.endings(text, this.sendWords) >= 2;
   }
 
@@ -2755,7 +2823,6 @@ class HandsFreeSession {
     this.log('this turn is written down from its audio: live transcription ' + why);
   }
 
-  /** Live transcription stopped working: said once, and from now on your words are written down. */
   /**
    * Live transcription lost its connection and connects again (StreamingSpeech.retry): said on
    * screen; the turn going on may miss words it had in flight, so it's written down from its audio.
@@ -2771,7 +2838,58 @@ class HandsFreeSession {
     this.execute(say, say);
   }
 
+  /**
+   * The internet connection went or came back. Said plainly, on screen and aloud (Philipp's call,
+   * 1 December 2026: offline, all he got was "No live text"). Offline, what you say is kept, not
+   * written down; once it's back your kept words are checked (sent with Send pressed meanwhile),
+   * and live transcription opens again when you speak.
+   */
+  connection(online) {
+    if (online === !this.offline || this._state === State.ENDED) return;
+    this.offline = !online;
+    this.log(online ? 'internet connection back' : 'no internet connection: what you say is kept until it\'s back');
+    this.reason(online ? 'Internet connection back' : 'No internet connection: what you say is kept, and goes once it\'s back');
+    if (!online) this.cue(Cue.FAILED);
+    this.notice(online ? tr('Connection is back.') : tr('No internet connection.'));
+    this.changed();
+    if (online && (this.turnAudio.length > 0 || this.sendWhenOnline)) {
+      const button = this.sendWhenOnline;
+      this.sendWhenOnline = false;
+      this.check(button ? 'button' : 'pause');
+    }
+  }
+
+  /**
+   * Says a short notice aloud, only when it can't talk over you (P1): not while the floor is yours
+   * or words of yours wait to be sent; then it's on screen only (reason()). A failure is logged.
+   */
+  notice(text) {
+    if (this.floor() === Floor.YOU || this._pending !== '' || this.turnAudio.length > 0) {
+      this.log('not said aloud, you\'re talking: ' + text);
+      return;
+    }
+    this.cueUntil = this.clock() + HandsFreeSession.NOTICE_MS; // Its echo isn't your speech.
+    try {
+      this.say(text, (why) => this.log('couldn\'t say "' + text + '" aloud: ' + why));
+    } catch (ex) {
+      this.log('couldn\'t say "' + text + '" aloud: ' + ex.message);
+    }
+  }
+
+  /**
+   * Live transcription couldn't give this turn's text. Still working (a stalled connection it
+   * opens again): only this turn is written down from its audio. Else it stopped working: said
+   * once, and from now on your words are written down.
+   */
   liveFailed(why) {
+    const l = this.live;
+    if (l != null && l.working()) {
+      this.writeTurnDown('couldn\'t give this turn\'s text');
+      this.log('live transcription couldn\'t give this turn\'s text (' + why + '): it\'s written down from its audio');
+      const turn = () => this.reason('Live transcription couldn\'t give this turn\'s text (%1$s): it\'s written down from its audio', why);
+      this.execute(turn, turn);
+      return;
+    }
     if (this.liveFailedSaid) return;
     this.liveFailedSaid = true;
     this.log('live transcription failed (' + why + '): your words are written down from their audio from now on');
@@ -2798,10 +2916,20 @@ class HandsFreeSession {
   }
 
   /**
-   * At a longer pause: asks the judge whether your turn is done, and acts: sends it, ends the
-   * call, or listens on. Without a judge, or when it fails, the send and end words decide.
+   * At a longer pause: a pause alone never sends or ends anything, you may only be thinking
+   * (Philipp, 10 December 2026: "I thought it would just keep listening until I'm done"). Only
+   * when your words end with a send or end word (live transcription missed it, or Jev wasn't sure
+   * enough when you said it) is the judge asked whether it was meant, and it acts: sends, ends the call, or
+   * listens on. Without a judge the words decide.
    */
   async decide(text, parts, prefix, version, viaLive, finalText) {
+    const ended = HandsFree.endsWith(text, this.endWords);
+    const over = HandsFree.endsWith(text, this.sendHeard);
+    if (ended == null && over == null) {
+      this.log('pause without a send word: your turn goes on');
+      this.reason('Not sent: no %1$s yet', this.sendWords.length === 0 ? 'send word' : '"' + this.sendWords[0] + '"');
+      return;
+    }
     let v = null;
     const start = this.clock();
     let failed = null;
@@ -2812,7 +2940,7 @@ class HandsFreeSession {
     const j = this.judgeFn();
     if (j != null && !repeated) {
       try {
-        v = await j(text);
+        v = await j(text, this.endingContext(text, this.segmenter.silentMs()));
       } catch (ex) {
         failed = message(ex);
       }
@@ -2826,17 +2954,13 @@ class HandsFreeSession {
       this.log('you went on talking: checked again at your next pause');
       return;
     }
-    const ended = HandsFree.endsWith(text, this.endWords);
-    const over = HandsFree.endsWith(text, this.sendWords);
-    // Only Jev's clear answer sends or ends; the words decide only without Jev at all. Ending with
-    // the send word, the turn goes unless Jev is sure you're mid-sentence; said twice, it goes.
+    // Only Jev's clear answer sends or ends; the words decide only without Jev at all. Said
+    // twice, the send word goes.
     const noJev = this.judge == null;
-    const end = v != null ? v.end >= HandsFreeSession.END_AT : noJev && ended != null;
+    const end = ended != null && (v != null ? v.end >= HandsFreeSession.END_AT : noJev);
     const done =
       repeated ||
-      (v != null
-        ? v.send >= (over != null ? HandsFreeSession.PHRASE_HOLD_BELOW : HandsFreeSession.SEND_AT)
-        : noJev && over != null && HandsFree.normalize(text) !== this.heldPhrase);
+      (over != null && (v != null ? v.send >= HandsFreeSession.PHRASE_SEND_AT : noJev && HandsFree.normalize(text) !== this.heldPhrase));
     if (failed != null)
       this.reason(
         'Couldn\'t ask whether you\'re done (%1$s): not sent; say %2$s or press Send',
@@ -2853,12 +2977,12 @@ class HandsFreeSession {
       this.end();
       return;
     }
-    const pct = v == null ? 0 : Math.round(100 * v.send);
     if (done) {
       // What goes is the whole pass's text: it decides what's left once the send word is off.
       const sent = await finalText(text);
-      const cut = HandsFree.endsWith(sent, this.sendWords);
-      const rest = sent === text ? (over != null ? over : text) : cut != null ? cut : sent;
+      const cut = HandsFree.endsWith(sent, this.sendHeard);
+      const kept = sent === text ? (over != null ? over : text) : cut != null ? cut : sent;
+      const rest = HandsFree.onlySendWords(kept, this.sendWords) ? '' : kept; // "Over, over": never a message.
       if (this.stale(version)) {
         // You went on while it was written down whole: checked at your next pause.
         // Only a text taken from live transcription starts the rest of the turn; one written down
@@ -2887,27 +3011,13 @@ class HandsFreeSession {
         this.giveUpTurn('only the send word', false);
         return;
       }
-      if (v == null || (over != null && v.send < HandsFreeSession.SEND_AT)) this.reason('Sent: you said %1$s', '"' + this.sendWords[0] + '"');
-      else
-        switch (v.choice) {
-          case 'question':
-            this.reason('Sent: you asked your question (%1$d%%)', pct);
-            break;
-          case 'request':
-            this.reason('Sent: you finished what you were saying (%1$d%%)', pct);
-            break;
-          default:
-            this.reason('Sent: you said you\'re done (%1$d%%)', pct);
-        }
-      this.send(rest, 'jev', parts, prefix);
+      this.reason('Sent: you said %1$s', '"' + this.sendWords[0] + '"');
+      this.send(rest, 'send word at a pause', parts, prefix);
       return;
     }
-    if (v == null) {
-      if (failed == null) this.reason('Not sent: no %1$s yet', this.sendWords.length === 0 ? 'send word' : '"' + this.sendWords[0] + '"');
-    } else this.notDone(v);
-    // Jev says you're not done (or couldn't tell): your words still hold the turn; a reply waiting
-    // is dropped (readNext) if they're words of yours, never played into what you're saying.
-    // A reply waiting now is dropped by readNext (your words: you're saying something).
+    if (v != null) this.notDone(v);
+    // Not sent: your words still hold the turn; a reply waiting is dropped (readNext) if they are
+    // words of yours, never played into what you are saying.
     if (this._held.length > 0) this.log('not sent: your words hold the turn');
     this.changed();
   }
@@ -2927,8 +3037,10 @@ class HandsFreeSession {
     this._pending = '';
     this.speechSinceWords = 0; // The sound without words was this turn's.
     this.takenByYou = false;
+    this.newTurn = false; // Came to nothing: the next words start a new turn.
     this.batchTurn = false;
     this.stallCleared = false;
+    this.keptOffline = false;
     this.heldPhrase = '';
     if (forget) this.forgetLive();
     this.sendAfterFlush = false;
@@ -2941,7 +3053,7 @@ class HandsFreeSession {
     this.changed();
   }
 
-  /** Your turn came to nothing: the floor opens, and a waiting chief message is read. */
+  /** Your turn came to nothing: the floor opens for the chief's next reply. */
   giveUpTurn(why, forget = true) {
     this.log('your turn ended without a message (' + why + ')');
     this.endTurn(forget);
@@ -2956,6 +3068,7 @@ class HandsFreeSession {
     this.sendPressed = false;
     this.batchTurn = false;
     this.stallCleared = false;
+    this.keptOffline = false;
     if (this._state === State.ENDED) {
       // Ended while this was written down: the call's end sent these words.
       this.log('the call ended meanwhile: its end sends your words, not this check');
@@ -3016,8 +3129,7 @@ class HandsFreeSession {
       if (w.answers >= number) return true;
       w.dropped = true;
       this.letGoList.push(w);
-      if (w.note != null) this._unheard.push(new Note(w.note));
-      else this.outdatedNotes.push(new Note(w.text));
+      this.outdatedNotes.push(new Note(w.text));
       return false;
     });
     let notes = '';
@@ -3091,8 +3203,7 @@ class HandsFreeSession {
           if (!this.outdated(w)) return true;
           w.dropped = true;
           old.push(w);
-          if (w.note != null) this._unheard.push(new Note(w.note));
-          else this.outdatedNotes.push(new Note(w.text));
+          this.outdatedNotes.push(new Note(w.text));
           return false;
         });
       for (const w of old) {
@@ -3131,7 +3242,7 @@ class HandsFreeSession {
         else this.reason('Sent ✓ to the chief. The talker didn\'t get it: %1$s', partly.message);
       } else
         switch (why) {
-          case 'jev':
+          case 'send word at a pause':
           case 'send phrase':
             this.reason('Sent ✓');
             break;
@@ -3223,6 +3334,8 @@ Object.assign(HandsFreeSession, {
   SENT_SHOWN_MS: 3000,
   /** While a sound plays (and a moment after) the microphone can't start your speech with it. */
   CUE_MS: 300,
+  /** About how long a spoken notice ("No internet connection.") plays: its echo isn't your speech. */
+  NOTICE_MS: 2000,
   /** How many reasons the screen keeps. */
   REASONS: 8,
   /** A message counts as being worked on until the chief's second reply, or this long. */
@@ -3240,7 +3353,10 @@ Object.assign(HandsFreeSession, {
    * that stalls, or plays this long in all, is given up.
    */
   READING_CAP_MS: 10 * 60_000,
-  /** This much of your speech over a reply (without the short-burst rule) stops it. */
+  /**
+   * Over a reply, a sound this long counts as speech (the short-burst rule doesn't apply); its
+   * words then decide whether it stops the reply (BARGE_WORDS).
+   */
   BARGE_MS: 300,
   /**
    * A sound over a reply only stops it once this many words of yours are heard in it (Philipp,
@@ -3263,41 +3379,47 @@ Object.assign(HandsFreeSession, {
   /** The longest a turn's final text from live transcription is waited for (it took 0.1 to 0.4 s). */
   TAKE_MS: 1500,
   /**
-   * A send or end phrase is an ending, not a hesitation ("should we end the call … tomorrow"), once
-   * you've been quiet this long after it with the live text still ending in it; hanging up waits
-   * longer (and asks Jev), it's the worse mistake. Without that quiet within PHRASE_WAIT_MS the
-   * phrase is left to your next pause.
+   * A send or end phrase is an ending, not a word of the sentence, once you've been quiet this
+   * long after it with no word added (and Jev agrees). Said mid-sentence ("…an instruction to hand
+   * over", "let me try it over") the next words came within a second, also when Jev was sure (up
+   * to 0.96); after a real send word they came 6 s or more later (scripts/qa/turn-eval.js and
+   * Philipp's calls, 10 December 2026). Without that quiet within PHRASE_WAIT_MS the phrase is
+   * left to your next pause. The test fakes' pause is 1 s, so they lower these
+   * (test/support/handsfree-fakes.js).
    */
-  SEND_QUIET_MS: 300,
-  END_QUIET_MS: 700,
+  sendQuietMs: 1500,
+  endQuietMs: 1500,
   PHRASE_WAIT_MS: 3000,
   /**
    * A turn of this many seconds of speech with fewer words a second than this in the live text
    * looks stalled (ElevenLabs once stuck on "Mm." for 30 s): it's written down from its audio.
+   * Also with no words at all (a live text that stopped bringing words loses none of yours); audio
+   * without words then goes back to live text (stallCleared).
    */
   STALL_SECONDS: 4,
   STALL_WORDS_PER_SECOND: 0.3,
   /** The floor open this long with no speech: words the live text has (noise, a TV) are dropped. */
   STRAY_MS: 3000,
   /**
-   * At these probabilities a turn is sent, or the call ended: Jev is clearly sure. A pause only
-   * asks (a send word asks too, but needs much less: PHRASE_HOLD_BELOW); when Jev can't answer
-   * nothing is sent (the send word decides only without Jev, or said twice).
+   * At this probability Jev confirms an end word is a goodbye: the call ends. When Jev can't
+   * answer nothing is sent or ended (the words decide only without Jev; the send word said twice
+   * goes).
    */
-  SEND_AT: 0.7,
   END_AT: 0.8,
   /**
-   * A turn ending with the send word goes unless Jev is clearly sure you're mid-sentence (done
-   * below this): saying it is a clear wish to send. Said twice or more in a row ("Over. Over.") it
-   * goes without asking Jev. Philipp's calls, 6 November 2026: Jev gave "…the advantages of those
-   * options. Over." 0.68 and "…Well, over." 0.37, and saying it again made it less sure (0.66,
-   * 0.50), so it took the Send button. The one it was right to hold that morning, "…switch between
-   * them. End the over." (he went on: "End the robot. Overlay."), got 0.26.
+   * A turn ending with a send word (as heard: "or" for "over" too) goes when Jev, told about it and
+   * the pauses around it, is at least this sure it was meant to send. Said twice or more in a row
+   * ("Over. Over.") it goes without asking Jev. On 99 labelled turns from Philipp's calls and
+   * dictations (scripts/qa/turn-eval.js, 3 December 2026) 0.6 sent 56 of 62 and misfired on 3 of
+   * 37; the earlier rule (send unless under 0.3, exact "over" only) sent 52 and misfired on 4.
    */
-  PHRASE_HOLD_BELOW: 0.3,
+  PHRASE_SEND_AT: 0.6,
   /** Writing down took this long: shown as slow. */
   SLOW_WRITING_MS: 4000,
-  /** Writing down a turn is given up after this long and tried once more (tests change it). */
+  /**
+   * Writing down a turn is given up after this long, plus WRITE_MS_PER_SECOND for each second of
+   * its audio, and tried once more (tests change it).
+   */
   writeTimeoutMs: 6000,
   /** The time writing down may take grows with the audio: this much per second of it. */
   WRITE_MS_PER_SECOND: 150,

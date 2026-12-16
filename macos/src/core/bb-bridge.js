@@ -763,6 +763,8 @@ class BbBridge {
       const result = await c.callResult(tool, { code: round > 0 && again != null ? again : code });
       let text = mcp.Connection.text(result).trim();
       if (result.isError) {
+        // bb's run tool stops a snippet's bb command after 25 seconds and then reports 'bb exited with null'.
+        if (/bb exited with null/.test(text)) throw new Error(tr("bb didn't finish in 25 seconds: the computer it runs on may be very busy."));
         if (text.length > 400) text = text.substring(0, 400) + '…';
         throw new Error(tr("bb couldn't do it: %1$s", text || tr('no details')));
       }

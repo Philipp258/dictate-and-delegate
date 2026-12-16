@@ -61,12 +61,12 @@
     <string name="t_0dd1e692" formatted="false">Não foi possível avisar o interlocutor para usar a habilidade: %1$s</string>
     <string name="t_0de44d68" formatted="false">1 mensagem</string>
     <string name="t_0e1c0935" formatted="false">O bb responde, mas não disponibiliza a ferramenta run. Atualiza o bb e verifica se o plugin MCP está ativo.</string>
-    <string name="t_0fe6675c" formatted="false">Pausa após a qual verifica se terminaste (segundos)</string>
     <string name="t_1058bd61" formatted="false">Anruf nach %1$d s Stille beendet; nichts wurde gesendet</string>
     <string name="t_10aef2d8" formatted="false">Chefe de gabinete</string>
     <string name="t_112a7174" formatted="false">Utilização</string>
     <string name="t_115acf0a" formatted="false">Permite primeiro o microfone</string>
     <string name="t_115f8e33" formatted="false">Ainda sem palavras.</string>
+    <string name="t_1275cb2b" formatted="false">Sem ligação à internet</string>
     <string name="t_12a53da0" formatted="false">(dentro de uma resposta HTTP %1$d)</string>
     <string name="t_12e4c8a9" formatted="false">Falha na voz · %1$s</string>
     <string name="t_13f11ba3" formatted="false">Desligado</string>
@@ -91,6 +91,7 @@
     <string name="t_1964b988" formatted="false">Parar</string>
     <string name="t_19a5e267" formatted="false">A resposta toca: esse som tinha menos de 2 palavras tuas</string>
     <string name="t_1a0dd3f6" formatted="false">Verificação de pedidos · %1$s</string>
+    <string name="t_1af62ee3" formatted="false">Sem ligação à internet: %1$.0f s do que disseste ficam guardados</string>
     <string name="t_1af68597" formatted="false">Enviada</string>
     <string name="t_1b0932d1" formatted="false">Texto para voz</string>
     <string name="t_1b81f4cf" formatted="false">Seguintes ›</string>
@@ -128,6 +129,7 @@
     <string name="t_236a5def" formatted="false">O que disseste</string>
     <string name="t_2427c428" formatted="false">Todas as notas</string>
     <string name="t_244d0dc6" formatted="false">“Usa a candidatura ao apartamento para o T2 na Hauptstraße 5, a visita é no sábado e menciona que trabalho a partir de casa.”</string>
+    <string name="t_246b6296" formatted="false">Pausa após a qual o que disseste é verificado para uma palavra de envio perdida (segundos)</string>
     <string name="t_24c47eae" formatted="false">Nenhum servidor MCP neste endereço (HTTP 404). Verifica o endereço e se o plugin MCP do bb está ativo.</string>
     <string name="t_24c7367a" formatted="false">Colar o que copiaste</string>
     <string name="t_252c6bbe" formatted="false">Nem o chefe nem o interlocutor receberam: %1$s</string>
@@ -221,6 +223,7 @@
     <string name="t_3dbbd3aa" formatted="false">Chave Anthropic</string>
     <string name="t_3dbe79b1" formatted="false">Apagar</string>
     <string name="t_3de28b99" formatted="false">Toca aí em Dictate &amp; Delegate e ativa-o. Se o Android disser que a definição está restrita, abre Informações da app → ⋮ → Permitir definições restritas e tenta novamente.</string>
+    <string name="t_3e0c9392" formatted="false">As tuas últimas palavras não puderam ser transcritas sem internet: não enviadas</string>
     <string name="t_3e12df1c" formatted="false">Anexar ficheiro</string>
     <string name="t_3e15b1f4" formatted="false">$%1$s entrada / $%2$s saída por 1M tokens</string>
     <string name="t_3e458553" formatted="false">A perguntar ao bb…</string>
@@ -238,6 +241,7 @@
     <string name="t_404cbd3b" formatted="false">Não foi possível refazer: %1$s A nota não mudou; podes refazê-la de novo.</string>
     <string name="t_40de4e2a" formatted="false">Copiado. Cola onde fores relatar o problema.</string>
     <string name="t_41265b45" formatted="false">Manter premido durante</string>
+    <string name="t_4172c64e" formatted="false">A transcrição ao vivo não conseguiu dar o texto desta vez (%1$s): é transcrito a partir do áudio</string>
     <string name="t_417750b1" formatted="false">Enviar: a tua mensagem já tinha sido enviada</string>
     <string name="t_41b9441d" formatted="false">rápido, barato</string>
     <string name="t_41c5ed6f" formatted="false">Microfone permitido</string>
@@ -262,7 +266,6 @@
     <string name="t_47eaeab4" formatted="false">Mãos livres</string>
     <string name="t_47fbfb16" formatted="false">Alterar</string>
     <string name="t_481510cc" formatted="false">O que o OpenRouter cobrou por chamada.</string>
-    <string name="t_487286f2" formatted="false">Enviado: fizeste a tua pergunta (%1$d%%)</string>
     <string name="t_48b31da3" formatted="false">Não foi possível instalar a atualização: %1$s</string>
     <string name="t_49d66dde" formatted="false">Microfone: um som, não conta como fala</string>
     <string name="t_49db38fb" formatted="false">Ao vivo desativado · sem chave %1$s</string>
@@ -293,6 +296,7 @@
     <string name="t_50a58af6" formatted="false">Configura primeiro o teu chefe de gabinete em Definições → bb.</string>
     <string name="t_50ae2378" formatted="false">Está à tua espera: abre a nota para a leres e depois toca em Enviar.</string>
     <string name="t_510e0171" formatted="false">A instalar as habilidades do chefe no bb…</string>
+    <string name="t_516f49e1" formatted="false">Sem ligação à internet: o que dizes fica guardado e segue quando ela voltar</string>
     <string name="t_51a8b5d9" formatted="false">A verificar o tópico e as habilidades no bb…</string>
     <string name="t_51bac044" formatted="false">Cancelar</string>
     <string name="t_51eabb10" formatted="false">À espera do chefe · podes falar</string>
@@ -312,7 +316,6 @@
     <string name="t_53862dd4" formatted="false">Copiado. Cola com um toque longo. A inserção precisa da permissão de Acessibilidade (Definições → Iniciar).</string>
     <string name="t_53e69361" formatted="false">Bluetooth</string>
     <string name="t_53e8d50f" formatted="false">Mãos livres com o teu chefe</string>
-    <string name="t_54964c79" formatted="false">Ein Sendewort oder eine längere Pause fragt Jev, ob du fertig bist; nur ein klares Ja sendet (ohne Jev das Sendewort allein). Mehrere mit Kommas trennen.</string>
     <string name="t_55026b0c" formatted="false">Atividade</string>
     <string name="t_551d8c4b" formatted="false">Nenhuma app para escolher ficheiros.</string>
     <string name="t_554ed1d4" formatted="false">Remover %1$s?</string>
@@ -403,7 +406,6 @@
     <string name="t_707aa7bf" formatted="false">Ouvi %1$s · à espera de uma pausa</string>
     <string name="t_7143d377" formatted="false">Adicionar um segundo assistente</string>
     <string name="t_71cc04b4" formatted="false">O bb não enviou nenhum código de início de sessão. Começa novamente.</string>
-    <string name="t_720e8712" formatted="false">Depois de uma transcrição nada acontece sozinho: tocas em ✨ para refinar e escolhes quem a recebe. O Jev, um modelo de decisão rápido, só escolhe o modelo que indicaste («usa a minha candidatura ao apartamento») para um Refinar em que tocas, e nas chamadas mãos-livres verifica se terminaste. Demora cerca de um terço de segundo e usa a tua chave OpenRouter.</string>
     <string name="t_721589c1" formatted="false">Hoje</string>
     <string name="t_722c6f22" formatted="false">Ouvi %1$s…</string>
     <string name="t_725fbd47" formatted="false">à espera da transcrição.</string>
@@ -451,7 +453,6 @@
     <string name="t_7fd53415_one" formatted="false">%1$d modelo</string>
     <string name="t_7fd53415_other" formatted="false">%1$d modelos</string>
     <string name="t_80254deb" formatted="false">não transcrita: a gravação foi interrompida sem tocares em Parar. O áudio fica guardado.</string>
-    <string name="t_8053d9fa" formatted="false">Fala e faz uma pausa: quando terminares claramente (uma pergunta feita, %1$s), é enviado; diz %2$s para terminar. O botão Enviar e o botão dos auscultadores enviam logo. A resposta aguarda enquanto falas e é reproduzida quando fazes uma pausa; fala por cima para a interromper e será reproduzida mais tarde.</string>
     <string name="t_808a4ee8" formatted="false">Enviar relatório a %1$s</string>
     <string name="t_80b095f9" formatted="false">🧑‍💼 Enviar de novo</string>
     <string name="t_8108fc2e" formatted="false">Sem conexão com a Anthropic.</string>
@@ -527,10 +528,12 @@
     <string name="t_9793cae3" formatted="false">refeita</string>
     <string name="t_980cb9e2" formatted="false">A Anthropic demorou muito tempo.</string>
     <string name="t_9931e57c" formatted="false">Não foi possível iniciar. Verifica as permissões e tenta de novo.</string>
+    <string name="t_99743864" formatted="false">Só uma palavra de envio no fim envia (uma pausa nunca): o Jev confirma que era a intenção, após um momento de silêncio (sem Jev, a palavra sozinha). Separa várias com vírgulas.</string>
     <string name="t_998a8ce0" formatted="false">Copiado. Cola com um toque longo</string>
     <string name="t_99cccfe5" formatted="false">Eliminar áudio</string>
     <string name="t_9ae57457" formatted="false">Procurar atualizações</string>
     <string name="t_9aefa862" formatted="false">Obter chave em openrouter.ai</string>
+    <string name="t_9b24e22d" formatted="false">Ligação à internet de volta</string>
     <string name="t_9b464b7c_many" formatted="false">%1$d anexos para este ditado</string>
     <string name="t_9b464b7c_one" formatted="false">%1$d anexo para este ditado</string>
     <string name="t_9b464b7c_other" formatted="false">%1$d anexos para este ditado</string>
@@ -557,9 +560,9 @@
     <string name="t_a07ff1f4" formatted="false">Manter premida tecla de volume</string>
     <string name="t_a0d36cf7" formatted="false">O servidor de início de sessão do bb respondeu com HTTP %1$d: %2$s</string>
     <string name="t_a1b47f25" formatted="false">O Dictate &amp; Delegate não pode ditar enquanto não voltares a adicionar uma chave.</string>
-    <string name="t_a20c9e70" formatted="false">Enviado: concluíste o que estavas a dizer (%1$d%%)</string>
     <string name="t_a23585a4" formatted="false">Ler em voz alta</string>
     <string name="t_a26731c2" formatted="false">Passos de cada nota: qual modelo fez o quê, quanto tempo levou e quanto custou. Mantidos neste dispositivo com as tuas notas; os tempos incluem a conexão.</string>
+    <string name="t_a27a6ec9" formatted="false">Sem ligação à internet.</string>
     <string name="t_a2878767" formatted="false">Escolhe um modelo primeiro.</string>
     <string name="t_a2dc1b11" formatted="false">Apagar áudio guardado</string>
     <string name="t_a2e6cadf" formatted="false">O Android pede-lhe para confirmar a atualização.</string>
@@ -570,7 +573,6 @@
     <string name="t_a43d1375" formatted="false">Guarda textos que escreves com frequência, como a candidatura a um apartamento. Depois dita qual queres usar e o que muda desta vez.</string>
     <string name="t_a47dbae1" formatted="false">Esta nota já utilizou o modelo mais preciso.</string>
     <string name="t_a4af23b6" formatted="false">Uma resposta não foi reproduzida: a tua nova mensagem foi enviada. Ela avisa o chefe</string>
-    <string name="t_a4f48b05" formatted="false">Enviado: disseste que terminaste (%1$d%%)</string>
     <string name="t_a5b51395" formatted="false">A Anthropic teve um problema (HTTP %1$d).</string>
     <string name="t_a5d3d8cf" formatted="false">Precisa de ti</string>
     <string name="t_a5f9f49f" formatted="false">Ligar bb</string>
@@ -591,6 +593,7 @@
     <string name="t_aadc023e" formatted="false">Não foi possível iniciar o microfone.</string>
     <string name="t_aafc2622" formatted="false">Ainda sem notas.</string>
     <string name="t_aafdfd52" formatted="false">Refinar usa agora %1$s</string>
+    <string name="t_ab0ed46c" formatted="false">A ligação voltou.</string>
     <string name="t_ab247fbe" formatted="false">A tua voz e texto vão apenas para os fornecedores que escolheres. Não há nenhum servidor do Dictate &amp; Delegate.</string>
     <string name="t_ab7143b8" formatted="false">Permissões</string>
     <string name="t_ab754703" formatted="false">A ouvir-te</string>
@@ -628,6 +631,7 @@
     <string name="t_b214280c" formatted="false">Eliminar modelo</string>
     <string name="t_b2f0175f" formatted="false">Nenhuma palavra em %1$d s de som: a transcrição em direto pode não estar a funcionar</string>
     <string name="t_b30347e8" formatted="false">não transcrita, e o áudio já não existe (%1$s).</string>
+    <string name="t_b30e2311" formatted="false">Depois de uma transcrição nada acontece sozinho: tocas em ✨ para refinar e escolhes quem a recebe. O Jev, um modelo de decisão rápido, só escolhe o modelo que indicaste («usa a minha candidatura ao apartamento») para um Refinar em que tocas, e nas chamadas mãos-livres verifica se uma palavra de envio era para enviar. Demora cerca de um terço de segundo e usa a tua chave OpenRouter.</string>
     <string name="t_b3410a1e" formatted="false">Não enviado: pareces estar a meio da frase (%1$d%% concluído)</string>
     <string name="t_b36a2ca5" formatted="false">Resposta em espera</string>
     <string name="t_b3a08580" formatted="false">Nada para enviar: nenhuma palavra foi transcrita</string>
@@ -923,8 +927,10 @@
     <string name="t_fa8361bc" formatted="false">Adicionar mosaico</string>
     <string name="t_fab497fe" formatted="false">Fala em qualquer lugar.</string>
     <string name="t_fac75a8c" formatted="false">Créditos e utilização em openrouter.ai</string>
+    <string name="t_fae78e35" formatted="false">As tuas últimas palavras não puderam ser transcritas: não enviadas</string>
     <string name="t_fb6e7c77" formatted="false">3 · Painel flutuante</string>
     <string name="t_fbe86bc2" formatted="false">Mãos livres com %1$s</string>
+    <string name="t_fbfa9fac" formatted="false">Fala o tempo que quiseres, com pausas: diz %1$s no fim para enviar, %2$s para terminar. Enviar e o botão dos auscultadores enviam logo. Uma resposta só toca enquanto estás calado e sem nada por enviar; uma que chega enquanto falas é descartada, e a tua próxima mensagem diz isso ao chief. Fala por cima de uma resposta para a parar.</string>
     <string name="t_fc1cb01e" formatted="false">Iniciar gravação</string>
     <string name="t_fc31df0c" formatted="false">%1$d mensagens</string>
     <string name="t_fc4b6317" formatted="false">✓  Permitido</string>

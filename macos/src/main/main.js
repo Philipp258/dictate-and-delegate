@@ -66,7 +66,7 @@ if (!app.requestSingleInstanceLock()) {
 }
 
 function start() {
-  let ctx, audio, dictation, panel, mainWindow, notifier, call, updater, remote;
+  let ctx, audio, dictation, panel, mainWindow, notifier, call, updater, remote, transcripts;
   let pendingUrls = [];
   const callListeners = new Set();
 
@@ -134,9 +134,17 @@ function start() {
     try {
       // A recording stays on disk: the next start offers to retry or discard it.
       if (dictation && dictation.busy()) dictation.stopMicrophone();
+      if (transcripts) transcripts.pause(); // Saved as it is.
       audio.micStop();
       audio.win.destroy();
     } catch {}
+    // Quitting once stalled with the windows gone and the app still running, so nothing could
+    // record until it was force-stopped (3 December 2026, on macOS's "Quit & Reopen" after
+    // allowing system audio): past this, it exits.
+    setTimeout(() => {
+      ctx.log('app: quitting stalled for 5 s: exiting');
+      app.exit(0);
+    }, 5000).unref();
   });
 
   app.whenReady().then(() => ready().catch((e) => {
@@ -173,6 +181,7 @@ function start() {
     audio = new AudioBridge({ log: ctx.log });
     ctx.outbox = createOutbox();
     dictation = createDictation();
+    transcripts = require('./transcript').createTranscripts({ ctx, audio, preload: PRELOAD });
     panel = createPanel();
     notifier = new Notifier(ctx, {
       openUrl: (url) => openExternal(url),
@@ -770,6 +779,10 @@ function start() {
       }),
       requestMicrophone: async () => (process.platform === 'darwin' ? systemPreferences.askForMediaAccess('microphone') : true),
       requestAccessibility: () => insertion.accessibility(true),
+      openTranscript: () => {
+        transcripts.open();
+        return true;
+      },
       openPrivacySettings: (kind) => {
         const pane = { microphone: 'Privacy_Microphone', accessibility: 'Privacy_Accessibility' }[kind];
         openExternal(pane ? `x-apple.systempreferences:com.apple.preference.security?${pane}` : 'x-apple.systempreferences:com.apple.preference.notifications');

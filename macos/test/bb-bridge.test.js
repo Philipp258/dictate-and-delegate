@@ -87,7 +87,7 @@ test('ntfyTopicsAndLinks', () => {
 
 test('theCallStartNamesTheTalkerOnlyWhenThereIsOne', { skip: !handsFree() && 'hands-free.js not ported yet' }, () => {
   const HandsFree = handsFree();
-  assert.equal(HandsFree.callStarted(''), '[hands-free call started]');
+  assert.equal(HandsFree.callStarted(''), '[hands-free call started] [use the dictate-and-delegate skill: post every spoken reply to ntfy yourself]');
   assert.equal(HandsFree.callStarted('thr_talk1'), '[hands-free call started] [talker: thr_talk1]');
 });
 

@@ -271,8 +271,8 @@ function spoken(m) {
  * our requests to onReply(request, text, publishedMs, untagged), in order and once each;
  * reconnects after a dropped connection. ours(request) says whether a request is ours. A spoken
  * reply without a request ID counts as one for the request untagged() names ("" drops it): the
- * talker passes on the chief's results that way. publishedMs: when ntfy got it (whole seconds), 0
- * if unknown.
+ * talker, or the chief in a call without one, sends the chief's results that way. publishedMs:
+ * when ntfy got it (whole seconds), 0 if unknown.
  */
 class Replies {
   constructor({ server, topic, sinceSeconds, ours, untagged = () => '', onReply, fetch: fetchImpl = globalThis.fetch, retryMs = 3000 }) {

@@ -64,8 +64,17 @@ add it here (his words, the date).
    on "over"); the word is a short "over", checked by the decision model whether he's really done
    (27 October 2026, summary). "Over" and "end the call" must react fast (19 October 2026,
    summary).
-   Check: no send on a timeout; "over" acts within about a second; a word inside a sentence
-   doesn't cut him off.
+   A pause never sends, only the send word does: "I thought it would just keep listening until
+   I'm done" and "make over or a likely mistranscription the only way" (10 December 2026, in his
+   work version of the app); "A pause should never end. That's good." (16 December 2026, in a
+   call, deciding for that rule when the two versions were merged). So a pause doesn't ask the
+   decision model whether he's done any more (the rule of 2 November 2026 above); only "over"
+   (or a likely mishearing of it, checked by the decision model), Send, or ending the call send.
+   "Over" acts after 1.5 s of quiet with no word added (his work version, 10 December 2026, kept
+   with that decision: said mid-sentence, his next words came within a second).
+   Check: no send on a timeout or a pause, however long; only the send word (checked by the
+   decision model), Send or the call's end send; "over" acts within about 2 seconds; a word
+   inside a sentence doesn't cut him off.
 
 6. **Calls are him relaying information and getting information back, not a conversation.**
    "it's not meant to be a conversation. It's meant to be kind of me relaying information, all the

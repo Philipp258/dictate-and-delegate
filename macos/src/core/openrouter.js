@@ -153,9 +153,10 @@ function wrap(message, cause) {
 
 /**
  * One request. Java has a connect and a read timeout; fetch has one for the whole call, so the
- * longer (read) one is used.
+ * longer (read) one is used. signal (optional) aborts it before then, when nobody waits for it
+ * any more.
  */
-async function send(fetchImpl, method, url, body, key, timeoutMs, retry = 0) {
+async function send(fetchImpl, method, url, body, key, timeoutMs, retry = 0, signal = null) {
   const headers = { 'X-Title': 'Dictate & Delegate' }; // OpenRouter's app attribution
   if (key) headers.Authorization = 'Bearer ' + key;
   if (body) headers['Content-Type'] = 'application/json';
@@ -169,7 +170,7 @@ async function send(fetchImpl, method, url, body, key, timeoutMs, retry = 0) {
         headers,
         body: payload,
         redirect: 'manual',
-        signal: AbortSignal.timeout(timeoutMs),
+        signal: signal ? AbortSignal.any([AbortSignal.timeout(timeoutMs), signal]) : AbortSignal.timeout(timeoutMs),
       });
       net.status(r.status);
       text = await r.text();
@@ -311,10 +312,11 @@ class OpenRouter {
 
   /**
    * wav: a Buffer (or Uint8Array) holding a WAV file. busyTries: how often a busy answer is tried
-   * again here (a dictation passes 0 and switches models itself, busyPlan).
+   * again here (a dictation passes 0 and switches models itself, busyPlan). signal: aborts the request
+   * (a hands-free call aborts a transcription it gave up waiting for, so it stops uploading).
    */
-  async transcribe(wav, model, words = [], { busyTries = 2 } = {}) {
-    const r = await this.call('/audio/transcriptions', transcriptionBody(model, Buffer.from(wav).toString('base64'), words), busyTries);
+  async transcribe(wav, model, words = [], { busyTries = 2, signal = null } = {}) {
+    const r = await this.call('/audio/transcriptions', transcriptionBody(model, Buffer.from(wav).toString('base64'), words), busyTries, signal);
     if (typeof r.text !== 'string')
       throw new Error(tr('The speech model returned no transcript. The recording is kept; try again.'));
     return { text: r.text.trim(), cost: cost(r) };
@@ -347,17 +349,18 @@ class OpenRouter {
     }
   }
 
-  async call(path, body, busyTries = 2) {
+  async call(path, body, busyTries = 2, signal = null) {
     const key = this.key();
     for (let attempt = 0; ; attempt++) {
       try {
-        return await send(this.fetch, 'POST', this.base() + path, body, key, 120000, attempt);
+        return await send(this.fetch, 'POST', this.base() + path, body, key, 120000, attempt, signal);
       } catch (ex) {
         if (ex instanceof Unauthorized) throw wrap(badKey(), ex);
+        if (signal && signal.aborted) throw ex; // Nobody waits for it: not tried again.
         if (!(ex instanceof Busy)) {
           // No connection yet (a network switch): nothing reached OpenRouter, so nothing ran or was
           // charged. Tried again a little later, a few times.
-          if (attempt >= this.noConnectionMs.length || !unreached(ex)) throw ex;
+          if (attempt >= this.noConnectionMs.length || !netLog.unreached(ex)) throw ex;
           await this.sleep(this.noConnectionMs[attempt]);
           continue;
         }
@@ -371,12 +374,6 @@ class OpenRouter {
 
 /** The waits before each new try when OpenRouter couldn't be reached at all. */
 const NO_CONNECTION_MS = [2_000, 5_000, 10_000];
-
-/** The request never got to OpenRouter: no DNS, no connection, no route. */
-function unreached(ex) {
-  const k = netLog.classify(ex);
-  return ['DNS failure', 'connect timeout', 'connection refused', 'network unreachable', 'no route to host'].includes(k);
-}
 
 /** Checks a key before it is saved (GET /key); throws with a readable message if it doesn't work. */
 async function check(key, { fetch: fetchImpl, baseUrl } = {}) {
@@ -420,6 +417,6 @@ module.exports = {
   chatBody,
   cost,
   error,
-  unreached,
+  unreached: netLog.unreached,
   NO_CONNECTION_MS,
 };

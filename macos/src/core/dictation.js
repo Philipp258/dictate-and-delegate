@@ -56,7 +56,7 @@ const CHIEF_STEP = 'bb',
   CHIEF_TARGET = 'chief of staff';
 
 // Profile.java: the speech models offered, and the default.
-const DEFAULT_MODEL = 'microsoft/mai-transcribe-2';
+const DEFAULT_MODEL = 'microsoft/mai-transcribe-2.5';
 /** When the chosen speech model is busy (429, 5xx): another host's model, on the same OpenRouter key. */
 const FALLBACK_DEFAULT = 'openai/gpt-transcribe';
 const OFFERED = new Set([
@@ -65,6 +65,7 @@ const OFFERED = new Set([
   'openai/gpt-4o-mini-transcribe',
   'openai/whisper-1',
   'assemblyai/universal-3-5-pro',
+  'microsoft/mai-transcribe-2.5',
   'microsoft/mai-transcribe-2',
   'microsoft/mai-transcribe-1.5',
 ]);

@@ -52,10 +52,22 @@ function parse(response, templates) {
 
 // ------------------------------------------------------------------ hands-free: is the turn done?
 
-/** The hands-free question: where the speaker is at a pause, one choice with its reason. */
+/**
+ * The hands-free question: where the speaker is at a pause, one choice with its reason. The send
+ * word is judged from its context, not by rules on its spelling or punctuation, which change with
+ * the speech model (Philipp, 3 December 2026: "no hard rule"). The examples are made up, so the
+ * test set from his calls (scripts/qa/turn-eval.js) measures how this generalizes.
+ */
 const TURN =
   "The speaker talks to their AI chief of staff on a hands-free phone call. This is everything" +
   " they've said in this turn so far, and they just paused. Which describes where they are?";
+
+/** The same, when the last word may be a send word: what's known about it. */
+const TURN_WITH_WORD =
+  TURN +
+  ' They send a turn by saying a send word ("send_words") as the very last word; the speech model may' +
+  ' write it oddly ("or", "Ova", any punctuation). "send_word_at_end" is that last word,' +
+  ' "pause_before_ms" the silence before it and "quiet_after_ms" the silence since (null: unknown).';
 
 /** The choices, in this order: the first ones mean the turn is done. */
 const TURN_CHOICES = ['over', 'question', 'request', 'end', 'unfinished', 'more'];
@@ -72,9 +84,10 @@ function turnCriterion(choice, sendWords, endWords) {
       return (
         'Ends with a cue that this turn is finished and can go: ' +
         quoted(sendWords, '"over"') +
-        ', "send it", "go ahead", "that\'s it", "that\'s all". The speaker says it on purpose to' +
-        ' send, so it counts even when what came before rambles or trails off ("Well, over.").' +
-        ' Said twice or more ("Over. Over.") it\'s emphasis: they\'re surely done.'
+        ' (also mis-heard, like "…ship it on Monday, or." or "…still there, Ova?"), "send it", "go ahead",' +
+        ' "that\'s it", "that\'s all". The speaker says it on purpose to send, so it counts even when what' +
+        ' came before rambles or trails off ("Well, over."). Said twice or more ("Over. Over.") it\'s' +
+        ' emphasis: they\'re surely done.'
       );
     case 'question':
       return 'Has fully asked a question and is now waiting for the answer.';
@@ -83,7 +96,11 @@ function turnCriterion(choice, sendWords, endWords) {
     case 'end':
       return 'Wants to end the whole call: ' + quoted(endWords, '"end the call"') + ', "hang up", "bye", "talk later".';
     case 'unfinished':
-      return 'Stopped in the middle of a sentence or thought: the last sentence is cut off.';
+      return (
+        'Stopped in the middle of a sentence or thought: the last sentence is cut off. Also when its last' +
+        ' word looks like a send word but belongs to an unfinished phrase whose next words are missing' +
+        ' ("…then we hand over", "…we have authority over", "…I keep saying over", "…do it today or").'
+      );
     default:
       return (
         'Is still thinking aloud, listing, or has announced more to come ("and also", "first",' +
@@ -92,13 +109,30 @@ function turnCriterion(choice, sendWords, endWords) {
   }
 }
 
-function turnBody(said, sendWords, endWords) {
+/** The end of what was said is enough to judge it, and keeps the request small. */
+const SAID_CHARS = 1500;
+
+/**
+ * context: { candidate (the send-word candidate at the very end, "" none), pauseBeforeMs,
+ * quietAfterMs (null unknown) }.
+ */
+function turnBody(said, sendWords, endWords, context = {}) {
   const criteria = {};
   for (const c of TURN_CHOICES) criteria[c] = turnCriterion(c, sendWords, endWords);
+  const text = String(said);
+  const state = { said: text.length > SAID_CHARS ? '…' + text.slice(-SAID_CHARS) : text };
+  // The send-word fields go in only when there is a candidate. Sent empty, they made Jev pick
+  // "over" for turns without a send word (4 of 6 such pauses in the test set were sent).
+  if (context.candidate) {
+    state.send_words = sendWords && sendWords.length ? sendWords : ['over'];
+    state.send_word_at_end = context.candidate;
+    state.pause_before_ms = context.pauseBeforeMs == null ? null : Math.round(context.pauseBeforeMs);
+    state.quiet_after_ms = context.quietAfterMs == null ? null : Math.round(context.quietAfterMs);
+  }
   return {
     model: MODEL,
-    state: { said },
-    questions: { turn: { type: 'choice', instructions: TURN, criteria } },
+    state,
+    questions: { turn: { type: 'choice', instructions: context.candidate ? TURN_WITH_WORD : TURN, criteria } },
   };
 }
 
@@ -137,8 +171,8 @@ function turnVerdict(response) {
  * Hands-free: asks Jev whether the turn is done; rejects when it fails or is slower than
  * TIMEOUT_MS. openRouter: an OpenRouter client.
  */
-async function turn(openRouter, said, sendWords, endWords, { timeoutMs = TIMEOUT_MS } = {}) {
-  return turnVerdict(await openRouter.decide(turnBody(said, sendWords, endWords), timeoutMs));
+async function turn(openRouter, said, sendWords, endWords, { timeoutMs = TIMEOUT_MS, context = {} } = {}) {
+  return turnVerdict(await openRouter.decide(turnBody(said, sendWords, endWords, context), timeoutMs));
 }
 
 /**
@@ -170,6 +204,7 @@ module.exports = {
   TEMPLATE_NONE,
   TEMPLATE_OPTION,
   TURN,
+  TURN_WITH_WORD,
   TURN_CHOICES,
   body,
   parse,

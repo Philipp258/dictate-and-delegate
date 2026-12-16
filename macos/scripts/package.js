@@ -87,6 +87,8 @@ async function wrap(dir, arch) {
       LSMinimumSystemVersion: '12.0',
       NSMicrophoneUsageDescription:
         'Dictate & Delegate records your voice while you dictate or are in a hands-free call, and sends it to the speech model you chose.',
+      NSAudioCaptureUsageDescription:
+        'Dictate & Delegate records what your Mac plays, together with your microphone, while you run a live transcript.',
       NSHumanReadableCopyright: 'MIT License',
       // Alerts (not banners): notifications with buttons (Insert / Copy) need this.
       NSUserNotificationAlertStyle: 'alert',

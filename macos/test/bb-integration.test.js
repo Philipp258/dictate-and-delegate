@@ -71,6 +71,8 @@ test('failuresComeBackReadable', async () => {
   await assert.rejects(b.send('thr_x', 'hi'), /bb isn't reachable right now \(HTTP 503\)/);
   await bb.post('/test/fail', { kind: 'tell', error: 'tool' });
   await assert.rejects(b.send('thr_x', 'hi'), /bb couldn't do it: Error: bb thread tell failed/);
+  await bb.post('/test/fail', { kind: 'tell', error: 'killed' });
+  await assert.rejects(b.send('thr_x', 'hi'), /bb didn't finish in 25 seconds: the computer it runs on may be very busy\./);
   await bb.post('/test/fail', { kind: 'tell', error: 'rpc' });
   await assert.rejects(b.send('thr_x', 'hi'), /bb: Fake bb error/);
   const nothing = new BbBridge.BbBridge({ prefs: new MemoryPrefs(), vault: new MemoryVault() });

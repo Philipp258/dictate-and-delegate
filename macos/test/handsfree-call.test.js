@@ -100,7 +100,7 @@ test('aCallTellsTheChiefItStartedSendsATurnKeepsItsNoteReadsTheReplyAndTellsTheE
     const call = new HandsFreeCall(w.opts);
     const session = call.start();
     await until(() => w.told.length === 1);
-    assert.deepEqual(w.told[0], [['thr_chief', HandsFree.CALL_STARTED]]);
+    assert.deepEqual(w.told[0], [['thr_chief', HandsFree.callStarted('')]]);
     talk(call);
     await until(() => w.sent.length === 1);
     assert.equal(w.sent[0].said, 'Book the hotel.');
@@ -122,7 +122,7 @@ test('aCallTellsTheChiefItStartedSendsATurnKeepsItsNoteReadsTheReplyAndTellsTheE
     // The reply to it, from ntfy.
     assert.ok(w.replies.ours(w.sent[0].request));
     assert.ok(!w.replies.ours('other'));
-    assert.equal(w.replies.untagged(), '', 'no talker: an untagged update has no request');
+    assert.equal(w.replies.untagged(), w.sent[0].request, 'no talker: an untagged update from the chief answers the latest message');
     w.replies.onReply(w.sent[0].request, 'Booked.', 0, false);
     await until(() => w.spoken.length === 1);
     let snap = call.snapshot();

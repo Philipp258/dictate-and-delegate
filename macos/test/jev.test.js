@@ -48,17 +48,27 @@ test('theTurnQuestionNamesTheSendAndEndWords', () => {
   assert.equal(turn.type, 'choice');
   assert.equal(turn.instructions, Jev.TURN);
   assert.deepEqual(Object.keys(turn.criteria), Jev.TURN_CHOICES);
-  assert.equal(
-    turn.criteria.over,
-    'Ends with a cue that this turn is finished and can go: "over and out", "send it", "go ahead", "that\'s it", "that\'s all".' +
-      ' The speaker says it on purpose to send, so it counts even when what came before rambles or trails off ("Well, over.").' +
-      ' Said twice or more ("Over. Over.") it\'s emphasis: they\'re surely done.',
-  );
+  assert.ok(turn.criteria.over.startsWith('Ends with a cue that this turn is finished and can go: "over and out" (also mis-heard'), turn.criteria.over);
+  assert.ok(turn.criteria.over.includes('Said twice or more ("Over. Over.")'));
   assert.equal(turn.criteria.end, 'Wants to end the whole call: "end the call", "hang up", "bye", "talk later".');
   // Without words, the defaults.
   const none = Jev.turnBody('x', [], []).questions.turn.criteria;
-  assert.ok(none.over.includes(': "over", "send it"'));
+  assert.ok(none.over.includes(': "over" (also mis-heard'));
   assert.ok(none.end.includes(': "end the call", "hang up"'));
+});
+
+test('aSendWordAtTheEndComesWithWhatsKnownAboutItAndOnlyThen', () => {
+  // Without a candidate Jev gets what it always got: given empty, the fields made it say "over".
+  const plain = Jev.turnBody('That is an easy problem.', ['over'], ['end the call']);
+  assert.deepEqual(plain.state, { said: 'That is an easy problem.' });
+  assert.equal(plain.questions.turn.instructions, Jev.TURN);
+  const b = Jev.turnBody('Then it is ready, I would say, or.', ['over'], ['end the call'], { candidate: 'or', pauseBeforeMs: 640.4, quietAfterMs: null });
+  assert.deepEqual(b.state, { said: 'Then it is ready, I would say, or.', send_words: ['over'], send_word_at_end: 'or', pause_before_ms: 640, quiet_after_ms: null });
+  assert.equal(b.questions.turn.instructions, Jev.TURN_WITH_WORD);
+  // A long turn: its end is enough.
+  const long = Jev.turnBody('x'.repeat(3000) + ' over', ['over'], [], { candidate: 'over' });
+  assert.equal(long.state.said.length, 1501);
+  assert.ok(long.state.said.endsWith(' over'));
 });
 
 test('theVerdictAddsUpTheDoneChoices', () => {

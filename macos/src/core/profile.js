@@ -4,7 +4,7 @@
 
 const TOPICS = ['Messages', 'Work notes', 'Emails', 'Ideas & journaling', 'Code & tech', 'Studying', 'Medical', 'Legal'];
 
-const DEFAULT_MODEL = 'microsoft/mai-transcribe-2';
+const DEFAULT_MODEL = 'microsoft/mai-transcribe-2.5';
 
 /**
  * Speech models whose host demonstrably applies word hints through OpenRouter (tested October
@@ -17,6 +17,7 @@ const OFFERED = new Set([
   'openai/gpt-4o-mini-transcribe',
   'openai/whisper-1',
   'assemblyai/universal-3-5-pro',
+  'microsoft/mai-transcribe-2.5',
   'microsoft/mai-transcribe-2',
   'microsoft/mai-transcribe-1.5',
 ]);

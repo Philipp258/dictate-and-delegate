@@ -1047,6 +1047,7 @@ async function pageHome(root) {
   const rec = h('div', { class: 'gap-16' });
   recordControls(rec, 'Start dictating');
   root.append(rec);
+  add(root, h('div', { class: 'gap-12' }, btn('📝 Live transcript of the mic and the Mac', 'outline', () => act(() => api('openTranscript')), { block: true })));
   if (S.bb.ready && S.handsFreeAvailable) {
     const snap = await api('call').catch(() => null);
     add(root, h('div', { class: 'gap-12' }, btn(snap && snap.active ? '🎧 Hands-free is on' : '🎧 Hands-free with your chief', 'outline', () => go('handsfree'), { block: true })));
@@ -1857,7 +1858,7 @@ async function pageHandsFree(root) {
   const holder = h('div', { id: 'hf-area' }, callArea(snap));
   ui.callArea = holder;
   root.append(holder);
-  add(root, p(fmt('Talk, then pause: when you\'re clearly done (a question asked, %1$s), it\'s sent; say %2$s to end. Send now and your shortcut send at once. A reply waits while you talk and plays when you pause; talk over it to stop it.', quoteList(S.handsFree.sendList), quoteList(S.handsFree.endList)), 'muted small gap-16'));
+  add(root, p(fmt('Talk as long as you like, pauses included: say %1$s at the end to send, %2$s to end. Send now and your shortcut send at once. A reply plays only while you\'re quiet with nothing unsent; one that comes while you talk is dropped, and your next message tells the chief. Talk over a reply to stop it.', quoteList(S.handsFree.sendList), quoteList(S.handsFree.endList)), 'muted small gap-16'));
   add(root, h('div', { class: 'btns gap-8' }, btn('Hands-free settings', 'quiet', () => open('hfsettings'))));
   await recentEvents(root);
 }
@@ -1899,10 +1900,10 @@ function decimalField(root, title, save, value) {
 
 async function pageHfSettings(root) {
   const hf = S.handsFree;
-  heading(root, 'Hands-free settings', "A send word or a longer pause asks Jev whether you're done; only a clear yes sends (the send word alone, without Jev). Separate several with commas.");
+  heading(root, 'Hands-free settings', "Only a send word at the end sends (a pause never does): Jev checks it was meant, after a moment of quiet (the send word alone, without Jev). Separate several with commas.");
   wordsField(root, 'Send words', 'hfSendWords', hf.sendWords, hf.defaultSend);
   wordsField(root, 'End words (send what came before, then end hands-free)', 'hfEndWords', hf.endWords, hf.defaultEnd);
-  secondsField(root, "Pause after which it checks whether you're done (seconds)", 'hfEndOfTurnPauseMs', hf.pauseMs);
+  secondsField(root, 'Pause after which what you said is checked for a send word it missed (seconds)', 'hfEndOfTurnPauseMs', hf.pauseMs);
   secondsField(root, 'End the call after this much silence (seconds)', 'hfSilenceEndMs', hf.silenceEndMs);
   add(root, [strong('Telling your voice from the background', 'gap-24'), p('Raise these if noise or other people take your turn; lower them if your quieter words are missed. The recent events below show each decision with its levels.', 'muted small gap-4')]);
   decimalField(root, 'Your voice must be this many times louder than the background', (v) => api('setPref', 'hfGate', v), hf.gate);

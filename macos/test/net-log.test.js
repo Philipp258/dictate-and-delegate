@@ -205,14 +205,41 @@ test('theMacsNetworkComesFromTheDefaultRoute', async () => {
 
   let route = 'interface: en0\n';
   const changes = [];
-  const exec = (cmd, args, opts, cb) => setImmediate(() => (cmd.endsWith('route') ? (route ? cb(null, route) : cb(new Error('not in table'))) : cb(null, ports)));
-  const s = new NetState.NetState({ exec, interfaces: () => ({ en0: [v4, v6] }), onChange: (d) => changes.push(d) });
+  const failures = [];
+  // route without a default route exits 1 with "not in table"; 'busy' stands for route not
+  // answering in time (execFile's timeout kills it).
+  const exec = (cmd, args, opts, cb) =>
+    setImmediate(() => {
+      if (!cmd.endsWith('route')) return cb(null, ports, '');
+      if (route === 'busy') return cb(Object.assign(new Error('Command failed: /sbin/route -n get default'), { killed: true }), '', '');
+      return route ? cb(null, route, '') : cb(new Error('Command failed'), '', 'route: writing to routing socket: not in table');
+    });
+  const s = new NetState.NetState({ exec, interfaces: () => ({ en0: [v4, v6] }), onChange: (d) => changes.push(d), onFailed: (w) => failures.push(w) });
   assert.equal(s.describe(), '');
   await s.refresh();
+  // When the route command fails or doesn't answer in time, that says nothing about the network: it stays online.
+  route = 'busy';
+  await s.refresh();
+  assert.ok(!s.offline());
+  assert.deepEqual(failures, ['route: Command failed: /sbin/route -n get default']);
   route = '';
   await s.refresh();
   await s.refresh();
   assert.deepEqual(changes, ['wifi (en0), v4+v6', 'offline']);
+
+  // A call watches whether there's an internet connection: told on each change between the two.
+  const told = [];
+  const unwatch = s.watch((online) => told.push(online));
+  assert.ok(s.offline());
+  route = 'interface: en0\n';
+  await s.refresh();
+  assert.ok(!s.offline());
+  route = '';
+  await s.refresh();
+  unwatch();
+  route = 'interface: en0\n';
+  await s.refresh();
+  assert.deepEqual(told, [true, false]);
 });
 
 test('anMcpTellLogsWhoItWentToAndItsRequest', async () => {

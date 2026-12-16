@@ -98,3 +98,23 @@ test('onlyRequestsThatNeverReachedOpenRouterAreTriedAgain', async () => {
   assert.equal(calls, 3);
   assert.deepEqual(waits, [2000, 5000]);
 });
+
+test('anAbortedTranscriptionStopsItsRequestAndIsntTriedAgain', async () => {
+  const { MemoryVault } = require('../src/core/store');
+  const vault = new MemoryVault();
+  vault.set(OpenRouter.KEY, 'sk-or-test');
+  let calls = 0;
+  const client = new OpenRouter.OpenRouter({
+    vault,
+    fetch: (url, init) => {
+      calls++;
+      return new Promise((resolve, reject) => init.signal.addEventListener('abort', () => reject(init.signal.reason)));
+    },
+    sleep: async () => {},
+  });
+  const abort = new AbortController();
+  const r = client.transcribe(Buffer.alloc(100), 'm', [], { signal: abort.signal });
+  abort.abort();
+  await assert.rejects(r);
+  assert.equal(calls, 1);
+});

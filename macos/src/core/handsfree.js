@@ -3,10 +3,10 @@
 //
 // Hands-free mode: talking with the chief of staff without touching the computer. It listens
 // (voice activity, no model), transcribes each stretch of speech once when you pause, and sends the
-// message only when Jev says you're clearly done, asked when you say a send word ("over") or pause
-// a few seconds; an end word ends the mode, and so does a long silence (sending nothing). The chief's spoken replies are read aloud; talking over
-// one stops it. These are the settings and the pure parts: keyword matching and the voice activity
-// segmenter.
+// message only when you end with a send word ("over") and Jev agrees it was meant to send; a pause
+// alone never sends. An end word ends the mode, and so does a long silence (sending nothing). The
+// chief's spoken replies are read aloud; talking over one stops it. These are the settings and the
+// pure parts: keyword matching and the voice activity segmenter.
 
 // 16 kHz 16-bit mono PCM, as the Android app's AudioFiles.
 const { RATE, BYTES_PER_SECOND, wav } = require('./audio-files');
@@ -21,9 +21,15 @@ const CALL_ENDED = '[hands-free call ended]';
 /** The call start as the talker gets it: marked, so its skill is used. */
 const TALKER_CALL_STARTED = CALL_STARTED + ' [you are the talker]';
 
+/**
+ * Without a talker the chief speaks every reply itself, as the dictate-and-delegate skill describes.
+ * Its context may have been compacted since it last read that skill, so the call start names it.
+ */
+const SPEAK_YOURSELF = '[use the dictate-and-delegate skill: post every spoken reply to ntfy yourself]';
+
 /** The chief's call start: it names the talker, if there is one, so the chief sends it its results. */
 function callStarted(talker) {
-  return !talker ? CALL_STARTED : CALL_STARTED + ' [talker: ' + talker + ']';
+  return !talker ? CALL_STARTED + ' ' + SPEAK_YOURSELF : CALL_STARTED + ' [talker: ' + talker + ']';
 }
 
 /** Prefs keys. */
@@ -140,6 +146,36 @@ function endings(text, wordList) {
   let n = 0;
   for (let t = endsWith(text, wordList); t != null; t = t === '' ? null : endsWith(t, wordList)) n++;
   return n;
+}
+
+/**
+ * How the speech models wrote "over" when it was said to send (Philipp's calls, November and
+ * December 2026: "…I would say, or.", "…dead, Ova?"). A word at the very end that is one of these
+ * is a send-word candidate: Jev decides whether it was meant to send.
+ */
+const HEARD_AS = { over: ['or', 'ova', 'ober', 'offer'] };
+
+/** The send words and how each may come out of the speech model. */
+function sendCandidates(words) {
+  const out = [];
+  for (const w of words) {
+    out.push(w);
+    for (const h of HEARD_AS[normalize(w)] || []) out.push(h);
+  }
+  return out;
+}
+
+/**
+ * Nothing but send words ("Over, over, over", also with a mishearing among them: "Over, or"):
+ * never a message of its own. Mishearings alone ("offer or") are words of his.
+ */
+function onlySendWords(text, words) {
+  const all = new Set(sendCandidates(words).map(normalize));
+  const exact = new Set(words.map(normalize));
+  const n = normalize(text);
+  if (n === '') return true;
+  const w = n.split(' ');
+  return w.every((x) => all.has(x)) && w.some((x) => exact.has(x));
 }
 
 /** The text without its last n words, and without the punctuation left before them. */
@@ -502,6 +538,9 @@ module.exports = {
   normalize,
   endsWith,
   endings,
+  sendCandidates,
+  onlySendWords,
+  HEARD_AS,
   GATE,
   TAKE_MS,
   DEFAULT_GATE,
