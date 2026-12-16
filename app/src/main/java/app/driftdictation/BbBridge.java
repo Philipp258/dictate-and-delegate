@@ -750,6 +750,7 @@ final class BbBridge {
     if (code.contains("[\"thread\",\"archive\"")) return "archive thread";
     if (code.contains("[\"thread\",\"show\"")) return "show thread";
     if (code.contains("[\"project\",\"attachment\",\"upload\"")) return "upload part";
+    if (code.contains("[\"file\",\"read\"")) return "read meeting page";
     return tool;
   }
 

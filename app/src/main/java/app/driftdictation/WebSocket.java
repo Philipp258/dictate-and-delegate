@@ -215,6 +215,7 @@ final class WebSocket implements AutoCloseable {
         int b0 = in.read(), b1 = in.read();
         if (b0 < 0 || b1 < 0) break;
         int opcode = b0 & 0x0f;
+        lastFrameAt = System.currentTimeMillis();
         long n = b1 & 0x7f;
         if (n == 126) n = (readByte() << 8) | readByte();
         else if (n == 127) {
@@ -287,6 +288,14 @@ final class WebSocket implements AutoCloseable {
 
   boolean open() {
     return !ended;
+  }
+
+  /** When a frame last came from the server (a pong counts): a connection gone quiet may be dead. */
+  volatile long lastFrameAt = System.currentTimeMillis();
+
+  /** Asks the server for a pong (the live transcript's check that the connection still works). */
+  void ping() throws IOException {
+    frame(0x9, new byte[0]);
   }
 
   /** Closes it (a close frame, then the socket); the listener hears it ended. */

@@ -198,7 +198,8 @@ public final class MainActivity extends Activity {
       intent.removeExtra("open");
       stack.clear();
       stack.push("home");
-      show(target.equals("key") ? "key" : target.equals("handsfree") ? "handsfree" : "home");
+      if (target.equals("live")) stack.push("settings"); // From the live transcript: its key.
+      show(target.equals("key") ? "key" : target.equals("handsfree") ? "handsfree" : target.equals("live") ? "live" : "home");
       if (message != null) toast(message);
     }
   }
@@ -1904,6 +1905,15 @@ public final class MainActivity extends Activity {
               Ui.Kind.OUTLINE,
               v -> open("handsfree")),
           12);
+    ui.add(
+        content,
+        ui.button(
+            TranscriptService.running()
+                ? tr("📝 Live transcript is recording")
+                : Transcripts.get(this).live.snapshot().error().isEmpty() ? tr("📝 Live transcript and meetings") : tr("📝 Live transcript stopped: open it to see why"),
+            Ui.Kind.OUTLINE,
+            v -> startActivity(new Intent(this, TranscriptActivity.class))),
+        8);
     LinearLayout attach = ui.horizontal();
     int attached = new Attachments(this).pending().size();
     attach.addView(
@@ -4070,14 +4080,14 @@ public final class MainActivity extends Activity {
 
   /** Everything Dictate & Delegate keeps lives on this phone; this removes all of it. */
   private void deleteLocalData() {
-    if (DictationService.busy()) {
+    if (DictationService.busy() || TranscriptService.running()) {
       toast(tr("Finish recording or upload first"));
       return;
     }
     new AlertDialog.Builder(this)
         .setTitle(tr("Delete local data?"))
         .setMessage(
-            tr("Dictate & Delegate has no server, so everything it keeps is on this phone. This deletes your notes, audio, templates, words, About you, your OpenRouter, Anthropic and live transcription keys, your bb sign-in and settings. It can't be undone. Your accounts at OpenRouter, Anthropic and bb stay as they are."))
+            tr("Dictate & Delegate has no server, so everything it keeps is on this phone. This deletes your notes, audio, live transcripts, templates, words, About you, your OpenRouter, Anthropic and live transcription keys, your bb sign-in and settings. It can't be undone. Your accounts at OpenRouter, Anthropic and bb stay as they are."))
         .setPositiveButton(
             tr("Delete everything"),
             (d, w) -> {
@@ -4095,6 +4105,7 @@ public final class MainActivity extends Activity {
                 vault.remove("templates");
                 new Attachments(this).deleteAll();
                 HandsFreeService.logFile(this).delete();
+                Transcripts.deleteAll(this);
                 NetLog.clear();
                 vault.remove("transcript");
                 vault.remove("progress");

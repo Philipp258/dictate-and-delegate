@@ -5,6 +5,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- The live transcript: the phone's own sound, only when the user allows Android's sharing at Start. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <!-- Only asked for when you start hands-free mode: its controls on the lock screen. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.INTERNET" />
@@ -51,6 +53,10 @@
         </service>
         <!-- Hands-free mode: listens, sends to the chief and reads its replies aloud until you end it. -->
         <service android:name=".HandsFreeService" android:exported="false" android:foregroundServiceType="microphone|mediaPlayback" />
+        <!-- Live transcript and meeting mode: records in the background until Pause or New. -->
+        <activity android:name=".TranscriptActivity" android:exported="false" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode" />
+        <service android:name=".TranscriptService" android:exported="false" android:foregroundServiceType="microphone|mediaProjection" />
         <!-- In-app updates: what the installer says about an update the app handed it. -->
         <receiver android:name=".UpdateReceiver" android:exported="false" />
         <!-- Sends notes that didn't reach the chief again, and the failure report, once there's a network. -->
