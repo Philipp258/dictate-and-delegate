@@ -207,12 +207,12 @@ function createCall({ ctx, audio, shell }) {
     return new HandsFreeCall({
       prefs,
       bb,
-      transcribe: (wav, { model, hints }) => openRouter.transcribe(wav, model, hints),
+      transcribe: (wav, { model, hints, signal }) => openRouter.transcribe(wav, model, hints, { signal }),
       speechModel: profile.fixedModel(),
       sendFailed: (request, why, partly) =>
         ctx.outbox && ctx.outbox.failure('call:' + request, 'call', 'Hands-free message ' + request + (partly ? ' (the talker got it)' : ''), why),
       hintWords: profile.hintWords(),
-      judge: (said, { sendWords, endWords }) => jev.turn(openRouter, said, sendWords, endWords),
+      judge: (said, { sendWords, endWords, context }) => jev.turn(openRouter, said, sendWords, endWords, { context }),
       createLive: (keyterms, { onText, onFailure, log }) => {
         const c = streaming.choice(prefs.get(HandsFree.LIVE_MODEL, streaming.DEFAULT.id));
         const key = vault.get(streaming.keyName(c));
@@ -227,6 +227,8 @@ function createCall({ ctx, audio, shell }) {
         audio.tone(pcm, rate);
         return true;
       },
+      network: ctx.netState,
+      say: (text, onFailed) => sayThrough(audio, text, prefs.get('macVoice', ''), { onError: onFailed }),
       microphone: {
         start: (onFrame) =>
           audio.micStart({ call: true, deviceId: prefs.get('micDevice', '') }, onFrame, (why) => {

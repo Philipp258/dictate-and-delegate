@@ -29,7 +29,7 @@ abstract class StreamingSpeech implements HandsFreeSession.LiveText {
   /** Where each provider's key is kept (the Vault). */
   static final String ASSEMBLYAI_KEY = "assemblyaiKey", ELEVENLABS_KEY = "elevenlabsKey";
 
-  static final Choice AAI_PRO = new Choice("aai-pro", "AssemblyAI Universal-3.6 Pro", "most accurate", ASSEMBLYAI, "universal-3-6-pro", 0.45),
+  static final Choice AAI_PRO = new Choice("aai-pro", "AssemblyAI STT-3.7 Realtime Agent", "most accurate", ASSEMBLYAI, "assemblyai-stt-3-7-realtime-agent", 0.45),
       ELEVEN = new Choice("eleven", "ElevenLabs Scribe v2 Realtime", "second best", ELEVENLABS, "scribe_v2_realtime", 0.39),
       AAI_EN = new Choice("aai-en", "AssemblyAI Universal Streaming (English)", "fastest, cheapest, less accurate", ASSEMBLYAI, "universal-streaming-english", 0.15);
 
@@ -102,6 +102,13 @@ abstract class StreamingSpeech implements HandsFreeSession.LiveText {
   static volatile long RETRY_MS = 1000, RECOVERED_MS = 60_000;
   private volatile int drops;
   private volatile long nextTry;
+  /**
+   * Couldn't reach the provider (no internet): not tried again before this, when you speak; and
+   * whether that's in the log already.
+   */
+  private volatile long retryAt;
+  private volatile boolean unreachedSaid;
+  static volatile long UNREACHED_RETRY_MS = 2000;
   /** The time; tests set their own. */
   java.util.function.LongSupplier clock = System::currentTimeMillis;
 
@@ -199,6 +206,21 @@ abstract class StreamingSpeech implements HandsFreeSession.LiveText {
     return failure;
   }
 
+  /** The silence before the last word heard, in ms, or null when the provider gives no timings. */
+  @Override
+  public Double gapBeforeLastWord() {
+    return null;
+  }
+
+  final void stuck(WebSocket ws, String why) {
+    synchronized (this) {
+      if (socket == ws) socket = null;
+    }
+    if (ws != null) ws.close();
+    closed(clock.getAsLong());
+    events.accept("streaming transcription: " + why + "; it opens again when you speak");
+  }
+
   /** It can't be used for this call any more: why, once. */
   final void fail(String why) {
     synchronized (this) {
@@ -287,6 +309,7 @@ abstract class StreamingSpeech implements HandsFreeSession.LiveText {
 
   private void connect() {
     if (failed || connecting || closedForGood() || socket != null && socket.open()) return;
+    if (clock.getAsLong() < retryAt) return;
     connecting = true;
     long start = clock.getAsLong();
     int session = newSession();
@@ -332,6 +355,8 @@ abstract class StreamingSpeech implements HandsFreeSession.LiveText {
         ws.close();
         return;
       }
+      retryAt = 0;
+      unreachedSaid = false;
       long was = lastOpenAt;
       lastOpenAt = clock.getAsLong();
       if (drops > 0 && was > 0) events.accept("streaming transcription: connected again after " + drops + " lost connection(s)");
@@ -340,6 +365,12 @@ abstract class StreamingSpeech implements HandsFreeSession.LiveText {
       events.accept(String.format(Locale.ROOT, "streaming transcription (%s) open in %d ms", choice.model(), openedMs));
       while (!ring.isEmpty()) sendAudio(ws, ring.removeFirst());
     } catch (Exception ex) {
+      if (OpenRouter.unreached(ex)) {
+        retryAt = clock.getAsLong() + UNREACHED_RETRY_MS;
+        if (!unreachedSaid) events.accept("streaming transcription: couldn't reach the provider (" + ex.getMessage() + "); tried again when you speak");
+        unreachedSaid = true;
+        return;
+      }
       // After a lost connection the network may still be away a moment: tried again.
       if (drops == 0 || !retry("couldn't connect: " + ex.getMessage())) fail("couldn't connect: " + ex.getMessage());
     } finally {
@@ -430,9 +461,11 @@ abstract class StreamingSpeech implements HandsFreeSession.LiveText {
         try {
           asking.get(waitMs, java.util.concurrent.TimeUnit.MILLISECONDS);
         } catch (java.util.concurrent.TimeoutException stuck) {
-          // Couldn't even ask (the connection is stuck): not used again this call.
+          // Couldn't even ask (the connection is stuck): closed, and opened again when you speak.
           asking.cancel(true);
-          fail("couldn't ask for the final text in " + waitMs + " ms");
+          String why = "couldn't ask for the final text in " + waitMs + " ms";
+          stuck(ws, why);
+          throw new java.io.IOException(why);
         }
       } catch (java.util.concurrent.ExecutionException ex) {
         throw ex.getCause() instanceof Exception e ? e : ex;
@@ -530,16 +563,49 @@ abstract class StreamingSpeech implements HandsFreeSession.LiveText {
     /** The dropped turn hadn't shown up yet (a guess: the next one), and when it was dropped. */
     private volatile boolean guessed;
     private volatile long droppedAt;
+    /** The live turn's words with their times ({start, end} ms), its order, and when the turn before ended. */
+    private volatile long[][] timed = new long[0][];
+    private volatile int timedOrder = -1;
+    private volatile Long endBefore;
 
     @Override
     boolean byTurn() {
       return true;
     }
 
+    /** From AssemblyAI's word timings: an "over" said on its own after a pause shows as a long gap. */
+    @Override
+    public Double gapBeforeLastWord() {
+      long[][] w = timed;
+      Long before = endBefore;
+      if (w.length >= 2) return (double) (w[w.length - 1][0] - w[w.length - 2][1]);
+      if (w.length == 1 && before != null) return (double) (w[0][0] - before);
+      return null;
+    }
+
+    /** Keeps the words' times of the turn this message is about. */
+    private void times(JSONObject m, int order) {
+      org.json.JSONArray words = m.optJSONArray("words");
+      if (words == null || words.length() == 0) return;
+      List<long[]> out = new java.util.ArrayList<>();
+      for (int i = 0; i < words.length(); i++) {
+        JSONObject x = words.optJSONObject(i);
+        if (x != null && x.opt("start") instanceof Number a && x.opt("end") instanceof Number b) out.add(new long[] {a.longValue(), b.longValue()});
+      }
+      if (out.isEmpty()) return;
+      long[][] was = timed;
+      if (order != timedOrder && was.length > 0) endBefore = was[was.length - 1][1];
+      timedOrder = order;
+      timed = out.toArray(new long[0][]);
+    }
+
     @Override
     void opened() {
       lastTurn = liveTurn = droppedTurn = -1;
       guessed = false;
+      timed = new long[0][]; // A new session's times start at 0 again.
+      timedOrder = -1;
+      endBefore = null;
     }
 
     @Override
@@ -585,6 +651,18 @@ abstract class StreamingSpeech implements HandsFreeSession.LiveText {
     void message(String text) throws Exception {
       JSONObject m = new JSONObject(text);
       String type = m.optString("type");
+      if (type.equals("Begin")) {
+        // AssemblyAI silently ignores a parameter it doesn't know, so a misspelt model would fall
+        // back unnoticed: the model its Begin message reports is logged, and flagged when it isn't
+        // the one asked for.
+        JSONObject conf = m.optJSONObject("configuration");
+        String used = conf == null || conf.isNull("model") ? "" : conf.optString("model");
+        events.accept(
+            used.equals(choice.model()) || used.isEmpty()
+                ? "streaming transcription: AssemblyAI " + (used.isEmpty() ? "didn't say which model it uses" : "uses " + used)
+                : "streaming transcription: AssemblyAI uses " + used + ", not " + choice.model() + " as asked");
+        return;
+      }
       if (type.equals("Turn")) {
         int order = m.optInt("turn_order", -1);
         int dropped = droppedTurn;
@@ -596,6 +674,7 @@ abstract class StreamingSpeech implements HandsFreeSession.LiveText {
           if (m.optBoolean("end_of_turn")) lastTurn = Math.max(lastTurn, order);
           return;
         }
+        times(m, order);
         boolean formatted = !choice.model().equals(AAI_EN.model()) || m.optBoolean("turn_is_formatted");
         if (m.optBoolean("end_of_turn") && formatted) {
           int turn = m.optInt("turn_order", -1);

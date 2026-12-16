@@ -370,8 +370,8 @@ public final class HandsFreeService extends Service {
     // At each longer pause Jev says whether the turn is done (sent) or you want to end the call.
     java.util.List<String> sendWords = session.sendWords, endWords = session.endWords;
     session.judge =
-        said -> {
-          HandsFreeSession.Verdict v = Jev.turn(this, said, sendWords, endWords);
+        (said, ending) -> {
+          HandsFreeSession.Verdict v = Jev.turn(this, said, sendWords, endWords, ending);
           if (v.cost() != null)
             synchronized (this) {
               cost = cost.add(v.cost());
@@ -380,6 +380,8 @@ public final class HandsFreeService extends Service {
           return v;
         };
     session.cues = c -> prefs.getBoolean(HandsFree.SOUNDS, true) && cues.play(c);
+    session.say = text -> voice.notice(text);
+    watchNetwork(session);
     String live = startLive(prefs, sendWords, endWords);
     if (!choice.model().isEmpty()) voice.warm();
     callCost = BigDecimal.ZERO;
@@ -419,10 +421,10 @@ public final class HandsFreeService extends Service {
               bb.ntfyTopic(),
               System.currentTimeMillis() / 1000 - 5,
               request -> session != null && session.ours(request),
-              // With a talker, its spoken updates from the chief carry no request: the latest one's.
+              // Spoken updates without a request ID (from the talker, or from the chief in a call without one) answer the latest request.
               () -> {
                 HandsFreeSession s = session;
-                return callTalker.isEmpty() || s == null ? "" : s.lastRequest();
+                return s == null ? "" : s.lastRequest();
               },
               (request, text, published, untagged) -> {
                 HandsFreeSession s = session;
@@ -1165,6 +1167,58 @@ public final class HandsFreeService extends Service {
     stopSelf();
   }
 
+  /** The call's watch on the internet connection: offline, what you say is kept until it's back. */
+  private android.net.ConnectivityManager.NetworkCallback network;
+
+  /**
+   * Tells the session when the phone's default network is gone and when one with internet is back,
+   * from what the callback says (asking NetState inside it could still see the old network).
+   */
+  private void watchNetwork(HandsFreeSession s) {
+    android.net.ConnectivityManager cm = getSystemService(android.net.ConnectivityManager.class);
+    if (cm == null) {
+      event("network: can't watch the connection (no ConnectivityManager)");
+      return;
+    }
+    network =
+        new android.net.ConnectivityManager.NetworkCallback() {
+          @Override
+          public void onAvailable(android.net.Network n) {
+            s.connection(true);
+          }
+
+          @Override
+          public void onLost(android.net.Network n) {
+            s.connection(false); // A new default network, if any, comes with onAvailable.
+          }
+
+          @Override
+          public void onCapabilitiesChanged(android.net.Network n, android.net.NetworkCapabilities caps) {
+            s.connection(caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET));
+          }
+        };
+    try {
+      cm.registerDefaultNetworkCallback(network);
+    } catch (RuntimeException ex) {
+      network = null;
+      event("network: can't watch the connection (" + ex.getMessage() + "): no internet isn't said in this call");
+      return;
+    }
+    if (NetState.describe(this).equals("offline")) s.connection(false);
+  }
+
+  private void unwatchNetwork() {
+    android.net.ConnectivityManager.NetworkCallback n = network;
+    network = null;
+    if (n == null) return;
+    android.net.ConnectivityManager cm = getSystemService(android.net.ConnectivityManager.class);
+    try {
+      if (cm != null) cm.unregisterNetworkCallback(n);
+    } catch (RuntimeException ignored) {
+      /* Not registered. */
+    }
+  }
+
   /** End: a call ended right after it started with nothing sent yet is cancelled, nothing of it goes. */
   private void finish() {
     HandsFreeSession s = session;
@@ -1207,6 +1261,7 @@ public final class HandsFreeService extends Service {
     // After the messages on their way: words a failed one left go first, then the notes left.
     Thread ended = s == null || discard && !reached ? null : signal(new BbBridge(this, assistant), HandsFree.CALL_ENDED, discard ? null : s);
     if (replies != null) replies.finish();
+    unwatchNetwork();
     if (voice != null) voice.shutdown();
     if (cues != null) cues.release();
     if (callAudio != null) {

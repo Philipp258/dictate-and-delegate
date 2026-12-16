@@ -61,12 +61,12 @@
     <string name="t_0dd1e692" formatted="false">Kon de talker niet instrueren om zijn vaardigheid te gebruiken: %1$s</string>
     <string name="t_0de44d68" formatted="false">1 bericht</string>
     <string name="t_0e1c0935" formatted="false">bb reageert, maar biedt de run-tool niet aan. Werk bb bij en controleer of de MCP-plug-in aanstaat.</string>
-    <string name="t_0fe6675c" formatted="false">Pauzeduur waarna gecontroleerd wordt of je klaar bent (seconden)</string>
     <string name="t_1058bd61" formatted="false">Anruf nach %1$d s Stille beendet; nichts wurde gesendet</string>
     <string name="t_10aef2d8" formatted="false">Stafchef</string>
     <string name="t_112a7174" formatted="false">Verbruik</string>
     <string name="t_115acf0a" formatted="false">Geef eerst toegang tot de microfoon</string>
     <string name="t_115f8e33" formatted="false">Nog geen woorden.</string>
+    <string name="t_1275cb2b" formatted="false">Geen internetverbinding</string>
     <string name="t_12a53da0" formatted="false">(in een HTTP %1$d-antwoord)</string>
     <string name="t_12e4c8a9" formatted="false">Stem mislukt · %1$s</string>
     <string name="t_13f11ba3" formatted="false">Uit</string>
@@ -91,6 +91,7 @@
     <string name="t_1964b988" formatted="false">Stop</string>
     <string name="t_19a5e267" formatted="false">Antwoord speelt: dat geluid bevatte minder dan 2 woorden van jou</string>
     <string name="t_1a0dd3f6" formatted="false">Verzoekcontrole · %1$s</string>
+    <string name="t_1af62ee3" formatted="false">Geen internetverbinding: %1$.0f s van wat je zei wordt bewaard</string>
     <string name="t_1af68597" formatted="false">Verzonden</string>
     <string name="t_1b0932d1" formatted="false">Tekst-naar-spraak</string>
     <string name="t_1b81f4cf" formatted="false">Later ›</string>
@@ -128,6 +129,7 @@
     <string name="t_236a5def" formatted="false">Wat je zei</string>
     <string name="t_2427c428" formatted="false">Alle notities</string>
     <string name="t_244d0dc6" formatted="false">“Gebruik mijn woningreactie voor het tweekamerappartement aan de Hoofdstraat 5, de bezichtiging is zaterdag, en vermeld dat ik vanuit huis werk.”</string>
+    <string name="t_246b6296" formatted="false">Pauze waarna wat je zei wordt gecontroleerd op een gemist verzendwoord (seconden)</string>
     <string name="t_24c47eae" formatted="false">Geen MCP-server op dit adres (HTTP 404). Controleer het adres en of de MCP-plug-in van bb aanstaat.</string>
     <string name="t_24c7367a" formatted="false">Geplakte tekst invoegen</string>
     <string name="t_252c6bbe" formatted="false">noch de chief, noch de talker heeft het ontvangen: %1$s</string>
@@ -221,6 +223,7 @@
     <string name="t_3dbbd3aa" formatted="false">Anthropic-sleutel</string>
     <string name="t_3dbe79b1" formatted="false">Verwijderen</string>
     <string name="t_3de28b99" formatted="false">Tik daar op Dictate &amp; Delegate en schakel het in. Als Android aangeeft dat de instelling beperkt is, open dan App-info → ⋮ → Beperkte instellingen toestaan, en probeer het opnieuw.</string>
+    <string name="t_3e0c9392" formatted="false">Je laatste woorden konden zonder internet niet worden uitgeschreven: niet verstuurd</string>
     <string name="t_3e12df1c" formatted="false">Bestand bijvoegen</string>
     <string name="t_3e15b1f4" formatted="false">$%1$s in / $%2$s uit per 1M tokens</string>
     <string name="t_3e458553" formatted="false">Vragen aan bb…</string>
@@ -237,6 +240,7 @@
     <string name="t_404cbd3b" formatted="false">Opnieuw doen mislukt: %1$s De notitie is ongewijzigd; je kunt het nog een keer opnieuw doen.</string>
     <string name="t_40de4e2a" formatted="false">Gekopieerd. Plak het waar je het probleem meldt.</string>
     <string name="t_41265b45" formatted="false">Ingedrukt houden voor</string>
+    <string name="t_4172c64e" formatted="false">Live transcriptie kon de tekst van deze beurt niet geven (%1$s): die wordt uit de audio uitgeschreven</string>
     <string name="t_417750b1" formatted="false">Verzenden: je bericht was al verstuurd</string>
     <string name="t_41b9441d" formatted="false">snel, goedkoop</string>
     <string name="t_41c5ed6f" formatted="false">Microfoon toegestaan</string>
@@ -261,7 +265,6 @@
     <string name="t_47eaeab4" formatted="false">Handsfree</string>
     <string name="t_47fbfb16" formatted="false">Wijzigen</string>
     <string name="t_481510cc" formatted="false">Wat OpenRouter voor elke aanroep in rekening heeft gebracht.</string>
-    <string name="t_487286f2" formatted="false">Verzonden: je hebt je vraag gesteld (%1$d%%)</string>
     <string name="t_48b31da3" formatted="false">De update kon niet worden geïnstalleerd: %1$s</string>
     <string name="t_49d66dde" formatted="false">Microfoon: een geluid, telt niet als spraak</string>
     <string name="t_49db38fb" formatted="false">Live uit · geen %1$s-sleutel</string>
@@ -291,6 +294,7 @@
     <string name="t_50a58af6" formatted="false">Stel eerst je stafchef in via Instellingen → bb.</string>
     <string name="t_50ae2378" formatted="false">Hij wacht op jou: open de notitie om hem te lezen en tik dan op Verzenden.</string>
     <string name="t_510e0171" formatted="false">Skills van stafchef installeren in bb…</string>
+    <string name="t_516f49e1" formatted="false">Geen internetverbinding: wat je zegt wordt bewaard en gaat zodra die terug is</string>
     <string name="t_51a8b5d9" formatted="false">Thread en skills controleren in bb…</string>
     <string name="t_51bac044" formatted="false">Annuleren</string>
     <string name="t_51eabb10" formatted="false">Wachten op de chef · je kunt praten</string>
@@ -310,7 +314,6 @@
     <string name="t_53862dd4" formatted="false">Gekopieerd; plak met lang drukken. Invoegen vereist Toegankelijkheidstoestemming (Instellingen → Start).</string>
     <string name="t_53e69361" formatted="false">Bluetooth</string>
     <string name="t_53e8d50f" formatted="false">Handsfree met je stafchef</string>
-    <string name="t_54964c79" formatted="false">Ein Sendewort oder eine längere Pause fragt Jev, ob du fertig bist; nur ein klares Ja sendet (ohne Jev das Sendewort allein). Mehrere mit Kommas trennen.</string>
     <string name="t_55026b0c" formatted="false">Activiteit</string>
     <string name="t_551d8c4b" formatted="false">Geen app om bestanden mee te kiezen.</string>
     <string name="t_554ed1d4" formatted="false">%1$s verwijderen?</string>
@@ -401,7 +404,6 @@
     <string name="t_707aa7bf" formatted="false">%1$s gehoord · wacht op een pauze</string>
     <string name="t_7143d377" formatted="false">Tweede assistent toevoegen</string>
     <string name="t_71cc04b4" formatted="false">bb stuurde geen aanmeldcode. Start opnieuw.</string>
-    <string name="t_720e8712" formatted="false">Na een transcript gebeurt er niets vanzelf: je tikt op ✨ om te verfijnen en kiest wie het krijgt. Jev, een snel beslismodel, kiest alleen het sjabloon dat je noemde (‘gebruik mijn woningaanvraag’) voor een Verfijnen waarop je tikt, en controleert in handsfree gesprekken of je klaar bent. Dat duurt ongeveer een derde seconde en loopt via je OpenRouter-sleutel.</string>
     <string name="t_721589c1" formatted="false">Vandaag</string>
     <string name="t_722c6f22" formatted="false">%1$s gehoord…</string>
     <string name="t_725fbd47" formatted="false">wacht op het transcript.</string>
@@ -448,7 +450,6 @@
     <string name="t_7fd53415_one" formatted="false">%1$d sjabloon</string>
     <string name="t_7fd53415_other" formatted="false">%1$d sjablonen</string>
     <string name="t_80254deb" formatted="false">niet uitgeschreven: de opname is afgebroken zonder Stop. De audio is bewaard.</string>
-    <string name="t_8053d9fa" formatted="false">Praat en pauzeer: zodra je duidelijk klaar bent (vraag gesteld, %1$s), wordt het verzonden; zeg %2$s om af te sluiten. Verzenden en de headsetknop verzenden direct. Een antwoord wacht zolang je praat en speelt af bij een pauze; praat erdoorheen om het te stoppen, het speelt later opnieuw.</string>
     <string name="t_808a4ee8" formatted="false">Rapport naar %1$s sturen</string>
     <string name="t_80b095f9" formatted="false">🧑‍💼 Opnieuw verzenden</string>
     <string name="t_8108fc2e" formatted="false">Geen verbinding met Anthropic.</string>
@@ -524,10 +525,12 @@
     <string name="t_9793cae3" formatted="false">opnieuw gedaan</string>
     <string name="t_980cb9e2" formatted="false">Anthropic deed er te lang over.</string>
     <string name="t_9931e57c" formatted="false">Kon niet starten. Controleer machtigingen en probeer opnieuw.</string>
+    <string name="t_99743864" formatted="false">Alleen een verzendwoord aan het eind verstuurt (een pauze nooit): Jev controleert na een moment stilte of het zo bedoeld was (zonder Jev het woord alleen). Scheid meerdere met komma\'s.</string>
     <string name="t_998a8ce0" formatted="false">Gekopieerd; plak met lang drukken</string>
     <string name="t_99cccfe5" formatted="false">Audio verwijderen</string>
     <string name="t_9ae57457" formatted="false">Zoeken naar updates</string>
     <string name="t_9aefa862" formatted="false">Haal een sleutel op openrouter.ai</string>
+    <string name="t_9b24e22d" formatted="false">Internetverbinding terug</string>
     <string name="t_9b464b7c_one" formatted="false">%1$d bijlage voor deze dictatie</string>
     <string name="t_9b464b7c_other" formatted="false">%1$d bijlagen voor deze dictatie</string>
     <string name="t_9b6568b2" formatted="false">bb Connect</string>
@@ -553,9 +556,9 @@
     <string name="t_a07ff1f4" formatted="false">Houd een volumeknop ingedrukt</string>
     <string name="t_a0d36cf7" formatted="false">De aanmeldserver van bb antwoordde met HTTP %1$d: %2$s</string>
     <string name="t_a1b47f25" formatted="false">Dictate &amp; Delegate kan pas weer dicteren als je een sleutel toevoegt.</string>
-    <string name="t_a20c9e70" formatted="false">Verzonden: je bent uitgepraat (%1$d%%)</string>
     <string name="t_a23585a4" formatted="false">Voorlezen</string>
     <string name="t_a26731c2" formatted="false">De stappen van elke notitie: welk model wat deed, hoe lang het duurde en wat het kostte. Blijft op dit apparaat bij je notities; tijden zijn inclusief verbinding.</string>
+    <string name="t_a27a6ec9" formatted="false">Geen internetverbinding.</string>
     <string name="t_a2878767" formatted="false">Kies eerst een model.</string>
     <string name="t_a2dc1b11" formatted="false">Opgeslagen audio verwijderen</string>
     <string name="t_a2e6cadf" formatted="false">Android vraagt je de update te bevestigen.</string>
@@ -566,7 +569,6 @@
     <string name="t_a43d1375" formatted="false">Bewaar teksten die je vaak gebruikt, zoals een reactie op een woning. Dicteer vervolgens welke je wilt en wat er dit keer anders is.</string>
     <string name="t_a47dbae1" formatted="false">Deze notitie heeft al het meest nauwkeurige model gebruikt.</string>
     <string name="t_a4af23b6" formatted="false">Een antwoord is niet afgespeeld: je nieuwe bericht is verstuurd. Het vertelt het de chief</string>
-    <string name="t_a4f48b05" formatted="false">Verzonden: je gaf aan klaar te zijn (%1$d%%)</string>
     <string name="t_a5b51395" formatted="false">Er was een probleem met Anthropic (HTTP %1$d).</string>
     <string name="t_a5d3d8cf" formatted="false">Wacht op jou</string>
     <string name="t_a5f9f49f" formatted="false">Verbind bb</string>
@@ -587,6 +589,7 @@
     <string name="t_aadc023e" formatted="false">Kon microfoon niet starten.</string>
     <string name="t_aafc2622" formatted="false">Nog geen notities.</string>
     <string name="t_aafdfd52" formatted="false">Verfijnen gebruikt nu %1$s</string>
+    <string name="t_ab0ed46c" formatted="false">De verbinding is terug.</string>
     <string name="t_ab247fbe" formatted="false">Je stem en tekst gaan alleen naar de providers die je zelf kiest. Er is geen Dictate &amp; Delegate-server.</string>
     <string name="t_ab7143b8" formatted="false">Machtigingen</string>
     <string name="t_ab754703" formatted="false">Luisteren…</string>
@@ -624,6 +627,7 @@
     <string name="t_b214280c" formatted="false">Sjabloon verwijderen</string>
     <string name="t_b2f0175f" formatted="false">Geen woorden bij %1$d s geluid: live transcriptie werkt misschien niet</string>
     <string name="t_b30347e8" formatted="false">niet uitgeschreven, en de audio is weg (%1$s).</string>
+    <string name="t_b30e2311" formatted="false">Na een transcript gebeurt er niets vanzelf: je tikt op ✨ om te verfijnen en kiest wie het krijgt. Jev, een snel beslismodel, kiest alleen het sjabloon dat je noemde (‘gebruik mijn woningaanvraag’) voor een Verfijnen waarop je tikt, en controleert in handsfree gesprekken of een verzendwoord echt bedoeld was. Dat duurt ongeveer een derde seconde en loopt via je OpenRouter-sleutel.</string>
     <string name="t_b3410a1e" formatted="false">Niet verzonden: je lijkt midden in een zin te zitten (%1$d%% klaar)</string>
     <string name="t_b36a2ca5" formatted="false">Antwoord wacht</string>
     <string name="t_b3a08580" formatted="false">Niets om te verzenden: er zijn geen woorden uitgeschreven</string>
@@ -916,8 +920,10 @@
     <string name="t_fa8361bc" formatted="false">Tegel toevoegen</string>
     <string name="t_fab497fe" formatted="false">Praat overal.</string>
     <string name="t_fac75a8c" formatted="false">Tegoed en verbruik op openrouter.ai</string>
+    <string name="t_fae78e35" formatted="false">Je laatste woorden konden niet worden uitgeschreven: niet verstuurd</string>
     <string name="t_fb6e7c77" formatted="false">3 · Zwevend paneel</string>
     <string name="t_fbe86bc2" formatted="false">Handsfree met %1$s</string>
+    <string name="t_fbfa9fac" formatted="false">Praat zo lang je wilt, pauzes inbegrepen: zeg aan het eind %1$s om te versturen, %2$s om te stoppen. Versturen en de headsetknop versturen meteen. Een antwoord speelt alleen als je stil bent en niets onverstuurd hebt; een antwoord dat komt terwijl je praat, vervalt, en je volgende bericht meldt het aan de chief. Praat door een antwoord heen om het te stoppen.</string>
     <string name="t_fc1cb01e" formatted="false">Opname starten</string>
     <string name="t_fc31df0c" formatted="false">%1$d berichten</string>
     <string name="t_fc4b6317" formatted="false">✓  Toegestaan</string>

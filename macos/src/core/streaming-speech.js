@@ -33,7 +33,7 @@ function choiceOf(id, name, note, provider, model, perHour) {
   return Object.freeze({ id, name, note, provider, model, perHour, label: () => name + ' · ' + note });
 }
 
-const AAI_PRO = choiceOf('aai-pro', 'AssemblyAI Universal-3.6 Pro', 'most accurate', ASSEMBLYAI, 'universal-3-6-pro', 0.45),
+const AAI_PRO = choiceOf('aai-pro', 'AssemblyAI STT-3.7 Realtime Agent', 'most accurate', ASSEMBLYAI, 'assemblyai-stt-3-7-realtime-agent', 0.45),
   ELEVEN = choiceOf('eleven', 'ElevenLabs Scribe v2 Realtime', 'second best', ELEVENLABS, 'scribe_v2_realtime', 0.39),
   AAI_EN = choiceOf('aai-en', 'AssemblyAI Universal Streaming (English)', 'fastest, cheapest, less accurate', ASSEMBLYAI, 'universal-streaming-english', 0.15);
 
@@ -54,6 +54,8 @@ const IDLE_MS = 60_000;
 const RING_MS = 2000;
 /** Audio goes out in chunks of this much (the providers want 50 ms to 1 s). */
 const CHUNK_MS = 100;
+/** Couldn't reach the provider (no internet): tried again this long after, when you speak. */
+const RETRY_MS = 2000;
 
 // ------------------------------------------------------------------ the WebSocket
 
@@ -194,6 +196,9 @@ class StreamingSpeech {
     this.chunk = [];
     this.chunkBytes = 0;
     this.lastSpeech = -1e15;
+    /** Not tried again before this (the provider couldn't be reached), and whether that's logged. */
+    this.retryAt = 0;
+    this.unreachedSaid = false;
     /** How long it took to open the last time (-1: not yet; for the log). */
     this.openedMs = -1;
     this.sender = new SerialQueue();
@@ -302,6 +307,19 @@ class StreamingSpeech {
     return this._failure;
   }
 
+  /** The silence before the last word heard, in ms, or null when the provider gives no timings. */
+  gapBeforeLastWord() {
+    return null;
+  }
+
+  stuck(why) {
+    const ws = this.socket;
+    this.socket = null;
+    if (ws) ws.close();
+    this.closedAt(this.clock());
+    this.events(`streaming transcription: ${why}; it opens again when you speak`);
+  }
+
   /** It can't be used for this call any more: why, once. */
   fail(why) {
     if (this.failed) return;
@@ -370,6 +388,7 @@ class StreamingSpeech {
   /** In order: opens the connection, then sends what the ring kept. */
   async connect() {
     if (this.failed || this.connecting || this.closed || (this.socket && this.socket.open())) return;
+    if (this.clock() < this.retryAt) return;
     this.connecting = true;
     const start = this.clock();
     const session = this.newSession();
@@ -414,11 +433,19 @@ class StreamingSpeech {
       const was = this.lastOpenAt;
       this.lastOpenAt = this.clock();
       if (this.drops > 0 && was > 0) this.events('streaming transcription: connected again after ' + this.drops + ' lost connection(s)');
+      this.retryAt = 0;
+      this.unreachedSaid = false;
       this.openedMs = this.clock() - start;
       this.openSince = this.clock();
       this.events(format('streaming transcription (%s) open in %d ms', this.choice.model, this.openedMs));
       while (this.ring.length) this.sendAudio(ws, this.ring.shift());
     } catch (ex) {
+      if (netLog.unreached(ex)) {
+        this.retryAt = this.clock() + RETRY_MS;
+        if (!this.unreachedSaid) this.events(`streaming transcription: couldn't reach the provider (${ex.message}); tried again when you speak`);
+        this.unreachedSaid = true;
+        return;
+      }
       // After a lost connection the network may still be away a moment: tried again.
       if (this.drops === 0 || !this.retry("couldn't connect: " + ex.message)) this.fail("couldn't connect: " + ex.message);
     } finally {
@@ -481,8 +508,9 @@ class StreamingSpeech {
       // Java's send blocks on a full socket, so a stuck connection times out the force below;
       // Node's never blocks, so a backlog of unsent audio is the sign here.
       if (ws.buffered && ws.buffered() > STUCK_BYTES) {
-        this.fail(`couldn't ask for the final text: ${Math.round(ws.buffered() / BYTES_PER_SECOND)} s of audio still waiting to go out`);
-        throw new Error(this._failure);
+        const why = `couldn't ask for the final text: ${Math.round(ws.buffered() / BYTES_PER_SECOND)} s of audio still waiting to go out`;
+        this.stuck(why);
+        throw new Error(why);
       }
       try {
         await withTimeout(
@@ -490,9 +518,11 @@ class StreamingSpeech {
           waitMs,
         );
       } catch (ex) {
-        // Couldn't even ask (the connection is stuck): not used again this call.
+        // Couldn't even ask (the connection is stuck): closed, and opened again when you speak.
         if (!(ex instanceof TimeoutError)) throw ex;
-        this.fail(`couldn't ask for the final text in ${waitMs} ms`);
+        const why = `couldn't ask for the final text in ${waitMs} ms`;
+        this.stuck(why);
+        throw new Error(why);
       }
       const until = this.clock() + waitMs;
       while (this.finalsSeen === asked && !this.failed) {
@@ -596,6 +626,26 @@ class AssemblyAi extends StreamingSpeech {
     /** The dropped turn hadn't shown up yet (a guess: the next one), and when it was dropped. */
     this.guessed = false;
     this.droppedAt = 0;
+    /** The live turn's words with their times ({ start, end } ms), and when the turn before ended. */
+    this.timed = { order: -1, words: [] };
+    this.endBefore = null;
+  }
+
+  /** From AssemblyAI's word timings: an "over" said on its own after a pause shows as a long gap. */
+  gapBeforeLastWord() {
+    const w = this.timed.words;
+    if (w.length >= 2) return w[w.length - 1].start - w[w.length - 2].end;
+    if (w.length === 1 && this.endBefore != null) return w[0].start - this.endBefore;
+    return null;
+  }
+
+  /** Keeps the words' times of the turn this message is about. */
+  times(m, order) {
+    if (!Array.isArray(m.words) || m.words.length === 0) return;
+    const words = m.words.filter((x) => x && typeof x.start === 'number' && typeof x.end === 'number');
+    if (!words.length) return;
+    if (order !== this.timed.order && this.timed.words.length) this.endBefore = this.timed.words[this.timed.words.length - 1].end;
+    this.timed = { order, words };
   }
 
   byTurn() {
@@ -605,6 +655,8 @@ class AssemblyAi extends StreamingSpeech {
   opened() {
     this.lastTurn = this.liveTurn = this.droppedTurn = -1;
     this.guessed = false;
+    this.timed = { order: -1, words: [] }; // A new session's times start at 0 again.
+    this.endBefore = null;
   }
 
   dropped(nothingYet) {
@@ -640,6 +692,18 @@ class AssemblyAi extends StreamingSpeech {
   message(text) {
     const m = JSON.parse(text);
     const type = str(m.type);
+    if (type === 'Begin') {
+      // AssemblyAI silently ignores a parameter it doesn't know, so a misspelt model would fall
+      // back unnoticed: the model its Begin message reports is logged, and flagged when it isn't
+      // the one asked for.
+      const used = m.configuration && m.configuration.model != null ? str(m.configuration.model) : '';
+      this.events(
+        used === this.choice.model || used === ''
+          ? `streaming transcription: AssemblyAI ${used === '' ? "didn't say which model it uses" : 'uses ' + used}`
+          : `streaming transcription: AssemblyAI uses ${used}, not ${this.choice.model} as asked`,
+      );
+      return;
+    }
     if (type === 'Turn') {
       const order = int(m.turn_order, -1);
       let dropped = this.droppedTurn;
@@ -652,6 +716,7 @@ class AssemblyAi extends StreamingSpeech {
         if (m.end_of_turn === true) this.lastTurn = Math.max(this.lastTurn, order);
         return;
       }
+      this.times(m, order);
       const formatted = this.choice.model !== AAI_EN.model || m.turn_is_formatted === true;
       if (m.end_of_turn === true && formatted) {
         const turn = int(m.turn_order, -1);
@@ -750,5 +815,6 @@ module.exports = {
   IDLE_MS,
   RING_MS,
   CHUNK_MS,
+  RETRY_MS,
   BYTES_PER_SECOND,
 };

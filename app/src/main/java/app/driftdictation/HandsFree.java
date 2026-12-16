@@ -9,8 +9,9 @@ import java.util.Locale;
 /**
  * Hands-free mode: talking with the chief of staff without touching the phone. The phone listens
  * (voice activity, no model), transcribes each stretch of speech once when you pause, and sends the
- * message only when Jev says you're clearly done, asked when you say a send word ("over") or pause
- * a few seconds; an end word ends the mode, and so does a long silence (sending nothing). The chief's spoken replies are read aloud as call audio; talking over one stops it. These are the
+ * message only when you end with a send word ("over") and Jev agrees it was meant to send; a pause
+ * alone never sends. An end word ends the mode, and so does a long silence (sending nothing). The
+ * chief's spoken replies are read aloud as call audio; talking over one stops it. These are the
  * settings and the pure parts: keyword matching and the voice activity segmenter.
  */
 final class HandsFree {
@@ -22,12 +23,18 @@ final class HandsFree {
   /** What the chief hears when a call starts and ends: whether spoken messages are heard. */
   static final String CALL_STARTED = "[hands-free call started]", CALL_ENDED = "[hands-free call ended]";
 
-  /** The chief's call start: it names the talker, if there is one, so the chief sends it its results. */
   /** The call start as the talker gets it: marked, so its skill is used. */
   static final String TALKER_CALL_STARTED = CALL_STARTED + " [you are the talker]";
 
+  /**
+   * Without a talker the chief speaks every reply itself, as the dictate-and-delegate skill describes.
+   * Its context may have been compacted since it last read that skill, so the call start names it.
+   */
+  static final String SPEAK_YOURSELF = "[use the dictate-and-delegate skill: post every spoken reply to ntfy yourself]";
+
+  /** The chief's call start: it names the talker, if there is one, so the chief sends it its results. */
   static String callStarted(String talker) {
-    return talker.isEmpty() ? CALL_STARTED : CALL_STARTED + " [talker: " + talker + "]";
+    return talker.isEmpty() ? CALL_STARTED + " " + SPEAK_YOURSELF : CALL_STARTED + " [talker: " + talker + "]";
   }
 
   /** Prefs keys. */
@@ -113,6 +120,36 @@ final class HandsFree {
     int n = 0;
     for (String t = endsWith(text, words); t != null; t = t.isEmpty() ? null : endsWith(t, words)) n++;
     return n;
+  }
+
+  static final java.util.Map<String, List<String>> HEARD_AS = java.util.Map.of("over", List.of("or", "ova", "ober", "offer"));
+
+  /** The send words and how each may come out of the speech model. */
+  static List<String> sendCandidates(List<String> words) {
+    List<String> out = new java.util.ArrayList<>();
+    for (String w : words) {
+      out.add(w);
+      out.addAll(HEARD_AS.getOrDefault(normalize(w), List.of()));
+    }
+    return out;
+  }
+
+  /**
+   * Nothing but send words ("Over, over, over", also with a mishearing among them: "Over, or"):
+   * never a message of its own. Mishearings alone ("offer or") are words of his.
+   */
+  static boolean onlySendWords(String text, List<String> words) {
+    java.util.Set<String> all = new java.util.HashSet<>(), exact = new java.util.HashSet<>();
+    for (String w : sendCandidates(words)) all.add(normalize(w));
+    for (String w : words) exact.add(normalize(w));
+    String n = normalize(text);
+    if (n.isEmpty()) return true;
+    boolean said = false;
+    for (String w : n.split(" ")) {
+      if (!all.contains(w)) return false;
+      said |= exact.contains(w);
+    }
+    return said;
   }
 
   /** The text without its last n words, and without the punctuation left before them. */

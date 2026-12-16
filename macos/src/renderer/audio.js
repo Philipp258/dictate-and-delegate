@@ -87,6 +87,79 @@ dd.on('mic:start', async (id, opts) => {
   }
 });
 dd.on('mic:stop', () => micStop());
+
+// ------------------------------------------------------------------ the live transcript's mix
+
+// The microphone (the raw signal) and what the Mac plays, summed into one stream of frames: the
+// live transcript tells speakers apart by voice, not by where they come from.
+let mix = null;
+let mixTurn = 0;
+
+async function mixStart({ deviceId = '' } = {}) {
+  await mixStop();
+  const turn = mixTurn;
+  const constraints = { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+  if (deviceId) constraints.deviceId = { ideal: deviceId };
+  const micStream = await navigator.mediaDevices.getUserMedia({ audio: constraints });
+  let screen;
+  try {
+    screen = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+  } catch (e) {
+    micStream.getTracks().forEach((t) => t.stop());
+    console.warn("the Mac's sound: " + (e && e.name) + ' ' + (e && e.message));
+    throw new Error('system-audio-denied');
+  }
+  screen.getVideoTracks().forEach((t) => t.stop()); // Only its sound is wanted.
+  const system = screen.getAudioTracks()[0];
+  if (!system) {
+    micStream.getTracks().forEach((t) => t.stop());
+    throw new Error("macOS gave no sound from the Mac. Check System Settings → Privacy & Security → Screen & System Audio Recording, then press Start again.");
+  }
+  if (turn !== mixTurn) {
+    micStream.getTracks().forEach((t) => t.stop());
+    system.stop();
+    throw new Error('stopped');
+  }
+  const ctx = new AudioContext({ sampleRate: 16000, latencyHint: 'interactive' });
+  await ctx.audioWorklet.addModule('mic-worklet.js');
+  const node = new AudioWorkletNode(ctx, 'mic-frames', { numberOfInputs: 1, numberOfOutputs: 0 });
+  node.port.onmessage = (e) => dd.send('mix:frame', new Uint8Array(e.data));
+  // Both into one input: Web Audio sums them (the worklet clips what goes over).
+  const sources = [ctx.createMediaStreamSource(micStream), ctx.createMediaStreamSource(new MediaStream([system]))];
+  for (const s of sources) s.connect(node);
+  const micTrack = micStream.getAudioTracks()[0];
+  micTrack.onended = () => dd.send('mix:error', 'The microphone stopped (it was unplugged or taken by another app). Recording is paused; press Resume to go on.');
+  system.onended = () => dd.send('mix:error', "macOS stopped recording what the Mac plays (was the permission withdrawn?). Recording is paused; press Resume to go on.");
+  mix = { tracks: [micTrack, system], ctx, node, sources };
+  return { rate: ctx.sampleRate, label: micTrack.label };
+}
+
+async function mixStop() {
+  mixTurn++;
+  const m = mix;
+  mix = null;
+  if (!m) return;
+  try {
+    for (const s of m.sources) s.disconnect();
+    m.node.port.onmessage = null;
+    for (const t of m.tracks) {
+      t.onended = null;
+      t.stop();
+    }
+    await m.ctx.close();
+  } catch {
+    /* Already gone. */
+  }
+}
+
+dd.on('mix:start', async (id, opts) => {
+  try {
+    dd.send('mix:started', id, await mixStart(opts));
+  } catch (e) {
+    dd.send('mix:started', id, { error: (e && (e.name === 'NotAllowedError' ? 'microphone-denied' : e.message)) || String(e) });
+  }
+});
+dd.on('mix:stop', () => mixStop());
 dd.on('mic:devices', async (id) => {
   try {
     const all = await navigator.mediaDevices.enumerateDevices();

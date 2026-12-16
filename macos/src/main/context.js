@@ -76,6 +76,8 @@ async function createContext({ log: baseLog } = {}) {
     handsFreeLog: path.join(data, 'handsfree.log'),
     netLog: path.join(data, 'network.log'),
     windowLog: path.join(data, 'window.log'),
+    transcripts: dir('transcripts'),
+    meetingPages: dir('meeting-pages'),
   };
 
   // The network log (Copy network log): every request, with the network at that moment. Only
@@ -112,6 +114,7 @@ async function createContext({ log: baseLog } = {}) {
   const listeners = new Map();
   const ctx = {
     files,
+    netState,
     log,
     prefs,
     vault,

@@ -61,6 +61,14 @@ Team ID). The first start of 0.5.9 moves them out of the Keychain once: macOS as
   Without a stop within 2 minutes it stops; the note is written down but waits under Needs you.
   Ending it on the Mac (shortcut, Stop, ✕, 📞) is told too. Code: `src/core/remote-dictation.js`.
 - The Dock icon opens the window with everything else: notes, settings, and the call.
+- **Live transcript** (Home → 📝 Live transcript of the mic and the Mac; Mac only): your microphone
+  and everything the Mac plays (a meeting in the browser or an app, a video), mixed and written down
+  live by AssemblyAI (STT-3.7 Realtime with speaker labels, about $0.42 an hour while recording,
+  with your AssemblyAI key). Speakers are told apart by voice ("Speaker A", "Speaker B"), not by
+  microphone or Mac. Start, Pause and New; past transcripts are listed and searchable, and Copy or
+  Save… export one as Markdown. Kept as JSON in the app's data folder (`transcripts/`). The first
+  Start asks macOS to allow recording what the Mac plays (Privacy & Security → Screen & System
+  Audio Recording). Code: `src/core/live-transcript.js`, `src/main/transcript.js`.
 - **Copy network log** (Settings → bb, Settings → Data, Hands-free → Recent events) copies a line
   for every network request of the last 7 days (at most 1,000), to find out why something didn't
   arrive: the time with milliseconds and UTC offset, what it was for, the request ID, host and path,

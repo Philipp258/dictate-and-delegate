@@ -450,10 +450,10 @@ function createMethods(ctx, shell = {}, push = () => {}) {
   /** When the chosen speech model is busy: the fallback (pref fallbackModel; "" default, "none" off) and the choices. */
   const fallbackInfo = () => {
     const chosen = profile.fixedModel();
-    const standard = chosen === 'openai/gpt-transcribe' ? 'microsoft/mai-transcribe-2' : 'openai/gpt-transcribe';
+    const standard = chosen === 'openai/gpt-transcribe' ? 'microsoft/mai-transcribe-2.5' : 'openai/gpt-transcribe';
     const saved = str(prefs.get('fallbackModel', ''));
     const used = saved === 'none' ? '' : saved && profileLib.OFFERED.has(saved) && saved !== chosen ? saved : standard;
-    const choices = ['', 'openai/gpt-transcribe', 'microsoft/mai-transcribe-2', 'assemblyai/universal-3-5-pro', 'none']
+    const choices = ['', 'openai/gpt-transcribe', 'microsoft/mai-transcribe-2.5', 'assemblyai/universal-3-5-pro', 'none']
       .filter((id) => id !== chosen)
       .map((id) => ({ id, label: id === '' ? tr('Default (%1$s)', modelName(standard)) : id === 'none' ? tr('None') : modelName(id), on: saved === id }));
     return {
@@ -1601,6 +1601,10 @@ function createMethods(ctx, shell = {}, push = () => {}) {
     async suspendHotkeys(on) {
       await call('suspendHotkeys', on === true);
       return true;
+    },
+    /** The live transcript's window: the microphone and what the Mac plays, written down live. */
+    openTranscript() {
+      return shell.openTranscript();
     },
     /** 📎 Add: paste what you copied, or attach a file, for the next dictation. */
     async attach() {

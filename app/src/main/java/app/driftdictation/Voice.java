@@ -321,6 +321,25 @@ final class Voice {
     androidUnavailable = true;
   }
 
+  /**
+   * A short notice in Android's voice, which works without internet ("No internet connection."),
+   * apart from the replies: it doesn't stop one. Said in the log when it can't be spoken.
+   */
+  void notice(String text) {
+    main.post(
+        () ->
+            whenAndroidReady(
+                () -> {
+                  TextToSpeech t = tts;
+                  if (!ttsReady || t == null) {
+                    androidStatus.accept("couldn't say \"" + text + "\": not available");
+                    return;
+                  }
+                  if (t.speak(text, TextToSpeech.QUEUE_ADD, null, "notice-" + (++utterances)) != TextToSpeech.SUCCESS)
+                    androidStatus.accept("couldn't say \"" + text + "\": it refused");
+                }));
+  }
+
   /** Runs r once Android's voice is ready or failed to start (on the main thread). */
   private void whenAndroidReady(Runnable r) {
     if (ttsReady) {

@@ -61,12 +61,12 @@
     <string name="t_0dd1e692" formatted="false">Dem Talker konnte nicht gesagt werden, seinen Skill zu nutzen: %1$s</string>
     <string name="t_0de44d68" formatted="false">1 Nachricht</string>
     <string name="t_0e1c0935" formatted="false">bb antwortet, bietet aber das run-Tool nicht an. Aktualisiere bb und prüfe, ob das MCP-Plugin aktiviert ist.</string>
-    <string name="t_0fe6675c" formatted="false">Pause, nach der geprüft wird, ob du fertig bist (Sekunden)</string>
     <string name="t_1058bd61" formatted="false">Anruf nach %1$d s Stille beendet; nichts wurde gesendet</string>
     <string name="t_10aef2d8" formatted="false">Chief of Staff</string>
     <string name="t_112a7174" formatted="false">Nutzung</string>
     <string name="t_115acf0a" formatted="false">Erlaube zuerst das Mikrofon</string>
     <string name="t_115f8e33" formatted="false">Noch keine Wörter.</string>
+    <string name="t_1275cb2b" formatted="false">Keine Internetverbindung</string>
     <string name="t_12a53da0" formatted="false">(in einer Antwort mit HTTP %1$d)</string>
     <string name="t_12e4c8a9" formatted="false">Stimme fehlgeschlagen · %1$s</string>
     <string name="t_13f11ba3" formatted="false">Aus</string>
@@ -91,6 +91,7 @@
     <string name="t_1964b988" formatted="false">Stopp</string>
     <string name="t_19a5e267" formatted="false">Antwort läuft: Das Geräusch enthielt weniger als 2 Wörter von dir</string>
     <string name="t_1a0dd3f6" formatted="false">Anweisungsprüfung · %1$s</string>
+    <string name="t_1af62ee3" formatted="false">Keine Internetverbindung: %1$.0f s von dem, was du gesagt hast, werden aufbewahrt</string>
     <string name="t_1af68597" formatted="false">Gesendet</string>
     <string name="t_1b0932d1" formatted="false">Sprachausgabe</string>
     <string name="t_1b81f4cf" formatted="false">Später ›</string>
@@ -128,6 +129,7 @@
     <string name="t_236a5def" formatted="false">Was du gesagt hast</string>
     <string name="t_2427c428" formatted="false">Alle Notizen</string>
     <string name="t_244d0dc6" formatted="false">„Nimm meine Wohnungsbewerbung für die 2-Zimmer-Wohnung in der Hauptstraße 5, die Besichtigung ist am Samstag, und erwähne, dass ich im Homeoffice arbeite.“</string>
+    <string name="t_246b6296" formatted="false">Pause, nach der das Gesagte auf ein verpasstes Sendewort geprüft wird (Sekunden)</string>
     <string name="t_24c47eae" formatted="false">Kein MCP-Server unter dieser Adresse (HTTP 404). Prüfe die Adresse und ob das MCP-Plugin von bb aktiv ist.</string>
     <string name="t_24c7367a" formatted="false">Kopierten Text einfügen</string>
     <string name="t_252c6bbe" formatted="false">Weder Chief noch Talker haben es erhalten: %1$s</string>
@@ -221,6 +223,7 @@
     <string name="t_3dbbd3aa" formatted="false">Anthropic-Schlüssel</string>
     <string name="t_3dbe79b1" formatted="false">Löschen</string>
     <string name="t_3de28b99" formatted="false">Tippe dort auf Dictate &amp; Delegate und aktiviere es. Falls Android meldet, dass die Einstellung eingeschränkt ist: Öffne App-Info → ⋮ → Eingeschränkte Einstellungen zulassen und versuche es erneut.</string>
+    <string name="t_3e0c9392" formatted="false">Deine letzten Worte konnten ohne Internet nicht geschrieben werden: nicht gesendet</string>
     <string name="t_3e12df1c" formatted="false">Datei anhängen</string>
     <string name="t_3e15b1f4" formatted="false">$%1$s in / $%2$s out pro 1 Mio. Token</string>
     <string name="t_3e458553" formatted="false">bb wird gefragt…</string>
@@ -237,6 +240,7 @@
     <string name="t_404cbd3b" formatted="false">Wiederholen fehlgeschlagen: %1$s Die Notiz ist unverändert; du kannst es noch einmal versuchen.</string>
     <string name="t_40de4e2a" formatted="false">Kopiert. Füge es dort ein, wo du das Problem meldest.</string>
     <string name="t_41265b45" formatted="false">Gedrückt halten für</string>
+    <string name="t_4172c64e" formatted="false">Die Live-Transkription konnte den Text dieser Runde nicht liefern (%1$s): Er wird aus der Aufnahme geschrieben</string>
     <string name="t_417750b1" formatted="false">Senden: deine Nachricht war schon raus</string>
     <string name="t_41b9441d" formatted="false">schnell, günstig</string>
     <string name="t_41c5ed6f" formatted="false">Mikrofon erlaubt</string>
@@ -261,7 +265,6 @@
     <string name="t_47eaeab4" formatted="false">Freisprechen</string>
     <string name="t_47fbfb16" formatted="false">Ändern</string>
     <string name="t_481510cc" formatted="false">Was OpenRouter für jeden Aufruf berechnet hat.</string>
-    <string name="t_487286f2" formatted="false">Gesendet: du hast deine Frage gestellt (%1$d%%)</string>
     <string name="t_48b31da3" formatted="false">Das Update konnte nicht installiert werden: %1$s</string>
     <string name="t_49d66dde" formatted="false">Mikro: ein Geräusch, zählt nicht als Sprache</string>
     <string name="t_49db38fb" formatted="false">Live aus · kein %1$s-Schlüssel</string>
@@ -291,6 +294,7 @@
     <string name="t_50a58af6" formatted="false">Richte deinen Chief of Staff zuerst unter Einstellungen → bb ein.</string>
     <string name="t_50ae2378" formatted="false">Sie wartet auf dich: Öffne die Notiz, lies sie und tippe dann auf Senden.</string>
     <string name="t_510e0171" formatted="false">Skills des Chiefs in bb werden installiert…</string>
+    <string name="t_516f49e1" formatted="false">Keine Internetverbindung: Was du sagst, wird aufbewahrt und geht raus, sobald sie wieder da ist</string>
     <string name="t_51a8b5d9" formatted="false">Thread und Skills in bb werden geprüft…</string>
     <string name="t_51bac044" formatted="false">Abbrechen</string>
     <string name="t_51eabb10" formatted="false">Warte auf den Chef · du kannst sprechen</string>
@@ -310,7 +314,6 @@
     <string name="t_53862dd4" formatted="false">Stattdessen kopiert, mit langem Drücken einfügen. Einfügen braucht die Bedienungshilfen-Berechtigung (Einstellungen → Start).</string>
     <string name="t_53e69361" formatted="false">Bluetooth</string>
     <string name="t_53e8d50f" formatted="false">Freisprechen mit deinem Chief</string>
-    <string name="t_54964c79" formatted="false">Ein Sendewort oder eine längere Pause fragt Jev, ob du fertig bist; nur ein klares Ja sendet (ohne Jev das Sendewort allein). Mehrere mit Kommas trennen.</string>
     <string name="t_55026b0c" formatted="false">Aktivität</string>
     <string name="t_551d8c4b" formatted="false">Keine App zum Auswählen von Dateien vorhanden.</string>
     <string name="t_554ed1d4" formatted="false">%1$s entfernen?</string>
@@ -401,7 +404,6 @@
     <string name="t_707aa7bf" formatted="false">%1$s gehört · warte auf eine Pause</string>
     <string name="t_7143d377" formatted="false">Zweiten Assistenten hinzufügen</string>
     <string name="t_71cc04b4" formatted="false">bb hat keinen Anmeldecode gesendet. Starte sie erneut.</string>
-    <string name="t_720e8712" formatted="false">Nach einem Transkript passiert nichts von selbst: Du tippst auf ✨ zum Verfeinern und wählst, wer es bekommt. Jev, ein schnelles Entscheidungsmodell, wählt nur die Vorlage, die du genannt hast („nimm meine Wohnungsbewerbung“), für ein Verfeinern, auf das du tippst, und prüft in Freisprechanrufen, ob du fertig bist. Das dauert etwa eine Drittelsekunde und läuft über deinen OpenRouter-Schlüssel.</string>
     <string name="t_721589c1" formatted="false">Heute</string>
     <string name="t_722c6f22" formatted="false">%1$s gehört…</string>
     <string name="t_725fbd47" formatted="false">wartet auf das Transkript.</string>
@@ -448,7 +450,6 @@
     <string name="t_7fd53415_one" formatted="false">%1$d Vorlage</string>
     <string name="t_7fd53415_other" formatted="false">%1$d Vorlagen</string>
     <string name="t_80254deb" formatted="false">nicht aufgeschrieben: Die Aufnahme wurde ohne Stopp abgebrochen. Das Audio bleibt erhalten.</string>
-    <string name="t_8053d9fa" formatted="false">Sprich, dann mach eine Pause: Wenn du klar fertig bist (Frage gestellt, %1$s), wird gesendet; sag %2$s zum Beenden. Senden und die Headset-Taste senden sofort. Eine Antwort wartet, während du sprichst, und läuft, wenn du eine Pause machst; sprich dazwischen, um sie anzuhalten, dann läuft sie später erneut.</string>
     <string name="t_808a4ee8" formatted="false">Bericht an %1$s senden</string>
     <string name="t_80b095f9" formatted="false">🧑‍💼 Erneut senden</string>
     <string name="t_8108fc2e" formatted="false">Keine Verbindung zu Anthropic.</string>
@@ -524,10 +525,12 @@
     <string name="t_9793cae3" formatted="false">neu gemacht</string>
     <string name="t_980cb9e2" formatted="false">Anthropic hat zu lange gebraucht.</string>
     <string name="t_9931e57c" formatted="false">Konnte nicht starten. Berechtigungen prüfen und erneut versuchen.</string>
+    <string name="t_99743864" formatted="false">Nur ein Sendewort am Ende sendet (eine Pause nie): Jev prüft nach einem Moment Stille, ob es so gemeint war (ohne Jev das Sendewort allein). Mehrere mit Kommas trennen.</string>
     <string name="t_998a8ce0" formatted="false">Stattdessen kopiert, mit langem Drücken einfügen</string>
     <string name="t_99cccfe5" formatted="false">Audio verwerfen</string>
     <string name="t_9ae57457" formatted="false">Nach Updates suchen</string>
     <string name="t_9aefa862" formatted="false">Schlüssel auf openrouter.ai holen</string>
+    <string name="t_9b24e22d" formatted="false">Internetverbindung wieder da</string>
     <string name="t_9b464b7c_one" formatted="false">%1$d Anhang für dieses Diktat</string>
     <string name="t_9b464b7c_other" formatted="false">%1$d Anhänge für dieses Diktat</string>
     <string name="t_9b6568b2" formatted="false">bb Connect</string>
@@ -553,9 +556,9 @@
     <string name="t_a07ff1f4" formatted="false">Lautstärketaste gedrückt halten</string>
     <string name="t_a0d36cf7" formatted="false">Der Anmeldeserver von bb hat mit HTTP %1$d geantwortet: %2$s</string>
     <string name="t_a1b47f25" formatted="false">Dictate &amp; Delegate kann erst wieder diktieren, wenn du einen Key hinterlegst.</string>
-    <string name="t_a20c9e70" formatted="false">Gesendet: du hast deinen Satz beendet (%1$d%%)</string>
     <string name="t_a23585a4" formatted="false">Vorlesen</string>
     <string name="t_a26731c2" formatted="false">Die Schritte jeder Notiz: welches Modell was erledigt hat, wie lange es dauerte und was es kostete. Bleibt mit deinen Notizen auf diesem Gerät; die Zeiten schließen die Verbindung ein.</string>
+    <string name="t_a27a6ec9" formatted="false">Keine Internetverbindung.</string>
     <string name="t_a2878767" formatted="false">Wähle zuerst ein Modell.</string>
     <string name="t_a2dc1b11" formatted="false">Gespeichertes Audio löschen</string>
     <string name="t_a2e6cadf" formatted="false">Android fragt nach einer Bestätigung für das Update.</string>
@@ -566,7 +569,6 @@
     <string name="t_a43d1375" formatted="false">Speichere Texte, die du immer wieder schreibst – z. B. eine Wohnungsbewerbung. Diktiere dann einfach, welche Vorlage du nutzen willst und was sich diesmal ändert.</string>
     <string name="t_a47dbae1" formatted="false">Diese Notiz hat bereits das genaueste Modell verwendet.</string>
     <string name="t_a4af23b6" formatted="false">Eine Antwort wurde nicht abgespielt: deine neue Nachricht ist raus. Sie sagt es dem Chief</string>
-    <string name="t_a4f48b05" formatted="false">Gesendet: du hast gesagt, dass du fertig bist (%1$d%%)</string>
     <string name="t_a5b51395" formatted="false">Anthropic hatte ein Problem (HTTP %1$d).</string>
     <string name="t_a5d3d8cf" formatted="false">Braucht dich</string>
     <string name="t_a5f9f49f" formatted="false">bb verbinden</string>
@@ -587,6 +589,7 @@
     <string name="t_aadc023e" formatted="false">Mikrofon konnte nicht gestartet werden.</string>
     <string name="t_aafc2622" formatted="false">Noch keine Notizen.</string>
     <string name="t_aafdfd52" formatted="false">Verfeinern nutzt jetzt %1$s</string>
+    <string name="t_ab0ed46c" formatted="false">Die Verbindung ist wieder da.</string>
     <string name="t_ab247fbe" formatted="false">Deine Stimme und dein Text gehen nur an die Anbieter, die du wählst. Es gibt keinen Server von Dictate &amp; Delegate.</string>
     <string name="t_ab7143b8" formatted="false">Berechtigungen</string>
     <string name="t_ab754703" formatted="false">Höre dich</string>
@@ -624,6 +627,7 @@
     <string name="t_b214280c" formatted="false">Vorlage löschen</string>
     <string name="t_b2f0175f" formatted="false">Keine Worte für %1$d s Ton: die Live-Transkription funktioniert vielleicht nicht</string>
     <string name="t_b30347e8" formatted="false">nicht aufgeschrieben, und das Audio ist weg (%1$s).</string>
+    <string name="t_b30e2311" formatted="false">Nach einem Transkript passiert nichts von selbst: Du tippst auf ✨ zum Verfeinern und wählst, wer es bekommt. Jev, ein schnelles Entscheidungsmodell, wählt nur die Vorlage, die du genannt hast („nimm meine Wohnungsbewerbung“), für ein Verfeinern, auf das du tippst, und prüft in Freisprechanrufen, ob ein Sendewort zum Senden gemeint war. Das dauert etwa eine Drittelsekunde und läuft über deinen OpenRouter-Schlüssel.</string>
     <string name="t_b3410a1e" formatted="false">Nicht gesendet: du bist wohl mitten im Satz (%1$d%% fertig)</string>
     <string name="t_b36a2ca5" formatted="false">Antwort wartet</string>
     <string name="t_b3a08580" formatted="false">Nichts zu senden: es wurden keine Wörter aufgeschrieben</string>
@@ -916,8 +920,10 @@
     <string name="t_fa8361bc" formatted="false">Kachel hinzufügen</string>
     <string name="t_fab497fe" formatted="false">Sprich, wo du willst.</string>
     <string name="t_fac75a8c" formatted="false">Guthaben und Verbrauch auf openrouter.ai</string>
+    <string name="t_fae78e35" formatted="false">Deine letzten Worte konnten nicht geschrieben werden: nicht gesendet</string>
     <string name="t_fb6e7c77" formatted="false">3 · Schwebendes Fenster</string>
     <string name="t_fbe86bc2" formatted="false">Freisprechen mit %1$s</string>
+    <string name="t_fbfa9fac" formatted="false">Sprich so lange du willst, mit Pausen: Sag am Ende %1$s zum Senden, %2$s zum Beenden. Senden und die Headset-Taste senden sofort. Eine Antwort spielt nur, während du still bist und nichts Ungesendetes hast; eine, die kommt, während du sprichst, wird verworfen, und deine nächste Nachricht sagt es dem Chief. Sprich über eine Antwort, um sie zu stoppen.</string>
     <string name="t_fc1cb01e" formatted="false">Aufnahme starten</string>
     <string name="t_fc31df0c" formatted="false">%1$d Nachrichten</string>
     <string name="t_fc4b6317" formatted="false">✓  Erlaubt</string>

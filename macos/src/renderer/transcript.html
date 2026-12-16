@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; frame-src file:; base-uri 'none'; form-action 'none'">
+<meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="transcript.css">
+<title>Live transcript</title></head>
+<body>
+<div id="app">
+  <aside id="sidebar">
+    <div class="drag"></div>
+    <input id="search" type="search" placeholder="Search transcripts" aria-label="Search transcripts">
+    <div id="list" role="list"></div>
+  </aside>
+  <main>
+    <header>
+      <div class="status"><span id="dot" class="dot"></span><span id="status">Not recording</span><span id="timer" class="timer"></span></div>
+      <div class="actions">
+        <button id="start" class="primary">● Start</button>
+        <button id="pause" hidden>❚❚ Pause</button>
+        <button id="new" hidden title="End this transcript: the next Start begins a new one">New</button>
+        <span class="sep"></span>
+        <button id="copy" title="Copy as Markdown">Copy</button>
+        <button id="save" title="Save as a Markdown file">Save…</button>
+        <button id="delete" class="quiet" title="Delete this transcript">Delete</button>
+      </div>
+    </header>
+    <div id="error" class="error" hidden></div>
+    <div id="meetingbar" class="meetingbar">
+      <div id="linkrow" class="row">
+        <input id="thread" placeholder="Meeting agent: paste a bb thread ID or link" aria-label="bb thread for the meeting agent">
+        <button id="link">Link</button>
+      </div>
+      <div id="linked" class="row" hidden>
+        <span id="agent" class="agent"></span>
+        <span id="sent" class="sent"></span>
+        <button id="sendnow" class="primary" title="Send what was said to the agent now, instead of at the next update">Send now</button>
+        <button id="unlink" class="quiet">Unlink</button>
+      </div>
+    </div>
+    <div id="split">
+      <section id="scroller">
+        <div id="title" class="title"></div>
+        <div id="turns"></div>
+        <div id="empty" class="empty"></div>
+      </section>
+      <section id="pane" hidden>
+        <div class="panehead"><span>Meeting page</span><span><a id="artifact" href="#" title="Open the meeting page on claude.ai, where it can be shared" hidden>Open in claude.ai</a><button id="full" title="Let the meeting page fill this window">⛶ Fill window</button></span></div>
+        <iframe id="page" sandbox="allow-scripts" title="The meeting agent's page"></iframe>
+        <div id="nopage" class="empty">The agent's page appears here once it has written one, a few minutes into the meeting.</div>
+      </section>
+    </div>
+    <button id="exitfull" class="exitfull" hidden>Show the transcript</button>
+    <button id="latest" class="latest" hidden>↓ Latest</button>
+    <footer id="footer"></footer>
+  </main>
+</div>
+<script src="transcript.js"></script>
+</body></html>

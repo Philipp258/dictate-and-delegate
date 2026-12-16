@@ -23,8 +23,8 @@
 //     both (throws PartlySent when only one got it, anything else when nobody did; may resolve
 //     { took: { threadId: ms } }), async tellEach(Map threadId → text) → { threadId: why } (the
 //     ones that failed) } — BbBridge has all of these.
-//   transcribe: async (wav, { model, hints }) → { text, cost (Number|null) } — the speech model
-//     (OpenRouter.transcribe) for turns written down from their audio.
+//   transcribe: async (wav, { model, hints, signal }) → { text, cost (Number|null) } — the speech
+//     model (OpenRouter.transcribe) for turns written down from their audio; signal aborts it.
 //   speechModel: the model id for transcribe (Profile.fixedModel()); hintWords: Profile.hintWords().
 //   judge: async (said, { sendWords, endWords }) → { choice, send, end, cost } (Jev.turn), or null
 //     (no Jev: the send and end words decide). Its cost is counted here (don't also count it
@@ -42,6 +42,9 @@
 //   voiceChoice: the voice chosen (Voice.choice(prefs hfVoice)): its tag() for the log, and
 //     whether it has a model (then the voice is warmed up).
 //   playCue: (name: 'HEARD' | 'SENT' | 'REPLY' | 'FAILED') → boolean (it played). Off with hfSounds.
+//   network: { offline() → boolean, watch((online) → void) → unwatch() } — whether there's an
+//     internet connection (NetState), optional.
+//   say: (text) → void — a short notice read in a voice that needs no internet, optional.
 //   microphone: { start(onFrame(pcm)) , stop() } — 16 kHz mono PCM16LE (any chunk size; cut into
 //     20 ms = 640-byte frames here); null: frames come through frame() (tests).
 //   replies: ({ sinceSeconds, ours(request), untagged() → request, onReply(request, text,
@@ -330,8 +333,8 @@ class HandsFreeCall {
       detector: HandsFree.LEVEL,
       sendWords,
       endWords,
-      transcriber: async (wav) => {
-        const r = await opts.transcribe(wav, { model, hints });
+      transcriber: async (wav, signal) => {
+        const r = await opts.transcribe(wav, { model, hints, signal });
         const secs = (wav.length - 44) / HandsFree.BYTES_PER_SECOND;
         call.seconds += secs;
         if (r.cost == null) call.unpriced = true;
@@ -359,8 +362,8 @@ class HandsFreeCall {
     session.onEvent((e) => call.event(e));
     // At each longer pause Jev says whether the turn is done (sent) or you want to end the call.
     if (opts.judge)
-      session.judge = async (said) => {
-        const v = await opts.judge(said, { sendWords, endWords });
+      session.judge = async (said, context) => {
+        const v = await opts.judge(said, { sendWords, endWords, context });
         if (v && v.cost != null) {
           call.cost = decimal.add(call.cost, decimal.of(v.cost));
           call.callCost = decimal.add(call.callCost, decimal.of(v.cost));
@@ -368,6 +371,11 @@ class HandsFreeCall {
         return v;
       };
     session.cues = (c) => !!prefs.get(HandsFree.SOUNDS, true) && !!opts.playCue && !!opts.playCue(c);
+    if (opts.say) session.say = opts.say;
+    if (opts.network) {
+      if (opts.network.offline()) session.connection(false);
+      this.unwatchNetwork = opts.network.watch((online) => session.connection(online));
+    }
     const live = this.startLive(sendWords, endWords);
     const choice = opts.voiceChoice || null;
     if (voice != null && 'systemStatus' in voice) voice.systemStatus = (why) => call.event("the Mac's voice: " + why);
@@ -402,8 +410,8 @@ class HandsFreeCall {
         this.repliesHandle = opts.replies({
           sinceSeconds: Math.trunc(Date.now() / 1000) - 5,
           ours: (request) => call.session != null && call.session.ours(request),
-          // With a talker, its spoken updates from the chief carry no request: the latest one's.
-          untagged: () => (call.talker === '' || call.session == null ? '' : call.session.lastRequest()),
+          // Spoken updates without a request ID (from the talker, or from the chief in a call without one) answer the latest request.
+          untagged: () => (call.session == null ? '' : call.session.lastRequest()),
           onReply: (request, text, published = 0, untagged = false) => {
             const s = call.session;
             if (s != null) s.reply(request, text, published, untagged);
@@ -771,6 +779,8 @@ class HandsFreeCall {
     this.session = null;
     this.lastSession = s; // The call bar shows it ended.
     if (s != null) s.end();
+    if (this.unwatchNetwork) this.unwatchNetwork();
+    this.unwatchNetwork = null;
     if (this.opts.microphone) {
       try {
         this.opts.microphone.stop();

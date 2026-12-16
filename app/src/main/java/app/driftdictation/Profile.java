@@ -59,7 +59,7 @@ final class Profile {
         .apply();
   }
 
-  static final String DEFAULT_MODEL = "microsoft/mai-transcribe-2";
+  static final String DEFAULT_MODEL = "microsoft/mai-transcribe-2.5";
 
   /**
    * Speech models whose host demonstrably applies word hints through OpenRouter (tested October
@@ -73,6 +73,7 @@ final class Profile {
           "openai/gpt-4o-mini-transcribe",
           "openai/whisper-1",
           "assemblyai/universal-3-5-pro",
+          "microsoft/mai-transcribe-2.5",
           "microsoft/mai-transcribe-2",
           "microsoft/mai-transcribe-1.5");
 
