@@ -26,9 +26,15 @@
     </header>
     <div id="error" class="error" hidden></div>
     <div id="meetingbar" class="meetingbar">
-      <div id="linkrow" class="row">
-        <input id="thread" placeholder="Meeting agent: paste a bb thread ID or link" aria-label="bb thread for the meeting agent">
-        <button id="link">Link</button>
+      <div id="linkrow">
+        <div id="linkwhat" class="sent">A bb agent gets what's said from now on, every 3 minutes or at once with Send now, and keeps a page of the meeting.</div>
+        <div class="row">
+          <button id="newthread" class="primary" title="Make a new bb thread for this meeting">New thread</button>
+          <span id="linkor" class="sent nogrow">or</span>
+          <input id="thread" placeholder="Paste a bb thread link or ID" aria-label="bb thread for the meeting agent">
+          <button id="link">Link</button>
+        </div>
+        <div id="meetingbusy" class="sent" hidden></div>
       </div>
       <div id="linked" class="row" hidden>
         <span id="agent" class="agent"></span>

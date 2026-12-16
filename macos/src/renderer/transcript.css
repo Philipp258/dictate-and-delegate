@@ -80,6 +80,9 @@ footer { border-top: 1px solid var(--line); padding: 6px 16px; color: var(--mute
 .meetingbar input { flex: 1; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); font: inherit; }
 .agent { color: var(--ink); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sent { color: var(--muted); flex: 1; white-space: nowrap; }
+#linkwhat, #meetingbusy { white-space: normal; margin-bottom: 6px; }
+#meetingbusy { margin: 6px 0 0; }
+.sent.nogrow { flex: 0; }
 #pane { width: 50%; border-left: 1px solid var(--line); display: flex; flex-direction: column; min-width: 0; position: relative; }
 .panehead a { margin-right: 12px; color: inherit; }
 .panehead { display: flex; align-items: center; justify-content: space-between; padding: 6px 12px; color: var(--muted); border-bottom: 1px solid var(--line); }

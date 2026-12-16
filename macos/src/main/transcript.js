@@ -150,6 +150,11 @@ function createTranscripts({ ctx, audio, preload }) {
       await feed.link(load(id), idOrLink);
       return load(id);
     },
+    /** Makes a new bb thread for the transcript being recorded: its agent gets what's said from now on. */
+    async startNew(id) {
+      await feed.startNew(load(id));
+      return load(id);
+    },
     unlink(id) {
       feed.unlink(load(id));
       return load(id);

@@ -7,7 +7,8 @@
 //
 // The link lives in the transcript itself (t.meeting), so it survives Pause, Resume and a restart:
 // { threadId, title, sent: turns sent so far, sentAt: when they went, briefed: the agent got the
-// briefing, pageSha: the page last shown, artifact: the page's claude.ai link, '' before there is one }.
+// briefing, pageSha: the page last shown, artifact: the page's claude.ai link, '' before there is one,
+// created: the thread was made for this meeting (New thread) rather than linked }.
 
 const bridgeLib = require('./bb-bridge');
 const { turnsMarkdown, clockTime } = require('./live-transcript');
@@ -37,6 +38,27 @@ function briefing(name) {
     '',
     'When "[meeting ended]" comes, finish the page: a short summary, the decisions and the action items.',
   ].join('\n');
+}
+
+/** The title of a thread made for a meeting: "Meeting, Wed 16 Dec, 14:05" (English, like the chief's). */
+function threadTitle(startedAt) {
+  const d = new Date(startedAt);
+  const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return 'Meeting, ' + days[d.getDay()] + ' ' + d.getDate() + ' ' + months[d.getMonth()] + ', ' + clockTime(startedAt);
+}
+
+/** Creates the meeting's thread in the project the chief is in, starting with the prompt. */
+function spawnSnippet(title, prompt) {
+  return (
+    'const t = await bb.json(["thread","spawn","--project",' +
+    JSON.stringify(bridgeLib.PROJECT) +
+    ',"--title",' +
+    JSON.stringify(title) +
+    ',"--prompt-file","-"], {stdin: ' +
+    JSON.stringify(prompt) +
+    '});\nreturn {id: t.id, title: t.title, status: t.status};'
+  );
 }
 
 /**
@@ -106,6 +128,23 @@ class MeetingFeed {
     this.onChange();
   }
 
+  /**
+   * Makes a new thread for the meeting: it starts with the briefing, and gets what's said from now
+   * on, like a linked one.
+   */
+  async startNew(t) {
+    if (t.meeting) throw new Error('This transcript already has a meeting agent.');
+    const title = threadTitle(t.startedAt);
+    const prompt = briefing(this.name()) + '\n\n[meeting ' + t.id + ']';
+    const r = await this.bb.run(spawnSnippet(title, prompt));
+    if (!r.id) throw new Error("bb didn't say which thread it created.");
+    t.meeting = { threadId: r.id, title: r.title || title, sent: t.turns.length, sentAt: this.clock(), briefed: true, pageSha: '', artifact: '', created: true };
+    this.save(t);
+    this.error = '';
+    this.log('meeting: ' + t.id + ' has a new thread ' + r.id);
+    this.onChange();
+  }
+
   unlink(t) {
     this.log('meeting: ' + t.id + ' unlinked from ' + t.meeting.threadId);
     delete t.meeting;
@@ -161,4 +200,4 @@ class MeetingFeed {
   }
 }
 
-module.exports = { MeetingFeed, briefing, update, pageSnippet, EVERY_MS, PAGE, ARTIFACT_LINK };
+module.exports = { MeetingFeed, briefing, update, pageSnippet, spawnSnippet, threadTitle, EVERY_MS, PAGE, ARTIFACT_LINK };
