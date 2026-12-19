@@ -310,6 +310,11 @@ class HandsFreeSession {
     this.cutPendingSince = 0;
     /** Quiet frames in a row while a cut waits (CUT_GAP_FRAMES make a gap between words). */
     this.cutQuietFrames = 0;
+    /** The check running on the work queue: since when (0: none), why, the step it awaits (stuckCheck). */
+    this.checkSince = 0;
+    this.stuckSaid = 0;
+    this.checkWhy = '';
+    this.checkAt = '';
     /** The catch-up's end put its judgement off for the stretch going on (you were talking). */
     this.judgeAfterStretch = false;
     /** The stretch ended by the cut: it ends the audio catchUpNow writes down. */
@@ -1343,6 +1348,7 @@ class HandsFreeSession {
     const now = this.clock();
     if (this.activeAt === 0) this.activeAt = now; // The call's first tick: the silence counts from here.
     this.liveCheck(now);
+    this.stuckCheck(now);
     const token = this.reading;
     let late = this._state === State.READING && now > this.readingDeadline;
     // Longer than it said, but audio still coming out: let it finish.
@@ -1415,6 +1421,30 @@ class HandsFreeSession {
       this.changed();
     }
     this.readNext();
+  }
+
+  /**
+   * Each tick: a check running far longer than all its limits allow is said, on screen with a
+   * sound and in the log with where it waits (Philipp's call, 18 December 2026: Send sat in
+   * "writing down" for 3 minutes with nothing in the log). Your words stay kept; hanging up
+   * writes them down and sends them on a path of its own. The Mac has no thread stack to show:
+   * the step it awaits (checkAt, checkStep) stands for it.
+   */
+  stuckCheck(now) {
+    const since = this.checkSince;
+    if (since <= 0 || this.stuckSaid === since) return;
+    let bytes = 0;
+    for (const p of this.turnAudio) bytes += p.length;
+    const limit =
+      3 * (HandsFreeSession.writeTimeoutMs + Math.floor((bytes * HandsFreeSession.WRITE_MS_PER_SECOND) / HandsFree.BYTES_PER_SECOND)) +
+      HandsFreeSession.STUCK_EXTRA_MS;
+    if (now - since < limit) return;
+    this.stuckSaid = since;
+    const at = this.checkAt + (this._checkStep ? ' (step: ' + this._checkStep + ')' : '');
+    this.log(format('the check (%s) is stuck: %d s, its limits allow %d s; it waits at %s', this.checkWhy, Math.trunc((now - since) / 1000), Math.trunc(limit / 1000), at));
+    this.reason('Writing down is stuck (%1$d s, longer than its limits allow): your words are kept; hanging up writes them down and sends them', Math.trunc((now - since) / 1000));
+    this.cue(Cue.FAILED);
+    this.changed();
   }
 
   /** Runs r on the work queue; rejected instead once the call ended. */
@@ -2297,6 +2327,7 @@ class HandsFreeSession {
    * were new, their seconds, and how long.
    */
   async writeTurn(audio, why) {
+    this.checkAt = 'writeTurn (' + why + ', the speech model)';
     const fresh = audio.filter((p) => !this.written.has(p));
     let ms = 0;
     let bytes = 0;
@@ -2327,6 +2358,9 @@ class HandsFreeSession {
   }
 
   async checkNow(why) {
+    this.checkSince = this.clock();
+    this.checkWhy = why;
+    this.checkAt = 'the check\'s start';
     if (why === 'pause') this.judgeAfterStretch = false; // Whatever was put off is judged now.
     const original = why;
     const button = why === 'button' || (why === 'rest' && this.sendAfterFlush);
@@ -2416,6 +2450,7 @@ class HandsFreeSession {
       if (streamed) {
         try {
           this._checkStep = 'writing';
+          if (why !== 'pause') this.checkAt = 'take (live transcription\'s final text)';
           liveText = why === 'pause' ? l.text() : await l.take(HandsFreeSession.TAKE_MS);
           text = (prefix + ' ' + liveText).trim();
         } catch (ex) {
@@ -2554,6 +2589,9 @@ class HandsFreeSession {
         return this.toSend(t, all, before);
       });
     } finally {
+      if (this.stuckSaid === this.checkSince && this.checkSince > 0)
+        this.log(format('the check (%s) that was stuck went on after %d s', why, Math.trunc((this.clock() - this.checkSince) / 1000)));
+      this.checkSince = 0;
       let again = false;
       if (original.endsWith(' phrase')) {
         this.keyword = false;
@@ -3280,6 +3318,7 @@ class HandsFreeSession {
    * listens on. Without a judge the words decide.
    */
   async decide(text, parts, prefix, version, viaLive, finalText) {
+    this.checkAt = 'decide (Jev, then the final text)';
     const ended = HandsFree.endsWith(text, this.endWords);
     const over = HandsFree.endsWith(text, this.sendHeard);
     if (ended == null && over == null) {
@@ -3794,6 +3833,8 @@ Object.assign(HandsFreeSession, {
   CUT_WAIT_MS: 2000,
   /** Quiet frames in a row that make a gap between words for the cut (60 ms). */
   CUT_GAP_FRAMES: 3,
+  /** Beyond its own limits (writing down twice, the whole pass, Jev): more than this is stuck. */
+  STUCK_EXTRA_MS: 20_000,
   /**
    * At this probability Jev confirms an end word is a goodbye: the call ends. When Jev can't
    * answer nothing is sent or ended (the words decide only without Jev; the send word said twice

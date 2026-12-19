@@ -221,6 +221,7 @@
     <string name="t_320126db" formatted="false">bb jest teraz nieosiągalny. Czy Twój komputer jest włączony i bb działa?</string>
     <string name="t_322dcd94" formatted="false">Twoje słowa są zawsze na pierwszym miejscu. Potem ✨ Dopracuj robi z nich potrzebny tekst: rozpoznaje, do czego służy (wiadomość, e-mail, notatka), robi to, o co prosisz, i wypełnia Twoje szablony.</string>
     <string name="t_324be3eb" formatted="false">Nie udało się usunąć szablonu</string>
+    <string name="t_326dac32" formatted="false">Zapisywanie utknęło (%1$d s, dłużej niż pozwalają jego limity): twoje słowa są zachowane; rozłączenie zapisze je i wyśle</string>
     <string name="t_32a5138e" formatted="false">jak powiedziano</string>
     <string name="t_32cb8094" formatted="false">To nie jest link ani ID wątku bb (powinno zaczynać się od thr_).</string>
     <string name="t_337a04be" formatted="false">Odłączyć agenta spotkania?</string>

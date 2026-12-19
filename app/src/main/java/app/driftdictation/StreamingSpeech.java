@@ -296,6 +296,58 @@ abstract class StreamingSpeech implements HandsFreeSession.LiveText {
     } catch (java.util.concurrent.RejectedExecutionException closed) {
       /* Closed. */
     }
+    watch();
+  }
+
+  /** A ping this often while a connection is open; nothing back for QUIET_MS: it's taken for lost. */
+  static volatile long PING_MS = 10_000, QUIET_MS = 25_000;
+
+  private volatile long lastPing, firstPing;
+
+  /**
+   * On the recording thread, each chunk: a connection that went quiet is noticed. A mobile
+   * network can leave it half open with no error for minutes (Philipp's call, 18 December 2026:
+   * nothing came back and its audio piled up unsent); a ping every PING_MS gets an answer from a
+   * working one, and with nothing back for QUIET_MS it's closed (at once, never waiting behind
+   * a stuck write) and counted as lost, so the session keeps the turn and catches it up.
+   */
+  private void watch() {
+    WebSocket w = socket;
+    if (w == null || !w.open() || failed) return;
+    long now = System.currentTimeMillis();
+    // Dead only when a ping went out a while ago and nothing came since (no audio fed for a while,
+    // e.g. during a long reply, isn't the connection's fault: a ping first).
+    boolean pinged = firstPing > w.lastFrameAt && now - firstPing >= QUIET_MS - PING_MS;
+    if (now - w.lastFrameAt > QUIET_MS && pinged) {
+      // Closed now (no more audio into it), the socket left set: deliver() keeps the audio in the
+      // ring rather than connecting anew, until the sender, in order, counts it lost and connects
+      // again (else a connection opened in between would be left open, and billed).
+      w.close();
+      long quiet = (now - w.lastFrameAt) / 1000;
+      try {
+        sender.execute(() -> {
+          if (socket != w) return;
+          closed(clock.getAsLong());
+          retry("nothing came back from the provider for " + quiet + " s (the connection looks dead)", true);
+        });
+      } catch (java.util.concurrent.RejectedExecutionException closed) {
+        /* Closed. */
+      }
+    } else if (now - lastPing >= PING_MS && now - w.lastFrameAt >= PING_MS) {
+      if (firstPing <= w.lastFrameAt) firstPing = now; // The first one since the last answer.
+      lastPing = now;
+      try {
+        sender.execute(() -> {
+          try {
+            w.ping();
+          } catch (java.io.IOException lost) {
+            /* Its listener hears it. */
+          }
+        });
+      } catch (java.util.concurrent.RejectedExecutionException closed) {
+        /* Closed. */
+      }
+    }
   }
 
   /** On the sender thread: the chunk goes out, or into the ring while it's closed. */

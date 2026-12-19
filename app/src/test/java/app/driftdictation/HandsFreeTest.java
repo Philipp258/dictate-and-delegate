@@ -2996,6 +2996,31 @@ public class HandsFreeTest {
   }
 
   @Test
+  public void aCheckStuckBeyondItsLimitsIsSaidWithWhereItWaits() throws Exception {
+    // Philipp's call, 18 December 2026: Send sat in "writing down" for 3 minutes, nothing logged.
+    Fake f = new Fake("Book the hotel for Friday. Over.");
+    java.util.concurrent.CountDownLatch stuck = new java.util.concurrent.CountDownLatch(1);
+    f.session.judge = (said, ending) -> {
+      stuck.await();
+      return verdict("over", 0.95, 0);
+    };
+    f.talk();
+    until(f, () -> String.join("\n", f.log).contains("check (pause)"));
+    Thread.sleep(100);
+    f.session.tick();
+    assertFalse(String.join("\n", f.log).contains("is stuck"));
+    f.now.addAndGet(10 * 60_000);
+    f.session.tick();
+    String log = String.join("\n", f.log);
+    assertTrue(log, log.contains("the check (pause) is stuck") && log.contains("HandsFreeSession.decide"));
+    assertTrue(log, log.contains("Writing down is stuck"));
+    f.session.tick();
+    assertEquals("said once", log.split("is stuck:").length, String.join("\n", f.log).split("is stuck:").length);
+    stuck.countDown();
+    until(f, () -> String.join("\n", f.log).contains("that was stuck went on"));
+  }
+
+  @Test
   public void aLongOutageDoesntLetTheCallsSilenceEndDropWhatWasJustWrittenDown() throws Exception {
     // Review finding: the silence counted while the turn was kept, so the call ended right after.
     Fake f = new Fake("Book the table for four");

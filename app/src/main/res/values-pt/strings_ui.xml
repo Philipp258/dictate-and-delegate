@@ -221,6 +221,7 @@
     <string name="t_320126db" formatted="false">O bb não está acessível agora. O teu computador está ligado e o bb em execução?</string>
     <string name="t_322dcd94" formatted="false">As tuas palavras vêm sempre primeiro. Depois, ✨ Refinar transforma-as no texto de que precisas: percebe para que é (uma mensagem, um email, uma nota), segue o que pediste e preenche os teus modelos.</string>
     <string name="t_324be3eb" formatted="false">Não foi possível eliminar o modelo</string>
+    <string name="t_326dac32" formatted="false">A transcrição está travada (%1$d s, mais do que os seus limites permitem): as tuas palavras ficam guardadas; ao desligar são transcritas e enviadas</string>
     <string name="t_32a5138e" formatted="false">como dito</string>
     <string name="t_32cb8094" formatted="false">Isto não é um link ou ID de tópico do bb (começa com thr_).</string>
     <string name="t_337a04be" formatted="false">Desligar o agente da reunião?</string>

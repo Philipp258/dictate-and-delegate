@@ -959,6 +959,31 @@ test('liveTranscriptionRefusedForGoodWritesTheKeptTurnDownFromItsAudio', async (
   assert.equal(f.sent[0], 'Book the table.');
 });
 
+test('aCheckStuckBeyondItsLimitsIsSaidWithWhereItWaits', async () => {
+  // Philipp's call, 18 December 2026: Send sat in "writing down" for 3 minutes, nothing logged.
+  const f = new Fake('Book the hotel for Friday. Over.');
+  const stuck = latch();
+  f.session.judge = async () => {
+    await stuck.promise;
+    return verdict('over', 0.95, 0);
+  };
+  await f.talk();
+  await until(() => f.logText().includes('check (pause)'), f.logText());
+  await sleep(100);
+  f.session.tick();
+  assert.ok(!f.logText().includes('is stuck'));
+  f.now.addAndGet(10 * 60_000);
+  f.session.tick();
+  const log = f.logText();
+  // No thread stack on the Mac: the step it awaits.
+  assert.ok(log.includes('the check (pause) is stuck') && log.includes('decide'), log);
+  assert.ok(log.includes('Writing down is stuck'), log);
+  f.session.tick();
+  assert.equal(f.logText().split('is stuck:').length, log.split('is stuck:').length, 'said once');
+  stuck.countDown();
+  await until(() => f.logText().includes('that was stuck went on'), f.logText());
+});
+
 test('aLongOutageDoesntLetTheCallsSilenceEndDropWhatWasJustWrittenDown', async () => {
   // Review finding: the silence counted while the turn was kept, so the call ended right after.
   const f = new Fake('Book the table for four');

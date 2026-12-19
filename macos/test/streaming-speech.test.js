@@ -163,20 +163,30 @@ class Provider {
     const p = new Provider();
     /** Set: the handshake is refused with this HTTP status (e.g. 401). */
     p.refuse = 0;
+    /** Off: pings get no answer (a connection that went dead without an error). */
+    p.pongs = true;
     p.wss = new WebSocketServer({
       port: 0,
       host: '127.0.0.1',
       perMessageDeflate: false,
+      autoPong: false,
       verifyClient: (info, cb) => (p.refuse ? cb(false, p.refuse, 'Unauthorized') : cb(true)),
     });
     p.connections = 0;
     p.forces = 0;
     /** Audio messages on the latest connection. */
     p.audio = 0;
+    /** Connections open now. */
+    p.open = 0;
     p.wss.on('connection', (c) => {
       p.latest = c;
       p.connections++;
+      p.open++;
+      c.on('close', () => p.open--);
       p.audio = 0;
+      c.on('ping', (data) => {
+        if (p.pongs) c.pong(data);
+      });
       c.on('message', (data, isBinary) => {
         if (!isBinary && data.toString().includes('ForceEndpoint')) p.forces++;
         if (isBinary && c === p.latest) p.audio++;
@@ -359,6 +369,96 @@ test('aCleanStartSendsNoKeptAudioDropsEarlierTextAndSaysWhenItsOpen', async () =
     });
   } finally {
     StreamingSpeech.RETRY_MS = retry;
+    await p.close();
+  }
+});
+
+test('aConnectionThatAnswersNothingIsTakenForLostAndOpenedAgain', async () => {
+  // Philipp's call, 18 December 2026: the connection went dead without an error; nothing noticed.
+  const p = await Provider.start();
+  const ping = StreamingSpeech.PING_MS,
+    quiet = StreamingSpeech.QUIET_MS,
+    retry = StreamingSpeech.RETRY_MS;
+  StreamingSpeech.PING_MS = 100;
+  StreamingSpeech.QUIET_MS = 500;
+  StreamingSpeech.RETRY_MS = 50;
+  try {
+    await pointed(p.url(), async () => {
+      const events = [];
+      const drops = [];
+      const s = S.create(S.AAI_PRO, 'k', []);
+      s.events = (e) => events.push(e);
+      s.onDropped = (why) => drops.push(why);
+      s.speech();
+      await until(() => p.connections === 1);
+      await until(() => s.openedMs >= 0);
+      const frame = Buffer.alloc(640);
+      // Answering its pings: it stays (well past QUIET_MS).
+      for (let i = 0; i < 60; i++) {
+        s.audio(frame);
+        await sleep(20);
+      }
+      assert.equal(p.connections, 1);
+      assert.equal(drops.length, 0, events.join('\n'));
+      // Dead: nothing comes back.
+      p.pongs = false;
+      for (let i = 0; i < 100 && drops.length === 0; i++) {
+        s.speech();
+        s.audio(frame);
+        await sleep(20);
+      }
+      assert.equal(drops.length, 1, events.join('\n'));
+      assert.ok(events.join('\n').includes('looks dead'), events.join('\n'));
+      p.pongs = true;
+      await until(() => p.connections === 2);
+      await until(() => p.open === 1);
+      for (let i = 0; i < 10; i++) {
+        s.audio(frame);
+        await sleep(20);
+      }
+      assert.equal(p.connections, 2, 'no connection besides the new one');
+      assert.equal(p.open, 1, 'none left open unclosed');
+      assert.ok(s.working());
+      s.close();
+      await until(() => p.open === 0);
+    });
+  } finally {
+    StreamingSpeech.PING_MS = ping;
+    StreamingSpeech.QUIET_MS = quiet;
+    StreamingSpeech.RETRY_MS = retry;
+    await p.close();
+  }
+});
+
+test('noAudioForAWhileIsNoDeadConnection', async () => {
+  // Review finding: a long reply feeds no audio, so nothing pinged; the next chunk took it for dead.
+  const p = await Provider.start();
+  const ping = StreamingSpeech.PING_MS,
+    quiet = StreamingSpeech.QUIET_MS;
+  StreamingSpeech.PING_MS = 100;
+  StreamingSpeech.QUIET_MS = 300;
+  try {
+    await pointed(p.url(), async () => {
+      const drops = [];
+      const s = S.create(S.AAI_PRO, 'k', []);
+      s.onDropped = (why) => drops.push(why);
+      s.speech();
+      await until(() => p.connections === 1);
+      await until(() => s.openedMs >= 0);
+      const frame = Buffer.alloc(640);
+      await sleep(500); // No audio for longer than QUIET_MS.
+      for (let i = 0; i < 20; i++) {
+        s.speech();
+        s.audio(frame);
+        await sleep(20);
+      }
+      assert.equal(drops.length, 0);
+      assert.equal(p.connections, 1);
+      s.close();
+    });
+  } finally {
+    StreamingSpeech.PING_MS = ping;
+    StreamingSpeech.QUIET_MS = quiet;
     await p.close();
   }
 });

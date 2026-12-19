@@ -221,6 +221,7 @@
     <string name="t_320126db" formatted="false">bb isn\'t reachable right now. Is your computer on and bb running?</string>
     <string name="t_322dcd94" formatted="false">Your words come first, always. Then ✨ Refine turns them into the text you need: it works out what it\'s for (a message, an email, a note), follows what you asked for and fills in your templates.</string>
     <string name="t_324be3eb" formatted="false">Could not delete the template</string>
+    <string name="t_326dac32" formatted="false">Writing down is stuck (%1$d s, longer than its limits allow): your words are kept; hanging up writes them down and sends them</string>
     <string name="t_32a5138e" formatted="false">as said</string>
     <string name="t_32cb8094" formatted="false">That isn\'t a bb thread link or id (it starts with thr_).</string>
     <string name="t_337a04be" formatted="false">Unlink the meeting agent?</string>

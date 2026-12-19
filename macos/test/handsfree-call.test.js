@@ -154,6 +154,35 @@ test('aCallTellsTheChiefItStartedSendsATurnKeepsItsNoteReadsTheReplyAndTellsTheE
   }
 });
 
+test('theCallsEndNeverReachesTheChiefBeforeItsStart', async () => {
+  // Philipp's call, 18 December 2026: the start reached the chief 53 s after the call was over.
+  const w = fakes();
+  const events = [];
+  w.opts.log = (line) => events.push(line);
+  let release;
+  const slow = new Promise((r) => (release = r));
+  const order = [];
+  const tell = w.bb.tellEach;
+  w.bb.tellEach = async (map) => {
+    const line = [...map.values()][0];
+    if (line.startsWith('[hands-free call started')) await slow; // The start is slow on its way.
+    order.push(line.startsWith('[hands-free call started') ? 'start' : line);
+    return tell(map);
+  };
+  const call = new HandsFreeCall(w.opts);
+  call.start();
+  const finished = call.finish(); // Ended while its start is on its way.
+  await until(() => events.join('\n').includes("the call's end waits for its start"), events.join('\n'));
+  assert.deepEqual(order, [], 'nothing told yet: the end waits');
+  release();
+  await finished;
+  await until(() => order.length === 2, events.join('\n'));
+  assert.deepEqual(order, ['start', HandsFree.CALL_ENDED]);
+  await new Promise((r) => setTimeout(r, 100));
+  assert.equal(order.filter((l) => l === HandsFree.CALL_ENDED).length, 1, 'the end goes once');
+  assert.ok(events.join('\n').includes("its end goes now"), events.join('\n'));
+});
+
 test('theCallsEndToldDuringANetworkBlipIsTriedAgainWithinItsTime', async () => {
   // Philipp's call, 27 November 2026: "couldn't tell the chief [hands-free call ended]: … unknown address".
   const retry = HandsFreeCall.SIGNAL_RETRY_MS;

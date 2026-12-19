@@ -181,9 +181,14 @@ public class StreamingSpeechTest {
     final java.util.concurrent.atomic.AtomicInteger connections = new java.util.concurrent.atomic.AtomicInteger(),
         forces = new java.util.concurrent.atomic.AtomicInteger(),
         // Audio frames on the latest connection.
-        audio = new java.util.concurrent.atomic.AtomicInteger();
+        audio = new java.util.concurrent.atomic.AtomicInteger(),
+        // Connections open right now (their reader runs).
+        open = new java.util.concurrent.atomic.AtomicInteger();
     private volatile OutputStream out;
     private volatile Socket last;
+    /** Off: pings get no answer (a connection that went dead without an error). */
+    volatile boolean pongs = true;
+
     /** Set: the handshake is answered with this status line's code (e.g. "401 Unauthorized"), then closed. */
     volatile String refuse;
 
@@ -219,7 +224,11 @@ public class StreamingSpeechTest {
                     last = c;
                     audio.set(0);
                     connections.incrementAndGet();
-                    Thread reader = new Thread(() -> read(c, in));
+                    open.incrementAndGet();
+                    Thread reader = new Thread(() -> {
+                      read(c, in);
+                      open.decrementAndGet();
+                    });
                     reader.setDaemon(true);
                     reader.start();
                   } catch (Exception closed) {
@@ -242,6 +251,11 @@ public class StreamingSpeechTest {
           byte[] mask = in.readNBytes(4), payload = in.readNBytes((int) n);
           for (int i = 0; i < payload.length; i++) payload[i] ^= mask[i & 3];
           if ((b0 & 0x0f) == 0x8) return;
+          if ((b0 & 0x0f) == 0x9 && pongs)
+            synchronized (this) {
+              c.getOutputStream().write(new byte[] {(byte) 0x8A, 0});
+              c.getOutputStream().flush();
+            }
           if ((b0 & 0x0f) == 0x1 && new String(payload, StandardCharsets.UTF_8).contains("ForceEndpoint")) forces.incrementAndGet();
           if ((b0 & 0x0f) == 0x2 && c == last) audio.incrementAndGet();
         }
@@ -419,6 +433,71 @@ public class StreamingSpeechTest {
       s.close();
     } finally {
       StreamingSpeech.assemblyAiUrl = was;
+      StreamingSpeech.RETRY_MS = retry;
+    }
+  }
+
+  @Test
+  public void aConnectionThatAnswersNothingIsTakenForLostAndOpenedAgain() throws Exception {
+    // Philipp's call, 18 December 2026: the connection went dead without an error; nothing noticed.
+    String was = StreamingSpeech.assemblyAiUrl;
+    long ping = StreamingSpeech.PING_MS, quiet = StreamingSpeech.QUIET_MS, retry = StreamingSpeech.RETRY_MS;
+    try (Provider p = new Provider()) {
+      StreamingSpeech.assemblyAiUrl = p.url();
+      StreamingSpeech.PING_MS = 100;
+      StreamingSpeech.QUIET_MS = 500;
+      StreamingSpeech.RETRY_MS = 50;
+      List<String> events = new CopyOnWriteArrayList<>(), drops = new CopyOnWriteArrayList<>();
+      StreamingSpeech s = StreamingSpeech.create(StreamingSpeech.AAI_PRO, "k", List.of());
+      s.events = events::add;
+      s.onDropped = drops::add;
+      s.speech();
+      until(() -> p.connections.get() == 1);
+      byte[] frame = new byte[640];
+      // Answering its pings: it stays (well past QUIET_MS).
+      for (int i = 0; i < 60; i++) {
+        s.audio(frame);
+        Thread.sleep(20);
+      }
+      assertEquals(1, p.connections.get());
+      assertEquals(0, drops.size());
+      // Dead: nothing comes back.
+      p.pongs = false;
+      for (int i = 0; i < 100 && drops.isEmpty(); i++) {
+        s.speech();
+        s.audio(frame);
+        Thread.sleep(20);
+      }
+      assertEquals(String.join("\n", events), 1, drops.size());
+      assertTrue(String.join("\n", events).contains("looks dead"));
+      p.pongs = true;
+      for (int i = 0; i < 30; i++) { // Talking on: it connects again, once.
+        s.speech();
+        s.audio(frame);
+        Thread.sleep(20);
+      }
+      assertEquals("one new connection, none left over", 2, p.connections.get());
+      assertEquals(1, p.open.get());
+      assertTrue(s.working());
+      s.close();
+      until(() -> p.open.get() == 0);
+      // No audio for longer than QUIET_MS (a long reply) isn't taken for dead: a ping first.
+      StreamingSpeech s2 = StreamingSpeech.create(StreamingSpeech.AAI_PRO, "k", List.of());
+      List<String> drops2 = new CopyOnWriteArrayList<>();
+      s2.onDropped = drops2::add;
+      s2.speech();
+      until(() -> p.open.get() == 1);
+      Thread.sleep(700);
+      for (int i = 0; i < 10; i++) {
+        s2.audio(frame);
+        Thread.sleep(20);
+      }
+      assertEquals(0, drops2.size());
+      s2.close();
+    } finally {
+      StreamingSpeech.assemblyAiUrl = was;
+      StreamingSpeech.PING_MS = ping;
+      StreamingSpeech.QUIET_MS = quiet;
       StreamingSpeech.RETRY_MS = retry;
     }
   }

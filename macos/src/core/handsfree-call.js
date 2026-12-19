@@ -281,6 +281,9 @@ class HandsFreeCall {
     this.repliesHandle = null;
     this.ticker = null;
     this.chunk = Buffer.alloc(0);
+    /** The call start's tell (a promise; it never rejects) and whether it settled: the end waits for it. */
+    this.startTold = null;
+    this.startSettled = false;
     /** The end told to the chief (a promise), once the call ended. */
     this.ended = null;
   }
@@ -397,7 +400,15 @@ class HandsFreeCall {
       ),
     );
     if (this.talker) this.event('talker ' + this.talker + ': every message goes to it and to the chief');
-    this.signal(HandsFree.CALL_STARTED);
+    // Kept: the call's end is told only after it (see signal).
+    this.startTold = this.signal(HandsFree.CALL_STARTED);
+    this.startSettled = false;
+    if (this.startTold) {
+      const told = this.startTold;
+      told.then(() => {
+        if (this.startTold === told) this.startSettled = true;
+      });
+    }
     if (seed != null && seed.length) {
       try {
         session.seed(Buffer.from(seed));
@@ -618,7 +629,18 @@ class HandsFreeCall {
     if (!chief) return null;
     const call = this;
     const forCall = this.callId;
+    // The end never reaches the chief before this call's start (Philipp's call of 18 December
+    // 2026: its start reached the chief 53 s after the call was over): it waits for the start's
+    // tell to settle, told or given up (then the end goes all the same: harmless). Only this tell
+    // waits; the call's own shutdown doesn't.
+    const start = line === HandsFree.CALL_ENDED && !this.startSettled ? this.startTold : null;
     return (async () => {
+      if (start) {
+        const waited = Date.now();
+        call.event('the call\'s end waits for its start to reach the chief');
+        await start;
+        call.event('the call\'s start was told (or given up) after ' + (Date.now() - waited) + ' ms: its end goes now');
+      }
       const began = Date.now();
       let said = line;
       let chiefSaid = null;

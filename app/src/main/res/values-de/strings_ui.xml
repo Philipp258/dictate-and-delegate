@@ -221,6 +221,7 @@
     <string name="t_320126db" formatted="false">bb ist gerade nicht erreichbar. Ist dein Computer an und läuft bb?</string>
     <string name="t_322dcd94" formatted="false">Deine Worte kommen immer zuerst. Dann macht ✨ Verfeinern daraus den Text, den du brauchst: Es erkennt, wofür er ist (eine Nachricht, eine E-Mail, eine Notiz), folgt dem, was du dir gewünscht hast, und füllt deine Vorlagen aus.</string>
     <string name="t_324be3eb" formatted="false">Vorlage konnte nicht gelöscht werden</string>
+    <string name="t_326dac32" formatted="false">Das Aufschreiben hängt (%1$d s, länger als seine Grenzen erlauben): deine Worte bleiben erhalten; Auflegen schreibt sie auf und sendet sie</string>
     <string name="t_32a5138e" formatted="false">wie gesprochen</string>
     <string name="t_32cb8094" formatted="false">Das ist kein bb-Thread-Link oder keine ID (beginnt mit thr_).</string>
     <string name="t_337a04be" formatted="false">Meeting-Agent trennen?</string>

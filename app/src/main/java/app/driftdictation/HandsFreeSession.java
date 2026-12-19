@@ -579,6 +579,44 @@ final class HandsFreeSession {
   private volatile String checkStep = "";
   /** A check (writing down, then Jev) started (for the live line's seconds), 0 when none runs. */
   private volatile long writingSince;
+
+  /** The check running on the work queue: since when, why, on which thread (stuckCheck). */
+  private volatile long checkSince, stuckSaid;
+
+  private volatile String checkWhy = "";
+  private volatile Thread checkThread;
+
+  /** Beyond its own limits (writing down twice, the whole pass, Jev): more than this is stuck. */
+  static final long STUCK_EXTRA_MS = 20_000;
+
+  /**
+   * Each tick: a check running far longer than all its limits allow is said, on screen with a
+   * sound and in the log with where it waits (Philipp's call, 18 December 2026: Send sat in
+   * "writing down" for 3 minutes with nothing in the log). Your words stay kept; hanging up
+   * writes them down and sends them on a path of its own.
+   */
+  private void stuckCheck(long now) {
+    long since = checkSince;
+    if (since <= 0 || stuckSaid == since) return;
+    int bytes = 0;
+    synchronized (turnAudio) {
+      for (byte[] p : turnAudio) bytes += p.length;
+    }
+    long limit = 3 * (writeTimeoutMs + (long) bytes * WRITE_MS_PER_SECOND / AudioFiles.BYTES_PER_SECOND) + STUCK_EXTRA_MS;
+    if (now - since < limit) return;
+    stuckSaid = since;
+    StringBuilder at = new StringBuilder();
+    Thread t = checkThread;
+    if (t != null)
+      for (StackTraceElement e : t.getStackTrace()) {
+        if (at.length() > 900) break;
+        at.append(at.length() == 0 ? "" : " < ").append(e.getClassName().replace("app.driftdictation.", "")).append('.').append(e.getMethodName()).append(':').append(e.getLineNumber());
+      }
+    log(String.format(java.util.Locale.ROOT, "the check (%s) is stuck: %d s, its limits allow %d s; it waits at %s", checkWhy, (now - since) / 1000, limit / 1000, at));
+    reason("Writing down is stuck (%1$d s, longer than its limits allow): your words are kept; hanging up writes them down and sends them", (now - since) / 1000);
+    cue(Cue.FAILED);
+    listener.changed();
+  }
   /** Messages handed to the outbox and not delivered yet. */
   private final AtomicInteger outgoing = new AtomicInteger();
   /** Chief messages waiting to be read: once their voice is ready, the one playing ends, or your message went. */
@@ -1577,6 +1615,7 @@ final class HandsFreeSession {
       LiveText l = live;
       if (l != null && l.working()) l.speech();
     }
+    stuckCheck(now);
     // Its writing down failed and you're quiet (no pause comes to try again): tried again.
     if (catchUp && cut && !offline && transcribing.get() == 0 && now - catchUpTriedAt >= CATCH_UP_RETRY_MS) check("catch-up");
     if (state == State.LISTENING && !catchUp && !segmenter.candidate() && transcribing.get() == 0 && outgoing.get() == 0 && !sendPressed
@@ -2851,6 +2890,9 @@ final class HandsFreeSession {
   }
 
   private void checkNow(String why) {
+    checkThread = Thread.currentThread();
+    checkSince = clock.getAsLong();
+    checkWhy = why;
     if (why.equals("pause")) judgeAfterStretch = false; // Whatever was put off is judged now.
     boolean button = why.equals("button") || why.equals("rest") && sendAfterFlush;
     try {
@@ -3076,6 +3118,8 @@ final class HandsFreeSession {
             return toSend(t, all, before);
           });
     } finally {
+      if (stuckSaid == checkSince && checkSince > 0) log(String.format(java.util.Locale.ROOT, "the check (%s) that was stuck went on after %d s", why, (clock.getAsLong() - checkSince) / 1000));
+      checkSince = 0;
       boolean again = false;
       if (why.endsWith(" phrase")) {
         keyword = false;
