@@ -221,6 +221,7 @@
     <string name="t_320126db" formatted="false">bb non è raggiungibile al momento. Il computer è acceso e bb è in esecuzione?</string>
     <string name="t_322dcd94" formatted="false">Le tue parole vengono sempre prima. Poi ✨ Perfeziona ne fa il testo che ti serve: capisce a cosa serve (un messaggio, un\'email, una nota), segue quello che hai chiesto e compila i tuoi modelli.</string>
     <string name="t_324be3eb" formatted="false">Impossibile eliminare il modello</string>
+    <string name="t_326dac32" formatted="false">La trascrizione è bloccata (%1$d s, più di quanto consentano i suoi limiti): le tue parole sono conservate; riagganciando vengono trascritte e inviate</string>
     <string name="t_32a5138e" formatted="false">come detto</string>
     <string name="t_32cb8094" formatted="false">Non è un link o ID di un thread di bb (inizia con thr_).</string>
     <string name="t_337a04be" formatted="false">Scollegare l\'agente della riunione?</string>

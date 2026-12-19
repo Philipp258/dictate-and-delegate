@@ -221,6 +221,7 @@
     <string name="t_320126db" formatted="false">bb n\'est pas joignable pour le moment. Ton ordinateur est-il allumé et bb lancé ?</string>
     <string name="t_322dcd94" formatted="false">Tes mots d\'abord, toujours. Ensuite ✨ Peaufiner en fait le texte dont tu as besoin : il comprend à quoi il sert (un message, un e-mail, une note), suit ce que tu as demandé et remplit tes modèles.</string>
     <string name="t_324be3eb" formatted="false">Impossible de supprimer le modèle</string>
+    <string name="t_326dac32" formatted="false">La transcription est bloquée (%1$d s, plus que ses limites ne le permettent) : tes mots sont gardés ; raccrocher les transcrit et les envoie</string>
     <string name="t_32a5138e" formatted="false">brut</string>
     <string name="t_32cb8094" formatted="false">Ce n\'est pas un lien ou un identifiant de fil bb valide (commence par thr_).</string>
     <string name="t_337a04be" formatted="false">Dissocier l\'agent de réunion ?</string>

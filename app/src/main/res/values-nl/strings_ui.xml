@@ -221,6 +221,7 @@
     <string name="t_320126db" formatted="false">bb is momenteel niet bereikbaar. Staat je computer aan en draait bb?</string>
     <string name="t_322dcd94" formatted="false">Je eigen woorden komen altijd eerst. Daarna maakt ✨ Verfijnen er de tekst van die je nodig hebt: het bepaalt waarvoor hij is (een bericht, een e-mail, een notitie), volgt wat je vroeg en vult je sjablonen in.</string>
     <string name="t_324be3eb" formatted="false">Kon het sjabloon niet verwijderen</string>
+    <string name="t_326dac32" formatted="false">Het uitschrijven loopt vast (%1$d s, langer dan de grenzen toestaan): je woorden blijven bewaard; ophangen schrijft ze uit en verstuurt ze</string>
     <string name="t_32a5138e" formatted="false">zoals gezegd</string>
     <string name="t_32cb8094" formatted="false">Dat is geen bb-threadlink of -id (begint met thr_).</string>
     <string name="t_337a04be" formatted="false">Vergaderagent ontkoppelen?</string>

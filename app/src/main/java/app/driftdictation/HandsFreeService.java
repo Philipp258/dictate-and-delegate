@@ -1052,6 +1052,9 @@ public final class HandsFreeService extends Service {
   /** The chief was told the call started (reach): it's reachable. */
   private volatile boolean reached;
 
+  /** The call whose start the chief heard; the cancelled call whose end waits for its start. */
+  private volatile String startToldFor = "", endSkippedFor = "";
+
   /** This call sends nothing more (cancelled, or its assistant unreachable): checked before each message. */
   private volatile java.util.concurrent.atomic.AtomicBoolean callDropped = new java.util.concurrent.atomic.AtomicBoolean();
 
@@ -1094,6 +1097,15 @@ public final class HandsFreeService extends Service {
                 else event("told " + who + ": " + to.get(id));
               }
               String why = failed.get(chief);
+              boolean endNow;
+              synchronized (HandsFreeService.this) {
+                if (why == null) startToldFor = call;
+                endNow = why == null && call.equals(endSkippedFor) && call.equals(callId); // Not once the next call started.
+              }
+              if (endNow) {
+                event("the call ended before the chief heard it started: told it the call ended too");
+                signal(bb, HandsFree.CALL_ENDED);
+              }
               main.post(
                   () -> {
                     main.removeCallbacks(late);
@@ -1264,7 +1276,9 @@ public final class HandsFreeService extends Service {
     event("call ended · $" + callCost.stripTrailingZeros().toPlainString() + " on OpenRouter");
     // With the end, once: the replies that never reached you.
     // After the messages on their way: words a failed one left go first, then the notes left.
-    Thread ended = s == null || discard && !reached ? null : signal(new BbBridge(this, assistant), HandsFree.CALL_ENDED, discard ? null : s);
+    boolean noEnd = s == null || discard && !reached && !callId.equals(startToldFor);
+    if (s != null && noEnd) endSkippedFor = callId; // Its start still on its way: the end follows it (reach).
+    Thread ended = noEnd ? null : signal(new BbBridge(this, assistant), HandsFree.CALL_ENDED, discard ? null : s);
     if (replies != null) replies.finish();
     unwatchNetwork();
     if (voice != null) voice.shutdown();

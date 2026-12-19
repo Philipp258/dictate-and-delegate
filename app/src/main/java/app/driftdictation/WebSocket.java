@@ -64,6 +64,7 @@ final class WebSocket implements AutoCloseable {
     String host = u.getHost();
     int port = u.getPort() > 0 ? u.getPort() : tls ? 443 : 80;
     Socket s = new Socket();
+    Socket raw = s;
     try {
       s.connect(new InetSocketAddress(host, port), timeoutMs);
       s.setSoTimeout(timeoutMs); // Also for the TLS handshake: a stalled one gives up.
@@ -118,6 +119,7 @@ final class WebSocket implements AutoCloseable {
       if (!expectedAccept(key).equals(accept)) throw new IOException("not a WebSocket answer");
       s.setSoTimeout(0);
       WebSocket ws = new WebSocket(s, i, listener);
+      ws.raw = raw;
       ws.what = what;
       ws.url = url;
       new Thread(ws::read, "websocket-read").start();
@@ -271,11 +273,7 @@ final class WebSocket implements AutoCloseable {
           !first ? "closed by the app" : code != 1006 ? "closed by the server (" + code + (reason.isEmpty() ? "" : ", " + reason) + ")" : lost != null ? NetLog.classify(lost) : "connection lost",
           "",
           String.format(Locale.ROOT, "open %d:%02d min", s / 60, s % 60));
-      try {
-        socket.close();
-      } catch (IOException ignored) {
-        /* Closed. */
-      }
+      closeSockets(); // Never behind a stuck write (close()).
       listener.ended(code, first ? why : "closed");
     }
   }
@@ -306,11 +304,36 @@ final class WebSocket implements AutoCloseable {
     synchronized (this) {
       ended = true;
     }
+    closeSockets();
+  }
+
+  private void closeSockets() {
+    Socket r = raw;
+    if (r != null && r != socket) {
+      try {
+        r.close();
+      } catch (IOException ignored) {
+        /* Closed. */
+      }
+      Thread t = new Thread(() -> {
+        try {
+          socket.close();
+        } catch (IOException ignored) {
+          /* Closed. */
+        }
+      }, "websocket-close");
+      t.setDaemon(true);
+      t.start();
+      return;
+    }
     try {
       socket.close();
     } catch (IOException ignored) {
       /* Closed. */
     }
   }
+
+  /** The TCP socket under the TLS one (the same without TLS). */
+  private volatile Socket raw;
 
 }

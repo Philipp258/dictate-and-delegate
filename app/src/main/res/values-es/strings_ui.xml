@@ -221,6 +221,7 @@
     <string name="t_320126db" formatted="false">bb no está accesible ahora mismo. ¿Está tu ordenador encendido y bb ejecutándose?</string>
     <string name="t_322dcd94" formatted="false">Tus palabras siempre van primero. Luego ✨ Pulir las convierte en el texto que necesitas: entiende para qué es (un mensaje, un correo, una nota), sigue lo que pediste y rellena tus plantillas.</string>
     <string name="t_324be3eb" formatted="false">No se pudo eliminar la plantilla</string>
+    <string name="t_326dac32" formatted="false">La transcripción está atascada (%1$d s, más de lo que permiten sus límites): tus palabras se guardan; al colgar se transcriben y se envían</string>
     <string name="t_32a5138e" formatted="false">original</string>
     <string name="t_32cb8094" formatted="false">No es un enlace o ID de hilo de bb válido (empieza por thr_).</string>
     <string name="t_337a04be" formatted="false">¿Desvincular el agente de la reunión?</string>

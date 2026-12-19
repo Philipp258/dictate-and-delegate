@@ -119,7 +119,12 @@ function openSocket(url, headers, listener, timeoutMs, what = 'live transcriptio
       if (!settled) return fail(ex);
       error = ex;
     });
+    // Every frame read, pongs included: a connection that answers nothing is noticed (watch).
+    let lastFrameAt = Date.now();
+    ws.on('pong', () => (lastFrameAt = Date.now()));
+    ws.on('ping', () => (lastFrameAt = Date.now()));
     ws.on('message', (data, isBinary) => {
+      lastFrameAt = Date.now();
       if (isBinary || ended || !listener) return;
       listener.message(data.toString('utf8'));
     });
@@ -145,6 +150,7 @@ function openSocket(url, headers, listener, timeoutMs, what = 'live transcriptio
       if (settled) return;
       net.status(101).end();
       openedAt = Date.now();
+      lastFrameAt = openedAt;
       settled = true;
       resolve({
         send(data) {
@@ -160,6 +166,12 @@ function openSocket(url, headers, listener, timeoutMs, what = 'live transcriptio
         },
         /** Bytes waiting to go out. */
         buffered: () => ws.bufferedAmount,
+        /** When a frame last came from the other end (Date.now()). */
+        lastFrameAt: () => lastFrameAt,
+        ping() {
+          if (ended || ws.readyState !== WebSocket.OPEN) return;
+          ws.ping();
+        },
       });
     });
   });
@@ -232,6 +244,9 @@ class StreamingSpeech {
     /** Counts cuts: a chunk carries the count it was recorded under; older ones aren't sent once cut. */
     this.audioEpoch = 0;
     this.sendFrom = 0;
+    /** When the last ping went out, and the first since the last answer (watch). */
+    this.lastPing = 0;
+    this.firstPing = 0;
     /** Lost connections in a row (the wait grows with them, RETRY_STEPS at most), when it may try again, when it last opened. */
     this.drops = 0;
     this.nextTry = 0;
@@ -360,6 +375,41 @@ class StreamingSpeech {
     this.chunkBytes = 0;
     const epoch = this.audioEpoch;
     this.sender.run(() => this.deliver(c, epoch)).catch(() => {});
+    this.watch();
+  }
+
+  watch() {
+    const w = this.socket;
+    if (!w || !w.open() || this.failed || typeof w.lastFrameAt !== 'function') return;
+    const now = Date.now();
+    const last = w.lastFrameAt();
+    // Dead only once a ping went unanswered long enough: no audio for a while (a long reply feeds
+    // none, so nothing pinged) is no sign of a dead connection.
+    if (this.firstPing > last && now - this.firstPing >= StreamingSpeech.QUIET_MS - StreamingSpeech.PING_MS) {
+      // Closed now, but left as the socket: a chunk already queued keeps to the ring instead of
+      // connecting anew (that connection retry() would then let go of unclosed, billed while open).
+      w.close();
+      const quiet = Math.trunc((now - last) / 1000);
+      this.sender
+        .run(() => {
+          if (this.socket !== w) return; // Replaced meanwhile (cleanStart, close): nothing to do.
+          this.closedAt(this.clock());
+          this.retry('nothing came back from the provider for ' + quiet + ' s (the connection looks dead)', true);
+        })
+        .catch(() => {});
+    } else if (now - this.lastPing >= StreamingSpeech.PING_MS && now - last >= StreamingSpeech.PING_MS) {
+      if (this.firstPing <= last) this.firstPing = now; // The first ping since the last answer.
+      this.lastPing = now;
+      this.sender
+        .run(() => {
+          try {
+            w.ping();
+          } catch {
+            /* Its listener hears it. */
+          }
+        })
+        .catch(() => {});
+    }
   }
 
   /** In order: the chunk goes out, or into the ring while it's closed. */
@@ -678,6 +728,9 @@ StreamingSpeech.DROP_MS = 2000;
 StreamingSpeech.RETRY_STEPS = 5;
 /** A clean connection waits this long at most for the session's cut (cutHere) before audio goes out. */
 StreamingSpeech.HOLD_MS = 3000;
+/** A ping this often while a connection is open; nothing back for QUIET_MS: it's taken for lost. */
+StreamingSpeech.PING_MS = 10_000;
+StreamingSpeech.QUIET_MS = 25_000;
 StreamingSpeech.RETRY_MS = 1000;
 StreamingSpeech.RECOVERED_MS = 60_000;
 
