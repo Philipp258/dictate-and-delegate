@@ -29,6 +29,7 @@
     <string name="t_053bd51e" formatted="false">Micro et son du téléphone</string>
     <string name="t_05db04e6" formatted="false">Prix indisponible · voir source</string>
     <string name="t_05ff3c07" formatted="false">Rien à coller : copie d\'abord du texte.</string>
+    <string name="t_0614545f" formatted="false">La transcription en direct est revenue : aucun mot dans les %1$.0f s manquées</string>
     <string name="t_064b8a10" formatted="false">Impossible de peaufiner cette note : %1$s Voici ce que tu as dit.</string>
     <string name="t_0656ff35" formatted="false">Dictate &amp; Delegate</string>
     <string name="t_068966f6" formatted="false">Affiner : crédits Anthropic ≈%1$s</string>
@@ -40,6 +41,7 @@
     <string name="t_081617cf" formatted="false">Le texte partiel et les coûts restent dans tes notes. Rien n\'est envoyé.</string>
     <string name="t_08294947" formatted="false">Le micro s\'est arrêté (erreur Android %1$d).</string>
     <string name="t_083e8bd0" formatted="false">bb n\'a pas installé la compétence du talker. Nouvel essai la prochaine fois.</string>
+    <string name="t_0845b1a6" formatted="false">La transcription en direct est revenue : %1$.0f s de ce que tu as dit ont été transcrites</string>
     <string name="t_08db7524" formatted="false">À partir de %1$s $ / min</string>
     <string name="t_08e77a0c" formatted="false">Autoriser la superposition</string>
     <string name="t_08fc0fd2" formatted="false">Perso</string>
@@ -74,6 +76,7 @@
     <string name="t_0e1c0935" formatted="false">bb répond, mais ne propose pas l\'outil d\'exécution. Mets à jour bb et vérifie que le plugin MCP est activé.</string>
     <string name="t_0e345e8e" formatted="false">Réunion : %1$s</string>
     <string name="t_0fbaeaea" formatted="false">Supprimer cette transcription</string>
+    <string name="t_0fd7fc90" formatted="false">Transcription échouée · conservé</string>
     <string name="t_1058bd61" formatted="false">Anruf nach %1$d s Stille beendet; nichts wurde gesendet</string>
     <string name="t_10aef2d8" formatted="false">Chef de cabinet</string>
     <string name="t_112a7174" formatted="false">Utilisation</string>
@@ -244,6 +247,7 @@
     <string name="t_37ffa23d" formatted="false">✨ Peaufiner ✓</string>
     <string name="t_3822fc21" formatted="false">Enregistré</string>
     <string name="t_388b222f" formatted="false">prochain vers %1$s</string>
+    <string name="t_389ce6bc" formatted="false">Impossible de transcrire ce que tu as dit : conservé ; nouvel essai sous peu, ou appuie sur Envoyer</string>
     <string name="t_38a07146" formatted="false">Adresse web bb pour les liens</string>
     <string name="t_38b17551" formatted="false">Terminer</string>
     <string name="t_392604e7" formatted="false">Réponse en attente : tu parles</string>
@@ -492,6 +496,7 @@
     <string name="t_772f8ccc" formatted="false">Ton nom</string>
     <string name="t_777bc8c5" formatted="false">Le micro ne reçoit que du silence : une autre appli l\'utilise, ou l\'accès au micro d\'Android est désactivé. Rien n\'est transcrit pendant ce temps.</string>
     <string name="t_7787a5b2" formatted="false">Envoi à %1$s…</string>
+    <string name="t_7796acd4" formatted="false">Ce que tu dis est conservé : il est transcrit dès que la transcription en direct revient</string>
     <string name="t_77a2a807" formatted="false">Supprimer la note</string>
     <string name="t_77e5aff2" formatted="false">Envoyé au chef de cabinet ↗</string>
     <string name="t_77f722e3" formatted="false">Transcription en cours… %1$s, nouvel essai maintenant (essai %2$d).</string>
@@ -563,6 +568,7 @@
     <string name="t_8936a347" formatted="false">Chaque étape et chaque essai de cette note, avec ce qui a échoué. Copie-le pour le transmettre.</string>
     <string name="t_894a8c42" formatted="false">Réponse arrive</string>
     <string name="t_89b3b099" formatted="false">Autorise Dictate &amp; Delegate dans ton navigateur, puis reviens ici.</string>
+    <string name="t_89cbedf4" formatted="false">Texte en direct absent · mots conservés</string>
     <string name="t_8ab1eddb" formatted="false">✓  Connecté à %1$s.getbb.app</string>
     <string name="t_8b166361" formatted="false">Rien n\'est encore journalisé.</string>
     <string name="t_8b1b3957" formatted="false">%1$d pièces jointes au maximum par dictée.</string>
@@ -571,6 +577,7 @@
     <string name="t_8ba502af" formatted="false">Ouvre l\'enregistrement que tu veux réessayer et touche Réessayer.</string>
     <string name="t_8bec24cc" formatted="false">Vérifier et enregistrer</string>
     <string name="t_8bf10d56" formatted="false">Supprimer</string>
+    <string name="t_8bf44a7a" formatted="false">Impossible de transcrire ce que tu as dit pendant l\'absence de la transcription en direct (%1$s) : conservé ; nouvel essai sous peu, ou appuie sur Envoyer</string>
     <string name="t_8c8185ec" formatted="false">Envoyer à %1$s</string>
     <string name="t_8cb43c6e" formatted="false">Échec vocal : %1$s</string>
     <string name="t_8cbf9011" formatted="false">pas d\'autorisation pour le micro</string>
@@ -582,6 +589,7 @@
     <string name="t_8e62fb77" formatted="false">La page de l\'agent ne s\'est pas chargée : %1$s</string>
     <string name="t_8e93738b" formatted="false">↓ Derniers</string>
     <string name="t_8eeb1ae4" formatted="false">Maintenir volume haut pour %1$s</string>
+    <string name="t_8eff6d56" formatted="false">Tes mots arrivent dès que le texte en direct revient</string>
     <string name="t_8f13ebdb" formatted="false">Dictate &amp; Delegate écrit</string>
     <string name="t_8f454c36" formatted="false">Configure ton chef d\'état-major dans Dictate &amp; Delegate → Paramètres → bb.</string>
     <string name="t_8fe78547" formatted="false">aucun son</string>
@@ -673,6 +681,7 @@
     <string name="t_a5d3d8cf" formatted="false">À traiter</string>
     <string name="t_a5f9f49f" formatted="false">Connecter bb</string>
     <string name="t_a6416f07" formatted="false">Quitter mains libres</string>
+    <string name="t_a6443b99" formatted="false">La transcription en direct est revenue</string>
     <string name="t_a6448af5" formatted="false">Envoyé ✓ par le bouton Envoyer</string>
     <string name="t_a64714a0" formatted="false">Dictate &amp; Delegate utilise ce modèle pour chaque note.</string>
     <string name="t_a6715524" formatted="false">📝 Transcription en direct arrêtée : ouvre-la pour voir pourquoi</string>
@@ -1033,6 +1042,7 @@
     <string name="t_f1d71ab7" formatted="false">Les points de mots et de vitesse sont des estimations, pas des mesures réelles de ta voix. Prix par minute depuis %1$s.</string>
     <string name="t_f1eb4151" formatted="false">le plus rapide</string>
     <string name="t_f23a5730" formatted="false">Ajoute d\'abord ta clé OpenRouter dans les paramètres de Dictate &amp; Delegate.</string>
+    <string name="t_f2744bc8" formatted="false">La transcription en direct se reconnecte : ce que tu dis est conservé et transcrit dès qu\'elle revient, ou appuie sur Envoyer</string>
     <string name="t_f2784936" formatted="false">Tes paroles sont transcrites en direct, et le mot d\'envoi envoie aussitôt. Désactivé ou sans clé : transcrit à chaque pause.</string>
     <string name="t_f37b2ae0" formatted="false">bb n\'a pas pu le faire : %1$s</string>
     <string name="t_f37cc7be" formatted="false">Travail</string>

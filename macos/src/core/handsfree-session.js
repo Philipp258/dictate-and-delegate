@@ -240,6 +240,33 @@ class HandsFreeSession {
     this.live = null;
     /** This turn is written down from its audio: its live text looked stalled. */
     this.batchTurn = false;
+    this.catchUp = false;
+    this.catchUpSince = 0;
+    /** When the catch-up was last tried: a failed one is tried again while you're quiet (tick). */
+    this.catchUpTriedAt = 0;
+    /** The catch-up's writing down failed (said once per catch-up, with a sound). */
+    this.catchUpFailed = false;
+    this.catchUpFailedSaid = false;
+    /** A clean connection opened: the turn is cut there at the next frame (catchUpNow follows). */
+    this.cutPending = false;
+    /** When the clean connection opened (liveOpened): the cut waits for a gap in your words. */
+    this.cutPendingSince = 0;
+    /** Quiet frames in a row while a cut waits (CUT_GAP_FRAMES make a gap between words). */
+    this.cutQuietFrames = 0;
+    /** The catch-up's end put its judgement off for the stretch going on (you were talking). */
+    this.judgeAfterStretch = false;
+    /** The stretch ended by the cut: it ends the audio catchUpNow writes down. */
+    this.cutting = false;
+    /** The clean connection opened and the turn was cut: the parts before it are written down. */
+    this.cut = false;
+    /** How many of the turn's parts lie before the cut (live text has what's after it). */
+    this.cutParts = 0;
+    /** Counts catch-ups and their restarts (lost again): a cut is only made for the current one. */
+    this.catchUpGen = 0;
+    /** The catchUpGen the open clean connection (cutPending) is for. */
+    this.cutGen = 0;
+    /** The last sound for a lost connection outside your turn: not more than one per DROP_CUE_MS. */
+    this.dropCuedAt = -1e15;
     /** The live text was taken for stuck this turn and proved right: not judged stuck again. */
     this.stallCleared = false;
     /** A send phrase heard in the live text is being acted on (and when it was heard, for the log). */
@@ -427,6 +454,26 @@ class HandsFreeSession {
             return;
           }
           session.bargeUnchecked = false;
+          if (session.cutting) {
+            // The cut for a catch-up (cutTurn): this stretch is the last before it.
+            session.cutting = false;
+            session.dropStretch = false;
+            // Part of it may have gone with a send word already ("Over. Build it."): kept whole all
+            // the same; twice is better than lost.
+            session.addPart(pcm);
+            session.markCut();
+            if (session.sendAfterFlush) session.check('button'); // Send pressed at the same moment: it goes after.
+            return;
+          }
+          if (session.dropStretch && session.catchUp) {
+            // "Over. Build it." in one breath, and live transcription is away: what came after the
+            // send word is only in this audio. Kept whole (the part before it may come twice; never lost).
+            session.dropStretch = false;
+            session.log('the rest of the stretch with the phrase is kept from its audio: live transcription is away');
+            session.addPart(pcm);
+            session.check(session.sendAfterFlush ? 'button' : 'pause');
+            return;
+          }
           if (session.dropStretch) {
             // Its words were taken from live transcription (sent, or in the turn's words).
             session.dropStretch = false;
@@ -456,7 +503,7 @@ class HandsFreeSession {
             return;
           }
           if (session.live != null && typeof session.live.reconnecting === 'function' && session.live.reconnecting())
-            session.writeTurnDown('is connecting again');
+            session.startCatchUp('is connecting again');
           const taking = !session.takenByYou;
           session.takenByYou = true;
           session.stretchAt = session.clock();
@@ -479,6 +526,10 @@ class HandsFreeSession {
           // words still are your turn, checked now.
           if (session.bargeUnchecked && session._state === State.LISTENING) {
             session.bargeUnchecked = false;
+            session.check('pause');
+          } else if (session.judgeAfterStretch && session._state === State.LISTENING) {
+            // The catch-up put its judgement off for this stretch: it was noise, judged now.
+            session.judgeAfterStretch = false;
             session.check('pause');
           }
           session.log(format('noise ignored (%d ms, level %.0f, background %.0f)', speechMs, level, background));
@@ -623,6 +674,8 @@ class HandsFreeSession {
    */
   trouble() {
     if (this.offline) return tr('No internet connection: what you say is kept, and goes once it\'s back');
+    if (this.catchUp && this.cut && this.catchUpFailed) return tr('Couldn\'t write down what you said: kept; tried again shortly, or press Send');
+    if (this.catchUp) return tr('Live transcription is connecting again: what you say is kept and written down once it\'s back, or press Send');
     const l = this.live;
     if (l != null && !l.working()) return tr('Live transcription failed: %1$s', l.failure());
     if (this.liveOff !== '') return tr('Live transcription is off: no %1$s key (Settings → Hands-free)', this.liveOff);
@@ -637,6 +690,8 @@ class HandsFreeSession {
    */
   troubleShort() {
     if (this.offline) return tr('No internet connection');
+    if (this.catchUp && this.cut && this.catchUpFailed) return tr('Writing down failed · kept');
+    if (this.catchUp) return tr('Live text away · words kept');
     const l = this.live;
     if (l != null && !l.working()) return tr('No live text · words at pauses');
     const ms = this.speechSinceWords;
@@ -853,6 +908,18 @@ class HandsFreeSession {
    * start your turn.
    */
   frame(frame) {
+    if (this.cutPending) {
+      if (Segmenter.level(frame, frame.length) <= Math.max(600, this.segmenter.background() * this.gate)) this.cutQuietFrames++;
+      else this.cutQuietFrames = 0;
+      // At a gap between your words (not in one, which would be half written down from the audio
+      // and half live), or after CUT_WAIT_MS all the same: from this frame on it's live text.
+      const gap = this.cutQuietFrames >= HandsFreeSession.CUT_GAP_FRAMES;
+      if (gap || this.clock() - this.cutPendingSince >= HandsFreeSession.CUT_WAIT_MS) {
+        if (!gap) this.log('catch-up: no gap in your words for ' + HandsFreeSession.CUT_WAIT_MS / 1000 + ' s: cut in mid-word, a word there may come out twice or garbled');
+        this.cutQuietFrames = 0;
+        this.cutTurn();
+      }
+    }
     const cue = this.inCue();
     this.meterLevel = Math.max(Segmenter.level(frame, frame.length), this.meterLevel * HandsFreeSession.METER_FALL);
     const l = this.live;
@@ -1230,8 +1297,16 @@ class HandsFreeSession {
       this.finishReading(token, false, started ? tr('it played far too long') : tr('its audio didn\'t start'));
       return;
     }
+    if (this.catchUp && !this.cut && !this.offline) {
+      const l = this.live;
+      if (l != null && l.working()) l.speech();
+    }
+    // Its writing down failed and you're quiet (no pause comes to try again): tried again.
+    if (this.catchUp && this.cut && !this.offline && this.transcribing === 0 && now - this.catchUpTriedAt >= HandsFreeSession.CATCH_UP_RETRY_MS)
+      this.check('catch-up');
     if (
       this._state === State.LISTENING &&
+      !this.catchUp &&
       !this.segmenter.candidate() &&
       this.transcribing === 0 &&
       this.outgoing === 0 &&
@@ -1284,7 +1359,7 @@ class HandsFreeSession {
   /** Is live transcription on and working, for this turn? */
   streaming() {
     const l = this.live;
-    return l != null && l.working() && !this.batchTurn;
+    return l != null && l.working() && !this.batchTurn && !this.catchUp;
   }
 
   /**
@@ -1315,9 +1390,11 @@ class HandsFreeSession {
             : this._state !== State.LISTENING
               ? 'the call ended'
               : !this.streaming()
-                ? this.batchTurn
-                  ? 'this turn is written down from its audio'
-                  : 'live transcription isn\'t working'
+                ? this.catchUp
+                  ? 'live transcription missed part of this turn: judged once that\'s written down'
+                  : this.batchTurn
+                    ? 'this turn is written down from its audio'
+                    : 'live transcription isn\'t working'
                 : 'nobody had the floor (no speech heard)',
         );
       return;
@@ -1464,7 +1541,7 @@ class HandsFreeSession {
    * reply playing pauses by itself (barge-in).
    */
   startTurn(why) {
-    if (this.live != null && typeof this.live.reconnecting === 'function' && this.live.reconnecting()) this.writeTurnDown('is connecting again');
+    if (this.live != null && typeof this.live.reconnecting === 'function' && this.live.reconnecting()) this.startCatchUp('is connecting again');
     if (this.newTurn || this._state === State.ENDED) return;
     this.newTurn = true;
     const waiting = this._held.length;
@@ -2141,6 +2218,7 @@ class HandsFreeSession {
   }
 
   async checkNow(why) {
+    if (why === 'pause') this.judgeAfterStretch = false; // Whatever was put off is judged now.
     const original = why;
     const button = why === 'button' || (why === 'rest' && this.sendAfterFlush);
     try {
@@ -2149,9 +2227,21 @@ class HandsFreeSession {
         await this.phrase(why === 'end phrase');
         return;
       }
+      if (why === 'catch-up') {
+        await this.catchUpNow();
+        return;
+      }
       if (why === 'rest') {
         await this.takeRest();
         why = this.sendAfterFlush ? 'button' : 'pause'; // Send pressed during the stretch: it goes.
+      }
+      if (this.catchUp && !button && why !== 'seed') {
+        // Live transcription missed part of this turn: a pause decides nothing until it's back
+        // and that part is written down (a failed catch-up is tried again here). Send still sends.
+        if (this.cut && !this.offline) await this.catchUpNow();
+        else this.log('check (' + why + '): kept, not written down yet: ' + (this.offline ? 'no internet connection' : 'live transcription is connecting again'));
+        this.changed();
+        return;
       }
       let audio = this.turnAudio.slice();
       let prefix = this.turnPrefix;
@@ -2183,9 +2273,11 @@ class HandsFreeSession {
         // out. Live transcription heard none of it, so it's written down from its audio then, not
         // taken as noise.
         this.keptOffline = true;
-        // Live transcription never heard it: the whole turn is written down from its audio, also a
-        // send word or Send after the connection is back (the live text alone would lose it).
-        this.writeTurnDown('had no internet connection');
+        // Live transcription never heard it: written down from its audio once live transcription
+        // is back (catch-up), or the whole turn at a pause without live transcription; Send after
+        // the connection is back sends it all (the live text alone would lose it).
+        if (l != null && l.working()) this.startCatchUp('had no internet connection');
+        else this.writeTurnDown('had no internet connection');
         this.log(format('check (%s): %.1f s kept, not written down: no internet connection', why, seconds));
         this.reason('No internet connection: %1$.0f s of what you said is kept', seconds);
         if (button) this.sendWhenOnline = true;
@@ -2302,7 +2394,10 @@ class HandsFreeSession {
         return;
       }
       if (why !== 'pause') {
-        if (!streamed) this.forgetLive();
+        // Not during a catch-up: its live text has none of this audio (held until the cut), only
+        // what you said after the cut, which is your next turn's.
+        if (!streamed && !this.catchUp) this.forgetLive();
+        else if (!streamed) this.log('sent from its audio during the catch-up: live text since live transcription was back is kept for your next turn');
         this.send(streamed ? text : await this.toSend(text, all, prefix), why, audio.length, prefix);
         return;
       }
@@ -2373,10 +2468,12 @@ class HandsFreeSession {
             ? 'a reply started playing'
             : this._state !== State.LISTENING
               ? 'the call ended'
-              : this.batchTurn
-                ? 'this turn is written down from its audio'
-                : 'live transcription stopped working') +
-          '; your next pause decides',
+              : this.catchUp
+                ? 'live transcription missed part of this turn (judged once that\'s written down)'
+                : this.batchTurn
+                  ? 'this turn is written down from its audio'
+                  : 'live transcription stopped working') +
+          (this.catchUp ? '' : '; your next pause decides'),
       );
       return;
     }
@@ -2712,13 +2809,241 @@ class HandsFreeSession {
    */
   liveDropped(why) {
     this.log('live transcription lost its connection (' + why + '): connecting again');
-    // On the work queue, between checks: the turn going on is written down from its audio.
+    // At once, not behind a catch-up being written down (that one then keeps catching up rather
+    // than saying it's back).
+    const handled = this.catchUpAgain();
+    // On the work queue, between checks: the turn going on is kept and caught up once it's back.
+    // Every loss is told (also a second one soon after): each may cost words.
     const say = () => {
-      if (this.hasTurn() || this.segmenter.candidate() || this._pending !== '') this.writeTurnDown('its connection was lost');
-      this.cue(Cue.FAILED);
       this.reason('Live transcription lost its connection (%1$s): connecting again', why);
+      // takenByYou too: a stretch that just ended may not be a part yet.
+      if (this.takenByYou || this.hasTurn() || this.segmenter.candidate() || this._pending !== '') {
+        if (handled) {
+          // Taken back above.
+        } else if (this.catchUp) this.catchUpAgain();
+        else this.startCatchUp('lost its connection');
+      } else if (this.clock() - this.dropCuedAt >= HandsFreeSession.DROP_CUE_MS) {
+        this.dropCuedAt = this.clock();
+        if (!this.offline) this.cue(Cue.FAILED);
+      }
     };
     this.execute(say, say);
+  }
+
+  /**
+   * Live transcription missed, or may miss, audio of this turn (see catchUp): the turn is kept,
+   * the next connection starts clean, and once it's open the turn so far is written down from its
+   * audio. Said with a sound once per catch-up (not when "no internet" was just said and sounded).
+   */
+  startCatchUp(why, reconnect = true) {
+    const l = this.live;
+    if (l == null || !l.working() || this._state === State.ENDED || this.catchUp) return;
+    this.catchUp = true;
+    this.cut = false;
+    this.cutParts = 0;
+    this.catchUpGen++;
+    this.cutPending = false;
+    this.catchUpFailed = false;
+    this.catchUpFailedSaid = false;
+    this.catchUpSince = this.clock();
+    // reconnect: ask live transcription for a clean connection (not when one just opened clean:
+    // liveOpened). Without it no sound either (nothing was lost to say).
+    if (reconnect && typeof l.cleanStart === 'function') l.cleanStart(true);
+    this.log('live transcription ' + why + ': your turn is kept; once it\'s connected again, what you said so far is written down from its audio and live text goes on after it; nothing is sent or decided before that');
+    if (reconnect) {
+      this.reason('What you say is kept: it\'s written down once live transcription is back');
+      if (!this.offline) this.cue(Cue.FAILED);
+    }
+    this.changed();
+  }
+
+  /** Your turn is kept for live transcription (a catch-up is pending). */
+  catchingUp() {
+    return this.catchUp;
+  }
+
+  /** The catch-up is over (done, or the turn went or ended): live text counts again. */
+  resetCatchUp() {
+    if (!this.catchUp) return;
+    this.catchUp = false;
+    this.cut = false;
+    this.cutParts = 0;
+    this.cutPending = false;
+    const l = this.live;
+    if (l != null && typeof l.cleanStart === 'function') l.cleanStart(false);
+  }
+
+  /**
+   * Lost again during a catch-up: a cut not written down yet is taken back (the connection it was
+   * made for is gone), and the next connection starts clean again.
+   */
+  catchUpAgain() {
+    if (!this.catchUp) return false;
+    const again = this.cut;
+    if (this.cut) this.log('live transcription lost its connection again during the catch-up: written down once it\'s back');
+    this.cut = false;
+    this.cutParts = 0;
+    this.catchUpGen++;
+    this.cutPending = false;
+    const l = this.live;
+    if (l != null && typeof l.cleanStart === 'function') l.cleanStart(true);
+    if (again && !this.offline) this.cue(Cue.FAILED); // It was back: lost again is told with the sound too.
+    return true;
+  }
+
+  /**
+   * Live transcription opened a clean connection (cleanStart): the turn is cut at the next frame
+   * (cutTurn), so what you said before is written down from its audio and what you say from now
+   * on is live text.
+   */
+  liveOpened() {
+    if (!this.catchUp && this._state !== State.ENDED && (this.takenByYou || this.hasTurn() || this.segmenter.candidate())) {
+      // A clean connection while you're talking (asked for after a Send while it was away): what
+      // you said before it opened is in no live text; it's written down from its audio too.
+      this.startCatchUp('opened while you were talking', false);
+    }
+    if (!this.catchUp || this._state === State.ENDED) {
+      const l = this.live;
+      if (l != null && typeof l.cutHere === 'function') l.cutHere(); // Nothing to catch up (any more): its audio goes out from now.
+      return;
+    }
+    this.log('live transcription is connected again: your turn is cut here; what you said before is written down from its audio');
+    this.cutGen = this.catchUpGen;
+    this.cutPendingSince = this.clock();
+    this.cutQuietFrames = 0;
+    this.cutPending = true;
+  }
+
+  /** Before a frame goes anywhere: the stretch going on ends here (segment() marks the cut), or the cut is now. */
+  cutTurn() {
+    this.cutPending = false;
+    const l = this.live;
+    if (l != null && typeof l.cutHere === 'function') l.cutHere(); // From this frame on, live transcription hears it.
+    if (!this.catchUp || this.cut || this._state === State.ENDED) return;
+    if (this._state === State.LISTENING && this.segmenter.candidate()) {
+      this.cutting = true;
+      this.segmenter.flush(true);
+      if (!this.cutting) return; // segment() took it and marked the cut.
+      this.cutting = false; // Nothing came of it (a click): the cut is here all the same.
+    }
+    this.markCut();
+  }
+
+  /** The turn's parts so far lie before the cut: they're written down (catchUpNow). */
+  markCut() {
+    if (!this.catchUp || this.cutGen !== this.catchUpGen) return; // Lost again since: the next connection cuts.
+    this.cutParts = this.turnAudio.length;
+    this.cut = true;
+    this.check('catch-up');
+  }
+
+  /**
+   * On the work queue: the parts before the cut are written down and become the turn's words
+   * (turnPrefix), live text goes on after them. A send word said while live transcription was
+   * away is judged now (Jev, as at a send word); without one your turn goes on. Writing down
+   * failing keeps everything: tried again at your next pause, and Send sends it.
+   */
+  async catchUpNow() {
+    if (!this.catchUp || !this.cut || this._state === State.ENDED) return;
+    if (this.offline) {
+      this.log('catch-up waits: no internet connection (it goes once the connection is back)');
+      return;
+    }
+    const gen = this.catchUpGen;
+    const audio = this.turnAudio.slice(0, Math.min(this.cutParts, this.turnAudio.length));
+    let bytes = 0;
+    for (const p of audio) bytes += p.length;
+    const seconds = bytes / HandsFree.BYTES_PER_SECOND;
+    const start = this.clock();
+    this.catchUpTriedAt = start;
+    let text = '';
+    if (audio.length) {
+      this.writingSince = start;
+      this._checkStep = 'writing';
+      this.changed();
+      try {
+        // In batches of up to CATCH_UP_BATCH_S at the parts' edges (after a long outage one request
+        // would be huge): each batch written stays written (writeTurn), also when a later one fails.
+        let end = 0;
+        while (end < audio.length) {
+          let batch = 0;
+          do batch += audio[end++].length;
+          while (end < audio.length && batch + audio[end].length <= HandsFreeSession.CATCH_UP_BATCH_S * HandsFree.BYTES_PER_SECOND);
+          text = (await this.writeTurn(audio.slice(0, end), 'catch-up')).text;
+        }
+      } catch (ex) {
+        this.log(format('catch-up: %.1f s of your turn couldn\'t be written down (%s): kept; tried again at your next pause or in %d s, Send sends it', seconds, message(ex), HandsFreeSession.CATCH_UP_RETRY_MS / 1000));
+        this.catchUpFailed = true;
+        if (!this.catchUpFailedSaid) {
+          // Said once with a sound; each try is in the log.
+          this.catchUpFailedSaid = true;
+          this.reason('Couldn\'t write down what you said while live transcription was away (%1$s): kept; tried again shortly, or press Send', message(ex));
+          this.cue(Cue.FAILED);
+        }
+        this.changed();
+        return;
+      }
+    }
+    if (this._state === State.ENDED) return; // The call's end sends it (end()).
+    // Only appended to since (a send or the end would have ended the catch-up): the same parts.
+    let n = 0;
+    while (n < audio.length && n < this.turnAudio.length && this.turnAudio[n] === audio[n]) n++;
+    if (!this.catchUp || n !== audio.length) {
+      this.log('catch-up: your turn changed meanwhile (it went or ended): nothing more to do');
+      return;
+    }
+    const kept = this.turnAudio.slice(n);
+    this.turnAudio = kept;
+    for (const k of [...this.written.keys()]) if (!kept.includes(k)) this.written.delete(k);
+    this.turnPrefix = (this.turnPrefix + ' ' + text).trim();
+    this.turnVersion++;
+    const lostAgain = gen !== this.catchUpGen;
+    // A newer cut counted these parts too: they're written down now.
+    this.cutParts = Math.max(0, this.cutParts - n);
+    if (!lostAgain) {
+      // Over, in one step with the check (a loss right after starts a new one).
+      this.catchUp = false;
+      this.cut = false;
+      this.cutParts = 0;
+    }
+    if (lostAgain) {
+      // Lost again while it was written down: what was written stays in your turn; the rest is
+      // written down once the next connection is open (the catch-up goes on).
+      this.log(format('catch-up: %.1f s written down ("%s"), but live transcription lost its connection again meanwhile: the rest is written down once it\'s back', seconds, tail(text)));
+      this.catchUpFailed = false;
+      this.changed();
+      if (this.cut) this.check('catch-up'); // Already connected again and cut: the rest now.
+      return;
+    }
+    this.cutPending = false;
+    const lc = this.live;
+    if (lc != null && typeof lc.cleanStart === 'function') lc.cleanStart(false);
+    this.keptOffline = false;
+    this.catchUpFailed = false;
+    // The silence before counted while your turn was kept: it counts from now (else the call's
+    // silence end could let go of what was just written down).
+    this.activeAt = this.clock();
+    this.log(format('catch-up: %.1f s from before live transcription was back written down in %d ms ("%s"); live text goes on after it', seconds, this.clock() - start, tail(text)));
+    if (seconds < 0.5) this.reason('Live transcription is back');
+    else if (text === '') this.reason('Live transcription is back: no words in the %1$.0f s it missed', seconds);
+    else {
+      this.reason('Live transcription is back: %1$.0f s of what you said was written down', seconds);
+      this.cue(Cue.HEARD);
+    }
+    this.changed();
+    // What live text heard since the cut counts now (a send word at its end acts); without any,
+    // a send word at the end of what was written down is judged (a pause check does just that).
+    const l = this.live;
+    const t = l == null ? '' : l.text();
+    if (t !== '') this.liveText(t);
+    else if (this.segmenter.candidate()) {
+      // You're talking right now: a send word at the end of what was written down waits for your
+      // next pause, as any send word waits for the quiet after it (you may be taking it back).
+      this.log('catch-up: you\'re talking: what was written down is judged at your next pause');
+      this.judgeAfterStretch = true;
+      this._pending = this.turnPrefix; // Shown now; live text adds to it as it comes.
+      this.changed();
+    } else this.check('pause');
   }
 
   connection(online) {
@@ -2729,11 +3054,20 @@ class HandsFreeSession {
     if (!online) this.cue(Cue.FAILED);
     this.notice(online ? tr('Connection is back.') : tr('No internet connection.'));
     this.changed();
-    if (online && (this.turnAudio.length > 0 || this.sendWhenOnline)) {
-      const button = this.sendWhenOnline;
-      this.sendWhenOnline = false;
-      this.check(button ? 'button' : 'pause');
+    if (!online) {
+      // Your turn going on: kept, and caught up once live transcription is back (not at a pause).
+      if (this.takenByYou || this.hasTurn() || this.segmenter.candidate() || this._pending !== '')
+        this.execute(() => this.startCatchUp('had no internet connection'), null);
+      return;
     }
+    if (this.sendWhenOnline) {
+      this.sendWhenOnline = false;
+      this.check('button');
+    } else if (this.catchUp) {
+      // Written down once live transcription is connected again (liveOpened); asked to try now.
+      if (this.cut) this.check('catch-up');
+      else if (this.live != null) this.live.speech();
+    } else if (this.turnAudio.length > 0) this.check('pause');
   }
 
   /**
@@ -2767,6 +3101,18 @@ class HandsFreeSession {
       this.execute(turn, turn);
       return;
     }
+    // It won't come back (the provider refused it): a turn kept for it is written down from its
+    // audio at your next pause, as every turn from now on.
+    const fallBack = () => {
+      if (!this.catchUp) return;
+      this.resetCatchUp();
+      this.writeTurnDown('failed while your turn was kept for it');
+      // Written down from its audio now; a send word in it is judged, nothing else. The silence
+      // counts from now: it was held while the turn was kept.
+      this.activeAt = this.clock();
+      this.check('pause');
+    };
+    this.execute(fallBack, fallBack);
     if (this.liveFailedSaid) return;
     this.liveFailedSaid = true;
     this.log('live transcription failed (' + why + '): your words are written down from their audio from now on');
@@ -2909,6 +3255,7 @@ class HandsFreeSession {
     this.takenByYou = false;
     this.newTurn = false; // Came to nothing: the next words start a new turn.
     this.batchTurn = false;
+    this.resetCatchUp();
     this.stallCleared = false;
     this.keptOffline = false;
     this.heldPhrase = '';
@@ -2937,14 +3284,18 @@ class HandsFreeSession {
     this.sendAfterFlush = false;
     this.sendPressed = false;
     this.batchTurn = false;
+    // Sent while live transcription is still away: what you say next is kept for it too.
+    const away = this.catchUp && !this.cut;
     this.stallCleared = false;
     this.keptOffline = false;
     if (this._state === State.ENDED) {
       // Ended while this was written down: the call's end sent these words.
+      this.resetCatchUp();
       this.log('the call ended meanwhile: its end sends your words, not this check');
       return;
     }
     if (text.trim() === '') {
+      this.resetCatchUp();
       this.reason('Nothing to send: no words were written down');
       this.giveUpTurn('empty');
       return;
@@ -2952,15 +3303,22 @@ class HandsFreeSession {
     // The turn is over: the parts written down go; what you said since starts your next turn.
     // Taken with the handover: the call's end can't send them a second time.
     let more = false;
+    let rest = false; // Cut meanwhile with parts after these before it.
     const h = this.handOff(false, () => {
       this.turnAudio.splice(0, Math.min(parts, this.turnAudio.length));
       this.retainWritten();
       if (this.turnPrefix === prefix) this.turnPrefix = '';
       this.turnVersion++;
       more = this.turnAudio.length !== 0 || this.turnPrefix !== '';
+      if (this.catchUp && this.cut) {
+        // Connected again while this was written down.
+        this.cutParts = Math.max(0, this.cutParts - parts);
+        rest = this.cutParts > 0;
+      }
       if (more) this.newTurn = true; // You went on talking: that's your next turn already.
     });
     if (h == null) {
+      this.resetCatchUp();
       this.log('the call ended meanwhile: its end sends your words, not this check');
       return;
     }
@@ -2968,6 +3326,21 @@ class HandsFreeSession {
     this._pending = '';
     this.speechSinceWords = 0;
     this.takenByYou = more;
+    if (rest) {
+      // What you said after these, before live transcription was back, is in no live text: it's
+      // written down from its audio now (the catch-up goes on for it).
+      this.takenByYou = true;
+      this.log('sent while live transcription connected again: what you said after it, before then, is written down from its audio');
+      this.check('catch-up');
+    } else if (away && (more || this.segmenter.candidate())) {
+      // Still away and you're talking on: the catch-up goes on for your next turn (no new sound).
+      this.takenByYou = true;
+      this.log('sent while live transcription is still connecting again: what you say next is kept for it');
+    } else {
+      this.resetCatchUp();
+      const l = this.live;
+      if (away && l != null && typeof l.reconnecting === 'function' && l.reconnecting() && typeof l.cleanStart === 'function') l.cleanStart(true); // Your next turn starts kept (startTurn).
+    }
     this.heldPhrase = '';
     this.outgoing++;
     this.sentAt = this.clock();
@@ -3246,6 +3619,16 @@ Object.assign(HandsFreeSession, {
   STALL_WORDS_PER_SECOND: 0.3,
   /** The floor open this long with no speech: words the live text has (noise, a TV) are dropped. */
   STRAY_MS: 3000,
+  /** A lost connection outside your turn sounds at most once in this long. */
+  DROP_CUE_MS: 30_000,
+  /** A catch-up whose writing down failed is tried again this long after, while you're quiet. */
+  CATCH_UP_RETRY_MS: 10_000,
+  /** The longest stretch of kept audio written down in one request at a catch-up. */
+  CATCH_UP_BATCH_S: 120,
+  /** At most this long the cut waits for a gap between your words (below StreamingSpeech.HOLD_MS). */
+  CUT_WAIT_MS: 2000,
+  /** Quiet frames in a row that make a gap between words for the cut (60 ms). */
+  CUT_GAP_FRAMES: 3,
   /**
    * At this probability Jev confirms an end word is a goodbye: the call ends. When Jev can't
    * answer nothing is sent or ended (the words decide only without Jev; the send word said twice

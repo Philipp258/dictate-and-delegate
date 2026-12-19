@@ -98,8 +98,23 @@ abstract class StreamingSpeech implements HandsFreeSession.LiveText {
    */
   volatile java.util.function.Consumer<String> onDropped = why -> {};
 
-  static final int RECONNECTS = 5;
+  static final int RETRY_STEPS = 5;
   static volatile long RETRY_MS = 1000, RECOVERED_MS = 60_000;
+  /** The next connection starts clean (cleanStart): no kept audio sent, no earlier text in it. */
+  private volatile boolean clean;
+  /** Hears when a clean connection is open (on its connection's thread). */
+  volatile Runnable onOpened = () -> {};
+  /**
+   * A clean connection is open and waits for the session's cut (cutHere): audio recorded before
+   * it (queued behind the handshake, or in the chunk being filled) is the session's to write down,
+   * so it isn't sent; from the cut on, audio goes out. At most HOLD_MS, so a missing cut never
+   * leaves live text deaf (said in the log).
+   */
+  private volatile boolean holding;
+  private volatile long holdingSince;
+  static volatile long HOLD_MS = 3000;
+  /** Counts cuts: a chunk carries the count it was recorded under; older ones aren't sent once cut. */
+  private int audioEpoch, sendFrom;
   private volatile int drops;
   private volatile long nextTry;
   /**
@@ -241,27 +256,38 @@ abstract class StreamingSpeech implements HandsFreeSession.LiveText {
   public void audio(byte[] frame) {
     if (failed) return;
     byte[] out = null;
+    int epoch;
     synchronized (this) {
       chunk.write(frame, 0, frame.length);
       if (chunk.size() >= AudioFiles.BYTES_PER_SECOND * CHUNK_MS / 1000) {
         out = chunk.toByteArray();
         chunk.reset();
       }
+      epoch = audioEpoch;
     }
     if (out == null) return;
     byte[] c = out;
     try {
-      sender.execute(() -> deliver(c));
+      sender.execute(() -> deliver(c, epoch));
     } catch (java.util.concurrent.RejectedExecutionException closed) {
       /* Closed. */
     }
   }
 
   /** On the sender thread: the chunk goes out, or into the ring while it's closed. */
-  private void deliver(byte[] c) {
+  private void deliver(byte[] c, int epoch) {
     if (closedForGood()) return;
     WebSocket ws = socket;
     long now = clock.getAsLong();
+    if (holding && now - holdingSince >= HOLD_MS) {
+      holding = false;
+      events.accept("streaming transcription: no cut from the session within " + HOLD_MS / 1000 + " s of the clean start: audio goes out again");
+    }
+    synchronized (this) {
+      // Recorded before the cut (or while a clean connection waits for it): written down by the
+      // session from its own audio, so not sent here (it would be there twice).
+      if (holding || epoch < sendFrom) return;
+    }
     if (ws == null || !ws.open()) {
       ring.addLast(c);
       while (ring.size() > RING_MS / CHUNK_MS) ring.removeFirst();
@@ -340,7 +366,7 @@ abstract class StreamingSpeech implements HandsFreeSession.LiveText {
                   }
                   String reason = why.isEmpty() ? "connection lost" : why;
                   // Lost (no close from the provider): the network, most likely. Connected again.
-                  if ((code == 1006 || code == 1005) && retry(reason)) return;
+                  if ((code == 1006 || code == 1005) && retry(reason, true)) return;
                   // Closed by the provider while in use: why (a bad key, no credit, its limit).
                   fail(reason + (code == 1006 || code == 1005 ? "" : " (" + code + ")"));
                 }
@@ -359,10 +385,27 @@ abstract class StreamingSpeech implements HandsFreeSession.LiveText {
       unreachedSaid = false;
       long was = lastOpenAt;
       lastOpenAt = clock.getAsLong();
-      if (drops > 0 && was > 0) events.accept("streaming transcription: connected again after " + drops + " lost connection(s)");
+      if (drops > 0 && was > 0) events.accept("streaming transcription: connected again after " + drops + " tries");
       openedMs = clock.getAsLong() - start;
       openSince = clock.getAsLong();
       events.accept(String.format(Locale.ROOT, "streaming transcription (%s) open in %d ms", choice.model(), openedMs));
+      boolean fresh = clean;
+      if (fresh) {
+        // Clean (cleanStart): the session writes down what came before from its own audio, so
+        // neither the kept audio nor earlier text is this connection's. Nothing of it came yet.
+        clean = false;
+        int kept = ring.size();
+        ring.clear();
+        synchronized (this) {
+          if (!live.isEmpty()) finals.add(live);
+          live = "";
+          turnStart = finals.size();
+        }
+        holdingSince = clock.getAsLong();
+        holding = true;
+        events.accept("streaming transcription: a clean start (" + kept * CHUNK_MS + " ms of kept audio not sent; your turn so far is written down from its audio)");
+        onOpened.run();
+      }
       while (!ring.isEmpty()) sendAudio(ws, ring.removeFirst());
     } catch (Exception ex) {
       if (OpenRouter.unreached(ex)) {
@@ -371,8 +414,11 @@ abstract class StreamingSpeech implements HandsFreeSession.LiveText {
         unreachedSaid = true;
         return;
       }
-      // After a lost connection the network may still be away a moment: tried again.
-      if (drops == 0 || !retry("couldn't connect: " + ex.getMessage())) fail("couldn't connect: " + ex.getMessage());
+      // The provider answered and refused (HTTP 4xx but a timeout or "too many"): a bad key, no
+      // credit, a wrong model; trying again changes nothing. Anything else is the network, so it's
+      // tried again (the first try too).
+      String m = String.valueOf(ex.getMessage());
+      if (refused(m) || !retry("couldn't connect: " + m, drops == 0)) fail("couldn't connect: " + m);
     } finally {
       connecting = false;
     }
@@ -380,30 +426,79 @@ abstract class StreamingSpeech implements HandsFreeSession.LiveText {
 
   private volatile long lastOpenAt;
 
+  @Override
+  public void cleanStart(boolean on) {
+    // On the sender thread, like connect(): a connection opening meanwhile is either done (and
+    // closed here) or not started (and clean); closing a socket never waits on the caller's thread.
+    try {
+      sender.execute(
+          () -> {
+            clean = on;
+            if (!on) {
+              holding = false;
+              return;
+            }
+            WebSocket ws = socket;
+            if (ws == null || closedForGood()) return; // Closed: the connection that opens next is clean.
+            socket = null;
+            ws.close();
+            closed(clock.getAsLong());
+            events.accept("streaming transcription: closed to start clean (it opens again at once; your turn so far is written down from its audio)");
+            connect();
+          });
+    } catch (java.util.concurrent.RejectedExecutionException closedForGood) {
+      /* Closed. */
+    }
+  }
+
+  @Override
+  public void cutHere() {
+    // On the recording thread, before the frame after the cut is handed over.
+    synchronized (this) {
+      audioEpoch++;
+      sendFrom = audioEpoch;
+      chunk.reset(); // Recorded before the cut: the session's.
+    }
+    if (holding) {
+      holding = false;
+      events.accept("streaming transcription: cut by the session after " + (clock.getAsLong() - holdingSince) + " ms; audio from here on goes out");
+    }
+  }
+
   /** Lost its connection and not connected again yet: what you say now may not reach it. */
   @Override
   public boolean reconnecting() {
     return drops > 0 && socket == null && !failed;
   }
 
+  /** An answer to the WebSocket handshake that trying again won't change (WebSocket.open's message). */
+  static boolean refused(String message) {
+    java.util.regex.Matcher m = java.util.regex.Pattern.compile("^HTTP (\\d{3})").matcher(message == null ? "" : message);
+    if (!m.find()) return false;
+    int code = Integer.parseInt(m.group(1));
+    return code >= 400 && code < 500 && code != 408 && code != 429;
+  }
+
   /**
-   * The connection was lost (or connecting again failed): connected again when you speak, after
-   * a short wait, unless it happened RECONNECTS times in a row. False: given up (fail).
+   * The connection was lost (lost: it was open, the session is told, every time), or connecting
+   * again failed: connected again after a short wait when you're talking (else at your next
+   * words). False only once it's closed for good (the call ended).
    */
-  private boolean retry(String why) {
+  private boolean retry(String why, boolean lost) {
     long now = clock.getAsLong();
-    if (closedForGood() || drops >= RECONNECTS) return false;
+    if (closedForGood()) return false;
     drops++;
     socket = null;
-    nextTry = now + RETRY_MS * drops;
-    events.accept("streaming transcription: " + why + "; connecting again (" + drops + " of " + RECONNECTS + ")");
-    if (drops == 1) onDropped.accept(why); // Said once a series; the tries after are in the log.
+    long wait = RETRY_MS * Math.min(drops, RETRY_STEPS);
+    nextTry = now + wait;
+    events.accept("streaming transcription: " + why + "; connecting again (try " + drops + ", in " + wait / 1000.0 + " s)");
+    if (lost) onDropped.accept(why); // Each loss may cost words: the session keeps the turn.
     // Open again at once when you're talking (else at your next words).
     if (now - lastSpeech < IDLE_MS)
       new Thread(
               () -> {
                 try {
-                  Thread.sleep(RETRY_MS * drops);
+                  Thread.sleep(wait);
                 } catch (InterruptedException ex) {
                   return;
                 }

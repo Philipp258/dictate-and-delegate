@@ -652,6 +652,11 @@ public final class HandsFreeService extends Service {
           HandsFreeSession h = session;
           if (h != null) h.liveDropped(why);
         };
+    s.onOpened =
+        () -> {
+          HandsFreeSession h = session;
+          if (h != null) h.liveOpened();
+        };
     session.live = s;
     s.speech(); // Open now.
     return c.model() + " (" + c.provider() + ")";
@@ -963,7 +968,7 @@ public final class HandsFreeService extends Service {
     if (live == HandsFreeSession.Live.PLAYING || live == HandsFreeSession.Live.REPLY_COMING || live == HandsFreeSession.Live.ENDED) return "";
     HandsFreeSession.Heard h = s.heard();
     if (h != null) return h.counted() ? "“" + h.words() + "”" : tr("Not counted as you: %1$s", "“" + h.words() + "”");
-    if (live == HandsFreeSession.Live.HEARING && !s.liveWords()) return tr("Your words come at your pause");
+    if (live == HandsFreeSession.Live.HEARING && !s.liveWords()) return s.catchingUp() ? tr("Your words come once live text is back") : tr("Your words come at your pause");
     return "";
   }
 

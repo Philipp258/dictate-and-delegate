@@ -217,7 +217,22 @@ class StreamingSpeech {
      * stretch going on may be missing, so the session writes that turn down from its audio.
      */
     this.onDropped = opts.onDropped || (() => {});
-    /** Lost connections in a row (RECONNECTS at most), when it may try again, when it last opened. */
+    /** Hears when a clean connection (cleanStart) is open. */
+    this.onOpened = opts.onOpened || (() => {});
+    /** The next connection starts clean (cleanStart): no kept audio sent, no earlier text in it. */
+    this.clean = false;
+    /**
+     * A clean connection is open and waits for the session's cut (cutHere): audio recorded before
+     * it (queued behind the handshake, or in the chunk being filled) is the session's to write down,
+     * so it isn't sent; from the cut on, audio goes out. At most HOLD_MS, so a missing cut never
+     * leaves live text deaf (said in the log).
+     */
+    this.holding = false;
+    this.holdingSince = 0;
+    /** Counts cuts: a chunk carries the count it was recorded under; older ones aren't sent once cut. */
+    this.audioEpoch = 0;
+    this.sendFrom = 0;
+    /** Lost connections in a row (the wait grows with them, RETRY_STEPS at most), when it may try again, when it last opened. */
     this.drops = 0;
     this.nextTry = 0;
     this.lastOpenAt = 0;
@@ -343,14 +358,22 @@ class StreamingSpeech {
     const c = Buffer.concat(this.chunk, this.chunkBytes);
     this.chunk = [];
     this.chunkBytes = 0;
-    this.sender.run(() => this.deliver(c)).catch(() => {});
+    const epoch = this.audioEpoch;
+    this.sender.run(() => this.deliver(c, epoch)).catch(() => {});
   }
 
   /** In order: the chunk goes out, or into the ring while it's closed. */
-  async deliver(c) {
+  async deliver(c, epoch = this.audioEpoch) {
     if (this.closed) return;
     const ws = this.socket;
     const now = this.clock();
+    if (this.holding && now - this.holdingSince >= StreamingSpeech.HOLD_MS) {
+      this.holding = false;
+      this.events('streaming transcription: no cut from the session within ' + StreamingSpeech.HOLD_MS / 1000 + ' s of the clean start: audio goes out again');
+    }
+    // Recorded before the cut (or while a clean connection waits for it): written down by the
+    // session from its own audio, so not sent here (it would be there twice).
+    if (this.holding || epoch < this.sendFrom) return;
     if (!ws || !ws.open()) {
       this.ring.push(c);
       while (this.ring.length > RING_MS / CHUNK_MS) this.ring.shift();
@@ -417,7 +440,7 @@ class StreamingSpeech {
             }
             const reason = why || 'connection lost';
             // Lost (no close from the provider): the network, most likely. Connected again.
-            if ((code === 1006 || code === 1005) && this.retry(reason)) return;
+            if ((code === 1006 || code === 1005) && this.retry(reason, true)) return;
             // Closed by the provider while in use: why (a bad key, no credit, its limit).
             this.fail(reason + (code === 1006 || code === 1005 ? '' : ` (${code})`));
           },
@@ -432,12 +455,26 @@ class StreamingSpeech {
       this.socket = ws;
       const was = this.lastOpenAt;
       this.lastOpenAt = this.clock();
-      if (this.drops > 0 && was > 0) this.events('streaming transcription: connected again after ' + this.drops + ' lost connection(s)');
+      if (this.drops > 0 && was > 0) this.events('streaming transcription: connected again after ' + this.drops + ' tries');
       this.retryAt = 0;
       this.unreachedSaid = false;
       this.openedMs = this.clock() - start;
       this.openSince = this.clock();
       this.events(format('streaming transcription (%s) open in %d ms', this.choice.model, this.openedMs));
+      if (this.clean) {
+        // Clean (cleanStart): the session writes down what came before from its own audio, so
+        // neither the kept audio nor earlier text is this connection's. Nothing of it came yet.
+        this.clean = false;
+        const kept = this.ring.length;
+        this.ring = [];
+        if (this.live) this.finals.push(this.live);
+        this.live = '';
+        this.turnStart = this.finals.length;
+        this.holdingSince = this.clock();
+        this.holding = true;
+        this.events('streaming transcription: a clean start (' + kept * CHUNK_MS + ' ms of kept audio not sent; your turn so far is written down from its audio)');
+        this.onOpened();
+      }
       while (this.ring.length) this.sendAudio(ws, this.ring.shift());
     } catch (ex) {
       if (netLog.unreached(ex)) {
@@ -446,8 +483,11 @@ class StreamingSpeech {
         this.unreachedSaid = true;
         return;
       }
-      // After a lost connection the network may still be away a moment: tried again.
-      if (this.drops === 0 || !this.retry("couldn't connect: " + ex.message)) this.fail("couldn't connect: " + ex.message);
+      // The provider answered and refused (HTTP 4xx but a timeout or "too many"): a bad key, no
+      // credit, a wrong model; trying again changes nothing. Anything else is the network, so it's
+      // tried again (the first try too).
+      const m = String(ex.message);
+      if (refused(m) || !this.retry("couldn't connect: " + m, this.drops === 0)) this.fail("couldn't connect: " + m);
     } finally {
       this.connecting = false;
     }
@@ -458,15 +498,51 @@ class StreamingSpeech {
     return this.drops > 0 && this.socket == null && !this.failed;
   }
 
-  retry(why) {
+  cleanStart(on) {
+    // On the sender queue, like connect(): a connection opening meanwhile is either done (and
+    // closed here) or not started (and clean).
+    this.sender
+      .run(async () => {
+        this.clean = !!on;
+        if (!on) {
+          this.holding = false;
+          return;
+        }
+        const ws = this.socket;
+        if (!ws || this.closed) return; // Closed: the connection that opens next is clean.
+        this.socket = null;
+        ws.close();
+        this.closedAt(this.clock());
+        this.events('streaming transcription: closed to start clean (it opens again at once; your turn so far is written down from its audio)');
+        await this.connect();
+      })
+      .catch(() => {});
+  }
+
+  /**
+   * The session cut the turn here (before the next frame): audio before this isn't sent (the
+   * session writes it down), audio from now on is.
+   */
+  cutHere() {
+    this.audioEpoch++;
+    this.sendFrom = this.audioEpoch;
+    this.chunk = []; // Recorded before the cut: the session's.
+    this.chunkBytes = 0;
+    if (this.holding) {
+      this.holding = false;
+      this.events('streaming transcription: cut by the session after ' + (this.clock() - this.holdingSince) + ' ms; audio from here on goes out');
+    }
+  }
+
+  retry(why, lost) {
     const now = this.clock();
-    if (this.closed || this.drops >= StreamingSpeech.RECONNECTS) return false;
+    if (this.closed) return false;
     this.drops++;
     this.socket = null;
-    const wait = StreamingSpeech.RETRY_MS * this.drops;
+    const wait = StreamingSpeech.RETRY_MS * Math.min(this.drops, StreamingSpeech.RETRY_STEPS);
     this.nextTry = now + wait;
-    this.events('streaming transcription: ' + why + '; connecting again (' + this.drops + ' of ' + StreamingSpeech.RECONNECTS + ')');
-    if (this.drops === 1) this.onDropped(why); // Said once a series; the tries after are in the log.
+    this.events('streaming transcription: ' + why + '; connecting again (try ' + this.drops + ', in ' + wait / 1000 + ' s)');
+    if (lost) this.onDropped(why); // Each loss may cost words: the session keeps the turn.
     // Open again at once when you're talking (else at your next words).
     if (now - this.lastSpeech < IDLE_MS) {
       if (this.retryTimer) clearTimeout(this.retryTimer);
@@ -598,10 +674,20 @@ StreamingSpeech.assemblyAiUrl = 'wss://streaming.assemblyai.com/v3/ws';
 StreamingSpeech.elevenLabsUrl = 'wss://api.elevenlabs.io/v1/speech-to-text/realtime';
 /** How long a dropped stretch's late messages are waited for (tests shorten it). */
 StreamingSpeech.DROP_MS = 2000;
-/** Lost connections connected again in a row at most; the wait before each (times the count); open this long resets the count. */
-StreamingSpeech.RECONNECTS = 5;
+/** The wait before each try (RETRY_MS times the tries in a row, RETRY_STEPS at most); open RECOVERED_MS counts afresh. */
+StreamingSpeech.RETRY_STEPS = 5;
+/** A clean connection waits this long at most for the session's cut (cutHere) before audio goes out. */
+StreamingSpeech.HOLD_MS = 3000;
 StreamingSpeech.RETRY_MS = 1000;
 StreamingSpeech.RECOVERED_MS = 60_000;
+
+/** An answer to the WebSocket handshake that trying again won't change (openSocket's message). */
+function refused(message) {
+  const m = /^HTTP (\d{3})/.exec(message || '');
+  if (!m) return false;
+  const code = Number(m[1]);
+  return code >= 400 && code < 500 && code !== 408 && code !== 429;
+}
 
 /** Java's URLEncoder.encode: spaces as +, and !'()~ encoded too. */
 function urlEncode(s) {
@@ -796,6 +882,7 @@ function create(c, key, keyterms = [], opts = {}) {
 
 module.exports = {
   StreamingSpeech,
+  refused,
   AssemblyAi,
   ElevenLabs,
   create,
