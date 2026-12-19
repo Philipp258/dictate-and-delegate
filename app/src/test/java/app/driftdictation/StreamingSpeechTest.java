@@ -179,9 +179,13 @@ public class StreamingSpeechTest {
   static final class Provider implements AutoCloseable {
     final ServerSocket socket = new ServerSocket(0);
     final java.util.concurrent.atomic.AtomicInteger connections = new java.util.concurrent.atomic.AtomicInteger(),
-        forces = new java.util.concurrent.atomic.AtomicInteger();
+        forces = new java.util.concurrent.atomic.AtomicInteger(),
+        // Audio frames on the latest connection.
+        audio = new java.util.concurrent.atomic.AtomicInteger();
     private volatile OutputStream out;
     private volatile Socket last;
+    /** Set: the handshake is answered with this status line's code (e.g. "401 Unauthorized"), then closed. */
+    volatile String refuse;
 
     /** The latest connection is cut (the network: no close frame). */
     void abort() throws Exception {
@@ -202,10 +206,18 @@ public class StreamingSpeechTest {
                     while (!head.toString().endsWith("\r\n\r\n")) head.append((char) in.read());
                     String key = head.toString().replaceAll("(?s).*Sec-WebSocket-Key: ([^\r]+).*", "$1");
                     OutputStream o = c.getOutputStream();
+                    String no = refuse;
+                    if (no != null) {
+                      o.write(("HTTP/1.1 " + no + "\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+                      o.flush();
+                      c.close();
+                      continue;
+                    }
                     o.write(("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " + WebSocket.expectedAccept(key) + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
                     o.flush();
                     out = o;
                     last = c;
+                    audio.set(0);
                     connections.incrementAndGet();
                     Thread reader = new Thread(() -> read(c, in));
                     reader.setDaemon(true);
@@ -231,6 +243,7 @@ public class StreamingSpeechTest {
           for (int i = 0; i < payload.length; i++) payload[i] ^= mask[i & 3];
           if ((b0 & 0x0f) == 0x8) return;
           if ((b0 & 0x0f) == 0x1 && new String(payload, StandardCharsets.UTF_8).contains("ForceEndpoint")) forces.incrementAndGet();
+          if ((b0 & 0x0f) == 0x2 && c == last) audio.incrementAndGet();
         }
       } catch (Exception gone) {
         /* Closed. */
@@ -349,6 +362,68 @@ public class StreamingSpeechTest {
   }
 
   @Test
+  public void aCleanStartSendsNoKeptAudioDropsEarlierTextAndSaysWhenItsOpen() throws Exception {
+    // Philipp, 18 December 2026: the lost part is written down from its audio by the session and
+    // streaming starts again after it; the kept audio and earlier text would be there twice.
+    String was = StreamingSpeech.assemblyAiUrl;
+    long retry = StreamingSpeech.RETRY_MS;
+    try (Provider p = new Provider()) {
+      StreamingSpeech.assemblyAiUrl = p.url();
+      StreamingSpeech.RETRY_MS = 400;
+      List<String> opened = new CopyOnWriteArrayList<>();
+      StreamingSpeech s = StreamingSpeech.create(StreamingSpeech.AAI_PRO, "k", List.of());
+      s.onOpened = () -> opened.add("open");
+      s.speech();
+      until(() -> p.connections.get() == 1);
+      p.send(turn(0, true, "Book the table."));
+      until(() -> s.text().equals("Book the table."));
+      p.abort();
+      until(() -> s.reconnecting());
+      s.cleanStart(true);
+      byte[] frame = new byte[640];
+      for (int i = 0; i < 50; i++) s.audio(frame); // 1 s while it's closed: kept, not sent.
+      until(() -> p.connections.get() == 2);
+      until(() -> opened.size() == 1);
+      Thread.sleep(150);
+      assertEquals("none of the kept audio", 0, p.audio.get());
+      assertEquals("nothing of earlier connections", "", s.text());
+      for (int i = 0; i < 10; i++) s.audio(frame); // Before the session's cut: the session's audio.
+      Thread.sleep(150);
+      assertEquals("held until the cut", 0, p.audio.get());
+      s.cutHere();
+      for (int i = 0; i < 10; i++) s.audio(frame);
+      until(() -> p.audio.get() > 0);
+      // Off again: the next connection is as before (kept audio sent, nobody told).
+      s.cleanStart(false);
+      p.abort();
+      until(() -> s.reconnecting());
+      for (int i = 0; i < 50; i++) s.audio(frame);
+      until(() -> p.connections.get() == 3);
+      until(() -> p.audio.get() > 0);
+      assertEquals(1, opened.size());
+      // On while it's open: closed, and the connection that opens next is clean.
+      s.cleanStart(true);
+      until(() -> p.connections.get() == 4);
+      until(() -> opened.size() == 2);
+      // No cut from the session: audio goes out again after HOLD_MS all the same.
+      long was2 = StreamingSpeech.HOLD_MS;
+      StreamingSpeech.HOLD_MS = 200;
+      try {
+        Thread.sleep(250);
+        for (int i = 0; i < 10; i++) s.audio(frame);
+        until(() -> p.audio.get() > 0);
+      } finally {
+        StreamingSpeech.HOLD_MS = was2;
+      }
+      assertTrue(s.working());
+      s.close();
+    } finally {
+      StreamingSpeech.assemblyAiUrl = was;
+      StreamingSpeech.RETRY_MS = retry;
+    }
+  }
+
+  @Test
   public void aLostConnectionConnectsAgainAndItsTurnsCountAgain() throws Exception {
     // Philipp's call, 27 November 2026, 16:08:46: "software caused connection abort" after 20
     // minutes, and live transcription was gone for the rest of the call ("over" did nothing).
@@ -369,20 +444,32 @@ public class StreamingSpeechTest {
       until(() -> drops.size() == 1);
       until(() -> p.connections.get() == 2); // Connected again by itself (you're talking).
       assertTrue(s.working());
-      until(() -> String.join("\n", events).contains("connecting again (1 of " + StreamingSpeech.RECONNECTS + ")"));
+      until(() -> String.join("\n", events).contains("connecting again (try 1"));
       Thread.sleep(100);
       p.send(turn(0, true, "Over."));
       until(() -> s.text().equals("Book the table. Over."));
-      // Lost again and again: given up after RECONNECTS in a row, said once.
+      // Lost again and again (Philipp, 18 December 2026: "it's permanently not streaming anymore"):
+      // it never gives up on a lost connection, and the session hears of each loss.
       List<String> failed = new CopyOnWriteArrayList<>();
       s.onFailure = failed::add;
-      for (int i = 2; i <= StreamingSpeech.RECONNECTS + 1; i++) {
+      int lost = StreamingSpeech.RETRY_STEPS * 2;
+      for (int i = 2; i <= lost + 1; i++) {
         int n = i;
+        Thread.sleep(50);
+        s.speech(); // You're talking: it connects again at once.
         p.abort();
-        if (i <= StreamingSpeech.RECONNECTS) until(() -> p.connections.get() == n + 1);
+        until(() -> p.connections.get() == n + 1);
       }
+      assertTrue(s.working());
+      assertEquals(lost + 1, drops.size());
+      assertEquals(0, failed.size());
+      // The provider refusing it (a bad key: HTTP 401) is the end for this call, said once.
+      p.refuse = "401 Unauthorized";
+      s.speech();
+      p.abort();
       until(() -> failed.size() == 1);
       assertFalse(s.working());
+      assertTrue(failed.get(0), failed.get(0).contains("HTTP 401"));
       s.close();
     } finally {
       StreamingSpeech.assemblyAiUrl = was;

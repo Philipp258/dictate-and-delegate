@@ -70,15 +70,19 @@ test('aSendWordAtTheEndOfTheLiveTextSendsAtOnceWithoutAPauseOnceJevAgrees', asyn
 });
 
 test('aTurnStartedWhileLiveTranscriptionConnectsAgainIsWrittenDownFromItsAudio', async () => {
+  // Kept until it's connected again (Philipp, 18 December 2026), then written down from its audio.
   const f = new Fake('Book the table. Over.');
   const live = new FakeLive(f);
   live.reconnecting = () => true; // Its connection was lost a moment ago.
   f.quiet(1000);
   await f.talk();
-  await until(() => f.sent.length === 1);
+  await until(() => f.logText().includes('live transcription is connecting again: your turn is kept'), f.logText());
+  assert.equal(f.sent.length, 0, 'nothing decided before it is back');
+  live.opened();
+  f.quiet(100);
+  await until(() => f.sent.length === 1, f.logText());
   assert.equal(f.sent[0], 'Book the table.');
   assert.equal(f.transcriptions, 1, 'written down from its audio');
-  assert.ok(f.logText().includes('this turn is written down from its audio: live transcription is connecting again'), f.logText());
 });
 
 test('aLostConnectionIsSaidOnScreenAndTheTurnGoingOnIsWrittenDownFromItsAudio', async () => {
@@ -88,7 +92,7 @@ test('aLostConnectionIsSaidOnScreenAndTheTurnGoingOnIsWrittenDownFromItsAudio', 
   f.speak();
   f.session.liveDropped('software caused connection abort');
   await until(() => reasons(f).includes('Live transcription lost its connection (software caused connection abort): connecting again'));
-  assert.ok(f.logText().includes('this turn is written down from its audio: live transcription its connection was lost'), f.logText());
+  assert.ok(f.logText().includes('live transcription lost its connection: your turn is kept'), f.logText());
 });
 
 test('withoutJevTheSendWordSendsAndEndTheCallEndsIt', async () => {
@@ -669,6 +673,11 @@ test('withoutInternetItSaysSoKeepsWhatYouSayAndSendsItOnceItsBack', async () => 
   assert.deepEqual(said, ['No internet connection.']);
   assert.ok(f.logText().includes("not said aloud, you're talking: Connection is back."), f.logText());
   assert.ok(reasons(f).includes('Internet connection back'), reasons(f));
+  // Written down once live transcription is connected again (a clean connection).
+  await sleep(100);
+  assert.equal(f.sent.length, 0);
+  f.session.live.opened();
+  f.quiet(100);
   await until(() => f.sent.length === 1, f.logText());
   assert.equal(f.sent[0], 'Book the table for four tonight.');
   assert.equal(f.session.troubleShort(), '');
@@ -677,6 +686,314 @@ test('withoutInternetItSaysSoKeepsWhatYouSayAndSendsItOnceItsBack', async () => 
   f.now.addAndGet(HandsFreeSession.NOTICE_MS);
   f.session.connection(true);
   assert.deepEqual(said, ['No internet connection.', 'No internet connection.', 'Connection is back.']);
+});
+
+test('aLostConnectionKeepsTheTurnDecidesNothingAndWritesItDownOnceLiveTranscriptionIsBack', async () => {
+  // Philipp, 18 December 2026: "when the connection is gone, then just reassemble like the
+  // missing part with a non-streaming model and start streaming and add both together. And
+  // still never cancel on a pause." and "only decide once the connection is back".
+  const f = new Fake('Book the table for four tonight. Over.');
+  const live = new FakeLive(f);
+  const asked = [];
+  f.session.judge = async (said) => {
+    asked.push(said);
+    return verdict('over', 0.95, 0);
+  };
+  f.quiet(1000);
+  f.speak();
+  live.say('Book the table');
+  f.session.liveDropped('connection lost');
+  await until(() => live.cleans.length === 1 && live.cleans[0] === true, f.logText());
+  f.speak(); // Said while it's away: live transcription hears nothing of it.
+  f.quiet(1200);
+  await until(() => f.logText().includes('kept, not written down yet: live transcription is connecting again'), f.logText());
+  assert.equal(f.sent.length, 0, 'a pause decides nothing');
+  assert.equal(f.transcriptions, 0, "nothing written down before it's back");
+  assert.equal(f.session.troubleShort(), 'Live text away · words kept');
+  // No end by silence while the turn is kept for it ("Either I hang up by hand or I reconnect").
+  f.now.addAndGet(60_000);
+  f.session.tick();
+  assert.equal(f.session.state(), HandsFreeSession.State.LISTENING);
+  live.opened();
+  f.quiet(100); // The next frame cuts the turn; what came before is written down.
+  await until(() => f.sent.length === 1, f.logText());
+  assert.equal(f.sent[0], 'Book the table for four tonight.');
+  assert.equal(f.transcriptions, 1, 'written down once, from its audio');
+  assert.equal(asked.length, 1, "the send word said while it was away is judged once it's written down");
+  assert.deepEqual(live.cleans, [true, false]);
+  assert.ok(f.logText().includes('catch-up: '), f.logText());
+  assert.ok(reasons(f).includes('Live transcription is back: '), reasons(f));
+  assert.equal(f.session.troubleShort(), '');
+});
+
+test('afterTheCatchUpLiveTextGoesOnAndItsSendWordSendsBoth', async () => {
+  const f = new Fake('Book the table for four');
+  const live = new FakeLive(f);
+  f.session.judge = async () => verdict('over', 0.95, 0);
+  f.quiet(1000);
+  f.speak();
+  live.say('Book the');
+  f.session.liveDropped('connection lost');
+  await until(() => live.cleans.length === 1, f.logText()); // A clean connection was asked for first.
+  f.speak();
+  live.opened(); // Open while you're talking: the stretch is cut at the next gap between words.
+  f.speak();
+  assert.equal(f.transcriptions, 0, 'no cut inside a word');
+  f.session.frame(Buffer.alloc(640));
+  f.session.frame(Buffer.alloc(640)); // 40 ms: a dip inside a word, no cut yet.
+  f.speak();
+  assert.equal(f.transcriptions, 0, 'no cut at a dip inside a word');
+  f.quiet(80); // A gap between two words.
+  f.speak();
+  await until(() => f.session.pending() === 'Book the table for four', f.logText());
+  assert.equal(f.sent.length, 0);
+  live.finalText = 'and a window seat. Over.';
+  live.say('and a window seat over');
+  f.quiet(400);
+  await until(() => f.sent.length === 1, f.logText());
+  assert.equal(f.sent[0], 'Book the table for four and a window seat.');
+  assert.equal(f.transcriptions, 1);
+});
+
+test('withoutAGapBetweenYourWordsTheCutComesAfterTwoSecondsAllTheSame', async () => {
+  const f = new Fake('Book the table for four');
+  const live = new FakeLive(f);
+  f.quiet(1000);
+  f.speak();
+  f.session.liveDropped('connection lost');
+  await until(() => live.cleans.length === 1 && live.cleans[0] === true, f.logText());
+  f.speak();
+  live.opened();
+  f.speak();
+  await sleep(100);
+  assert.equal(f.transcriptions, 0);
+  f.now.addAndGet(HandsFreeSession.CUT_WAIT_MS);
+  f.speak();
+  await until(() => f.session.pending() === 'Book the table for four', f.logText());
+  assert.ok(f.logText().includes('cut in mid-word'), f.logText());
+});
+
+test('lostAgainWhileTheCatchUpIsWrittenDownKeepsCatchingUp', async () => {
+  // Found porting it to the Mac: the catch-up ended while live transcription was away again.
+  const f = new Fake('Book the table', 'for four. Over.');
+  const live = new FakeLive(f);
+  f.quiet(1000);
+  f.speak();
+  f.session.liveDropped('connection lost');
+  await until(() => live.cleans.length === 1 && live.cleans[0] === true, f.logText());
+  f.quiet(1200);
+  await sleep(150);
+  f.slow = latch();
+  live.opened();
+  f.quiet(100);
+  await until(() => f.logText().includes('your turn is cut here'), f.logText());
+  await sleep(200); // The cut's part is being written down (held by the slow model).
+  f.session.liveDropped('connection lost'); // Again, while the first part is written down.
+  f.slow.countDown();
+  f.slow = null;
+  // However it lands (during the write-down or queued after it), the turn is kept for the next connection.
+  await until(() => f.session.catchingUp() && f.logText().includes('again during the catch-up'), f.logText());
+  await sleep(100);
+  assert.ok(!f.logText().includes('→ Live transcription is back'), "never said it's back while it isn't");
+  assert.equal(f.sent.length, 0);
+  f.speak(); // Said while it's away again.
+  f.quiet(1200);
+  await sleep(150);
+  live.opened();
+  f.quiet(100);
+  await until(() => f.sent.length === 1, f.logText());
+  assert.equal(f.sent[0], 'Book the table for four.');
+});
+
+test('talkingOnWhileSendWritesItDownWhileItsAwayKeepsThoseWordsToo', async () => {
+  // Review finding: the next stretch, begun while Send was written down, lost its first words.
+  const f = new Fake('Book the table for four.', 'And a window seat. Over.');
+  const live = new FakeLive(f);
+  f.quiet(1000);
+  f.speak();
+  f.session.liveDropped('connection lost');
+  await until(() => live.cleans.length === 1 && live.cleans[0] === true, f.logText());
+  f.quiet(1200);
+  await sleep(150);
+  f.slow = latch();
+  f.session.sendNow();
+  await sleep(100);
+  f.speak(); // On you go while it's written down.
+  f.slow.countDown();
+  f.slow = null;
+  await until(() => f.sent.length === 1, f.logText());
+  assert.equal(f.sent[0], 'Book the table for four.');
+  await until(() => f.session.catchingUp(), f.logText());
+  live.opened();
+  f.quiet(1200);
+  await until(() => f.sent.length === 2, f.logText());
+  assert.equal(f.sent[1], 'And a window seat.');
+});
+
+test('connectedAgainWhileSendIsWrittenDownWritesDownWhatYouSaidAfterIt', async () => {
+  // Re-review finding A: the cut came during the Send; the words before it were in no live text.
+  const f = new Fake('Book the table for four.', 'And a');
+  const live = new FakeLive(f);
+  f.session.judge = async () => verdict('over', 0.95, 0);
+  f.quiet(1000);
+  f.speak();
+  f.session.liveDropped('connection lost');
+  await until(() => live.cleans.length === 1 && live.cleans[0] === true, f.logText());
+  f.quiet(1200);
+  await sleep(150);
+  f.slow = latch();
+  f.session.sendNow();
+  await sleep(100);
+  f.speak(); // On you go while it's written down...
+  live.opened(); // ...and live transcription is back meanwhile.
+  f.quiet(80);
+  f.speak();
+  live.say('window seat'); // Said after the cut: live text, your next turn's.
+  const discards = live.discards;
+  f.slow.countDown();
+  f.slow = null;
+  await until(() => f.sent.length === 1, f.logText());
+  assert.equal(f.sent[0], 'Book the table for four.');
+  assert.equal(live.discards, discards, 'the live text since the cut is kept');
+  await until(() => f.session.pending().startsWith('And a'), f.logText());
+  f.speak();
+  live.finalText = 'window seat for two. Over.';
+  live.say('window seat for two over');
+  f.quiet(400);
+  await until(() => f.sent.length === 2, f.logText());
+  assert.equal(f.sent[1], 'And a window seat for two.');
+});
+
+test('anOverFromTheOutageIsJudgedWhenTheStretchAtTheCatchUpsEndWasNoise', async () => {
+  // Re-review finding D: the judgement put off for a stretch that turned out noise never came.
+  const f = new Fake('Book the table. Over.');
+  const live = new FakeLive(f);
+  f.session.judge = async () => verdict('over', 0.95, 0);
+  f.quiet(1000);
+  f.speak();
+  f.session.liveDropped('connection lost');
+  await until(() => live.cleans.length === 1 && live.cleans[0] === true, f.logText());
+  f.quiet(1200);
+  await sleep(150);
+  f.slow = latch();
+  live.opened();
+  f.quiet(80); // Cut; written down (held).
+  const loud = Buffer.alloc(640);
+  for (let i = 0; i < loud.length; i += 2) loud[i + 1] = i % 4 === 0 ? 0x30 : 0xd0;
+  for (let i = 0; i < 4; i++) f.session.frame(loud); // A click as it ends.
+  f.slow.countDown();
+  f.slow = null;
+  await until(() => f.logText().includes('judged at your next pause'), f.logText());
+  f.quiet(1200);
+  await until(() => f.sent.length === 1, f.logText());
+  assert.equal(f.sent[0], 'Book the table.');
+});
+
+test('aSendWordInTheLiveTextWhileItsCatchingUpWaitsForIt', async () => {
+  // Its live text lacks what was said while it was away: acting on it would lose that part.
+  const f = new Fake('Book the table for four');
+  const live = new FakeLive(f);
+  f.session.judge = async () => verdict('over', 0.95, 0);
+  f.quiet(1000);
+  f.speak();
+  f.session.liveDropped('connection lost');
+  await until(() => live.cleans.length === 1, f.logText());
+  f.speak();
+  live.say('tonight over'); // A connection that isn't the clean one yet.
+  f.quiet(400);
+  await sleep(100);
+  assert.equal(f.sent.length, 0);
+  assert.ok(f.logText().includes('live transcription missed part of this turn'), f.logText());
+});
+
+test('sendWhileItsCatchingUpSendsAllOfItFromItsAudio', async () => {
+  const f = new Fake('Book the table for four.');
+  const live = new FakeLive(f);
+  f.quiet(1000);
+  f.speak();
+  f.session.liveDropped('connection lost');
+  f.quiet(1200);
+  await sleep(150);
+  f.session.sendNow();
+  await until(() => f.sent.length === 1, f.logText());
+  assert.equal(f.sent[0], 'Book the table for four.');
+  assert.deepEqual(live.cleans, [true, false], f.logText());
+});
+
+test('aFailedCatchUpIsTriedAgainWhileYouAreQuiet', async () => {
+  const f = new Fake('Book the table. Over.');
+  const live = new FakeLive(f);
+  f.quiet(1000);
+  f.speak();
+  f.session.liveDropped('connection lost');
+  await until(() => live.cleans.length === 1, f.logText());
+  f.quiet(1200);
+  const was = f.session.transcriber;
+  let failing = true;
+  f.session.transcriber = async (wav, signal) => {
+    if (failing) throw new Error('Fake provider error');
+    return was(wav, signal);
+  };
+  live.opened();
+  f.quiet(100);
+  await until(() => f.logText().includes("couldn't be written down"), f.logText());
+  assert.equal(f.sent.length, 0);
+  failing = false;
+  await sleep(50);
+  f.now.addAndGet(HandsFreeSession.CATCH_UP_RETRY_MS);
+  f.session.tick();
+  await until(() => f.sent.length === 1, f.logText());
+  assert.equal(f.sent[0], 'Book the table.');
+});
+
+test('liveTranscriptionRefusedForGoodWritesTheKeptTurnDownFromItsAudio', async () => {
+  const f = new Fake('Book the table. Over.');
+  const live = new FakeLive(f);
+  f.quiet(1000);
+  f.speak();
+  f.session.liveDropped('connection lost');
+  await until(() => live.cleans.length === 1, f.logText());
+  live.fail('HTTP 401: invalid key');
+  f.quiet(1200);
+  await until(() => f.sent.length === 1, f.logText());
+  assert.equal(f.sent[0], 'Book the table.');
+});
+
+test('aLongOutageDoesntLetTheCallsSilenceEndDropWhatWasJustWrittenDown', async () => {
+  // Review finding: the silence counted while the turn was kept, so the call ended right after.
+  const f = new Fake('Book the table for four');
+  const live = new FakeLive(f);
+  f.quiet(1000);
+  f.speak();
+  f.session.liveDropped('connection lost');
+  await until(() => live.cleans.length === 1 && live.cleans[0] === true, f.logText());
+  f.quiet(1200);
+  await sleep(150);
+  f.now.addAndGet(5 * 60_000); // Five minutes in a tunnel.
+  f.session.tick();
+  live.opened();
+  f.quiet(100);
+  await until(() => f.session.pending() === 'Book the table for four', f.logText());
+  f.session.tick();
+  assert.equal(f.session.state(), HandsFreeSession.State.LISTENING);
+  assert.equal(f.sent.length, 0);
+});
+
+test('refusedForGoodWhileKeptItsWrittenDownAndJudgedAtOnce', async () => {
+  // Review finding: after the refusal nothing looked at the kept turn again, and the silence end
+  // let it go.
+  const f = new Fake('Book the table. Over.');
+  const live = new FakeLive(f);
+  f.quiet(1000);
+  f.speak();
+  f.session.liveDropped('connection lost');
+  await until(() => live.cleans.length === 1 && live.cleans[0] === true, f.logText());
+  f.quiet(1200);
+  await sleep(150);
+  await until(() => f.logText().includes('kept, not written down yet'), f.logText());
+  live.fail('HTTP 401: invalid key');
+  await until(() => f.sent.length === 1, f.logText()); // Without any further sound of yours.
+  assert.equal(f.sent[0], 'Book the table.');
 });
 
 test('sendPressedWithoutInternetGoesOnceItsBack', async () => {

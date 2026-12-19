@@ -128,3 +128,44 @@ add it here (his words, the date).
 13. **The old private repo stays private.** `Philipp258/drift-dictation` must never be made public
     and nothing from it goes to the public repo; public commits use his GitHub noreply address
     (17 October 2026, summary).
+
+## Invariants (checked on every change)
+
+Philipp asked for these as invariants with an automated check: "there should be a kind of check
+basically on every change. An independent subagent should check …" and "we want to have kind of
+some invariants or some, like, some automated check by an independent agent for like a principle
+or like an invariant" (18 December 2026, in a call). On every change (Android, Mac, the skills),
+an agent that didn't make the change checks it against each invariant below, says kept or broken
+for each, and names every path in the changed code that could break one; a change that breaks one
+isn't released, he is asked.
+
+14. **Only he ends his turn or the call.** His turn ends only when he says the send word or
+    presses Send; the call ends only when he hangs up by hand or says the end words. Nothing else
+    ends either, under all conditions.
+    "there's never something ending besides a manual hangup. Or the keyboard … Like the over
+    thing, but otherwise, like, the rule we have is quite good, I think. … besides me explicitly
+    ending the call with words or me clicking the send button. Only those 2 things should end the
+    turn, nothing else under all conditions." (18 December 2026, in a call.) Earlier that evening:
+    "I don't like silence rules. I think for me, I just, I want to explicitly end on every end."
+    Read into it (he said "I guess I didn't formulate it fully well"): "keyboard" is most likely
+    the dictation of "keyword", i.e. the send word ("over") and the end words; "end the turn"
+    covers both his turn going (sent) and the call ending.
+    Check: no timeout, silence, lost connection, failure, app restart or decision of the app
+    sends his turn or ends the call; only "over" (checked by the decision model, see 5), Send, his
+    end words (checked by the decision model) and his hang-up do.
+    Not settled yet: the call still ends by itself after 2 minutes of silence (`hfSilenceEndMs`,
+    from his rule of 2 November 2026 quoted in 5: "If I'm silent for 2 minutes … you can end the
+    call"); that contradicts this invariant and waits for his decision.
+
+15. **No audio and no transcription is ever lost.**
+    "the app should never lose any audio or any transcription. In the worst case, I should be able
+    to recover from the audio at a later point. There's really no automatic recovery possible. In
+    other cases, I want just a text. Maybe it's not going to the agent." (18 December 2026, in a
+    call.)
+    Read into it (he said "I guess I didn't formulate it fully well"): whatever he said is kept,
+    as text, or as audio when it couldn't be written down, where he can get at it later, even when
+    it never reached the chief; when it can't be recovered automatically, the audio stays so he
+    can recover it by hand.
+    Check: every path that drops, replaces or lets go of audio or text (a failed or slow
+    transcription, a lost connection, no internet, a silence, the call's end, the app killed, a
+    text written down twice) keeps it (audio or text) where he can reach it, and says so.

@@ -254,6 +254,7 @@ class FakeLive {
     this.frames = 0;
     this.loud = 0;
     this.discards = 0;
+    this.cleans = [];
   }
 
   /** The model's live text is now this. */
@@ -294,6 +295,18 @@ class FakeLive {
   discard() {
     this.current = '';
     this.discards++;
+  }
+
+  /** What the session asked of the next connection (cleanStart), in order. */
+  cleanStart(on) {
+    if (!this.cleans) this.cleans = [];
+    this.cleans.push(!!on);
+  }
+
+  /** A clean connection is open: nothing of before in its text, the session is told. */
+  opened() {
+    this.current = '';
+    this.session.liveOpened();
   }
 
   working() {

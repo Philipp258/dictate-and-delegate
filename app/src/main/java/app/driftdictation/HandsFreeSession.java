@@ -249,6 +249,22 @@ final class HandsFreeSession {
       return false;
     }
 
+    /**
+     * on: the next connection starts clean (Philipp's call, 18 December 2026: "when the connection
+     * is gone, then just reassemble like the missing part with a non-streaming model and start
+     * streaming and add both together"): the audio kept while it was closed isn't sent and
+     * nothing of earlier connections is in its text, since the session writes that part down from
+     * its own audio; a connection open now is closed, so what it may have missed is written down
+     * too. It tells the session once that clean connection is open (liveOpened). off: as before.
+     */
+    default void cleanStart(boolean on) {}
+
+    /**
+     * The session cut the turn here (on the recording thread, before the next frame): audio before
+     * this isn't sent (the session writes it down), audio from now on is.
+     */
+    default void cutHere() {}
+
     /** Why it stopped working, in a few words. */
     String failure();
 
@@ -430,6 +446,40 @@ final class HandsFreeSession {
 
   /** This turn is written down from its audio: its live text looked stalled. */
   private volatile boolean batchTurn;
+  /**
+   * The turn has audio live transcription missed (its connection was lost, there was no internet,
+   * or it was connecting again when you started): kept, and nothing is decided on it (no send word
+   * acts, a pause decides nothing) until a clean connection is open again; then the turn so far is
+   * written down from its audio (catchUpNow) and live text goes on after it (Philipp, 18 December
+   * 2026: "keep recording and only decide once the connection is back and the lost part is
+   * written down": "exactly … And then it should just keep going. Either I hang up by hand or I
+   * reconnect.").
+   */
+  private volatile boolean catchUp;
+  /** When catchUp began (for the log and the screen), and when its writing down was last tried. */
+  private volatile long catchUpSince, catchUpTriedAt;
+  /** The catch-up's writing down failed (said once per catch-up, with a sound). */
+  private volatile boolean catchUpFailed, catchUpFailedSaid;
+
+  /** Your turn is kept for live transcription (a catch-up is pending). */
+  boolean catchingUp() {
+    return catchUp;
+  }
+
+  /** A catch-up whose writing down failed is tried again this often while you're quiet. */
+  static final long CATCH_UP_RETRY_MS = 10_000;
+  /** A clean connection opened: the turn is cut there at the next frame (catchUpNow follows). */
+  private volatile boolean cutPending;
+  /** The stretch ended by the cut: it ends the audio catchUpNow writes down. */
+  private volatile boolean cutting;
+  /** The clean connection opened and the turn was cut: the parts before it are written down. */
+  private volatile boolean cut;
+  /** How many of the turn's parts lie before the cut (live text has what's after it). */
+  private int cutParts;
+  /** Counts catch-ups and their restarts (lost again): a cut is only made for the current one. */
+  private int catchUpGen;
+  /** The catchUpGen the open clean connection (cutPending) is for. */
+  private volatile int cutGen;
   /** A send phrase heard in the live text is being acted on (and when it was heard, for the log). */
   private volatile boolean keyword;
   private volatile long keywordAt;
@@ -656,6 +706,26 @@ final class HandsFreeSession {
                   return;
                 }
                 bargeUnchecked = false;
+                if (cutting) { // The cut for a catch-up (cutTurn): this stretch is the last before it.
+                  cutting = false;
+                  // Part of it may have gone with a send word already ("Over. Build it."): kept
+                  // whole all the same; twice is better than lost.
+                  dropStretch = false;
+                  addPart(pcm);
+                  markCut();
+                  if (sendAfterFlush) check("button"); // Send pressed at the same moment: it goes after.
+                  return;
+                }
+                if (dropStretch && catchUp) {
+                  // "Over. Build it." in one breath, and live transcription is away: what came after
+                  // the send word is only in this audio. Kept whole (the part before it may come
+                  // twice; never lost).
+                  dropStretch = false;
+                  log("the rest of the stretch with the phrase is kept from its audio: live transcription is away");
+                  addPart(pcm);
+                  check(sendAfterFlush ? "button" : "pause");
+                  return;
+                }
                 if (dropStretch) { // Its words were taken from live transcription (sent, or in the turn's words).
                   dropStretch = false;
                   log(String.format(java.util.Locale.ROOT, "the rest of the stretch with the phrase (%.1f s) was taken from live transcription already", pcm.length / (double) AudioFiles.BYTES_PER_SECOND));
@@ -675,7 +745,7 @@ final class HandsFreeSession {
                   return;
                 }
                 LiveText lt = live;
-                if (lt != null && lt.reconnecting()) batchTurn("is connecting again");
+                if (lt != null && lt.reconnecting()) startCatchUp("is connecting again");
                 boolean taking = !takenByYou;
                 takenByYou = true;
                 stretchAt = clock.getAsLong();
@@ -699,6 +769,10 @@ final class HandsFreeSession {
                 // your words still are your turn, checked now.
                 if (bargeUnchecked && state == State.LISTENING) {
                   bargeUnchecked = false;
+                  check("pause");
+                } else if (judgeAfterStretch && state == State.LISTENING) {
+                  // The catch-up put its judgement off for this stretch: it was noise, judged now.
+                  judgeAfterStretch = false;
                   check("pause");
                 }
                 log(String.format(java.util.Locale.ROOT, "noise ignored (%d ms, level %.0f, background %.0f)", speechMs, level, background));
@@ -834,6 +908,8 @@ final class HandsFreeSession {
    */
   String trouble() {
     if (offline) return tr("No internet connection: what you say is kept, and goes once it's back");
+    if (catchUp && cut && catchUpFailed) return tr("Couldn't write down what you said: kept; tried again shortly, or press Send");
+    if (catchUp) return tr("Live transcription is connecting again: what you say is kept and written down once it's back, or press Send");
     LiveText l = live;
     if (l != null && !l.working()) return tr("Live transcription failed: %1$s", l.failure());
     if (!liveOff.isEmpty()) return tr("Live transcription is off: no %1$s key (Settings → Hands-free)", liveOff);
@@ -848,6 +924,8 @@ final class HandsFreeSession {
    */
   String troubleShort() {
     if (offline) return tr("No internet connection");
+    if (catchUp && cut && catchUpFailed) return tr("Writing down failed · kept");
+    if (catchUp) return tr("Live text away · words kept");
     LiveText l = live;
     if (l != null && !l.working()) return tr("No live text · words at pauses");
     if (!liveOff.isEmpty()) return tr("Live off · no %1$s key", liveOff); // The whole call, not only its start.
@@ -1103,6 +1181,18 @@ final class HandsFreeSession {
    * so its last word doesn't start your turn.
    */
   void frame(byte[] frame) {
+    if (cutPending) {
+      if (HandsFree.Segmenter.level(frame, frame.length) <= Math.max(600, segmenter.background() * gate)) cutQuietFrames++;
+      else cutQuietFrames = 0;
+      // At a gap between your words (not in one, which would be half written down from the audio
+      // and half live), or after CUT_WAIT_MS all the same: from this frame on it's live text.
+      boolean gap = cutQuietFrames >= CUT_GAP_FRAMES;
+      if (gap || clock.getAsLong() - cutPendingSince >= CUT_WAIT_MS) {
+        if (!gap) log("catch-up: no gap in your words for " + CUT_WAIT_MS / 1000 + " s: cut in mid-word, a word there may come out twice or garbled");
+        cutQuietFrames = 0;
+        cutTurn();
+      }
+    }
     boolean cue = inCue();
     meterLevel = Math.max(HandsFree.Segmenter.level(frame, frame.length), meterLevel * METER_FALL);
     LiveText l = live;
@@ -1481,7 +1571,15 @@ final class HandsFreeSession {
       finishReading(token, false, started ? tr("it played far too long") : tr("its audio didn't start"));
       return;
     }
-    if (state == State.LISTENING && !segmenter.candidate() && transcribing.get() == 0 && outgoing.get() == 0 && !sendPressed
+    // Kept for a catch-up: no end by silence (Philipp, 18 December 2026: "it should just keep
+    // going. Either I hang up by hand or I reconnect."); live transcription is asked to connect.
+    if (catchUp && !cut && !offline) {
+      LiveText l = live;
+      if (l != null && l.working()) l.speech();
+    }
+    // Its writing down failed and you're quiet (no pause comes to try again): tried again.
+    if (catchUp && cut && !offline && transcribing.get() == 0 && now - catchUpTriedAt >= CATCH_UP_RETRY_MS) check("catch-up");
+    if (state == State.LISTENING && !catchUp && !segmenter.candidate() && transcribing.get() == 0 && outgoing.get() == 0 && !sendPressed
         && (held() == 0 || "unsent words".equals(yourTurn(now))) && now - activeAt >= silenceEndMs) {
       // Nobody talked and nothing played for so long: the call is over. Nothing is sent, also no
       // words of yours without a send word (Philipp's design, 2 November 2026; a pause never
@@ -1520,7 +1618,7 @@ final class HandsFreeSession {
   /** Is live transcription on and working, for this turn? */
   private boolean streaming() {
     LiveText l = live;
-    return l != null && l.working() && !batchTurn;
+    return l != null && l.working() && !batchTurn && !catchUp;
   }
 
   /**
@@ -1544,7 +1642,7 @@ final class HandsFreeSession {
       if (ending != null)
         phraseSkipped(ending, text,
             state == State.READING ? "a reply is playing" : state != State.LISTENING ? "the call ended"
-                : !streaming() ? (batchTurn ? "this turn is written down from its audio" : "live transcription isn't working")
+                : !streaming() ? (catchUp ? "live transcription missed part of this turn: judged once that's written down" : batchTurn ? "this turn is written down from its audio" : "live transcription isn't working")
                 : "nobody had the floor (no speech heard)");
       return;
     }
@@ -1726,9 +1824,242 @@ final class HandsFreeSession {
     log("this turn is written down from its audio: live transcription " + why);
   }
 
+  /**
+   * Live transcription missed, or may miss, audio of this turn (see catchUp): the turn is kept,
+   * the next connection starts clean, and once it's open the turn so far is written down from its
+   * audio. Said with a sound once per catch-up (not when "no internet" was just said and sounded).
+   */
+  private void startCatchUp(String why) {
+    startCatchUp(why, true);
+  }
+
+  /**
+   * reconnect: ask live transcription for a clean connection (not when one just opened clean:
+   * liveOpened). Without it no sound either (nothing was lost to say).
+   */
+  private void startCatchUp(String why, boolean reconnect) {
+    LiveText l = live;
+    if (l == null || !l.working() || state == State.ENDED) return;
+    synchronized (turnAudio) {
+      if (catchUp) return;
+      catchUp = true;
+      cut = false;
+      cutParts = 0;
+      catchUpGen++;
+    }
+    cutPending = false;
+    catchUpFailed = false;
+    catchUpFailedSaid = false;
+    catchUpSince = clock.getAsLong();
+    if (reconnect) l.cleanStart(true);
+    log("live transcription " + why + ": your turn is kept; once it's connected again, what you said so far is written down from its audio and live text goes on after it; nothing is sent or decided before that");
+    if (reconnect) {
+      reason("What you say is kept: it's written down once live transcription is back");
+      if (!offline) cue(Cue.FAILED);
+    }
+    listener.changed();
+  }
+
+  /** The catch-up is over (done, or the turn went or ended): live text counts again. */
+  private void resetCatchUp() {
+    synchronized (turnAudio) {
+      if (!catchUp) return;
+      catchUp = false;
+      cut = false;
+      cutParts = 0;
+    }
+    cutPending = false;
+    LiveText l = live;
+    if (l != null) l.cleanStart(false);
+  }
+
+  /**
+   * Live transcription opened a clean connection (cleanStart, on its connection's thread): the
+   * turn is cut at the next frame (cutTurn), so what you said before is written down from its
+   * audio and what you say from now on is live text.
+   */
+  void liveOpened() {
+    if (!catchUp && state != State.ENDED && (takenByYou || hasTurn() || segmenter.candidate())) {
+      // A clean connection while you're talking (asked for after a Send while it was away): what
+      // you said before it opened is in no live text; it's written down from its audio too.
+      startCatchUp("opened while you were talking", false);
+    }
+    if (!catchUp || state == State.ENDED) {
+      LiveText l = live;
+      if (l != null) l.cutHere(); // Nothing to catch up (any more): its audio goes out from now.
+      return;
+    }
+    log("live transcription is connected again: your turn is cut here; what you said before is written down from its audio");
+    synchronized (turnAudio) {
+      cutGen = catchUpGen;
+    }
+    cutPendingSince = clock.getAsLong();
+    cutQuietFrames = 0;
+    cutPending = true;
+  }
+
+  /** The catch-up's end put a judgement off for the stretch going on (noise() makes it then). */
+  private volatile boolean judgeAfterStretch;
+
+  /** Quiet frames in a row while a cut waits (CUT_GAP_FRAMES make a gap between words). */
+  private volatile int cutQuietFrames;
+
+  /** 60 ms: a dip inside a word (a stop consonant) is shorter. */
+  static final int CUT_GAP_FRAMES = 3;
+
+  /** When the clean connection opened (liveOpened): the cut waits for a gap in your words. */
+  private volatile long cutPendingSince;
+
+  /** The longest stretch of kept audio written down in one request at a catch-up. */
+  static final int CATCH_UP_BATCH_S = 120;
+
+  /** At most this long the cut waits for a gap between your words (below StreamingSpeech.HOLD_MS). */
+  static final long CUT_WAIT_MS = 2000;
+
+  /**
+   * On the recording thread, before the frame goes anywhere: the stretch going on ends here
+   * (segment() marks the cut), or the cut is now when you're quiet.
+   */
+  private void cutTurn() {
+    cutPending = false;
+    LiveText l = live;
+    if (l != null) l.cutHere(); // From this frame on, live transcription hears it.
+    if (!catchUp || cut || state == State.ENDED) return;
+    if (state == State.LISTENING && segmenter.candidate()) {
+      cutting = true;
+      segmenter.flush(true);
+      if (!cutting) return; // segment() took it and marked the cut.
+      cutting = false; // Nothing came of it (a click): the cut is here all the same.
+    }
+    markCut();
+  }
+
+  /** The turn's parts so far lie before the cut: they're written down (catchUpNow). */
+  private void markCut() {
+    synchronized (turnAudio) {
+      if (!catchUp || cutGen != catchUpGen) return; // Lost again since: the next connection cuts.
+      cutParts = turnAudio.size();
+      cut = true;
+    }
+    check("catch-up");
+  }
+
+  /**
+   * On the work queue: the parts before the cut are written down and become the turn's words
+   * (turnPrefix), live text goes on after them. A send word said while live transcription was
+   * away is judged now (Jev, as at a send word); without one your turn goes on. Writing down
+   * failing keeps everything: tried again at your next pause, and Send sends it.
+   */
+  private void catchUpNow() {
+    if (!catchUp || !cut || state == State.ENDED) return;
+    if (offline) {
+      log("catch-up waits: no internet connection (it goes once the connection is back)");
+      return;
+    }
+    List<byte[]> audio;
+    int gen;
+    synchronized (turnAudio) {
+      audio = new ArrayList<>(turnAudio.subList(0, Math.min(cutParts, turnAudio.size())));
+      gen = catchUpGen;
+    }
+    int bytes = 0;
+    for (byte[] p : audio) bytes += p.length;
+    double seconds = bytes / (double) AudioFiles.BYTES_PER_SECOND;
+    long start = clock.getAsLong();
+    catchUpTriedAt = start;
+    String text = "";
+    if (!audio.isEmpty()) {
+      writingSince = start;
+      checkStep = "writing";
+      listener.changed();
+      try {
+        // In batches of up to CATCH_UP_BATCH_S at the parts' edges (after a long outage one request
+        // would be huge): each batch written stays written (writeTurn), also when a later one fails.
+        int end = 0;
+        while (end < audio.size()) {
+          int batch = 0;
+          do batch += audio.get(end++).length;
+          while (end < audio.size() && batch + audio.get(end).length <= CATCH_UP_BATCH_S * AudioFiles.BYTES_PER_SECOND);
+          text = writeTurn(audio.subList(0, end), "catch-up").text();
+        }
+      } catch (Exception ex) {
+        log(String.format(java.util.Locale.ROOT, "catch-up: %.1f s of your turn couldn't be written down (%s): kept; tried again at your next pause or in %d s, Send sends it", seconds, ex.getMessage(), CATCH_UP_RETRY_MS / 1000));
+        catchUpFailed = true;
+        if (!catchUpFailedSaid) { // Said once with a sound; each try is in the log.
+          catchUpFailedSaid = true;
+          reason("Couldn't write down what you said while live transcription was away (%1$s): kept; tried again shortly, or press Send", ex.getMessage());
+          cue(Cue.FAILED);
+        }
+        listener.changed();
+        return;
+      }
+    }
+    if (state == State.ENDED) return; // The call's end sends it (end()).
+    boolean lostAgain;
+    synchronized (turnAudio) {
+      // Only appended to since (a send or the end would have ended the catch-up): the same parts.
+      int n = 0;
+      while (n < audio.size() && n < turnAudio.size() && turnAudio.get(n) == audio.get(n)) n++;
+      if (!catchUp || n != audio.size()) {
+        log("catch-up: your turn changed meanwhile (it went or ended): nothing more to do");
+        return;
+      }
+      turnAudio.subList(0, n).clear();
+      written.keySet().retainAll(turnAudio);
+      turnPrefix = (turnPrefix + " " + text).trim();
+      turnVersion++;
+      lostAgain = catchUpGen != gen;
+      // A newer cut counted these parts too: they're written down now.
+      cutParts = Math.max(0, cutParts - n);
+      if (!lostAgain) { // Over, in one step with the check (a loss right after starts a new one).
+        catchUp = false;
+        cut = false;
+        cutParts = 0;
+      }
+    }
+    if (lostAgain) {
+      // Lost again while it was written down: what was written stays in your turn; the rest is
+      // written down once the next connection is open (the catch-up goes on).
+      log(String.format(java.util.Locale.ROOT, "catch-up: %.1f s written down (\"%s\"), but live transcription lost its connection again meanwhile: the rest is written down once it's back", seconds, tail(text)));
+      catchUpFailed = false;
+      listener.changed();
+      if (cut) check("catch-up"); // Already connected again and cut: the rest now.
+      return;
+    }
+    cutPending = false;
+    LiveText lc = live;
+    if (lc != null) lc.cleanStart(false);
+    keptOffline = false;
+    catchUpFailed = false;
+    // The silence before counted while your turn was kept: it counts from now (else the call's
+    // silence end could let go of what was just written down).
+    activeAt = clock.getAsLong();
+    log(String.format(java.util.Locale.ROOT, "catch-up: %.1f s from before live transcription was back written down in %d ms (\"%s\"); live text goes on after it", seconds, clock.getAsLong() - start, tail(text)));
+    if (seconds < 0.5) reason("Live transcription is back");
+    else if (text.isEmpty()) reason("Live transcription is back: no words in the %1$.0f s it missed", seconds);
+    else {
+      reason("Live transcription is back: %1$.0f s of what you said was written down", seconds);
+      cue(Cue.HEARD);
+    }
+    listener.changed();
+    // What live text heard since the cut counts now (a send word at its end acts); without any,
+    // a send word at the end of what was written down is judged (a pause check does just that).
+    LiveText l = live;
+    String t = l == null ? "" : l.text();
+    if (!t.isEmpty()) liveText(t);
+    else if (segmenter.candidate()) {
+      // You're talking right now: a send word at the end of what was written down waits for your
+      // next pause, as any send word waits for the quiet after it (you may be taking it back).
+      log("catch-up: you're talking: what was written down is judged at your next pause");
+      judgeAfterStretch = true;
+      pending = turnPrefix; // Shown now; live text adds to it as it comes.
+      listener.changed();
+    } else check("pause");
+  }
+
   private void startTurn(String why) {
     LiveText lt = live;
-    if (lt != null && lt.reconnecting()) batchTurn("is connecting again");
+    if (lt != null && lt.reconnecting()) startCatchUp("is connecting again");
     int waiting;
     synchronized (this) {
       if (newTurn || state == State.ENDED) return;
@@ -2520,6 +2851,7 @@ final class HandsFreeSession {
   }
 
   private void checkNow(String why) {
+    if (why.equals("pause")) judgeAfterStretch = false; // Whatever was put off is judged now.
     boolean button = why.equals("button") || why.equals("rest") && sendAfterFlush;
     try {
       if (state == State.ENDED) return;
@@ -2527,9 +2859,21 @@ final class HandsFreeSession {
         phrase(why.equals("end phrase"));
         return;
       }
+      if (why.equals("catch-up")) {
+        catchUpNow();
+        return;
+      }
       if (why.equals("rest")) {
         takeRest();
         why = sendAfterFlush ? "button" : "pause"; // Send pressed during the stretch: it goes.
+      }
+      if (catchUp && !button && !why.equals("seed")) {
+        // Live transcription missed part of this turn: a pause decides nothing until it's back
+        // and that part is written down (a failed catch-up is tried again here). Send still sends.
+        if (cut && !offline) catchUpNow();
+        else log("check (" + why + "): kept, not written down yet: " + (offline ? "no internet connection" : "live transcription is connecting again"));
+        listener.changed();
+        return;
       }
       List<byte[]> audio;
       String prefix;
@@ -2566,9 +2910,11 @@ final class HandsFreeSession {
         // out. Live transcription heard none of it, so it's written down from its audio then, not
         // taken as noise.
         keptOffline = true;
-        // Live transcription never heard it: the whole turn is written down from its audio, also a
-        // send word or Send after the connection is back (the live text alone would lose it).
-        batchTurn("had no internet connection");
+        // Live transcription never heard it: written down from its audio once live transcription
+        // is back (catch-up), or the whole turn at a pause without live transcription; Send after
+        // the connection is back sends it all (the live text alone would lose it).
+        if (l != null && l.working()) startCatchUp("had no internet connection");
+        else batchTurn("had no internet connection");
         log(String.format(java.util.Locale.ROOT, "check (%s): %.1f s kept, not written down: no internet connection", why, seconds));
         reason("No internet connection: %1$.0f s of what you said is kept", seconds);
         if (button) sendWhenOnline = true;
@@ -2676,7 +3022,10 @@ final class HandsFreeSession {
         return;
       }
       if (!why.equals("pause")) {
-        if (!streamed) forgetLive();
+        // Not during a catch-up: its live text has none of this audio (held until the cut), only
+        // what you said after the cut, which is your next turn's.
+        if (!streamed && !catchUp) forgetLive();
+        else if (!streamed) log("sent from its audio during the catch-up: live text since live transcription was back is kept for your next turn");
         send(streamed ? text : toSend(text, all, prefix), why, audio.size(), prefix);
         return;
       }
@@ -2762,8 +3111,9 @@ final class HandsFreeSession {
     if (!streaming() || state != State.LISTENING) {
       log("the " + (end ? "end" : "send") + " phrase isn't checked: "
           + (state == State.READING ? "a reply started playing" : state != State.LISTENING ? "the call ended"
+              : catchUp ? "live transcription missed part of this turn (judged once that's written down)"
               : batchTurn ? "this turn is written down from its audio" : "live transcription stopped working")
-          + "; your next pause decides");
+          + (catchUp ? "" : "; your next pause decides"));
       return;
     }
     // Asked at once: its answer comes while the quiet after the phrase is waited for. The send
@@ -3088,14 +3438,52 @@ final class HandsFreeSession {
    */
   void liveDropped(String why) {
     log("live transcription lost its connection (" + why + "): connecting again");
-    // On the work queue, between checks: the turn going on is written down from its audio.
+    // At once, not behind a catch-up being written down (that one then keeps catching up rather
+    // than saying it's back).
+    boolean handled = catchUpAgain();
+    // On the work queue, between checks: the turn going on is kept and caught up once it's back.
+    // Every loss is told (also a second one soon after): each may cost words.
     Runnable say =
         () -> {
-          if (hasTurn() || segmenter.candidate() || !pending.isEmpty()) batchTurn("its connection was lost");
-          cue(Cue.FAILED);
           reason("Live transcription lost its connection (%1$s): connecting again", why);
+          // takenByYou too: a stretch that just ended may not be a part yet (no gap for a loss).
+          if (takenByYou || hasTurn() || segmenter.candidate() || !pending.isEmpty()) {
+            if (handled) {
+              // Taken back above.
+            } else if (catchUp) catchUpAgain();
+            else startCatchUp("lost its connection");
+          } else if (clock.getAsLong() - dropCuedAt >= DROP_CUE_MS) {
+            dropCuedAt = clock.getAsLong();
+            if (!offline) cue(Cue.FAILED);
+          }
         };
     execute(say, say);
+  }
+
+  /** The last sound for a lost connection outside your turn: not more than one per DROP_CUE_MS. */
+  private volatile long dropCuedAt = Long.MIN_VALUE / 2;
+
+  static final long DROP_CUE_MS = 30_000;
+
+  /**
+   * Lost again during a catch-up: a cut not written down yet is taken back (the connection it was
+   * made for is gone), and the next connection starts clean again.
+   */
+  private boolean catchUpAgain() {
+    boolean again;
+    synchronized (turnAudio) {
+      if (!catchUp) return false;
+      again = cut;
+      if (cut) log("live transcription lost its connection again during the catch-up: written down once it's back");
+      cut = false;
+      cutParts = 0;
+      catchUpGen++;
+    }
+    cutPending = false;
+    LiveText l = live;
+    if (l != null) l.cleanStart(true);
+    if (again && !offline) cue(Cue.FAILED); // It was back: lost again is told with the sound too.
+    return true;
   }
 
   /**
@@ -3117,11 +3505,22 @@ final class HandsFreeSession {
     if (!online) cue(Cue.FAILED);
     notice(online ? tr("Connection is back.") : tr("No internet connection."));
     listener.changed();
-    if (online && (kept || sendWhenOnline)) {
-      boolean button = sendWhenOnline;
-      sendWhenOnline = false;
-      check(button ? "button" : "pause");
+    if (!online) {
+      // Your turn going on: kept, and caught up once live transcription is back (not at a pause).
+      if (takenByYou || hasTurn() || segmenter.candidate() || !pending.isEmpty()) execute(() -> startCatchUp("had no internet connection"), null);
+      return;
     }
+    if (sendWhenOnline) {
+      sendWhenOnline = false;
+      check("button");
+    } else if (catchUp) {
+      // Written down once live transcription is connected again (liveOpened); asked to try now.
+      if (cut) check("catch-up");
+      else {
+        LiveText l = live;
+        if (l != null) l.speech();
+      }
+    } else if (kept) check("pause");
   }
 
   /**
@@ -3157,6 +3556,19 @@ final class HandsFreeSession {
       execute(turn, turn);
       return;
     }
+    // It won't come back (the provider refused it): a turn kept for it is written down from its
+    // audio at your next pause, as every turn from now on.
+    Runnable fallBack =
+        () -> {
+          if (!catchUp) return;
+          resetCatchUp();
+          batchTurn("failed while your turn was kept for it");
+          // Written down from its audio now; a send word in it is judged, nothing else. The
+          // silence counts from now: it was held while the turn was kept.
+          activeAt = clock.getAsLong();
+          check("pause");
+        };
+    execute(fallBack, fallBack);
     if (liveFailedSaid) return;
     liveFailedSaid = true;
     log("live transcription failed (" + why + "): your words are written down from their audio from now on");
@@ -3315,6 +3727,7 @@ final class HandsFreeSession {
     speechSinceWords.set(0); // The sound without words was this turn's.
     takenByYou = false;
     batchTurn = false;
+    resetCatchUp();
     stallCleared = false;
     keptOffline = false;
     heldPhrase = "";
@@ -3349,17 +3762,22 @@ final class HandsFreeSession {
     sendAfterFlush = false;
     sendPressed = false;
     batchTurn = false;
+    // Sent while live transcription is still away: what you say next is kept for it too.
+    boolean away = catchUp && !cut;
     stallCleared = false;
     keptOffline = false;
     if (state == State.ENDED) { // Ended while this was written down: the call's end sent these words.
+      resetCatchUp();
       log("the call ended meanwhile: its end sends your words, not this check");
       return;
     }
     if (text.trim().isEmpty()) {
+      resetCatchUp();
       reason("Nothing to send: no words were written down");
       giveUpTurn("empty");
       return;
     }
+    boolean[] rest = new boolean[1]; // Cut meanwhile with parts after these before it.
     // The turn is over: the parts written down go; what you said since starts your next turn.
     // Taken under the handover's lock: the call's end can't send them a second time.
     boolean[] more = new boolean[1];
@@ -3373,10 +3791,15 @@ final class HandsFreeSession {
                 if (turnPrefix.equals(prefix)) turnPrefix = "";
                 turnVersion++;
                 more[0] = !turnAudio.isEmpty() || !turnPrefix.isEmpty();
+                if (catchUp && cut) { // Connected again while this was written down.
+                  cutParts = Math.max(0, cutParts - parts);
+                  rest[0] = cutParts > 0;
+                }
               }
               if (more[0]) newTurn = true; // You went on talking: that's your next turn already.
             });
     if (h == null) {
+      resetCatchUp();
       log("the call ended meanwhile: its end sends your words, not this check");
       return;
     }
@@ -3384,6 +3807,21 @@ final class HandsFreeSession {
     pending = "";
     speechSinceWords.set(0);
     takenByYou = more[0];
+    if (rest[0]) {
+      // What you said after these, before live transcription was back, is in no live text: it's
+      // written down from its audio now (the catch-up goes on for it).
+      takenByYou = true;
+      log("sent while live transcription connected again: what you said after it, before then, is written down from its audio");
+      check("catch-up");
+    } else if (away && (more[0] || segmenter.candidate())) {
+      // Still away and you're talking on: the catch-up goes on for your next turn (no new sound).
+      takenByYou = true;
+      log("sent while live transcription is still connecting again: what you say next is kept for it");
+    } else {
+      resetCatchUp();
+      LiveText l = live;
+      if (away && l != null && l.reconnecting()) l.cleanStart(true); // Your next turn starts kept (startTurn).
+    }
     heldPhrase = "";
     outgoing.incrementAndGet();
     sentAt = clock.getAsLong();

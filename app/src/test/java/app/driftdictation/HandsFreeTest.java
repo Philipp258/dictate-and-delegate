@@ -286,6 +286,11 @@ public class HandsFreeTest {
     return out;
   }
 
+  static void until(Fake f, java.util.function.BooleanSupplier c) throws Exception {
+    for (int i = 0; i < 100 && !c.getAsBoolean(); i++) Thread.sleep(20);
+    assertTrue(String.join("\n", f.log), c.getAsBoolean());
+  }
+
   static void until(java.util.function.BooleanSupplier c) throws Exception {
     for (int i = 0; i < 100 && !c.getAsBoolean(); i++) Thread.sleep(20);
     assertTrue(c.getAsBoolean());
@@ -1824,6 +1829,19 @@ public class HandsFreeTest {
       discards.incrementAndGet();
     }
 
+    /** What the session asked of the next connection (cleanStart), in order. */
+    final List<Boolean> cleans = new CopyOnWriteArrayList<>();
+
+    public void cleanStart(boolean on) {
+      cleans.add(on);
+    }
+
+    /** A clean connection is open: nothing of before in its text, the session is told. */
+    void opened() {
+      text = "";
+      session.liveOpened();
+    }
+
     public boolean working() {
       return !failed;
     }
@@ -2820,6 +2838,11 @@ public class HandsFreeTest {
     assertEquals(List.of("No internet connection."), said);
     assertTrue(String.join("\n", f.log), String.join("\n", f.log).contains("not said aloud, you're talking: Connection is back."));
     assertTrue(reasons(f), reasons(f).contains("Internet connection back"));
+    // Written down once live transcription is connected again (a clean connection).
+    Thread.sleep(100);
+    assertEquals(0, f.sent.size());
+    ((FakeLive) f.session.live).opened();
+    f.quiet(100);
     until(() -> f.sent.size() == 1);
     assertEquals("Book the table for four tonight.", f.sent.get(0));
     assertEquals("", f.session.troubleShort());
@@ -2828,6 +2851,324 @@ public class HandsFreeTest {
     f.now.addAndGet(HandsFreeSession.NOTICE_MS);
     f.session.connection(true);
     assertEquals(List.of("No internet connection.", "No internet connection.", "Connection is back."), said);
+  }
+
+  @Test
+  public void aLostConnectionKeepsTheTurnDecidesNothingAndWritesItDownOnceLiveTranscriptionIsBack() throws Exception {
+    // Philipp, 18 December 2026: "when the connection is gone, then just reassemble like the
+    // missing part with a non-streaming model and start streaming and add both together. And
+    // still never cancel on a pause." and "only decide once the connection is back".
+    Fake f = new Fake("Book the table for four tonight. Over.");
+    FakeLive live = new FakeLive(f);
+    List<String> asked = new CopyOnWriteArrayList<>();
+    f.session.judge = (said, ending) -> {
+      asked.add(said);
+      return verdict("over", 0.95, 0);
+    };
+    f.quiet(1000);
+    f.speak();
+    live.say("Book the table");
+    f.session.liveDropped("connection lost");
+    until(() -> live.cleans.equals(List.of(true)));
+    f.speak(); // Said while it's away: live transcription hears nothing of it.
+    f.quiet(1200);
+    Thread.sleep(150);
+    until(() -> String.join("\n", f.log).contains("kept, not written down yet: live transcription is connecting again"));
+    assertEquals("a pause decides nothing", 0, f.sent.size());
+    assertEquals("nothing written down before it's back", 0, f.transcriptions.get());
+    assertEquals("Live text away · words kept", f.session.troubleShort());
+    // No end by silence while the turn is kept for it ("Either I hang up by hand or I reconnect").
+    f.now.addAndGet(60_000);
+    f.session.tick();
+    assertEquals(HandsFreeSession.State.LISTENING, f.session.state());
+    live.opened();
+    f.quiet(100); // The next frame cuts the turn; what came before is written down.
+    until(() -> f.sent.size() == 1);
+    assertEquals("Book the table for four tonight.", f.sent.get(0));
+    assertEquals("written down once, from its audio", 1, f.transcriptions.get());
+    assertEquals("the send word said while it was away is judged once it's written down", 1, asked.size());
+    assertEquals(List.of(true, false), live.cleans);
+    String log = String.join("\n", f.log);
+    assertTrue(log, log.contains("catch-up: "));
+    assertTrue(reasons(f), reasons(f).contains("Live transcription is back: "));
+    assertEquals("", f.session.troubleShort());
+  }
+
+  @Test
+  public void afterTheCatchUpLiveTextGoesOnAndItsSendWordSendsBoth() throws Exception {
+    Fake f = new Fake("Book the table for four");
+    FakeLive live = new FakeLive(f);
+    f.session.judge = (said, ending) -> verdict("over", 0.95, 0);
+    f.quiet(1000);
+    f.speak();
+    live.say("Book the");
+    f.session.liveDropped("connection lost");
+    until(f, () -> live.cleans.equals(List.of(true))); // A clean connection was asked for first.
+    f.speak();
+    live.opened(); // Open while you're talking: the stretch is cut at the next gap between words.
+    f.speak();
+    assertEquals("no cut inside a word", 0, f.transcriptions.get());
+    f.session.frame(new byte[640]);
+    f.session.frame(new byte[640]); // 40 ms: a dip inside a word, no cut yet.
+    f.speak();
+    assertEquals("no cut at a dip inside a word", 0, f.transcriptions.get());
+    f.quiet(80); // A gap between two words.
+    f.speak();
+    until(f, () -> f.session.pending().equals("Book the table for four"));
+    assertEquals(0, f.sent.size());
+    live.finalText = "and a window seat. Over.";
+    live.say("and a window seat over");
+    f.quiet(400);
+    until(f, () -> f.sent.size() == 1);
+    assertEquals("Book the table for four and a window seat.", f.sent.get(0));
+    assertEquals(1, f.transcriptions.get());
+  }
+
+  @Test
+  public void withoutAGapBetweenYourWordsTheCutComesAfterTwoSecondsAllTheSame() throws Exception {
+    Fake f = new Fake("Book the table for four");
+    FakeLive live = new FakeLive(f);
+    f.quiet(1000);
+    f.speak();
+    f.session.liveDropped("connection lost");
+    until(f, () -> live.cleans.equals(List.of(true)));
+    f.speak();
+    live.opened();
+    f.speak();
+    Thread.sleep(100);
+    assertEquals(0, f.transcriptions.get());
+    f.now.addAndGet(HandsFreeSession.CUT_WAIT_MS);
+    f.speak();
+    until(f, () -> f.session.pending().equals("Book the table for four"));
+    assertTrue(String.join("\n", f.log).contains("cut in mid-word"));
+  }
+
+  @Test
+  public void aSendWordInTheLiveTextWhileItsCatchingUpWaitsForIt() throws Exception {
+    // Its live text lacks what was said while it was away: acting on it would lose that part.
+    Fake f = new Fake("Book the table for four");
+    FakeLive live = new FakeLive(f);
+    f.session.judge = (said, ending) -> verdict("over", 0.95, 0);
+    f.quiet(1000);
+    f.speak();
+    f.session.liveDropped("connection lost");
+    f.speak();
+    live.say("tonight over"); // A connection that isn't the clean one yet.
+    f.quiet(400);
+    Thread.sleep(100);
+    assertEquals(0, f.sent.size());
+    assertTrue(String.join("\n", f.log), String.join("\n", f.log).contains("live transcription missed part of this turn"));
+  }
+
+  @Test
+  public void lostAgainWhileTheCatchUpIsWrittenDownKeepsCatchingUp() throws Exception {
+    // Found porting it to the Mac: the catch-up ended while live transcription was away again.
+    Fake f = new Fake("Book the table", "for four. Over.");
+    FakeLive live = new FakeLive(f);
+    f.quiet(1000);
+    f.speak();
+    f.session.liveDropped("connection lost");
+    until(f, () -> live.cleans.equals(List.of(true)));
+    f.quiet(1200);
+    Thread.sleep(150);
+    f.slow = new java.util.concurrent.CountDownLatch(1);
+    live.opened();
+    f.quiet(100);
+    until(f, () -> String.join("\n", f.log).contains("your turn is cut here"));
+    Thread.sleep(200); // The cut's part is being written down (held by the slow model).
+    f.session.liveDropped("connection lost"); // Again, while the first part is written down.
+    f.slow.countDown();
+    f.slow = null;
+    // However it lands (during the write-down or queued after it), the turn is kept for the next
+    // connection.
+    until(f, () -> f.session.catchingUp() && String.join("\n", f.log).contains("again during the catch-up"));
+    Thread.sleep(100);
+    assertFalse("never said it's back while it isn't", String.join("\n", f.log).contains("→ Live transcription is back"));
+    assertEquals(0, f.sent.size());
+    f.speak(); // Said while it's away again.
+    f.quiet(1200);
+    Thread.sleep(150);
+    live.opened();
+    f.quiet(100);
+    for (int i = 0; i < 100 && f.sent.size() != 1; i++) Thread.sleep(20);
+    assertEquals(String.join("\n", f.log), 1, f.sent.size());
+    assertEquals("Book the table for four.", f.sent.get(0));
+  }
+
+  @Test
+  public void aLongOutageDoesntLetTheCallsSilenceEndDropWhatWasJustWrittenDown() throws Exception {
+    // Review finding: the silence counted while the turn was kept, so the call ended right after.
+    Fake f = new Fake("Book the table for four");
+    FakeLive live = new FakeLive(f);
+    f.quiet(1000);
+    f.speak();
+    f.session.liveDropped("connection lost");
+    until(() -> live.cleans.equals(List.of(true)));
+    f.quiet(1200);
+    Thread.sleep(150);
+    f.now.addAndGet(5 * 60_000); // Five minutes in a tunnel.
+    f.session.tick();
+    live.opened();
+    f.quiet(100);
+    until(() -> f.session.pending().equals("Book the table for four"));
+    f.session.tick();
+    assertEquals(HandsFreeSession.State.LISTENING, f.session.state());
+    assertEquals(0, f.sent.size());
+  }
+
+  @Test
+  public void refusedForGoodWhileKeptItsWrittenDownAndJudgedAtOnce() throws Exception {
+    // Review finding: after the refusal nothing looked at the kept turn again, and the silence end
+    // let it go.
+    Fake f = new Fake("Book the table. Over.");
+    FakeLive live = new FakeLive(f);
+    f.quiet(1000);
+    f.speak();
+    f.session.liveDropped("connection lost");
+    until(() -> live.cleans.equals(List.of(true)));
+    f.quiet(1200);
+    Thread.sleep(150);
+    until(() -> String.join("\n", f.log).contains("kept, not written down yet"));
+    live.fail("HTTP 401: invalid key");
+    until(() -> f.sent.size() == 1); // Without any further sound of yours.
+    assertEquals("Book the table.", f.sent.get(0));
+  }
+
+  @Test
+  public void aCatchUpThatCouldntBeWrittenDownKeepsItAndTriesAgainWhileYoureQuiet() throws Exception {
+    Fake f = new Fake(); // The speech model fails at first (nothing to give).
+    FakeLive live = new FakeLive(f);
+    f.quiet(1000);
+    f.speak();
+    f.session.liveDropped("connection lost");
+    until(() -> live.cleans.equals(List.of(true)));
+    f.quiet(1200);
+    Thread.sleep(150);
+    live.opened();
+    f.quiet(100);
+    until(() -> String.join("\n", f.log).contains("couldn't be written down"));
+    assertTrue(reasons(f), reasons(f).contains("Couldn't write down what you said while live transcription was away"));
+    assertEquals(0, f.sent.size());
+    f.transcripts.add("Book the table. Over.");
+    f.now.addAndGet(HandsFreeSession.CATCH_UP_RETRY_MS);
+    f.session.tick();
+    until(() -> f.sent.size() == 1);
+    assertEquals("Book the table.", f.sent.get(0));
+  }
+
+  @Test
+  public void sendWhileItsCatchingUpSendsAllOfItFromItsAudio() throws Exception {
+    Fake f = new Fake("Book the table for four.");
+    FakeLive live = new FakeLive(f);
+    f.quiet(1000);
+    f.speak();
+    f.session.liveDropped("connection lost");
+    f.quiet(1200);
+    Thread.sleep(150);
+    f.session.sendNow();
+    until(() -> f.sent.size() == 1);
+    assertEquals("Book the table for four.", f.sent.get(0));
+    assertEquals(String.join("\n", f.log), List.of(true, false), live.cleans);
+  }
+
+  @Test
+  public void talkingOnWhileSendWritesItDownWhileItsAwayKeepsThoseWordsToo() throws Exception {
+    // Review finding: the next stretch, begun while Send was written down, lost its first words.
+    Fake f = new Fake("Book the table for four.", "And a window seat. Over.");
+    FakeLive live = new FakeLive(f);
+    f.quiet(1000);
+    f.speak();
+    f.session.liveDropped("connection lost");
+    until(f, () -> live.cleans.equals(List.of(true)));
+    f.quiet(1200);
+    Thread.sleep(150);
+    f.slow = new java.util.concurrent.CountDownLatch(1);
+    f.session.sendNow();
+    Thread.sleep(100);
+    f.speak(); // On you go while it's written down.
+    f.slow.countDown();
+    f.slow = null;
+    until(f, () -> f.sent.size() == 1);
+    assertEquals("Book the table for four.", f.sent.get(0));
+    until(f, () -> f.session.catchingUp());
+    live.opened();
+    f.quiet(1200);
+    until(f, () -> f.sent.size() == 2);
+    assertEquals("And a window seat.", f.sent.get(1));
+  }
+
+  @Test
+  public void connectedAgainWhileSendIsWrittenDownWritesDownWhatYouSaidAfterIt() throws Exception {
+    // Re-review finding A: the cut came during the Send; the words before it were in no live text.
+    Fake f = new Fake("Book the table for four.", "And a");
+    FakeLive live = new FakeLive(f);
+    f.session.judge = (said, ending) -> verdict("over", 0.95, 0);
+    f.quiet(1000);
+    f.speak();
+    f.session.liveDropped("connection lost");
+    until(f, () -> live.cleans.equals(List.of(true)));
+    f.quiet(1200);
+    Thread.sleep(150);
+    f.slow = new java.util.concurrent.CountDownLatch(1);
+    f.session.sendNow();
+    Thread.sleep(100);
+    f.speak(); // On you go while it's written down...
+    live.opened(); // ...and live transcription is back meanwhile.
+    f.quiet(80);
+    f.speak();
+    live.say("window seat"); // Live text after the cut, before the Send's write-down is done.
+    int discards = live.discards.get();
+    f.slow.countDown();
+    f.slow = null;
+    until(f, () -> f.sent.size() == 1);
+    assertEquals("Book the table for four.", f.sent.get(0));
+    assertEquals("the live text after the cut is kept", discards, live.discards.get());
+    until(f, () -> f.session.pending().startsWith("And a"));
+    f.speak();
+    live.finalText = "window seat for two. Over.";
+    live.say("window seat for two over");
+    f.quiet(400);
+    until(f, () -> f.sent.size() == 2);
+    assertEquals("And a window seat for two.", f.sent.get(1));
+  }
+
+  @Test
+  public void anOverFromTheOutageIsJudgedWhenTheStretchAtTheCatchUpsEndWasNoise() throws Exception {
+    // Re-review finding D: the judgement put off for a stretch that turned out noise never came.
+    Fake f = new Fake("Book the table. Over.");
+    FakeLive live = new FakeLive(f);
+    f.session.judge = (said, ending) -> verdict("over", 0.95, 0);
+    f.quiet(1000);
+    f.speak();
+    f.session.liveDropped("connection lost");
+    until(f, () -> live.cleans.equals(List.of(true)));
+    f.quiet(1200);
+    Thread.sleep(150);
+    f.slow = new java.util.concurrent.CountDownLatch(1);
+    live.opened();
+    f.quiet(80); // Cut; written down (held).
+    byte[] loud = new byte[640];
+    for (int i = 0; i < loud.length; i += 2) loud[i + 1] = (byte) (i % 4 == 0 ? 0x30 : 0xD0);
+    for (int i = 0; i < 4; i++) f.session.frame(loud); // A click as it ends.
+    f.slow.countDown();
+    f.slow = null;
+    until(f, () -> String.join("\n", f.log).contains("judged at your next pause"));
+    f.quiet(1200);
+    until(f, () -> f.sent.size() == 1);
+    assertEquals("Book the table.", f.sent.get(0));
+  }
+
+  @Test
+  public void liveTranscriptionRefusedForGoodWritesTheKeptTurnDownFromItsAudio() throws Exception {
+    Fake f = new Fake("Book the table. Over.");
+    FakeLive live = new FakeLive(f);
+    f.quiet(1000);
+    f.speak();
+    f.session.liveDropped("connection lost");
+    live.fail("HTTP 401: invalid key");
+    f.quiet(1200);
+    until(() -> f.sent.size() == 1);
+    assertEquals("Book the table.", f.sent.get(0));
   }
 
   @Test

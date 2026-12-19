@@ -30,7 +30,7 @@
 //     (no Jev: the send and end words decide). Its cost is counted here (don't also count it
 //     through Jev.makeJudge's onCost).
 //   createLive: (keyterms, { onText(text), onFailure(why), log(line) }) → a LiveText (e.g. a
-//     StreamingSpeech; its changed/onFailure/onDropped/events properties are set too if it has them; its
+//     StreamingSpeech; its changed/onFailure/onDropped/onOpened/events properties are set too if it has them; its
 //     choice {model, provider} names it in the log), or { missingKey: 'AssemblyAI' } when the
 //     provider's key is missing, or null. Only asked when live transcription is on (hfLive).
 //   createSpeaker: ({ event(line), onVoiceFailed(why, systemVoice), onCost({ request, choice,
@@ -230,7 +230,7 @@ function wordsLine(s) {
   if (live === Live.PLAYING || live === Live.REPLY_COMING || live === Live.ENDED) return '';
   const h = s.heard();
   if (h != null) return h.counted ? '“' + h.words + '”' : tr('Not counted as you: %1$s', '“' + h.words + '”');
-  if (live === Live.HEARING && !s.liveWords()) return tr('Your words come at your pause');
+  if (live === Live.HEARING && !s.liveWords()) return typeof s.catchingUp === 'function' && s.catchingUp() ? tr('Your words come once live text is back') : tr('Your words come at your pause');
   return '';
 }
 
@@ -471,6 +471,10 @@ class HandsFreeCall {
       const h = call.session;
       if (h != null) h.liveDropped(why);
     };
+    const onOpened = () => {
+      const h = call.session;
+      if (h != null) h.liveOpened();
+    };
     const log = (e) => call.event(e);
     let s;
     try {
@@ -487,6 +491,7 @@ class HandsFreeCall {
     if ('changed' in s) s.changed = onText;
     if ('onFailure' in s) s.onFailure = onFailure;
     if ('onDropped' in s) s.onDropped = onDropped; // A lost connection, connecting again.
+    if ('onOpened' in s) s.onOpened = onOpened; // A clean connection is open: the kept turn is caught up.
     if ('events' in s) s.events = log;
     session.live = s;
     s.speech(); // Open now.

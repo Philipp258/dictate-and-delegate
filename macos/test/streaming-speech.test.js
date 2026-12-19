@@ -161,14 +161,25 @@ test('aWebSocketUpgradesSendsMaskedFramesAndReadsTextAndClose', async () => {
 class Provider {
   static async start() {
     const p = new Provider();
-    p.wss = new WebSocketServer({ port: 0, host: '127.0.0.1', perMessageDeflate: false });
+    /** Set: the handshake is refused with this HTTP status (e.g. 401). */
+    p.refuse = 0;
+    p.wss = new WebSocketServer({
+      port: 0,
+      host: '127.0.0.1',
+      perMessageDeflate: false,
+      verifyClient: (info, cb) => (p.refuse ? cb(false, p.refuse, 'Unauthorized') : cb(true)),
+    });
     p.connections = 0;
     p.forces = 0;
+    /** Audio messages on the latest connection. */
+    p.audio = 0;
     p.wss.on('connection', (c) => {
       p.latest = c;
       p.connections++;
+      p.audio = 0;
       c.on('message', (data, isBinary) => {
         if (!isBinary && data.toString().includes('ForceEndpoint')) p.forces++;
+        if (isBinary && c === p.latest) p.audio++;
       });
       c.on('error', () => {});
     });
@@ -290,6 +301,68 @@ test('assemblyAiCountsTurnsAfreshOnANewConnection', async () => {
   }
 });
 
+test('aCleanStartSendsNoKeptAudioDropsEarlierTextAndSaysWhenItsOpen', async () => {
+  // Philipp, 18 December 2026: the lost part is written down from its audio by the session and
+  // streaming starts again after it; the kept audio and earlier text would be there twice.
+  const p = await Provider.start();
+  const retry = StreamingSpeech.RETRY_MS;
+  StreamingSpeech.RETRY_MS = 400;
+  try {
+    await pointed(p.url(), async () => {
+      const opened = [];
+      const s = S.create(S.AAI_PRO, 'k', []);
+      s.onOpened = () => opened.push('open');
+      s.speech();
+      await until(() => p.connections === 1);
+      await until(() => s.openedMs >= 0);
+      p.send(turn(0, true, 'Book the table.'));
+      await until(() => s.text() === 'Book the table.');
+      p.abort();
+      await until(() => s.reconnecting());
+      s.cleanStart(true);
+      for (let i = 0; i < 10; i++) chunk(s); // 1 s while it's closed: kept, not sent.
+      await until(() => p.connections === 2);
+      await until(() => opened.length === 1);
+      await sleep(150);
+      assert.equal(p.audio, 0, 'none of the kept audio');
+      assert.equal(s.text(), '', 'nothing of earlier connections');
+      chunk(s); // Before the session's cut: the session's audio.
+      await sleep(150);
+      assert.equal(p.audio, 0, 'held until the cut');
+      s.cutHere();
+      chunk(s);
+      await until(() => p.audio > 0);
+      // Off again: the next connection is as before (kept audio sent, nobody told).
+      s.cleanStart(false);
+      p.abort();
+      await until(() => s.reconnecting());
+      for (let i = 0; i < 10; i++) chunk(s);
+      await until(() => p.connections === 3);
+      await until(() => p.audio > 0);
+      assert.equal(opened.length, 1);
+      // On while it's open: closed, and the connection that opens next is clean.
+      s.cleanStart(true);
+      await until(() => p.connections === 4);
+      await until(() => opened.length === 2);
+      // No cut from the session: audio goes out again after HOLD_MS all the same.
+      const hold = StreamingSpeech.HOLD_MS;
+      StreamingSpeech.HOLD_MS = 200;
+      try {
+        await sleep(250);
+        chunk(s);
+        await until(() => p.audio > 0);
+      } finally {
+        StreamingSpeech.HOLD_MS = hold;
+      }
+      assert.ok(s.working());
+      s.close();
+    });
+  } finally {
+    StreamingSpeech.RETRY_MS = retry;
+    await p.close();
+  }
+});
+
 test('aLostConnectionConnectsAgainAndItsTurnsCountAgain', async () => {
   // Philipp's call, 27 November 2026, 16:08:46: "software caused connection abort" after 20
   // minutes, and live transcription was gone for the rest of the call ("over" did nothing).
@@ -315,19 +388,29 @@ test('aLostConnectionConnectsAgainAndItsTurnsCountAgain', async () => {
       await until(() => p.connections === 2); // Connected again by itself (you're talking).
       assert.ok(s.working());
       await until(() => !s.reconnecting());
-      assert.ok(events.join('\n').includes('connecting again (1 of ' + StreamingSpeech.RECONNECTS + ')'), events.join('\n'));
+      assert.ok(events.join('\n').includes('connecting again (try 1'), events.join('\n'));
       await sleep(100);
       p.send(turn(0, true, 'Over.'));
       await until(() => s.text() === 'Book the table. Over.');
-      // Lost again and again: given up after RECONNECTS in a row, said once.
-      for (let i = 2; i <= StreamingSpeech.RECONNECTS + 1; i++) {
+      // Lost again and again (Philipp, 18 December 2026: "it's permanently not streaming anymore"):
+      // it never gives up on a lost connection, and the session hears of each loss.
+      const lost = StreamingSpeech.RETRY_STEPS * 2;
+      for (let i = 2; i <= lost + 1; i++) {
         await sleep(50);
+        s.speech(); // You're talking: it connects again at once.
         p.abort();
-        if (i <= StreamingSpeech.RECONNECTS) await until(() => p.connections === i + 1);
+        await until(() => p.connections === i + 1);
       }
+      assert.ok(s.working());
+      assert.equal(drops.length, lost + 1);
+      assert.equal(failed.length, 0);
+      // The provider refusing it (a bad key: HTTP 401) is the end for this call, said once.
+      p.refuse = 401;
+      s.speech();
+      p.abort();
       await until(() => failed.length === 1);
       assert.ok(!s.working());
-      assert.equal(drops.length, 1, 'said once a series; the tries after are in the log');
+      assert.ok(failed[0].includes('HTTP 401'), failed[0]);
       assert.ok(!s.reconnecting());
       s.close();
     });
