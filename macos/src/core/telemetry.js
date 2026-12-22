@@ -22,6 +22,9 @@ const RETRY_MS = 15 * 60_000;
 const RETRY_MAX_MS = 6 * 3600_000;
 const UNSUPPORTED_MS = 24 * 3600_000;
 
+/** After this many failed deliveries in a row the chief is told of the problems instead (delivers()). */
+const FAILING = 3;
+
 /** With nothing waiting it looks again after this, for the daily "alive". */
 const IDLE_MS = 6 * 3600_000;
 const ALIVE_MS = 20 * 3600_000;
@@ -175,6 +178,10 @@ class Telemetry {
     this.timer = null;
     this.due = 0;
     this.delivering = null;
+    /** Counts clear(): a delivery on its way when everything was deleted leaves nothing behind. */
+    this.cleared = 0;
+    /** The outbox: has() everything reached Desk; lost() what waited here is gone; stuck() Desk can't take it for now. */
+    this.desk = { has() {}, lost() {}, stuck() {} };
   }
 
   on() {
@@ -191,6 +198,8 @@ class Telemetry {
   /** Switched off, or Delete local data (forget: this installation's name too). */
   clear(forget = false) {
     this.cancel();
+    this.cleared++;
+    this.desk.lost();
     this.accepted.clear();
     fs.rmSync(this.file, { force: true });
     for (const k of forget ? Object.keys(this.state.all()) : ['dropped', 'lastError', 'tries', 'open']) this.state.remove(k);
@@ -208,9 +217,10 @@ class Telemetry {
 
   // ---------------------------------------------------------------- collecting
 
-  /** Keeps an event (at: when it happened) and makes sure it's delivered within waitMs. Never throws. */
+  /** Keeps an event (at: when it happened) and makes sure it's delivered within waitMs. Never throws; returns whether it's kept. */
   add(kind, fields, waitMs = SOON_MS, { at: when = this.clock(), network = this.network() } = {}) {
-    if (!this.on()) return;
+    if (!this.on()) return false;
+    let kept = false;
     try {
       const now = this.clock();
       // Unique for good, also after a restart or with a clock set back.
@@ -218,11 +228,13 @@ class Telemetry {
       const line = JSON.stringify({ kind, ...clean(fields), id, at: Math.round(when), net: net(network) });
       // A line cut off by a kill mustn't swallow this one: each starts on a line of its own.
       fs.appendFileSync(this.file, '\n' + line, { mode: 0o600 });
+      kept = true;
       if (++this.appended % 50 === 0) this.trim();
     } catch (ex) {
       this.log('telemetry: an event couldn\'t be kept (' + error(ex) + ')'); // The app itself says so where it matters.
     }
     this.soon(waitMs);
+    return kept;
   }
 
   lines() {
@@ -297,9 +309,9 @@ class Telemetry {
     this.add('call', { ms: Math.max(0, ms), turns, ended, reconnects, liveModel });
   }
 
-  /** Something went wrong that the user would want known; key names it (a random ID, never text) until settled(key). */
+  /** Something went wrong that the user would want known; key names it (a random ID, never text) until settled(key). Returns whether Desk will hear of it. */
   problem(key, kind, why) {
-    if (!this.on()) return;
+    if (!this.on()) return false;
     const now = this.clock();
     const open = { ...this.state.get('open', {}) };
     const o = open[key] || { first: now, count: 0 };
@@ -311,7 +323,7 @@ class Telemetry {
       for (const k of Object.keys(open).slice(0, Math.max(0, Object.keys(open).length - 50))) delete open[k];
       this.keep('open', open);
     }
-    this.add('problem', { key, what: PROBLEMS.has(kind) ? kind : 'other', error: code(why) || 'other', count: o.count + 1, first: o.first, last: now }, PROBLEM_MS);
+    return this.add('problem', { key, what: PROBLEMS.has(kind) ? kind : 'other', error: code(why) || 'other', count: o.count + 1, first: o.first, last: now }, PROBLEM_MS);
   }
 
   /** The problem with this key, if there was one, is over: it went through, or the user let it go. */
@@ -323,6 +335,11 @@ class Telemetry {
     this.keep('open', open);
     const now = this.clock();
     this.add('problem', { key, what: PROBLEMS.has(kind) ? kind : 'other', first, last: now, resolved: now }, PROBLEM_MS);
+  }
+
+  /** The open problems whose key starts so. */
+  open(start) {
+    return Object.keys(this.state.get('open', {})).filter((k) => k.startsWith(start));
   }
 
   /** State that must never break what the app is doing (a full disk). */
@@ -344,11 +361,12 @@ class Telemetry {
 
   /**
    * Desk gets the problems, so the chief needn't be told in the chat as well: monitoring is on, a
-   * delivery worked in the last days, and Desk didn't say since that it can't.
+   * delivery worked in the last days, Desk didn't say since that it can't, and no FAILING
+   * deliveries in a row failed.
    */
   delivers() {
     const last = this.state.get('lastOk', 0);
-    return this.on() && !this.state.get('unsupported', 0) && last > 0 && Math.abs(this.clock() - last) < DELIVERS_MS;
+    return this.on() && !this.state.get('unsupported', 0) && this.state.get('tries', 0) < FAILING && this.state.get('lastError', '') !== 'not connected' && last > 0 && Math.abs(this.clock() - last) < DELIVERS_MS;
   }
 
   // ---------------------------------------------------------------- delivery
@@ -369,14 +387,21 @@ class Telemetry {
     const now = this.clock();
     const paused = Math.abs(now - state.get('unsupported', 0));
     if (state.get('unsupported', 0) && paused < UNSUPPORTED_MS) return UNSUPPORTED_MS - paused;
+    const cleared = this.cleared;
+    const gone = () => this.cleared !== cleared; // Switched off or deleted meanwhile: nothing is kept.
     await this.alive();
+    if (gone()) return this.on() ? IDLE_MS : -1;
     if (!this.bb.connected()) {
       state.set('lastError', 'not connected');
+      this.desk.stuck();
       return UNSUPPORTED_MS; // connectionChanged() comes before that.
     }
     for (let round = 0; round < 10; round++) {
       const waiting = this.trim();
-      if (!waiting.length) return IDLE_MS;
+      if (!waiting.length) {
+        this.desk.has();
+        return IDLE_MS;
+      }
       if (this.busy()) return BUSY_MS;
       const dropped = state.get('dropped', 0);
       state.set('lastTry', this.clock());
@@ -385,7 +410,7 @@ class Telemetry {
       let said;
       try {
         const r = await this.bb.telemetry(ask);
-        if (!this.on()) return -1; // Switched off meanwhile: nothing is kept.
+        if (gone()) return this.on() ? IDLE_MS : -1;
         if (r.code === 0 && r.answer && r.answer.ok === true) {
           if (r.answer.refused > 0) this.log('telemetry: Desk refused ' + r.answer.refused + ' of ' + lines.length + ' events'); // They're gone; the rest counts.
           this.delivered(lines, dropped);
@@ -395,14 +420,17 @@ class Telemetry {
         if (unknownCommand(said)) {
           state.set('unsupported', this.clock());
           state.set('lastError', 'unsupported');
+          this.desk.stuck();
           return UNSUPPORTED_MS;
         }
         said = said || tr('bb gave no answer');
       } catch (ex) {
+        if (gone()) return this.on() ? IDLE_MS : -1;
         said = (ex && ex.message) || 'failed';
       }
       const tries = state.get('tries', 0) + 1;
       state.set('tries', tries);
+      if (tries === FAILING) this.desk.stuck();
       state.set('lastError', said); // For Settings only; it never goes into an event.
       this.log('telemetry: not delivered (' + said + ')');
       return Math.min(RETRY_MAX_MS, RETRY_MS * 2 ** Math.min(tries - 1, 6));
@@ -430,7 +458,8 @@ class Telemetry {
   /** A delivery within wait ms, unless one is due sooner already. */
   soon(wait) {
     // While deliveries fail or can't be taken, new events don't bring the next try forward.
-    if (this.timer && (this.due <= this.clock() + wait || this.state.has('lastError'))) return;
+    // Not being connected is no failure: the next event finds out whether bb is there again.
+    if (this.timer && (this.due <= this.clock() + wait || !['', 'not connected'].includes(this.state.get('lastError', '')))) return;
     this.schedule(wait);
   }
 
@@ -536,6 +565,7 @@ module.exports = {
   UNSUPPORTED_MS,
   IDLE_MS,
   BATCH_CHARS,
+  FAILING,
   ON,
   code,
   net,
@@ -558,5 +588,6 @@ module.exports = {
   problem: forward('problem'),
   settled: forward('settled'),
   crash: forward('crash'),
+  open: (start) => forward('open')(start) || [],
   delivers: () => !!forward('delivers')(),
 };

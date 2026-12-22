@@ -122,6 +122,9 @@ function lastWordCriterion(choice) {
 /** At this probability a word that only sounds like the send word counts as it. */
 const LAST_WORD_AT = 0.7;
 
+/** The most a verdict says for sending below that: under the session's PHRASE_SEND_AT, so it never sends. */
+const NOT_SENT = 0.5;
+
 /** What was said doesn't end with a send word as such, only with what one may be misheard as. */
 function misheard(said, sendWords) {
   const words = sendWords && sendWords.length ? sendWords : ['over'];
@@ -167,10 +170,9 @@ function misheardVerdict(response) {
     if (p) word = optDouble(p, 'send_word', 0);
     else if (last.choice === 'send_word') word = optDouble(last, 'confidence', 1);
   }
-  const send = Math.min(v.send, word);
-  if (word >= LAST_WORD_AT) return { ...v, send };
+  if (word >= LAST_WORD_AT) return { ...v, send: Math.min(v.send, word) };
   // "own word": the sentence broke off or goes on, whatever the turn question made of it.
-  return { ...v, choice: v.choice === 'more' || v.choice === 'end' ? v.choice : 'unfinished', send };
+  return { ...v, choice: v.choice === 'more' || v.choice === 'end' ? v.choice : 'unfinished', send: Math.min(NOT_SENT, v.send, word) };
 }
 
 /** org.json's optDouble: a number, or a numeric string; else the fallback. */

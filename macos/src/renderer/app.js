@@ -1448,7 +1448,7 @@ async function sendEverything() {
   if (offer.waiting) return render();
   const picked = await confirmDialog({
     title: 'Send everything to your chief of staff?',
-    message: "The network log, the steps and times of your recent notes without their text, and the settings that matter. It goes to your own bb; without a network it waits here and goes by itself.",
+    message: "Always goes along: the network log, and each recent note's steps without its text. It goes to your own bb; without a network it waits here and goes by itself." + (offer.stays ? '\n\n' + offer.stays : ''),
     ok: 'Send',
     cancel: 'Cancel',
     checks: [

@@ -110,7 +110,7 @@ function sent(n) {
 
 function sending(n, now) {
   const at = num(n.chiefSending);
-  return at > 0 && now - at < SENDING_STALE_MS;
+  return at > 0 && Math.abs(now - at) < SENDING_STALE_MS; // Either way: the clock may be set back.
 }
 
 function transcribed(n) {
@@ -125,7 +125,8 @@ function delivery(n, now) {
   if (sending(n, now)) return Delivery.SENDING;
   if (!fresh(n, now)) return Delivery.NEEDS_OK;
   if (num(n.chiefTries) > 0 && n.chiefQueued !== true) return Delivery.NEEDS_OK;
-  if (n.chiefQueued === true && num(n.chiefNextTry) > now) return Delivery.WAITING;
+  // Never further off than the longest wait: a clock set back doesn't hold it up.
+  if (n.chiefQueued === true && num(n.chiefNextTry) > now && num(n.chiefNextTry) <= now + AUTO_MS) return Delivery.WAITING;
   return Delivery.DUE;
 }
 

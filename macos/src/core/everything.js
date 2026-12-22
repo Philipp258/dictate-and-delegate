@@ -7,13 +7,21 @@ const { tr } = require('./util');
 const flac = require('./flac');
 const { BYTES_PER_SECOND, elapsed } = require('./audio-files');
 const { delayMs } = require('./outbox');
-const { ago, tag } = require('./telemetry');
+const { ago, tag, error: telemetryError } = require('./telemetry');
 
 const TECHNICAL = 'dictate-and-delegate-technical.txt.gz';
 const CALLS = 'dictate-and-delegate-calls.txt.gz';
 
+/** Longer recordings stay here, unread: too big for bb's text channel. */
+const LONGEST = BYTES_PER_SECOND * 300;
+
 /** A recording larger than this doesn't fit bb's text channel (BbBridge's BASE64_MAX): it's named instead. */
 const RECORDING_MAX = 2_900_000;
+
+/** During a call an automatic try waits this long. */
+const CALL_MS = 5 * 60_000;
+
+const length = (r) => elapsed((r.bytes * 1000) / BYTES_PER_SECOND);
 
 /** The fields of a note that say how it went; a list, so no text slips in with a new field. */
 const FIELDS = [
@@ -32,13 +40,15 @@ class Everything {
   /**
    * dir: the folder that holds what waits; state: a small store of its own (FilePrefs); bb: the
    * BbBridge; technical() → the technical part's text; calls() → the call log's; recording() → {
-   * id, pcm } of the recording that couldn't be written down, or null; onChange(): line() changed.
+   * id, bytes, read() } of the recording that couldn't be written down (read() → its audio), or null;
+   * inCall(): a call with the chief is on; onChange(): line() changed.
    */
-  constructor({ dir, state, bb, technical, calls = () => '', recording = async () => null, requestId, onChange = () => {}, log = () => {}, clock = () => Date.now(), timers = { setTimeout: (f, ms) => setTimeout(f, ms), clearTimeout: (t) => clearTimeout(t) } }) {
-    Object.assign(this, { dir, state, bb, technical, calls, recording, requestId, onChange, log, clock, timers });
+  constructor({ dir, state, bb, technical, calls = () => '', recording = async () => null, inCall = () => false, requestId, onChange = () => {}, log = () => {}, clock = () => Date.now(), timers = { setTimeout: (f, ms) => setTimeout(f, ms), clearTimeout: (t) => clearTimeout(t) } }) {
+    Object.assign(this, { dir, state, bb, technical, calls, recording, inCall, requestId, onChange, log, clock, timers });
     this.timer = null;
     this.sending = null;
     this.preparing = false;
+    this.forgotten = 0;
     this.dropped = 0; // Counts Cancels: one put together meanwhile isn't sent after it.
   }
 
@@ -47,10 +57,18 @@ class Everything {
     return this.state.get('request', '') !== '';
   }
 
-  /** What could go along: { waiting, line, recording: "1:23" or "" }. */
+  /** What could go along: { waiting, line, recording: "01:23" or "", stays: why the recording can't, or "" }. */
   async offer() {
-    const r = await this.recording().catch(() => null);
-    return { waiting: this.waiting(), line: this.line(), recording: r ? elapsed((r.pcm.length * 1000) / BYTES_PER_SECOND) : '' };
+    let recording = '';
+    let stays = '';
+    try {
+      const r = await this.recording();
+      if (r && r.bytes > LONGEST) stays = tr("The recording that couldn't be written down (%1$s) is longer than 5 minutes and stays here.", length(r));
+      else if (r) recording = length(r);
+    } catch {
+      stays = tr("The recording that couldn't be written down can't be read and stays here.");
+    }
+    return { waiting: this.waiting(), line: this.line(), recording, stays };
   }
 
   /** Puts it together as it is now. */
@@ -62,6 +80,7 @@ class Everything {
       this.empty();
       fs.mkdirSync(this.dir, { recursive: true, mode: 0o700 });
       const about = [];
+      const left = []; // What was asked for and stays here: told to the user too, once the rest went.
       const write = (name, data) => fs.writeFileSync(path.join(this.dir, name), data, { mode: 0o600 });
       write(TECHNICAL, zlib.gzipSync(this.technical()));
       about.push(TECHNICAL + ": network log, the recent notes' steps without their text, what Desk hasn't got yet, settings that matter");
@@ -69,19 +88,10 @@ class Everything {
         write(CALLS, zlib.gzipSync(String(this.calls())));
         about.push(CALLS + ': what the calls heard and did, with what was said');
       }
-      const r = audio ? await this.recording() : null;
-      if (r) {
-        const name = 'recording-' + tag(r.id) + '.flac';
-        const length = elapsed((r.pcm.length * 1000) / BYTES_PER_SECOND);
-        const small = await flac.encodeInBackground(r.pcm);
-        if (small.length > RECORDING_MAX) about.push(name + ' (' + length + "): too big to go along, it's still in the app");
-        else {
-          write(name, small);
-          about.push(name + ' (' + length + "): couldn't be written down");
-        }
-      }
+      if (audio) await this.addRecording(write, about, left);
       if (dropped !== this.dropped) throw new Error(tr('Cancelled.'));
       this.state.set('about', about.join('\n'));
+      this.state.set('left', left.join('; '));
       for (const k of ['error', 'tries', 'next', 'missing']) this.state.remove(k);
       this.state.set('request', this.requestId()); // Last: from here on it's on its way.
     } catch (ex) {
@@ -92,6 +102,29 @@ class Everything {
     }
   }
 
+  async addRecording(write, about, left) {
+    let small = null;
+    let r = null;
+    let name = 'recording';
+    try {
+      r = await this.recording();
+      if (!r) return; // Written down or discarded meanwhile.
+      name = 'recording-' + tag(r.id) + '.flac (' + length(r) + ')';
+      small = r.bytes > LONGEST ? null : await flac.encodeInBackground(await r.read());
+    } catch (ex) {
+      about.push(name + ": couldn't be read (" + telemetryError(ex) + '), so it stays in the app');
+      left.push(r ? tr("a recording of %1$s, it couldn't be read", length(r)) : tr("a recording, it couldn't be read"));
+      return;
+    }
+    if (!small || small.length > RECORDING_MAX) {
+      about.push(name + ": too big to go along, it's still in the app");
+      left.push(tr('a recording of %1$s', length(r)));
+      return;
+    }
+    write('recording-' + tag(r.id) + '.flac', small);
+    about.push(name + ": couldn't be written down");
+  }
+
   empty() {
     fs.rmSync(this.dir, { recursive: true, force: true });
   }
@@ -100,7 +133,7 @@ class Everything {
   drop(request = this.state.get('request', '')) {
     if (this.state.get('request', '') !== request) return;
     this.dropped++;
-    for (const k of ['request', 'error', 'next', 'tries', 'about']) this.state.remove(k);
+    for (const k of ['request', 'error', 'next', 'tries', 'about', 'left']) this.state.remove(k);
     this.empty();
     this.cancel();
     this.onChange();
@@ -108,6 +141,7 @@ class Everything {
 
   /** Delete local data: also when the last one went. */
   forget() {
+    this.forgotten++;
     this.drop();
     for (const k of Object.keys(this.state.all())) this.state.remove(k);
   }
@@ -136,6 +170,14 @@ class Everything {
       this.schedule(due);
       return state.get('error', '');
     }
+    // A call with the chief is on: it would read it out.
+    if (!now && this.inCall()) {
+      state.set('next', this.clock() + CALL_MS);
+      this.schedule(CALL_MS);
+      return state.get('error', '');
+    }
+    const forgotten = this.forgotten;
+    const left = state.get('left', '');
     // Counted before the try: should the app quit in the middle, the next one knows it may have arrived.
     const tries = state.get('tries', 0) + 1;
     state.set('tries', tries);
@@ -150,9 +192,10 @@ class Everything {
       }));
       const said = '[app data] I tapped "Send everything" in Dictate & Delegate: what it knows about its problems. Look into what went wrong or was slow.\n\n' + state.get('about', '');
       const sent = await bb.sendRequest(bb.chiefId(), said, [], files, request, tries > 1);
+      if (forgotten !== this.forgotten) return ''; // Everything was deleted meanwhile.
       this.drop(request);
       state.set('sent', this.clock());
-      state.set('missing', (sent.failed || []).join('; '));
+      state.set('missing', [...(sent.failed || []), left].filter(Boolean).join('; '));
       this.onChange();
       return null;
     } catch (ex) {
@@ -183,7 +226,9 @@ class Everything {
 
   /** The app started, the Mac woke up or the network is back: what waits goes now. */
   kick() {
-    if (this.waiting() && !this.sending) this.send(true).catch((ex) => this.log('send everything: ' + ex.message));
+    if (!this.waiting() || this.sending) return;
+    this.state.set('next', 0);
+    this.send().catch((ex) => this.log('send everything: ' + ex.message));
   }
 
   /** The line below the button: on its way, when it went, or why not; "" for none yet. */
@@ -194,10 +239,14 @@ class Everything {
       return error ? tr('Not sent yet: %1$s It goes by itself when it can.', error) : tr('Sending…');
     }
     const sent = state.get('sent', 0);
-    if (!sent) return '';
-    const missing = state.get('missing', '');
-    return tr('Sent %1$s.', ago(this.clock() - sent)) + (missing ? ' ' + tr("Couldn't go along: %1$s", missing) : '');
+    return sent ? tr('Sent %1$s.', ago(this.clock() - sent)) + this.missing() : '';
+  }
+
+  /** " Couldn't go along: …" for the last one sent, "" when all of it went. */
+  missing() {
+    const missing = this.state.get('missing', '');
+    return missing ? ' ' + tr("Couldn't go along: %1$s", missing) : '';
   }
 }
 
-module.exports = { Everything, steps, TECHNICAL, CALLS, RECORDING_MAX, FIELDS };
+module.exports = { Everything, steps, TECHNICAL, CALLS, LONGEST, RECORDING_MAX, FIELDS };

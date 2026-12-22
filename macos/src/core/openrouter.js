@@ -360,7 +360,7 @@ class OpenRouter {
       }
       if (!r) r = await post(audio);
     } catch (ex) {
-      if (ex && typeof ex === 'object') ex.audioFormat = format;
+      if (ex && typeof ex === 'object') Object.assign(ex, { audioFormat: format, formatNote });
       throw ex;
     }
     // Only a host that took the WAV: one that refuses both has another problem.

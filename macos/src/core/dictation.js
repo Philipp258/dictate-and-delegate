@@ -88,8 +88,8 @@ const SILENT_PEAK = 8;
 /** Recordings shorter than this aren't judged silent (a tap; a microphone still warming up). */
 const SILENT_MIN_BYTES = 32000; // 1 s of 16 kHz 16-bit mono.
 
-/** Under 0.3 s there is no word in it: a tap. */
-const NOTHING_BYTES = 9600;
+/** Under 0.1 s no word fits: a tap. A short "Ja" goes to the speech model. */
+const NOTHING_BYTES = 3200;
 
 /**
  * The loudest sample (absolute) of 16-bit little-endian PCM in pending audio, read in 1 MB pieces
@@ -540,7 +540,7 @@ class Dictation extends EventEmitter {
     this.uuid = o.uuid || (() => crypto.randomUUID());
     this.newRequestId = o.requestId || requestId;
     /** The Outbox (failures for the report, sending what's queued); a stand-in without one. */
-    this.outbox = o.outbox || { failure: noop, resolved: noop, worked: noop, failuresWaiting: () => 0, waiting: async () => false };
+    this.outbox = o.outbox || { failure: noop, resolved: noop, letGo: noop, worked: noop, failuresWaiting: () => 0, waiting: async () => false };
     /** Notes being sent right now: a second send of one (Retry while the outbox tries) waits its turn. */
     this.sendingNotes = new Map();
 
@@ -1044,7 +1044,7 @@ class Dictation extends EventEmitter {
     try {
       const id = this.prefs.get('sessionId', '');
       await this.clearPending();
-      telemetry.settled('recording:' + id, 'recording'); // Let go: no longer a problem.
+      this.outbox.letGo('recording:' + id, 'recording'); // No longer a problem.
       this.transition(READY, READY_DETAIL);
     } catch (ex) {
       this.transition(ERROR, friendly(ex));
@@ -1183,6 +1183,7 @@ class Dictation extends EventEmitter {
             took.format = (failed && failed.audioFormat) || took.format;
             const ms = this.clock() - asked;
             const why = friendly(failed);
+            if (failed && failed.formatNote) flow.event(entry, asked, failed.formatNote);
             addStep(entry, 'speech', use, ms, null, why);
             flow.log(entry, asked, 'speech', target, ms, why);
             if (!(failed && failed.busy === true)) {
@@ -1619,6 +1620,8 @@ class Dictation extends EventEmitter {
     }
     const key = 'chief:' + request;
     if (why !== null) {
+      // Deleted while it was on its way: no problem any more.
+      if (!saved || !flow.meantForChief(saved)) return why;
       this.outbox.failure(key, 'chief', 'Note to you, request ' + request, why, cause);
       if (saved && (flow.delivery(saved, this.clock()) === flow.Delivery.NEEDS_OK || (Number(saved.chiefTries) || 0) >= 2))
         this.emit('problem', { id, title: tr('Not sent to %1$s', tr('your chief of staff')), text: why });

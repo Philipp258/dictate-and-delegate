@@ -1003,7 +1003,7 @@ function createMethods(ctx, shell = {}, push = () => {}) {
       if (s && s.busy && s.recordingId === id) throw new Error(tr('Wait until this note finishes'));
       let failed = false;
       for (const v of history.versions(String(id))) {
-        telemetry.settled('chief:' + v.json.chiefRequest, 'message');
+        if (ctx.outbox) ctx.outbox.letGo('chief:' + v.json.chiefRequest, 'message');
         try {
           history.delete(v.id());
         } catch {
@@ -1094,8 +1094,9 @@ function createMethods(ctx, shell = {}, push = () => {}) {
       if (!n) throw new Error(tr('This note was deleted.'));
       const now = Date.now();
       await shell.updateNote(flowEntry(n).id(), (e) => {
-        if (flow.dropChief(e, now)) flow.event(e, now, "you tapped Don't send");
-        telemetry.settled('chief:' + e.chiefRequest, 'message'); // Let go: no longer a problem.
+        if (!flow.dropChief(e, now)) return;
+        flow.event(e, now, "you tapped Don't send");
+        if (ctx.outbox) ctx.outbox.letGo('chief:' + e.chiefRequest, 'message'); // No longer a problem.
       });
       notesChanged(String(id));
       return tr("It won't be sent.");
@@ -1679,11 +1680,11 @@ function createMethods(ctx, shell = {}, push = () => {}) {
     /** Send everything: puts it together as it is now and sends it; without a network it waits and goes by itself. */
     async sendEverything({ calls = false, audio = false } = {}) {
       await ctx.everything.prepare({ calls: calls === true, audio: audio === true });
-      return (await ctx.everything.send(true)) === null ? tr('Sent to your chief of staff.') : ctx.everything.line();
+      return (await ctx.everything.send(true)) === null ? tr('Sent to your chief of staff.') + ctx.everything.missing() : ctx.everything.line();
     },
     /** The one that waits: tried now, or let go. */
     async retryEverything() {
-      return (await ctx.everything.send(true)) === null ? tr('Sent to your chief of staff.') : ctx.everything.line();
+      return (await ctx.everything.send(true)) === null ? tr('Sent to your chief of staff.') + ctx.everything.missing() : ctx.everything.line();
     },
     dropEverything() {
       ctx.everything.drop();

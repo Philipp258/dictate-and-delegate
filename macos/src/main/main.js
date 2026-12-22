@@ -187,6 +187,7 @@ function start() {
     ctx.outbox = createOutbox();
     dictation = createDictation();
     ctx.everything = createEverything();
+    ctx.telemetry.desk = { has: () => ctx.outbox.deskHas(), lost: () => ctx.outbox.deskLost(), stuck: () => ctx.outbox.deskStuck() };
     // Technical data goes only while nothing the user waits for is going on.
     ctx.telemetry.busy = () => {
       const s = dictation.session;
@@ -355,8 +356,9 @@ function start() {
       // The Mac keeps at most one recording that isn't written down.
       recording: async () => {
         if (!dictation.hasSavedRecording() || (await dictation.nothingRecorded())) return null;
-        return { id: ctx.prefs.get('recordingId', '') || ctx.prefs.get('sessionId', ''), pcm: fs.readFileSync(ctx.files.recording) };
+        return { id: ctx.prefs.get('recordingId', '') || ctx.prefs.get('sessionId', ''), bytes: dictation.pending.length(), read: () => fs.promises.readFile(ctx.files.recording) };
       },
+      inCall: () => !!(call && call.active()),
       onChange: () => ctx.emit('settings', 'everything'),
       log: ctx.log,
     });
@@ -880,7 +882,7 @@ function start() {
       // Send report: what failed goes to the chief now, or as soon as bb takes messages again.
       sendReport: async (what, why) => {
         ctx.outbox.askReport(what, why);
-        return (await ctx.outbox.flush(true)) && ctx.outbox.failuresWaiting() === 0;
+        return (await ctx.outbox.flush(true)) && !ctx.outbox.failures().some((f) => f.kind === 'asked'); // What failed meanwhile is another report's.
       },
       retryRecording: () => dictation.retry().then(() => true),
       discardRecording: () => dictation.discard().then(() => true),

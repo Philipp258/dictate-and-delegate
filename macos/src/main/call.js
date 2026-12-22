@@ -211,6 +211,7 @@ function createCall({ ctx, audio, shell }) {
       speechModel: profile.fixedModel(),
       sendFailed: (request, why, partly, ex) =>
         ctx.outbox && ctx.outbox.failure('call:' + request, 'call', 'Hands-free message ' + request + (partly ? ' (the talker got it)' : ''), why, ex),
+      sent: () => ctx.outbox && ctx.outbox.callsArrive(),
       hintWords: profile.hintWords(),
       judge: (said, { sendWords, endWords, context }) => jev.turn(openRouter, said, sendWords, endWords, { context }),
       createLive: (keyterms, { onText, onFailure, log }) => {

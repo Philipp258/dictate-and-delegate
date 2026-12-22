@@ -560,7 +560,11 @@ class HandsFreeCall {
     this.chief = this.bb.chiefId() || this.chief;
     const events = (line) => this.event(line);
     const asked = Date.now();
-    const counted = (why = null, ms = Date.now() - asked) => telemetry.message({ request, ms, handsFree: true, why });
+    const counted = (why = null, ms = Date.now() - asked) => {
+      telemetry.message({ request, ms, handsFree: true, why });
+      // The words of a message that failed go with the next: with this one they arrived.
+      if (why == null && typeof this.opts.sent === 'function') this.opts.sent(request);
+    };
     if (!this.talker) {
       try {
         await this.bb.sendHandsFree(this.chief, said, request, '', events);
