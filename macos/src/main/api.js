@@ -572,7 +572,7 @@ function createMethods(ctx, shell = {}, push = () => {}) {
       case skillsLib.State.INSTALLING:
         return { text: tr("Installing the chief's skills in bb…"), tone: 'muted' };
       case skillsLib.State.INSTALLED:
-        return { text: tr('✓  Installed in bb'), tone: 'ok' };
+        return { text: tr('✓  Installed in bb') + (skills.note() ? '. ' + skills.note() : ''), tone: 'ok' };
       case skillsLib.State.FAILED:
         return { text: tr("Couldn't install the chief's skills: %1$s", skills.problem), tone: 'warn' };
       default:

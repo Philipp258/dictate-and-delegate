@@ -272,6 +272,7 @@ function start() {
     }, 6 * 3600_000);
     // Notes not at the chief yet, and failures not reported: a try now, and when the Mac wakes up.
     ctx.outbox.kick();
+    await dictation.settleNothing().catch((e) => ctx.log(`dictation: ${e.message}`));
     // A recording left from before (the app quit while recording or writing it down): say so.
     if (dictation.hasSavedRecording())
       problemNotice({ id: ctx.prefs.get('sessionId', ''), title: 'Recording not written down', text: 'A saved recording is waiting. Open Dictate & Delegate to retry or discard it.' });

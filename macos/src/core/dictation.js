@@ -87,6 +87,9 @@ const SILENT_PEAK = 8;
 /** Recordings shorter than this aren't judged silent (a tap; a microphone still warming up). */
 const SILENT_MIN_BYTES = 32000; // 1 s of 16 kHz 16-bit mono.
 
+/** Under 0.3 s there is no word in it: a tap. */
+const NOTHING_BYTES = 9600;
+
 /**
  * The loudest sample (absolute) of 16-bit little-endian PCM in pending audio, read in 1 MB pieces
  * with a pause for the event loop between them; it stops at the first sample above SILENT_PEAK
@@ -1050,6 +1053,24 @@ class Dictation extends EventEmitter {
     return netLogLib.forNote(id, () => this.uploadNow());
   }
 
+  /** Shorter than any word (0.3 s), or under a second of only digital silence (a microphone warming up). */
+  async nothingRecorded() {
+    const bytes = this.pending.length();
+    return bytes < NOTHING_BYTES || (bytes < SILENT_MIN_BYTES && (await peakOf(this.pending)) <= SILENT_PEAK);
+  }
+
+  /**
+   * At the app's start: a recording left with nothing in it becomes "no speech" (its audio kept
+   * like any other's) instead of asking for a retry that can't find anything.
+   */
+  async settleNothing() {
+    if (this.busy() || !this.pending.exists() || !(await this.nothingRecorded())) return false;
+    this.newSession();
+    this.hidden = true;
+    await this.upload(); // Nothing goes out: uploadNow settles it here.
+    return true;
+  }
+
   /** Saves the upload's copy of its note; what the note is for and its delivery come from the saved one (NoteFlow.merge). */
   async saveMerged(entry) {
     await this.notesQueue.run(async () => {
@@ -1110,7 +1131,12 @@ class Dictation extends EventEmitter {
       // Only silence: not sent to the speech model, which would only say "no speech". A final
       // result like no speech (nothing to retry; the next dictation isn't held up by it).
       let silent = null;
-      if (!(entry.offset > 0) && pending.length() >= SILENT_MIN_BYTES) {
+      if (!(entry.offset > 0) && (await this.nothingRecorded())) {
+        // A tap, or stopped before the microphone gave anything: like "no speech". Nothing to
+        // retry, so nothing "needs attention".
+        flow.event(entry, this.clock(), 'nothing recorded (' + Math.round((pending.length() * 1000) / BYTES_PER_SECOND) + ' ms): not sent to the speech model');
+        entry.offset = pending.length() - (pending.length() % 2);
+      } else if (!(entry.offset > 0) && pending.length() >= SILENT_MIN_BYTES) {
         const peak = await peakOf(pending);
         if (this.destroyed) return;
         if (peak <= SILENT_PEAK) {
