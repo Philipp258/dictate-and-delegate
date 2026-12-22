@@ -278,6 +278,11 @@ class HandsFreeSession {
     this.keyword = false;
     this.phraseAgain = false;
     this.keywordAt = 0;
+    /** When Send was pressed, and when your voice stopped before the check running now. */
+    this.pressedAt = 0;
+    this.quietAt = 0;
+    /** The words of failed messages at the start of your turn: { from: the first one's turn end, tries }; null for none. */
+    this.carried = null;
     /** The stretch of speech going on when a send phrase sent the turn: its audio was in that message. */
     this.dropStretch = false;
     /** When you started speaking in this turn, and whether its first live words were logged. */
@@ -832,7 +837,7 @@ class HandsFreeSession {
       this.log('words a message couldn\'t take before the end: sending them now' + (tries > 0 ? ' (try ' + (tries + 1) + ')' : ''));
       this.outgoing++;
       const h = this.handOff(true);
-      const d = await this.deliver(text + h.notes, text, 'end of the call', h, this.clock());
+      const d = await this.deliver(text + h.notes, text, 'end of the call', h, this.clock(), this.waiting(0));
       if (d === Delivery.CHIEF_MISSED) {
         // It counts as sent (the talker has them): the chief gets them with its end line.
         this.chiefOnlyEnd += '\n\n' + HandsFreeSession.notSent(text);
@@ -1527,6 +1532,7 @@ class HandsFreeSession {
       this._state === State.LISTENING && !this.hasTurn() && this.transcribing === 0 && !this.segmenter.candidate() ? this.segmenter.takeNoise() : null;
     if (noise != null) {
       this.sendPressed = true;
+      this.pressedAt = this.clock();
       this.takenByYou = true;
       this.log(format('send pressed: writing down the last %.1f s of sounds that didn\'t count as speech', noise.length / HandsFree.BYTES_PER_SECOND));
       this.reason('Send: writing down what didn\'t count as speech, then it goes');
@@ -1545,6 +1551,7 @@ class HandsFreeSession {
       return;
     }
     this.sendPressed = true;
+    this.pressedAt = this.clock();
     this.changed();
     if (this.talking()) {
       this.log('send pressed: ending what you\'re saying');
@@ -2041,6 +2048,7 @@ class HandsFreeSession {
     this.log('ended with words not sent yet (' + audio.length + ' part(s)): they\'re sent before the call\'s end');
     this.outgoing++;
     const queued = this.clock();
+    const wait = this.waiting(queued);
     const last = async () => {
       let text = null;
       if (this.streaming())
@@ -2074,7 +2082,7 @@ class HandsFreeSession {
         return;
       }
       const h = this.handOff(true);
-      await this.deliver(text + h.notes, text, 'end of the call', h, queued);
+      await this.deliver(text + h.notes, text, 'end of the call', h, queued, wait);
     };
     if (!this.outbox.execute(last)) last().catch((ex) => this.log('internal error: ' + message(ex)));
   }
@@ -2290,6 +2298,7 @@ class HandsFreeSession {
       }
       const start = this.clock();
       this.writingSince = start;
+      this.quietAt = start - this.segmenter.silentMs();
       this.changed();
       let text = prefix;
       let bytes = 0;
@@ -2429,7 +2438,7 @@ class HandsFreeSession {
         // what you said after the cut, which is your next turn's.
         if (!streamed && !this.catchUp) this.forgetLive();
         else if (!streamed) this.log('sent from its audio during the catch-up: live text since live transcription was back is kept for your next turn');
-        this.send(streamed ? text : await this.toSend(text, all, prefix), why, audio.length, prefix);
+        this.send(streamed ? text : await this.toSend(text, all, prefix), why, audio.length, prefix, this.pressedAt);
         return;
       }
       if (offLive && this.streaming()) {
@@ -2656,7 +2665,7 @@ class HandsFreeSession {
       this.log('end of the call');
       this.reason('Ending the call: you said goodbye');
       this.endedBy = 'end words';
-      if (rest !== '') this.send(rest, 'end phrase', audio.length, prefix);
+      if (rest !== '') this.send(rest, 'end phrase', audio.length, prefix, this.keywordAt);
       this.end();
       return;
     }
@@ -2674,7 +2683,7 @@ class HandsFreeSession {
       return;
     }
     this.reason('Sent: you said %1$s', '"' + this.sendWords[0] + '"');
-    this.send(rest, 'send phrase', audio.length, prefix);
+    this.send(rest, 'send phrase', audio.length, prefix, this.keywordAt);
   }
 
   /**
@@ -3226,7 +3235,7 @@ class HandsFreeSession {
       const sent = await finalText(text);
       const cut = HandsFree.endsWith(sent, this.endWords);
       const rest = cut != null ? cut : ended != null && sent === text ? ended : sent;
-      if (rest !== '') this.send(rest, 'end phrase', parts, prefix);
+      if (rest !== '') this.send(rest, 'end phrase', parts, prefix, this.quietAt);
       this.end();
       return;
     }
@@ -3265,7 +3274,7 @@ class HandsFreeSession {
         return;
       }
       this.reason('Sent: you said %1$s', '"' + this.sendWords[0] + '"');
-      this.send(rest, 'send word at a pause', parts, prefix);
+      this.send(rest, 'send word at a pause', parts, prefix, this.quietAt);
       return;
     }
     if (v != null) this.notDone(v);
@@ -3303,6 +3312,7 @@ class HandsFreeSession {
     this.written.clear();
     this.whole = null;
     this.turnPrefix = '';
+    this.carried = null;
     this.turnVersion++;
     this.changed();
   }
@@ -3316,8 +3326,9 @@ class HandsFreeSession {
   /**
    * Your message goes, with a note for each reply that couldn't be played. Replies waiting for
    * an earlier message are dropped with it (handOff); one for this message plays once it's there.
+   * ended: when your turn ended (Send, the send word, or your voice before the pause).
    */
-  send(text, why, parts, prefix) {
+  send(text, why, parts, prefix, ended = 0) {
     this.sendAfterFlush = false;
     this.sendPressed = false;
     this.batchTurn = false;
@@ -3341,7 +3352,9 @@ class HandsFreeSession {
     // Taken with the handover: the call's end can't send them a second time.
     let more = false;
     let rest = false; // Cut meanwhile with parts after these before it.
+    let wait = null;
     const h = this.handOff(false, () => {
+      wait = this.waiting(ended, this.turnPrefix === prefix);
       this.turnAudio.splice(0, Math.min(parts, this.turnAudio.length));
       this.retainWritten();
       if (this.turnPrefix === prefix) this.turnPrefix = '';
@@ -3383,7 +3396,7 @@ class HandsFreeSession {
     this.sentAt = this.clock();
     this.changed();
     const queued = this.clock();
-    const delivery = () => this.deliver(text.trim() + h.notes, text, why, h, queued);
+    const delivery = () => this.deliver(text.trim() + h.notes, text, why, h, queued, wait);
     // The call ended with this message (an end phrase): it still goes.
     if (!this.outbox.execute(delivery)) delivery().catch((ex) => this.log('internal error: ' + message(ex)));
   }
@@ -3428,6 +3441,18 @@ class HandsFreeSession {
     return { number, request, notes };
   }
 
+  /**
+   * How long a message's words wait: { from, tries }. With takes, the words at the turn's start go
+   * with it, so also those of failed messages (carried).
+   */
+  waiting(ended, takes = true) {
+    const own = { from: ended > 0 ? ended : this.clock(), tries: 1 };
+    const c = this.carried;
+    if (!takes || c == null) return own;
+    this.carried = null;
+    return { from: Math.min(c.from, own.from), tries: c.tries + 1 };
+  }
+
   /** Lets go of the replies the last handover dropped, and says so. */
   letGo() {
     const dropped = this.letGoList;
@@ -3452,14 +3477,14 @@ class HandsFreeSession {
    * Delivers a message to the chief (on the outbox): in order, without holding up what you say
    * next. The log says how long it waited for earlier messages and how long bb took.
    */
-  async deliver(said, text, why, h, queued) {
+  async deliver(said, text, why, h, queued, wait) {
     const start = this.clock();
     const number = h.number;
     const request = h.request;
     try {
       let partly = null;
       try {
-        await this.sender.send(said, request);
+        await this.sender.send(said, request, wait);
       } catch (ex) {
         if (!isPartlySent(ex)) throw ex;
         partly = ex;
@@ -3542,6 +3567,8 @@ class HandsFreeSession {
       this.unclaim(number);
       // Kept, before whatever you said since, so the next check or Send tries again.
       this.turnPrefix = (text + ' ' + this.turnPrefix).trim();
+      const c = this.carried;
+      this.carried = c == null ? wait : { from: Math.min(c.from, wait.from), tries: c.tries + wait.tries };
       this.turnVersion++;
       this._pending = this._pending === '' ? text : text + ' ' + this._pending;
       this.takenByYou = true;

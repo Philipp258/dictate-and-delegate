@@ -39,7 +39,9 @@ const num = (v) => Number(v) || 0;
 /** The user chose to send this note to the chief (now). Nothing changes once it's sent. */
 function wantChief(n, now) {
   if (sent(n)) return;
-  n.intent = { to: 'chief', assistant: 0, at: now };
+  // since: the first choice; a tap to try again makes it fresh (at) but doesn't shorten the wait.
+  const since = n.intent && typeof n.intent === 'object' ? num(n.intent.since) || num(n.intent.at) : 0;
+  n.intent = { to: 'chief', assistant: 0, at: now, ...(since > 0 && since !== now ? { since } : {}) };
   delete n.intentDropped;
   n.route = 'chief';
 }
@@ -75,6 +77,13 @@ function chosenAt(n) {
 /** When the recording ended. */
 function recordedAt(n) {
   return num(n.created) + Math.round(num(n.duration) * 1000);
+}
+
+/** Since when the user waits for the chief to get it: the stop, or choosing the chief if that came later; 0 unknown. */
+function waitsSince(n) {
+  if (!has(n, 'created')) return 0;
+  const chosen = n.intent && typeof n.intent === 'object' ? num(n.intent.since) || num(n.intent.at) : 0;
+  return Math.max(recordedAt(n), chosen);
 }
 
 /** The latest of: the recording ending, the intent being chosen, the user tapping Send. */
@@ -416,6 +425,7 @@ module.exports = {
   OWNED,
   Delivery,
   wantChief,
+  waitsSince,
   dropChief,
   confirm,
   meantForChief,

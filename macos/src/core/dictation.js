@@ -1601,7 +1601,7 @@ class Dictation extends EventEmitter {
       why = words + detail;
     }
     const ms = this.clock() - asked;
-    telemetry.message({ noteId: id, request, ms, tries: (Number(entry.chiefTries) || 0) + 1, why: cause });
+    telemetry.message({ noteId: id, request, ms, waitedFrom: flow.waitsSince(entry), tries: (Number(entry.chiefTries) || 0) + 1, why: cause });
     let saved = null;
     try {
       await this.update(id, (e) => {

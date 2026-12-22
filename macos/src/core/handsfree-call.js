@@ -358,8 +358,8 @@ class HandsFreeCall {
         return r.text;
       },
       sender: {
-        send: (said, request) =>
-          call.sendMessage(said, request, model).catch((ex) => {
+        send: (said, request, wait) =>
+          call.sendMessage(said, request, model, wait).catch((ex) => {
             // Your words are kept by the call and go with the next message; this is for the report.
             if (typeof opts.sendFailed === 'function' && (!isPartlySent(ex) || ex.chiefMissed))
               opts.sendFailed(request, ex && ex.message ? ex.message : String(ex), isPartlySent(ex), ex);
@@ -552,16 +552,17 @@ class HandsFreeCall {
 
   /**
    * A message of the call: to the chief, and with a talker to both at once, the same text and
-   * request ID. Throws when nobody got it (your words are kept); PartlySent when one did. Each
+   * request ID. wait: { from: when the turn ended whose words wait longest, tries: with this one }.
+   * Throws when nobody got it (your words are kept); PartlySent when one did. Each
    * message that reached someone is kept as a note.
    */
-  async sendMessage(said, request, model) {
+  async sendMessage(said, request, model, { from = 0, tries = 1 } = {}) {
     // The chief as set now (Android reads it at each send), the talker fixed for the call.
     this.chief = this.bb.chiefId() || this.chief;
     const events = (line) => this.event(line);
     const asked = Date.now();
     const counted = (why = null, ms = Date.now() - asked) => {
-      telemetry.message({ request, ms, handsFree: true, why });
+      telemetry.message({ request, ms, waitedFrom: from, tries, handsFree: true, why });
       // The words of a message that failed go with the next: with this one they arrived.
       if (why == null && typeof this.opts.sent === 'function') this.opts.sent(request);
     };

@@ -285,13 +285,17 @@ class Telemetry {
     this.add('dictation', { flow: tag(noteId), model: used, format, audioMs, ms: since(began, this.clock()), parts, tries, result, error: error(why), again: again || null });
   }
 
-  /** A message to the chief: ms from the send to bb's yes (or no). */
-  message({ noteId = '', request, ms, tries = 1, handsFree = false, why = null }) {
+  /**
+   * A message to the chief: ms from this try's start to bb's yes (or no); waitedFrom: since when the
+   * user waits (their stop, their turn's end), over all tries: waitMs. 0 unknown.
+   */
+  message({ noteId = '', request, ms, waitedFrom = 0, tries = 1, handsFree = false, why = null }) {
     if (why == null) {
       this.accepted.set(request, this.clock());
       if (this.accepted.size > 50) this.accepted.delete(this.accepted.keys().next().value);
     }
-    this.add('message', { flow: tag(noteId), request, ms: Math.max(0, ms), tries, result: why == null ? 'ok' : 'failed', error: error(why), handsFree: handsFree || null });
+    const waitMs = waitedFrom > 0 ? this.clock() - waitedFrom : -1; // Below 0: the clock was set back.
+    this.add('message', { flow: tag(noteId), request, ms: Math.max(0, ms), waitMs: waitMs >= 0 ? waitMs : null, tries, result: why == null ? 'ok' : 'failed', error: error(why), handsFree: handsFree || null });
   }
 
   /** The first message for a request came from ntfy (published there at, unix ms, whole seconds; 0 unknown). */
