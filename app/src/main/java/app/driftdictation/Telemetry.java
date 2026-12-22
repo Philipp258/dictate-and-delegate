@@ -327,12 +327,16 @@ final class Telemetry {
             }
           });
 
-  /** A message to the chief: ms from the send to bb's yes (or no). Only the first assistant's. */
-  static void message(int assistant, String noteId, String request, long ms, int tries, boolean handsFree, Throwable why) {
+  /**
+   * A message to the chief: ms of this try (from the send to bb's yes or no), and waitMs, the wait
+   * as the user felt it, from Stop to now across all tries. Only the first assistant's.
+   */
+  static void message(int assistant, String noteId, String request, long ms, long waitMs, int tries, boolean handsFree, Throwable why) {
     if (app == null || assistant != 0) return;
     if (why == null) ACCEPTED.put(request, System.currentTimeMillis());
     Event e = new Event("message").put("flow", tag(noteId)).put("request", request).put("ms", ms).put("tries", tries)
         .put("result", why == null ? "ok" : "failed").put("error", error(why));
+    if (waitMs >= 0) e.put("waitMs", waitMs); // Below 0: the clock was set back.
     if (handsFree) e.put("handsFree", true);
     add(e, System.currentTimeMillis(), network(), SOON_MS);
   }

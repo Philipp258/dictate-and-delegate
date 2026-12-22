@@ -406,6 +406,14 @@ final class HandsFreeSession {
   /** A send phrase heard in the live text is being acted on (and when it was heard, for the log). */
   private volatile boolean keyword;
   private volatile long keywordAt;
+  /** When you last ended a turn (the send word was heard, or Send pressed), and per message: from there on you wait. */
+  private volatile long overAt;
+  private final java.util.Map<String, Long> overOf = new java.util.concurrent.ConcurrentHashMap<>();
+
+  /** When the turn of the message with this request ID was over. */
+  long overAt(String request) {
+    return overOf.getOrDefault(request, clock.getAsLong());
+  }
   /**
    * A phrase came while one was being checked ("Over. Over." while Jev was still asked about the
    * first): once that check ends without a send, the live text as it is then is checked again.
@@ -1620,7 +1628,7 @@ final class HandsFreeSession {
       return;
     }
     keyword = true;
-    keywordAt = clock.getAsLong();
+    overAt = keywordAt = clock.getAsLong();
     phraseWord = matched(text, phrase.equals("end") ? endWords : sendHeard);
     log("live text ends with the " + phrase + " phrase: \"" + tail(text) + "\"");
     check(phrase.equals("end") ? "end phrase" : "send phrase");
@@ -1704,6 +1712,7 @@ final class HandsFreeSession {
   void sendNow() {
     if (state == State.ENDED) return;
     activeAt = clock.getAsLong();
+    if (!sendPressed) overAt = activeAt;
     if (sendPressed) {
       log("send pressed again: already sending");
       reason("Send ignored: already sending");
@@ -3753,6 +3762,8 @@ final class HandsFreeSession {
     String request = sender.newRequest();
     requests.add(request);
     requestNumber.put(request, number);
+    overOf.put(request, last || overAt == 0 ? handedAt : overAt);
+    overAt = 0;
     // Replies still waiting answer an earlier message: dropped now, and this message says so.
     for (java.util.Iterator<Held> it = held.iterator(); it.hasNext(); ) {
       Held w = it.next();

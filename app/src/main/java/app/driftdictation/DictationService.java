@@ -1184,7 +1184,7 @@ public final class DictationService extends Service {
     BbBridge.Sent files = sent;
     long ms = SystemClock.elapsedRealtime() - asked;
     long end = System.currentTimeMillis();
-    Telemetry.message(assistant, id, request, ms, entry.json.optInt("chiefTries") + 1, false, cause);
+    Telemetry.message(assistant, id, request, ms, end - NoteFlow.waitingSince(entry.json), entry.json.optInt("chiefTries") + 1, false, cause);
     NoteFlow.Delivery after;
     HistoryEntry saved;
     try {
@@ -1594,6 +1594,7 @@ public final class DictationService extends Service {
           entry = HistoryEntry.create(id, model, to.length() / (double) AudioFiles.BYTES_PER_SECOND);
           entry.json.put("recordingId", recordingId);
           entry.json.put("created", prefs.getLong("sessionCreated", System.currentTimeMillis()));
+          entry.json.put("endedAt", System.currentTimeMillis()); // Your stop: from here on you wait.
           // Carry forward a version 1.0 checkpoint, whose billing metadata was not recorded.
           String legacy = vault.get("progress");
           if (!legacy.isEmpty()) {
@@ -1967,7 +1968,7 @@ public final class DictationService extends Service {
       entry.json.put("processingMs", entry.json.optLong("processingMs") + SystemClock.elapsedRealtime() - uploadStarted);
       save(history, entry);
       Outbox.resolved(this, "recording:" + id);
-      Telemetry.dictation(id, job.used, job.control.format, Math.round(entry.json.optDouble("seconds", 0) * 1000), SystemClock.elapsedRealtime() - job.since, chunks, job.tries, job.again, empty ? "no speech" : "ok", null);
+      Telemetry.dictation(id, job.used, job.control.format, Math.round(entry.duration() * 1000), SystemClock.elapsedRealtime() - job.since, chunks, job.tries, job.again, empty ? "no speech" : "ok", null);
       Problems.clear(this, id);
       // Meant for a chief: should the panel not send it (the app stopped meanwhile), the outbox does.
       if (NoteFlow.meantForChief(entry.json)) Outbox.soon(this, 45_000);

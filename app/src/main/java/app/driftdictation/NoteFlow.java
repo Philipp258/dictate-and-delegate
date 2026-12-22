@@ -103,6 +103,14 @@ final class NoteFlow {
     return n.optLong("created") + Math.round(n.optDouble("duration", 0) * 1000);
   }
 
+  /**
+   * Since when the user waits for this note to reach the assistant: from Stop, or from choosing the
+   * assistant when that came later. Every try, restart and hour without a network counts.
+   */
+  static long waitingSince(JSONObject n) {
+    return Math.max(n.has("endedAt") ? n.optLong("endedAt") : recordedAt(n), chosenAt(n));
+  }
+
   /** The latest of: the recording ending, the intent being chosen, the user tapping Send. */
   static long anchor(JSONObject n) {
     return Math.max(recordedAt(n), Math.max(chosenAt(n), n.optLong("chiefOkAt")));

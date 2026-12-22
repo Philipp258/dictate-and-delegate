@@ -150,7 +150,7 @@ final class Everything {
 
   /** The fields of a note that say how it went; a list, so no text slips in with a new field. */
   private static final String[] FIELDS = {
-    "id", "created", "seconds", "model", "status", "offset", "cost", "processingMs", "transcribeFailed", "fallbackUsed", "speechTries", "interrupted", "stoppedAt", "handsFree",
+    "id", "created", "duration", "endedAt", "model", "status", "offset", "cost", "processingMs", "transcribeFailed", "fallbackUsed", "speechTries", "interrupted", "stoppedAt", "handsFree",
     "assistant", "chiefRequest", "chiefTries", "chiefFailed", "chiefFailedAt", "chiefNextTry", "chiefQueued", "silent"
   };
 
