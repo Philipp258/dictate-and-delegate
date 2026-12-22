@@ -318,6 +318,7 @@ function start() {
       refine: (text, o) => ctx.refine(text, o),
       refineModel: () => require('../core/text-model').model(ctx.prefs),
       chiefReady: () => ctx.bb.ready(),
+      warmChief: () => ctx.bb.warm(),
       chiefThread: () => {
         const id = ctx.bb.chiefId();
         return id ? { id, link: ctx.bb.threadLink(id) } : null;

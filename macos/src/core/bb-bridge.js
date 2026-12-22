@@ -531,6 +531,19 @@ class BbBridge {
     if (res.status >= 300) throw new Error(tr('The ntfy server answered with HTTP %1$d.', res.status));
   }
 
+  /**
+   * A recording started: the sign-in's token is renewed now, in the background, if it ends soon, so
+   * that doesn't take its 1 to 8 s once the text is waiting to go. A failure changes nothing: the
+   * send renews it as before (the network log has the try).
+   */
+  async warm() {
+    try {
+      if (this.ready() && this.mode() === CONNECT) await this.oauth.warm();
+    } catch {
+      /* The send tries again and says so. */
+    }
+  }
+
   /** Sends a message to a thread: queued behind a turn that is running, else it starts one. */
   async send(chiefId, msg) {
     await this.tell(chiefId, msg);
@@ -759,7 +772,7 @@ class BbBridge {
         throw new Error(tr('This is too long for bb (%1$d characters, at most %2$d).', s.length, CODE_LIMIT));
       }
     }
-    return this.call('bb ' + what(code, tool, this.chiefId(), this.talkerId()), again != null, async (c, round) => {
+    return this.call('bb ' + what(code, tool, this.chiefId(), this.talkerId()), again != null || tool === 'read', async (c, round) => { // Looking twice changes nothing.
       const result = await c.callResult(tool, { code: round > 0 && again != null ? again : code });
       let text = mcp.Connection.text(result).trim();
       if (result.isError) {
@@ -793,7 +806,7 @@ class BbBridge {
       for (let round = 0; ; round++) {
         const opened = { yes: false };
         try {
-          return await this.session(url, connect, label, work, round, opened);
+          return await this.session(url, connect, label, repeatable, work, round, opened);
         } catch (ex) {
           const passing = ex instanceof mcp.McpError && ex.passing();
           if (!passing || round >= this.againMs.length || (opened.yes && !repeatable)) throw ex;
@@ -808,7 +821,7 @@ class BbBridge {
     }
   }
 
-  async session(url, connect, label, work, round, opened) {
+  async session(url, connect, label, repeatable, work, round, opened) {
     for (let attempt = 0; ; attempt++) {
       const token = connect ? await this.oauth.accessToken(attempt > 0) : this.customToken();
       const c = new mcp.Connection({ name: 'bb', url, token }, { fetch: this.fetch });
@@ -816,7 +829,10 @@ class BbBridge {
       c.retry = round + attempt;
       opened.yes = false;
       try {
-        await c.open();
+        // Work that may be repeated goes straight to its call (mcp Connection.callResult), which
+        // saves the handshake's two round trips. Other work keeps it: while bb is away for a
+        // moment, that's what fails and is tried again, never the work itself.
+        if (!repeatable) await c.open();
         opened.yes = true;
         return await work(c, round);
       } catch (ex) {

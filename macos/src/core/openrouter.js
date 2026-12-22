@@ -6,9 +6,13 @@
 const { tr, sleep } = require('./util');
 const netLog = require('./net-log');
 const decimal = require('./decimal');
+const flac = require('./flac');
 
 /** The vault entry that holds the key. */
 const KEY = 'openrouterKey';
+
+/** Setting: this model's host refused FLAC (the app version that saw it). */
+const WAV_ONLY = 'wavOnly:';
 
 /** Word hints per transcription; the providers accept about this many. */
 const MAX_WORDS = 100;
@@ -209,8 +213,13 @@ async function send(fetchImpl, method, url, body, key, timeoutMs, retry = 0, sig
   const said = status >= 300 ? describe(status, text) : '';
   const e = new Error(words + (said && (!message || !words.includes(message) || / from /.test(said)) ? ' [' + said + ']' : ''));
   e.status = status;
+  // The host refused the request as it is: nothing ran (transcribe sends a refused FLAC as WAV).
+  if (REFUSED.has(err && status < 300 ? Number(err.code) : status)) e.refused = err && status < 300 ? Number(err.code) : status;
   throw e;
 }
+
+/** HTTP answers that mean: not like this, nothing ran. */
+const REFUSED = new Set([400, 415, 422]);
 
 /** What a request is for, in the network log: "OpenRouter transcribe <model>", "Jev <model>"… */
 function what(url, body) {
@@ -226,9 +235,9 @@ function what(url, body) {
 
 // ------------------------------------------------------------------ request bodies
 
-/** OpenRouter's speech-to-text request, with the word hints in the model host's own format. */
-function transcriptionBody(model, audio, words) {
-  const body = { model, response_format: 'json', input_audio: { format: 'wav', data: audio } };
+/** OpenRouter's speech-to-text request, with the word hints in the model host's own format; format "wav" or "flac". */
+function transcriptionBody(model, audio, words, format = 'wav') {
+  const body = { model, response_format: 'json', input_audio: { format, data: audio } };
   const provider = providerOptions(model, words);
   if (provider) body.provider = provider;
   return body;
@@ -287,12 +296,17 @@ function cost(response) {
 // ------------------------------------------------------------------ the client
 
 /**
- * The client: { vault, fetch, baseUrl, retryMs, sleep }. A call returns { text, cost } (cost null
- * when OpenRouter reported none).
+ * The client: { vault, prefs, version, fetch, baseUrl, retryMs, sleep }. A call returns { text,
+ * cost } (cost null when OpenRouter reported none). prefs and version (the app's) keep which models
+ * refused FLAC.
  */
 class OpenRouter {
-  constructor({ vault, fetch: fetchImpl, baseUrl, retryMs = 1500, sleep: wait = sleep, noConnectionMs = NO_CONNECTION_MS } = {}) {
+  constructor({ vault, prefs = null, version = '', fetch: fetchImpl, baseUrl, retryMs = 1500, sleep: wait = sleep, noConnectionMs = NO_CONNECTION_MS } = {}) {
     this.vault = vault;
+    this.prefs = prefs;
+    this.version = String(version);
+    /** The last WAVs as FLAC, so a try again doesn't encode the same part once more. */
+    this.encoded = new WeakMap();
     this.fetch = fetchImpl || ((...a) => globalThis.fetch(...a));
     this.baseUrl = baseUrl;
     this.retryMs = retryMs;
@@ -314,12 +328,46 @@ class OpenRouter {
    * wav: a Buffer (or Uint8Array) holding a WAV file. busyTries: how often a busy answer is tried
    * again here (a dictation passes 0 and switches models itself, busyPlan). signal: aborts the request
    * (a hands-free call aborts a transcription it gave up waiting for, so it stops uploading).
+   *
+   * It goes as FLAC (lossless, about half the upload). A host that refuses that (HTTP 400, 415,
+   * 422: nothing ran) gets the same audio as WAV at once, and WAV from then on until the app is
+   * updated. The result says which it was (format), and why it changed (formatNote, for the note's
+   * log); an error carries the format it failed with.
    */
   async transcribe(wav, model, words = [], { busyTries = 2, signal = null } = {}) {
-    const r = await this.call('/audio/transcriptions', transcriptionBody(model, Buffer.from(wav).toString('base64'), words), busyTries, signal);
+    this.key(); // Without one, nothing is encoded for nothing.
+    const audio = Buffer.from(wav.buffer, wav.byteOffset, wav.byteLength);
+    const wavOnly = WAV_ONLY + model;
+    let formatNote = '';
+    let r = null;
+    let format = this.prefs && this.prefs.get(wavOnly, null) === this.version ? 'wav' : 'flac';
+    const post = (data) => this.call('/audio/transcriptions', transcriptionBody(model, data.toString('base64'), words, format), busyTries, signal);
+    try {
+      if (format === 'flac') {
+        let small = this.encoded.get(wav);
+        if (!small) {
+          small = await flac.fromWavInBackground(audio);
+          this.encoded.set(wav, small);
+        }
+        if (signal) signal.throwIfAborted(); // Given up meanwhile: nothing is sent.
+        try {
+          r = await post(small);
+        } catch (ex) {
+          if (!ex || !ex.refused) throw ex;
+          formatNote = 'FLAC refused (HTTP ' + ex.refused + '), sent again as WAV';
+          format = 'wav';
+        }
+      }
+      if (!r) r = await post(audio);
+    } catch (ex) {
+      if (ex && typeof ex === 'object') ex.audioFormat = format;
+      throw ex;
+    }
+    // Only a host that took the WAV: one that refuses both has another problem.
+    if (formatNote && this.prefs) this.prefs.set(wavOnly, this.version);
     if (typeof r.text !== 'string')
       throw new Error(tr('The speech model returned no transcript. The recording is kept; try again.'));
-    return { text: r.text.trim(), cost: cost(r) };
+    return { text: r.text.trim(), cost: cost(r), format, formatNote };
   }
 
   /** A chat completion (body from chatBody); the answer's text, never empty. */
@@ -405,6 +453,7 @@ module.exports = {
   retryAfter,
   busyPlan,
   KEY,
+  WAV_ONLY,
   MAX_WORDS,
   DEFAULT_URL,
   base,

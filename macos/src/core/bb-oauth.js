@@ -31,6 +31,9 @@ const SCOPE = 'bb';
 /** bb's authorization server, used when its metadata can't be read. */
 const ISSUER = 'https://getbb.app';
 
+/** How long before its end warm() renews a token. */
+const WARM_MS = 10 * 60_000;
+
 /** Vault entries: the tokens, and the sign-in waiting for the browser to come back. */
 const TOKENS = 'bbAuth';
 const PENDING = 'bbPending';
@@ -315,6 +318,15 @@ class BbOAuth {
   /** An access token, refreshed first when it expires within a minute or when forced (after 401). */
   accessToken(forceRefresh = false) {
     return this.queue.run(() => this.accessTokenNow(forceRefresh));
+  }
+
+  /** Renews the token if it ends within WARM_MS. */
+  warm() {
+    return this.queue.run(async () => {
+      const t = parse(this.vault.get(TOKENS)) || {};
+      const expires = Number(t.expires) || 0;
+      if (expires > 0 && expires - WARM_MS < this.clock()) await this.accessTokenNow(true);
+    });
   }
 
   async accessTokenNow(forceRefresh) {

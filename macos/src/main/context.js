@@ -99,7 +99,7 @@ async function createContext({ log: baseLog } = {}) {
   const prefs = new FilePrefs(files.prefs);
   const vault = new FileVault(data, { log });
   await vault.load();
-  const openRouter = new openrouter.OpenRouter({ vault });
+  const openRouter = new openrouter.OpenRouter({ vault, prefs, version: app.getVersion() });
   const anthropicClient = new anthropic.Anthropic({ vault });
   const profile = new Profile(prefs);
   const templates = new Templates({ prefs });

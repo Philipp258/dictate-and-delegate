@@ -474,6 +474,7 @@ class Dictation extends EventEmitter {
    *                            note's attachments, the Refine prompt and the profile context).
    * refineModel()              → the text model's ID, for a failed Refine's step.
    * chiefReady()               → bb connected and a chief set (BbBridge.ready).
+   * warmChief()                a recording started: bb's sign-in is made ready for a send.
    * chiefThread()              → { id, link } of the chief (link: its bb web link), or null.
    * sendToChief(text, { request, recordingId, chiefId }) → { files, how, refused, failed: [] }
    *                            BbBridge.sendRequest with the note's pasted texts and files.
@@ -514,6 +515,7 @@ class Dictation extends EventEmitter {
     this.refineText = o.refine;
     this.refineModel = o.refineModel || (() => '');
     this.chiefReady = o.chiefReady || (() => false);
+    this.warmChief = o.warmChief || noop;
     this.chiefThread = o.chiefThread || (() => null);
     this.sendToChief = o.sendToChief;
     this.waitForChiefText = o.waitForChiefText || null;
@@ -882,6 +884,7 @@ class Dictation extends EventEmitter {
       remote ? tr('Recording for %1$s, started by %2$s.', tr('your chief of staff'), remote.by) : tr('Recording until you tap Stop. Switch apps freely.'),
     );
     this.tick();
+    this.run(() => this.warmChief());
     if (this.recordFailure) this.stopRecording(false);
   }
 
@@ -1172,6 +1175,7 @@ class Dictation extends EventEmitter {
           }
           const ms = this.clock() - asked;
           const cost = plain(result.cost);
+          if (result.formatNote) flow.event(entry, asked, result.formatNote);
           entry.text = appendText(entry.text || '', result.text || '');
           entry.offset = chunk.nextOffset;
           entry.requests = (entry.requests || 0) + 1;
