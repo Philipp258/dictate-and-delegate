@@ -1405,7 +1405,8 @@ function pageSettings(root) {
       prefRow('Window log', 'Logs what opens windows and takes the focus, for a bug report', 'windowLog', S.windowLog),
       row({ title: 'Copy window log', sub: 'Paste it where you report the problem', onclick: () => act(() => api('copyWindowLog'), toast) }),
       row({ title: 'Delete local data', sub: 'Notes, audio, templates, keys, bb sign-in and settings', onclick: deleteLocalData, warn: true })),
-    S.bb.connected && S.telemetry ? [label('Problems and speed'), problemsCard()] : null,
+    // Only hidden while bb was never set up: with the sign-in ended it stays, with what waits.
+    S.telemetry && (S.bb.connected || S.bb.chiefId || (S.everything && S.everything.waiting)) ? [label('Problems and speed'), problemsCard()] : null,
     label('About'),
     card('list',
       h('div', { class: 'row' }, p("Your voice and text go only to the providers you choose. There's no Dictate & Delegate server.", 'muted')),
