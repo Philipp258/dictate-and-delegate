@@ -387,6 +387,7 @@ class Telemetry {
         const r = await this.bb.telemetry(ask);
         if (!this.on()) return -1; // Switched off meanwhile: nothing is kept.
         if (r.code === 0 && r.answer && r.answer.ok === true) {
+          if (r.answer.refused > 0) this.log('telemetry: Desk refused ' + r.answer.refused + ' of ' + lines.length + ' events'); // They're gone; the rest counts.
           this.delivered(lines, dropped);
           continue;
         }

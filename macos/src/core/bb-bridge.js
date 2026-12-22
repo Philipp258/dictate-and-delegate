@@ -286,10 +286,12 @@ class BbBridge {
    * prefs and vault as in store.js; oauth a BbOAuth on the same vault (made here if not given);
    * skills the ChiefSkills that keeps bb's skills current (made on first use if not given).
    */
-  constructor({ prefs, vault, oauth, fetch: fetchImpl = globalThis.fetch, log = () => {}, skills } = {}) {
+  constructor({ prefs, vault, oauth, fetch: fetchImpl, log = () => {}, skills } = {}) {
     this.prefs = prefs;
     this.vault = vault;
-    this.fetch = fetchImpl;
+    this.fetch = fetchImpl || globalThis.fetch;
+    /** Given only by tests: every connection's fetch then. */
+    this.givenFetch = fetchImpl;
     this.oauth = oauth || new oauthLib.BbOAuth({ vault, fetch: fetchImpl });
     this.log = log;
     this._skills = skills || null;
@@ -829,7 +831,7 @@ class BbBridge {
   async session(url, connect, label, repeatable, work, round, opened) {
     for (let attempt = 0; ; attempt++) {
       const token = connect ? await this.oauth.accessToken(attempt > 0) : this.customToken();
-      const c = new mcp.Connection({ name: 'bb', url, token }, { fetch: this.fetch });
+      const c = new mcp.Connection({ name: 'bb', url, token }, { fetch: this.givenFetch });
       c.what = label;
       c.retry = round + attempt;
       opened.yes = false;

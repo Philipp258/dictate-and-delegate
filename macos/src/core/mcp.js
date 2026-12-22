@@ -4,6 +4,7 @@
 
 const { tr } = require('./util');
 const netLog = require('./net-log');
+const { freshFetch } = require('./fresh-fetch');
 
 const PROTOCOL = '2025-06-18';
 
@@ -70,9 +71,11 @@ function wantsHandshake(ex) {
 
 /** One session with one server: { name, url, token }. */
 class Connection {
-  constructor(server, { fetch: fetchImpl = globalThis.fetch, timeoutMs = 60_000 } = {}) {
+  /** fetch: for tests; it then also stands in for the fresh connections (freshFetch). */
+  constructor(server, { fetch: fetchImpl, timeoutMs = 60_000 } = {}) {
     this.server = { name: server.name, url: server.url, token: server.token || '' };
-    this.fetch = fetchImpl;
+    this.fetch = fetchImpl || globalThis.fetch;
+    this.freshFetch = fetchImpl || freshFetch;
     this.timeoutMs = timeoutMs;
     this.session = null;
     this.nextId = 1;
@@ -215,7 +218,8 @@ class Connection {
     if (this.server.token.trim()) headers.Authorization = 'Bearer ' + this.server.token.trim();
     const body = JSON.stringify(message);
     net.request(netLog.requestIn(body)).sent(Buffer.byteLength(body, 'utf8'));
-    const res = await this.fetch(this.server.url, {
+    // Without a handshake before it, a call gets a connection of its own.
+    const res = await (this.opened ? this.fetch : this.freshFetch)(this.server.url, {
       method: 'POST',
       headers,
       body,
