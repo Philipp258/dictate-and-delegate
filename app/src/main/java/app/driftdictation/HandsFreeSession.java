@@ -2410,6 +2410,7 @@ final class HandsFreeSession {
       // Sounds over it go to live transcription only while its text is empty (a turn of yours
       // isn't mixed with them); else they're written down to check.
       overLive = streaming() && l.text().isEmpty();
+      if (overLive) restDue = false; // No words are waiting: what it hears from here is over the reply.
       overFed = overHeard = overProbing = overTold = overFailTold = false;
       overProbes = 0;
       overProbed = 0;
@@ -3371,7 +3372,7 @@ final class HandsFreeSession {
       if (text.isEmpty()) {
         if (stale(version) && !button) return;
         reason("The speech model heard no words: your turn ends");
-        giveUpTurn("nothing was said");
+        giveUpTurn("nothing was said", true, audio);
         return;
       }
       if (!why.equals("pause")) {
@@ -3760,10 +3761,10 @@ final class HandsFreeSession {
       if (clock.getAsLong() - sentAt < 10_000) {
         log("the send word came after your message went: nothing more to send");
         reason("Send word heard: your message had already gone");
-        endTurn(false);
+        endTurn(false, audio);
       } else {
         reason("Only the send word was heard: nothing to send");
-        giveUpTurn("only the send word", false);
+        giveUpTurn("only the send word", false, audio);
       }
       return;
     }
@@ -4062,10 +4063,11 @@ final class HandsFreeSession {
 
   /** Did the turn change (a new part) or are you talking again, since the check began? */
   private boolean stale(int version) {
+    // In this order: a stretch that ends in between is a new part by then.
+    if (talking()) return true;
     synchronized (turnAudio) {
-      if (turnVersion != version) return true;
+      return turnVersion != version;
     }
-    return talking();
   }
 
   /**
@@ -4172,12 +4174,12 @@ final class HandsFreeSession {
       if (rest.isEmpty() && clock.getAsLong() - sentAt < 10_000) { // "Over" just after Send.
         log("the send word came after your message went: nothing more to send");
         reason("Send word heard: your message had already gone");
-        endTurn(false);
+        endTurn(false, firstParts(parts));
         return;
       }
       if (rest.isEmpty()) { // Only "over".
         reason("Only the send word was heard: nothing to send");
-        giveUpTurn("only the send word", false);
+        giveUpTurn("only the send word", false, firstParts(parts));
         return;
       }
       reason("Heard %1$s: sending", "\"" + sendWords.get(0) + "\"");
@@ -4203,51 +4205,62 @@ final class HandsFreeSession {
     return since == 0 || transcribing.get() == 0 ? 0 : Math.max(0, clock.getAsLong() - since);
   }
 
-  /** Your turn is over without a message, quietly (nothing was lost). */
-  private void endTurn() {
-    endTurn(true);
+  /** The turn's first parts, those a check was about: what came since is behind them. */
+  private List<Sound> firstParts(int parts) {
+    synchronized (turnAudio) {
+      return new ArrayList<>(turnAudio.subList(0, Math.min(parts, turnAudio.size())));
+    }
   }
 
   /**
-   * As above; forget drops what live transcription has of the turn. Not when its text was just
-   * taken: a drop then would catch what you say next ("Over. Build it.").
+   * Your turn is over without a message, quietly (nothing was lost). checked: its parts that come to
+   * nothing; one that was added meanwhile starts your next turn. forget drops what live
+   * transcription has of the turn. Not when its text was just taken: a drop then would catch what
+   * you say next ("Over. Build it.").
    */
-  private void endTurn(boolean forget) {
+  private void endTurn(boolean forget, List<Sound> checked) {
     synchronized (turnAudio) {
       if (endTook) return; // The call ended meanwhile: the turn is its end's.
     }
     pending = "";
     speechSinceWords.set(0); // The sound without words was this turn's.
-    takenByYou = false;
     batchTurn = false;
-    resetCatchUp();
     stallCleared = false;
     keptOffline = false;
     heldPhrase = "";
     if (forget) forgetLive();
     sendAfterFlush = false;
     sendPressed = false;
+    boolean more, missed = false; // More of yours came meanwhile; missed: live transcription was away for it.
     synchronized (turnAudio) {
       if (endTook) return;
-      turnAudio.clear();
-      written.clear();
+      int were = turnAudio.size();
+      turnAudio.removeAll(checked); // By identity.
+      more = !turnAudio.isEmpty();
+      if (more && catchUp) {
+        if (cut) cutParts = Math.max(0, cutParts - (were - turnAudio.size()));
+        missed = !cut || cutParts > 0;
+      }
       taken = null;
       whole = null;
       turnPrefix = "";
       turnVersion++;
-      kept();
+      kept(); // Forgets what the parts that went were written down as.
+      takenByYou = more;
     }
+    if (more) {
+      newTurn = true;
+      log("a part came meanwhile: it starts your next turn");
+    }
+    if (!missed) resetCatchUp();
+    else if (cut) check("catch-up");
     listener.changed();
   }
 
   /** Your turn came to nothing: the floor opens, and a waiting chief message is read. */
-  private void giveUpTurn(String why) {
-    giveUpTurn(why, true);
-  }
-
-  private void giveUpTurn(String why, boolean forget) {
+  private void giveUpTurn(String why, boolean forget, List<Sound> checked) {
     log("your turn ended without a message (" + why + ")");
-    endTurn(forget);
+    endTurn(forget, checked);
   }
 
   /**
@@ -4268,7 +4281,7 @@ final class HandsFreeSession {
     if (text.trim().isEmpty()) {
       resetCatchUp();
       reason("Nothing to send: no words were written down");
-      giveUpTurn("empty");
+      giveUpTurn("empty", true, firstParts(parts));
       return;
     }
     boolean[] rest = new boolean[1]; // Cut meanwhile with parts after these before it.

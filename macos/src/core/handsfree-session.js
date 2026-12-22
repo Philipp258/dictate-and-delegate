@@ -1961,6 +1961,7 @@ class HandsFreeSession {
     // Sounds over it go to live transcription only while its text is empty (a turn of yours isn't
     // mixed with them); else they're written down to check.
     this.overLive = this.streaming() && this.live.text() === '';
+    if (this.overLive) this.restDue = false; // No words are waiting: what it hears from here is over the reply.
     this.overFed = this.overHeard = this.overProbing = this.overTold = this.overFailTold = false;
     this.overProbes = 0;
     this.overProbed = 0;
