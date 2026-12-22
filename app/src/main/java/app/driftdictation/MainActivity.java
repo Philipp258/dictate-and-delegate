@@ -3917,7 +3917,6 @@ public final class MainActivity extends Activity {
     wordsField(tr("Send words"), HandsFree.SEND_WORDS, HandsFree.DEFAULT_SEND);
     wordsField(tr("End words (send what came before, then end hands-free)"), HandsFree.END_WORDS, HandsFree.DEFAULT_END);
     secondsField(tr("Pause after which what you said is checked for a send word it missed (seconds)"), HandsFree.PAUSE_MS, HandsFree.pauseMs(prefs));
-    secondsField(tr("End the call after this much silence (seconds)"), HandsFree.SILENCE_END_MS, HandsFree.silenceEndMs(prefs));
     ui.add(content, ui.strong(tr("Telling your voice from the background"), 15), 24);
     ui.add(
         content,

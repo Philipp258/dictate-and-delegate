@@ -195,12 +195,11 @@ function firstWords(text, n) {
 
 class HandsFreeSession {
   /**
-   * options: { pauseMs, silenceEndMs, takeMs = DEFAULT_TAKE_MS, gate = DEFAULT_GATE,
+   * options: { pauseMs, takeMs = DEFAULT_TAKE_MS, gate = DEFAULT_GATE,
    * detector = LEVEL, sendWords, endWords, transcriber, sender, speaker, changed }.
    */
   constructor({
     pauseMs,
-    silenceEndMs,
     takeMs = HandsFree.DEFAULT_TAKE_MS,
     gate = HandsFree.DEFAULT_GATE,
     detector = HandsFree.LEVEL,
@@ -211,8 +210,6 @@ class HandsFreeSession {
     speaker,
     changed = () => {},
   }) {
-    /** This long without speech or a reply playing ends the call, sending nothing. */
-    this.silenceEndMs = silenceEndMs;
     this.pauseFrames = Math.max(1, Math.trunc(pauseMs / Segmenter.FRAME_MS));
     this.gate = gate;
     this.sendWords = sendWords;
@@ -289,8 +286,6 @@ class HandsFreeSession {
     this.turnSpeechAt = 0;
     /** When the stretch of speech going on started (each one). */
     this.stretchAt = 0;
-    /** When you last spoke, a reply last played or a message last went: the long silence counts from it. */
-    this.activeAt = 0;
     /**
      * You started talking since your latest message was handed over (a new turn): every reply not
      * played yet is dropped, and one arriving now is too. Cleared when your message goes or your
@@ -344,7 +339,7 @@ class HandsFreeSession {
      * latest handed over is dropped.
      */
     this.handedOff = 0;
-    /** What ended the call, if it ended itself: "silence" or "end words"; "" while it runs or when you hung up. */
+    /** What ended the call: "end words"; "" while it runs or when you hung up. */
     this.endedBy = '';
     this.latestSent = 0;
     this.onTheWay = new Set();
@@ -519,7 +514,6 @@ class HandsFreeSession {
           const taking = !session.takenByYou;
           session.takenByYou = true;
           session.stretchAt = session.clock();
-          session.activeAt = session.stretchAt;
           // A new turn: over a reply (you interrupted it), or without live transcription.
           // With it, your first words start it (liveText): a TV or a cough doesn't.
           if (session._state === State.READING || !session.streaming()) session.startTurn('you started talking');
@@ -1149,7 +1143,6 @@ class HandsFreeSession {
     const taking = !this.takenByYou;
     this.takenByYou = true;
     this.stretchAt = this.clock();
-    this.activeAt = this.stretchAt;
     this.startTurn(why);
     if (taking) {
       this.log('floor: you (' + why + ')');
@@ -1289,11 +1282,10 @@ class HandsFreeSession {
     return this.liveOff !== '' && this.clock() - this.liveOffAt < HandsFreeSession.LIVE_OFF_MS;
   }
 
-  /** Once a second: a long silence ends the call, a held reply may start, a hung voice is let go. */
+  /** Once a second: a held reply may start, a hung voice is let go. */
   tick() {
     if (this._state === State.ENDED) return;
     const now = this.clock();
-    if (this.activeAt === 0) this.activeAt = now; // The call's first tick: the silence counts from here.
     this.liveCheck(now);
     this.stuckCheck(now);
     const token = this.reading;
@@ -1317,25 +1309,6 @@ class HandsFreeSession {
     // Its writing down failed and you're quiet (no pause comes to try again): tried again.
     if (this.catchUp && this.cut && !this.offline && this.transcribing === 0 && now - this.catchUpTriedAt >= HandsFreeSession.CATCH_UP_RETRY_MS)
       this.check('catch-up');
-    if (
-      this._state === State.LISTENING &&
-      !this.catchUp &&
-      !this.segmenter.candidate() &&
-      this.transcribing === 0 &&
-      this.outgoing === 0 &&
-      !this.sendPressed &&
-      (this._held.length === 0 || this.yourTurn(now) === 'unsent words') &&
-      now - this.activeAt >= this.silenceEndMs
-    ) {
-      this.log(
-        format('%d s of silence: ending the call, sending nothing%s', Math.trunc(this.silenceEndMs / 1000),
-          this.hasTurn() || this._pending !== '' ? ' (your unsent words "' + tail(this._pending) + '" are let go)' : ''),
-      );
-      this.reason('Call ended after %1$d s of silence; nothing was sent', Math.trunc(this.silenceEndMs / 1000));
-      this.endedBy = 'silence';
-      this.end(false);
-      return;
-    }
     // Words live transcription heard while nobody had the floor (noise, a TV, someone else) don't
     // start your next turn.
     const l = this.live;
@@ -1438,7 +1411,6 @@ class HandsFreeSession {
     }
     const prefix = this.turnPrefix;
     this._pending = (prefix + ' ' + text).trim();
-    this.activeAt = this.clock();
     // Words you said after your message went ("Over. And also…" in one breath): a new turn. Only
     // with sound heard since (late words of the message just taken aren't you talking again).
     if (this.clock() - this.segmenter.silentMs() > this.handedAt) this.startTurn('you went on talking');
@@ -1514,7 +1486,6 @@ class HandsFreeSession {
    */
   sendNow() {
     if (this._state === State.ENDED) return;
-    this.activeAt = this.clock();
     if (this.sendPressed) {
       this.log('send pressed again: already sending');
       this.reason('Send ignored: already sending');
@@ -2003,7 +1974,6 @@ class HandsFreeSession {
     const wasLive = this.overLive && this.overHeard;
     this.overLive = this.overFed = false;
     this.current = null;
-    this.activeAt = this.clock();
     this.mutedUntil = tailMute ? this.clock() + HandsFreeSession.TAIL_MS : 0;
     this.tailHeard = false;
     if (tailMute) {
@@ -3064,9 +3034,6 @@ class HandsFreeSession {
     if (lc != null && typeof lc.cleanStart === 'function') lc.cleanStart(false);
     this.keptOffline = false;
     this.catchUpFailed = false;
-    // The silence before counted while your turn was kept: it counts from now (else the call's
-    // silence end could let go of what was just written down).
-    this.activeAt = this.clock();
     this.log(format('catch-up: %.1f s from before live transcription was back written down in %d ms ("%s"); live text goes on after it', seconds, this.clock() - start, tail(text)));
     if (seconds < 0.5) this.reason('Live transcription is back');
     else if (text === '') this.reason('Live transcription is back: no words in the %1$.0f s it missed', seconds);
@@ -3151,9 +3118,7 @@ class HandsFreeSession {
       if (!this.catchUp) return;
       this.resetCatchUp();
       this.writeTurnDown('failed while your turn was kept for it');
-      // Written down from its audio now; a send word in it is judged, nothing else. The silence
-      // counts from now: it was held while the turn was kept.
-      this.activeAt = this.clock();
+      // Written down from its audio now; a send word in it is judged, nothing else.
       this.check('pause');
     };
     this.execute(fallBack, fallBack);
@@ -3501,7 +3466,6 @@ class HandsFreeSession {
       }
       this.onTheWay.delete(number);
       this.latestSent = Math.max(this.latestSent, number);
-      this.activeAt = done;
       // Replies waiting that are for an earlier turn (answering an older message, or you're
       // talking again): never played; your next message, or the call's end, says so.
       this._held = this._held.filter((w) => {

@@ -41,11 +41,10 @@ final class HandsFree {
   static final String SEND_WORDS = "hfSendWords",
       END_WORDS = "hfEndWords",
       PAUSE_MS = "hfEndOfTurnPauseMs",
-      SILENCE_END_MS = "hfSilenceEndMs",
       VOICE = "hfVoice";
 
   static final String DEFAULT_SEND = "over", DEFAULT_END = "end the call";
-  static final int DEFAULT_PAUSE_MS = 5000, DEFAULT_SILENCE_END_MS = 120_000;
+  static final int DEFAULT_PAUSE_MS = 5000;
 
   static List<String> words(SharedPreferences prefs, String key, String fallback) {
     return list(prefs.getString(key, fallback));
@@ -77,10 +76,6 @@ final class HandsFree {
 
   static int voiceWaitMs(SharedPreferences prefs) {
     return Math.max(500, Math.min(60_000, prefs.getInt(VOICE_WAIT_MS, DEFAULT_VOICE_WAIT_MS)));
-  }
-
-  static int silenceEndMs(SharedPreferences prefs) {
-    return Math.max(30_000, Math.min(3_600_000, prefs.getInt(SILENCE_END_MS, DEFAULT_SILENCE_END_MS)));
   }
 
   /** "over, send ,  senden" → [over, send, senden]: comma- or line-separated, blanks dropped. */

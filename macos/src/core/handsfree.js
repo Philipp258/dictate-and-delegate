@@ -36,13 +36,11 @@ function callStarted(talker) {
 const SEND_WORDS = 'hfSendWords';
 const END_WORDS = 'hfEndWords';
 const PAUSE_MS = 'hfEndOfTurnPauseMs';
-const SILENCE_END_MS = 'hfSilenceEndMs';
 const VOICE = 'hfVoice';
 
 const DEFAULT_SEND = 'over';
 const DEFAULT_END = 'end the call';
 const DEFAULT_PAUSE_MS = 5000;
-const DEFAULT_SILENCE_END_MS = 120_000;
 
 const clamp = (lo, hi, v) => Math.max(lo, Math.min(hi, v));
 const int = (v, fallback) => {
@@ -83,10 +81,6 @@ const DEFAULT_VOICE_WAIT_MS = 3000;
 
 function voiceWaitMs(prefs) {
   return clamp(500, 60_000, int(prefs.get(VOICE_WAIT_MS, DEFAULT_VOICE_WAIT_MS), DEFAULT_VOICE_WAIT_MS));
-}
-
-function silenceEndMs(prefs) {
-  return clamp(30_000, 3_600_000, int(prefs.get(SILENCE_END_MS, DEFAULT_SILENCE_END_MS), DEFAULT_SILENCE_END_MS));
 }
 
 /** "over, send ,  senden" → [over, send, senden]: comma- or line-separated, blanks dropped. */
@@ -496,12 +490,10 @@ module.exports = {
   SEND_WORDS,
   END_WORDS,
   PAUSE_MS,
-  SILENCE_END_MS,
   VOICE,
   DEFAULT_SEND,
   DEFAULT_END,
   DEFAULT_PAUSE_MS,
-  DEFAULT_SILENCE_END_MS,
   words,
   endSetting,
   pauseMs,
@@ -512,7 +504,6 @@ module.exports = {
   OPEN_AUDIO,
   DEFAULT_VOICE_WAIT_MS,
   voiceWaitMs,
-  silenceEndMs,
   list,
   normalize,
   endsWith,

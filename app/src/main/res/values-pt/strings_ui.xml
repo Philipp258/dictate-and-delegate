@@ -80,7 +80,6 @@
     <string name="t_0e345e8e" formatted="false">Reunião: %1$s</string>
     <string name="t_0fbaeaea" formatted="false">Apagar esta transcrição</string>
     <string name="t_0fd7fc90" formatted="false">Falhou a transcrição · guardado</string>
-    <string name="t_1058bd61" formatted="false">Anruf nach %1$d s Stille beendet; nichts wurde gesendet</string>
     <string name="t_10aef2d8" formatted="false">Chefe de gabinete</string>
     <string name="t_112a7174" formatted="false">Utilização</string>
     <string name="t_115acf0a" formatted="false">Permite primeiro o microfone</string>
@@ -109,7 +108,6 @@
     <string name="t_18d0ca78" formatted="false">Endereço MCP</string>
     <string name="t_18d2e01f" formatted="false">Está a decorrer uma chamada com %1$s. Termina-a primeiro.</string>
     <string name="t_18e177ba" formatted="false">%1$d em espera.</string>
-    <string name="t_19269cba" formatted="false">Anruf nach so viel Stille beenden (Sekunden)</string>
     <string name="t_1959e611" formatted="false">Código aberto, Licença MIT · github.com/Philipp258/dictate-and-delegate</string>
     <string name="t_1964b988" formatted="false">Parar</string>
     <string name="t_198877c3" formatted="false">Liga o bb nas Definições</string>

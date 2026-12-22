@@ -8,7 +8,7 @@
 //  - the foreground service and its notification (with Send now and End actions): the call bar
 //    window shows snapshot() instead; liveLabel/shortLabel/canSend are its texts and buttons;
 //  - the media session (headset and car button sends): the global hotkey calls sendNow();
-//  - the wake lock (4 h): powerSaveBlocker('prevent-app-suspension') while a call is on;
+//  - the wake lock: powerSaveBlocker('prevent-app-suspension') while a call is on;
 //  - CallAudio (communication mode, so echo cancellation takes the replies out of the mic) and
 //    AcousticEchoCanceler: the microphone should be captured with echoCancellation on (the
 //    renderer's getUserMedia), the microphone source's job; its log line goes through event();
@@ -339,7 +339,6 @@ class HandsFreeCall {
     const call = this;
     const session = new HandsFreeSession({
       pauseMs: HandsFree.pauseMs(prefs),
-      silenceEndMs: HandsFree.silenceEndMs(prefs),
       takeMs: HandsFree.takeMs(prefs),
       gate: HandsFree.gate(prefs),
       detector: HandsFree.LEVEL,

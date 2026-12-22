@@ -1972,7 +1972,6 @@ async function pageHfSettings(root) {
   wordsField(root, 'Send words', 'hfSendWords', hf.sendWords, hf.defaultSend);
   wordsField(root, 'End words (send what came before, then end hands-free)', 'hfEndWords', hf.endWords, hf.defaultEnd);
   secondsField(root, 'Pause after which what you said is checked for a send word it missed (seconds)', 'hfEndOfTurnPauseMs', hf.pauseMs);
-  secondsField(root, 'End the call after this much silence (seconds)', 'hfSilenceEndMs', hf.silenceEndMs);
   add(root, [strong('Telling your voice from the background', 'gap-24'), p('Raise these if noise or other people take your turn; lower them if your quieter words are missed. The recent events below show each decision with its levels.', 'muted small gap-4')]);
   decimalField(root, 'Your voice must be this many times louder than the background', (v) => api('setPref', 'hfGate', v), hf.gate);
   decimalField(root, 'Speech needed to take your turn, within 1.5 seconds (seconds)', (v) => api('setPref', 'hfTakeMs', Math.round(v * 1000)), hf.takeMs / 1000);

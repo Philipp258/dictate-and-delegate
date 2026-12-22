@@ -354,8 +354,6 @@ final class HandsFreeSession {
   final List<String> sendWords, endWords;
   /** The send words as the speech model may write them ("or" for "over"): candidates Jev judges. */
   final List<String> sendHeard;
-  /** This long without speech or a reply playing ends the call, sending nothing. */
-  final int silenceEndMs;
   private final Transcriber transcriber;
   private final Sender sender;
   private final Speaker speaker;
@@ -441,8 +439,6 @@ final class HandsFreeSession {
   private volatile long turnSpeechAt;
   /** When the stretch of speech going on started (each one). */
   private volatile long stretchAt;
-  /** When you last spoke, a reply last played or a message last went: the long silence counts from it. */
-  private volatile long activeAt;
   /**
    * You started talking since your latest message was handed over (a new turn): every reply not
    * played yet is dropped, and one arriving now is too. Cleared when your next message goes.
@@ -638,19 +634,17 @@ final class HandsFreeSession {
 
   HandsFreeSession(
       int pauseMs,
-      int silenceEndMs,
       List<String> sendWords,
       List<String> endWords,
       Transcriber transcriber,
       Sender sender,
       Speaker speaker,
       Listener listener) {
-    this(pauseMs, silenceEndMs, HandsFree.DEFAULT_TAKE_MS, HandsFree.DEFAULT_GATE, HandsFree.LEVEL, sendWords, endWords, transcriber, sender, speaker, listener);
+    this(pauseMs, HandsFree.DEFAULT_TAKE_MS, HandsFree.DEFAULT_GATE, HandsFree.LEVEL, sendWords, endWords, transcriber, sender, speaker, listener);
   }
 
   HandsFreeSession(
       int pauseMs,
-      int silenceEndMs,
       int takeMs,
       double gate,
       HandsFree.Detector detector,
@@ -660,7 +654,6 @@ final class HandsFreeSession {
       Sender sender,
       Speaker speaker,
       Listener listener) {
-    this.silenceEndMs = silenceEndMs;
     this.pauseFrames = Math.max(1, pauseMs / HandsFree.Segmenter.FRAME_MS);
     this.gate = gate;
     this.sendWords = sendWords;
@@ -728,7 +721,6 @@ final class HandsFreeSession {
                 boolean taking = !takenByYou;
                 takenByYou = true;
                 stretchAt = clock.getAsLong();
-                activeAt = stretchAt;
                 // A new turn: over a reply (you interrupted it), or without live transcription.
                 // With it, your first words start it (liveText): a TV or a cough doesn't.
                 if (state == State.READING || !streaming()) startTurn("you started talking");
@@ -1364,7 +1356,6 @@ final class HandsFreeSession {
     boolean taking = !takenByYou;
     takenByYou = true;
     stretchAt = clock.getAsLong();
-    activeAt = stretchAt;
     startTurn(why);
     if (taking) {
       log("floor: you (" + why + ")");
@@ -1518,13 +1509,12 @@ final class HandsFreeSession {
     return !liveOff.isEmpty() && clock.getAsLong() - liveOffAt < LIVE_OFF_MS;
   }
 
-  /** Once a second: a long silence ends the call, a held reply may start, a hung voice is let go. */
+  /** Once a second: a held reply may start, a hung voice is let go. */
   void tick() {
     if (state == State.ENDED) return;
     int token;
     boolean late;
     long now = clock.getAsLong();
-    if (activeAt == 0) activeAt = now; // The call's first tick: the silence counts from here.
     liveCheck(now);
     synchronized (this) {
       token = reading;
@@ -1552,15 +1542,6 @@ final class HandsFreeSession {
     stuckCheck(now);
     // Its writing down failed and you're quiet (no pause comes to try again): tried again.
     if (catchUp && cut && !offline && transcribing.get() == 0 && now - catchUpTriedAt >= CATCH_UP_RETRY_MS) check("catch-up");
-    if (state == State.LISTENING && !catchUp && !segmenter.candidate() && transcribing.get() == 0 && outgoing.get() == 0 && !sendPressed
-        && (held() == 0 || "unsent words".equals(yourTurn(now))) && now - activeAt >= silenceEndMs) {
-      log(String.format(java.util.Locale.ROOT, "%d s of silence: ending the call, sending nothing%s", silenceEndMs / 1000,
-          hasTurn() || !pending.isEmpty() ? " (your unsent words \"" + tail(pending) + "\" are let go)" : ""));
-      reason("Call ended after %1$d s of silence; nothing was sent", silenceEndMs / 1000);
-      endedBy = "silence";
-      end(false);
-      return;
-    }
     // Words live transcription heard while nobody had the floor (noise, a TV, someone else) don't
     // start your next turn.
     LiveText l = live;
@@ -1623,7 +1604,6 @@ final class HandsFreeSession {
     }
     String prefix = turnPrefix;
     pending = (prefix + " " + text).trim();
-    activeAt = clock.getAsLong();
     // Words you said after your message went ("Over. And also…" in one breath): a new turn. Only
     // with sound heard since (late words of the message just taken aren't you talking again).
     if (clock.getAsLong() - segmenter.silentMs() > handedAt) startTurn("you went on talking");
@@ -1727,8 +1707,7 @@ final class HandsFreeSession {
    */
   void sendNow() {
     if (state == State.ENDED) return;
-    activeAt = clock.getAsLong();
-    if (!sendPressed) overAt = activeAt;
+    if (!sendPressed) overAt = clock.getAsLong();
     if (sendPressed) {
       log("send pressed again: already sending");
       reason("Send ignored: already sending");
@@ -1998,9 +1977,6 @@ final class HandsFreeSession {
     if (lc != null) lc.cleanStart(false);
     keptOffline = false;
     catchUpFailed = false;
-    // The silence before counted while your turn was kept: it counts from now (else the call's
-    // silence end could let go of what was just written down).
-    activeAt = clock.getAsLong();
     log(String.format(java.util.Locale.ROOT, "catch-up: %.1f s from before live transcription was back written down in %d ms (\"%s\"); live text goes on after it", seconds, clock.getAsLong() - start, tail(text)));
     if (seconds < 0.5) reason("Live transcription is back");
     else if (text.isEmpty()) reason("Live transcription is back: no words in the %1$.0f s it missed", seconds);
@@ -2058,7 +2034,7 @@ final class HandsFreeSession {
     return handedOff;
   }
 
-  /** What ended the call, if it ended itself: "silence" or "end words"; "" while it runs or when you hung up. */
+  /** What ended the call: "end words"; "" while it runs or when you hung up. */
   volatile String endedBy = "";
 
   /** Ends the call. What you said but didn't send yet is sent first. */
@@ -2521,7 +2497,6 @@ final class HandsFreeSession {
       wasLive = overLive && overHeard;
       overLive = overFed = false;
       current = null;
-      activeAt = clock.getAsLong();
       mutedUntil = tail ? clock.getAsLong() + TAIL_MS : 0;
       tailHeard = false;
       if (tail) {
@@ -3487,9 +3462,7 @@ final class HandsFreeSession {
           if (!catchUp) return;
           resetCatchUp();
           batchTurn("failed while your turn was kept for it");
-          // Written down from its audio now; a send word in it is judged, nothing else. The
-          // silence counts from now: it was held while the turn was kept.
-          activeAt = clock.getAsLong();
+          // Written down from its audio now; a send word in it is judged, nothing else.
           check("pause");
         };
     execute(fallBack, fallBack);
@@ -3869,7 +3842,6 @@ final class HandsFreeSession {
         }
         onTheWay.remove(number);
         latestSent = Math.max(latestSent, number);
-        activeAt = done;
         // Replies waiting that are for an earlier turn (answering an older message, or you're
         // talking again): never played; your next message, or the call's end, says so.
         for (java.util.Iterator<Held> it = held.iterator(); it.hasNext(); ) {

@@ -80,7 +80,6 @@
     <string name="t_0e345e8e" formatted="false">Meeting: %1$s</string>
     <string name="t_0fbaeaea" formatted="false">Delete this transcript</string>
     <string name="t_0fd7fc90" formatted="false">Writing down failed · kept</string>
-    <string name="t_1058bd61" formatted="false">Call ended after %1$d s of silence; nothing was sent</string>
     <string name="t_10aef2d8" formatted="false">Chief of staff</string>
     <string name="t_112a7174" formatted="false">Usage</string>
     <string name="t_115acf0a" formatted="false">Allow the microphone first</string>
@@ -109,7 +108,6 @@
     <string name="t_18d0ca78" formatted="false">MCP address</string>
     <string name="t_18d2e01f" formatted="false">A call with %1$s is on. End it first.</string>
     <string name="t_18e177ba" formatted="false">%1$d waiting.</string>
-    <string name="t_19269cba" formatted="false">End the call after this much silence (seconds)</string>
     <string name="t_1959e611" formatted="false">Open source, MIT License · github.com/Philipp258/dictate-and-delegate</string>
     <string name="t_1964b988" formatted="false">Stop</string>
     <string name="t_198877c3" formatted="false">Connect bb in Settings</string>

@@ -351,7 +351,8 @@ abstract class StreamingSpeech implements HandsFreeSession.LiveText {
       drops = 0;
       events.accept("streaming transcription: connected for " + RECOVERED_MS / 1000 + " s again, lost connections counted afresh");
     }
-    if (now - lastSpeech >= IDLE_MS && text().isEmpty()) {
+    // Also with words of yours still unsent: they're kept, and go on with what you say next.
+    if (now - lastSpeech >= IDLE_MS) {
       events.accept("streaming transcription closed: no speech for " + IDLE_MS / 1000 + " s (it's billed while open)");
       socket = null;
       ws.close();

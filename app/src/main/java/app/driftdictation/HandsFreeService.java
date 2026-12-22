@@ -260,7 +260,6 @@ public final class HandsFreeService extends Service {
     session =
         new HandsFreeSession(
             HandsFree.pauseMs(prefs),
-            HandsFree.silenceEndMs(prefs),
             HandsFree.takeMs(prefs),
             HandsFree.gate(prefs),
             HandsFree.LEVEL,
@@ -466,7 +465,7 @@ public final class HandsFreeService extends Service {
       event(voice.callOpen() ? "audio: kept open for the call" : "audio: couldn't be kept open: each reply opens its own");
     wake = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Dictate & Delegate:hands-free");
     wake.setReferenceCounted(false);
-    wake.acquire(4 * 60 * 60_000L);
+    keepAwake();
     if (!noMicrophone) startMicrophone();
     if (callEnded) return; // The microphone failed: the call ended (said why); no call bar for it.
     // The call floats over other apps (with the overlay permission the dictation panel uses too).
@@ -600,11 +599,26 @@ public final class HandsFreeService extends Service {
     if (s != null) s.sendNow();
   }
 
+  /**
+   * The phone stays awake as long as the call goes on, however long (nothing but you ends it).
+   * Held for WAKE_MS and renewed by the ticker, so an app that hangs doesn't hold it for good.
+   */
+  static final long WAKE_MS = 4 * 60 * 60_000L, WAKE_RENEW_MS = 60 * 60_000L;
+  private long wakeAt;
+
+  private void keepAwake() {
+    long now = android.os.SystemClock.elapsedRealtime();
+    if (wake == null || wake.isHeld() && now - wakeAt < WAKE_RENEW_MS) return;
+    wake.acquire(WAKE_MS);
+    wakeAt = now;
+  }
+
   private final Runnable ticker =
       new Runnable() {
         public void run() {
           HandsFreeSession s = session;
           if (s == null) return;
+          keepAwake();
           s.tick();
           if (panel != null) panel.render(s, true);
           main.postDelayed(this, 1000);
