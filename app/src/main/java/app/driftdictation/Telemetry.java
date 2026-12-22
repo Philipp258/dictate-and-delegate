@@ -29,6 +29,8 @@ final class Telemetry {
   static final int KEEP = 1000, BATCH = 200;
   static final long KEEP_MS = 14L * 24 * 3600_000;
 
+  static final long ALIVE_MS = 20 * 3600_000L;
+
   /** After so many deliveries failed in a row the chief hears of failures in the chat again. */
   static final int FAILING = 3;
 
@@ -161,7 +163,7 @@ final class Telemetry {
   // ------------------------------------------------------------------ on the phone
 
   private static final String PREFS = "telemetry", ON = "telemetryOn", DEVICE = "device", DROPPED = "dropped", LAST_OK = "lastOk", LAST_TRY = "lastTry",
-      LAST_ERROR = "lastError", TRIES = "tries", UNSUPPORTED = "unsupported", DUE = "due", ALIVE = "alive", OPEN = "open";
+      LAST_ERROR = "lastError", TRIES = "tries", UNSUPPORTED = "unsupported", DUE = "due", ALIVE = "alive", OPEN = "open", VERSION = "version";
 
   private static final Object LOCK = new Object();
   private static volatile Context app;
@@ -170,6 +172,8 @@ final class Telemetry {
   /** From App.onCreate: collects from now on, also a crash. */
   static void install(Context context) {
     app = context.getApplicationContext();
+    if (prefs(app).getInt(VERSION, BuildConfig.VERSION_CODE) != BuildConfig.VERSION_CODE) settled("update", "update");
+    prefs(app).edit().putInt(VERSION, BuildConfig.VERSION_CODE).apply();
     Thread.UncaughtExceptionHandler system = Thread.getDefaultUncaughtExceptionHandler();
     Thread.setDefaultUncaughtExceptionHandler(
         (thread, ex) -> {
@@ -225,9 +229,10 @@ final class Telemetry {
   }
 
   /** Keeps an event (at: when it happened, unix ms) and makes sure it's delivered within waitMs. */
-  static void add(Event e, long at, String network, long waitMs) {
+  static boolean add(Event e, long at, String network, long waitMs) {
     Context c = app;
-    if (c == null || !on(c)) return;
+    if (c == null || !on(c)) return false;
+    boolean written = false;
     synchronized (LOCK) {
       e.put("id", device(c).substring(0, 8) + "-" + Long.toString(System.currentTimeMillis(), 36) + "-" + Integer.toString(++counter, 36) + Integer.toString((int) (Math.random() * 1296), 36));
       e.put("at", at).put("net", net(network));
@@ -235,6 +240,7 @@ final class Telemetry {
         File f = file(c);
         // A line cut off by a kill mustn't swallow this one: each starts on a line of its own.
         Files.write(f.toPath(), ("\n" + e.json).getBytes(StandardCharsets.UTF_8), StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        written = true;
         if (++appended % 50 == 0) {
           List<String> all = lines(f), kept = bounded(all, System.currentTimeMillis());
           if (kept.size() < all.size()) {
@@ -247,6 +253,7 @@ final class Telemetry {
       }
     }
     soon(c, waitMs);
+    return written;
   }
 
   /** The events that wait, as they are: for Send everything. */
@@ -347,10 +354,10 @@ final class Telemetry {
 
   static final Set<String> PROBLEMS = Set.of("recording", "message", "call", "live text", "voice", "skills", "update", "crash");
 
-  /** Something went wrong that he'd want known; key names it (a random ID, never text) until settled(key). */
-  static void problem(String key, String what, String error) {
+  /** Something went wrong that he'd want known; key names it (a random ID, never text) until settled(key). Whether it was kept for Desk. */
+  static boolean problem(String key, String what, String error) {
     Context c = app;
-    if (c == null || !on(c)) return;
+    if (c == null || !on(c)) return false;
     long now = System.currentTimeMillis(), first = now;
     int count = 1;
     if (!what.equals("crash")) synchronized (LOCK) { // A crash is over once it happened: nothing settles it.
@@ -369,7 +376,7 @@ final class Telemetry {
         /* Then it counts from here. */
       }
     }
-    add(new Event("problem").put("key", key).put("what", PROBLEMS.contains(what) ? what : "other").put("error", error.isEmpty() ? "other" : error)
+    return add(new Event("problem").put("key", key).put("what", PROBLEMS.contains(what) ? what : "other").put("error", error.isEmpty() ? "other" : error)
             .put("count", count).put("first", first).put("last", now), now, network(), PROBLEM_MS);
   }
 
@@ -389,6 +396,11 @@ final class Telemetry {
 
   /** The problem with this key, if there was one, went through in the end. */
   static void settled(String key, String what) {
+    settled(key, what, false);
+  }
+
+  /** The same; letGo: he threw it away instead (Don't send, discarded, deleted). */
+  static void settled(String key, String what, boolean letGo) {
     Context c = app;
     if (c == null || !on(c)) return;
     long now = System.currentTimeMillis(), first;
@@ -404,7 +416,7 @@ final class Telemetry {
         return;
       }
     }
-    add(new Event("problem").put("key", key).put("what", PROBLEMS.contains(what) ? what : "other").put("first", first).put("last", now).put("resolved", now), now, network(), PROBLEM_MS);
+    add(new Event("problem").put("key", key).put("what", PROBLEMS.contains(what) ? what : "other").put("first", first).put("last", now).put("resolved", now).put("letGo", letGo ? Boolean.TRUE : null), now, network(), PROBLEM_MS);
   }
 
   /** The open problems whose key starts so. */
@@ -476,7 +488,7 @@ final class Telemetry {
         }
         if (lines.isEmpty()) {
           if (round > 0) Outbox.deskHas(c, read);
-          return -1;
+          return ALIVE_MS; // Once a day also when nothing happens: a silent app looks like a broken one.
         }
         p.edit().putLong(LAST_TRY, System.currentTimeMillis()).apply();
         String error;
@@ -520,7 +532,7 @@ final class Telemetry {
   /** Once a day: the app is there, with what waits in it. A silent app would look like a healthy one. */
   private static void alive(Context c) {
     long now = System.currentTimeMillis();
-    if (Math.abs(now - prefs(c).getLong(ALIVE, 0)) < 20 * 3600_000L) return;
+    if (Math.abs(now - prefs(c).getLong(ALIVE, 0)) < ALIVE_MS) return;
     prefs(c).edit().putLong(ALIVE, now).apply();
     add(new Event("alive").put("waiting", DictationService.unfinished(c).size()).put("queued", Outbox.waitingCount(c)), now, network(), SOON_MS);
   }
@@ -561,8 +573,9 @@ final class Telemetry {
 
   /** bb is connected again: what waited for that goes now. */
   static void connected(Context c) {
-    if (on(c) && prefs(c).getString(LAST_ERROR, "").equals("not connected")) {
-      prefs(c).edit().remove(LAST_ERROR).apply();
+    String error = prefs(c).getString(LAST_ERROR, "");
+    if (on(c) && (error.equals("not connected") || error.equals("unsupported"))) { // Maybe another bb, or a newer Desk.
+      prefs(c).edit().remove(LAST_ERROR).remove(UNSUPPORTED).apply();
       schedule(c, 5_000);
     }
   }

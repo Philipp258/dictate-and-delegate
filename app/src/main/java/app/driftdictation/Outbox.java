@@ -203,12 +203,14 @@ final class Outbox {
    * arrived there (deskHas). When Desk stops taking them, the chief gets it as before.
    */
   static void failure(Context context, String key, String kind, String what, String why, Throwable cause, int assistant) {
-    if (assistant <= 0) {
-      Telemetry.problem(key, kind.equals("chief") ? "message" : kind, Telemetry.error(cause));
-    }
+    boolean desk = assistant <= 0 && Telemetry.problem(key, kind.equals("chief") ? "message" : kind, Telemetry.error(cause));
     synchronized (LOCK) {
       try {
         JSONArray list = addFailure(failures(context), key, kind, what, why, assistant, System.currentTimeMillis());
+        for (int i = 0; i < list.length(); i++) {
+          JSONObject f = list.getJSONObject(i);
+          if (f.optString("key").equals(key) && !f.has("resolved")) f.put(DESK, desk);
+        }
         prefs(context).edit().putString(FAILURES, list.toString()).apply();
       } catch (Exception ignored) {
         /* The report is a help, not a must. */
@@ -265,12 +267,15 @@ final class Outbox {
     return true;
   }
 
+  /** On a failure: it was written down for Desk too (not with a full disk). */
+  static final String DESK = "desk";
+
   /** What Desk got of a list of failures (all up to then) leaves it: not the second assistant's, not what you asked to report. */
   static JSONArray withoutDesks(JSONArray list, long upTo) {
     JSONArray left = new JSONArray();
     for (int i = 0; i < list.length(); i++) {
       JSONObject f = list.optJSONObject(i);
-      if (f.optInt("assistant", NONE) > 0 || f.optString("kind").equals("asked") || Math.max(f.optLong("last"), f.optLong("resolved")) > upTo) left.put(f);
+      if (!f.optBoolean(DESK) || f.optInt("assistant", NONE) > 0 || f.optString("kind").equals("asked") || Math.max(f.optLong("last"), f.optLong("resolved")) > upTo) left.put(f);
     }
     return left;
   }
@@ -285,8 +290,8 @@ final class Outbox {
   /** You let a note go (Don't send, discarded, deleted): what failed with it is no problem any more. */
   static void letGo(Context context, String id, JSONObject note) {
     String recording = "recording:" + id, chief = "chief:" + note.optString("chiefRequest");
-    Telemetry.settled(recording, "recording");
-    Telemetry.settled(chief, "message");
+    Telemetry.settled(recording, "recording", true);
+    Telemetry.settled(chief, "message", true);
     synchronized (LOCK) {
       JSONArray list = failures(context), left = new JSONArray();
       for (int i = 0; i < list.length(); i++) {
@@ -309,6 +314,13 @@ final class Outbox {
     }
     for (String key : keys) resolved(context, key);
     if (assistant == 0) for (String key : Telemetry.open("call:")) Telemetry.settled(key, "call"); // Those Desk has already.
+  }
+
+  /** What you asked to report still waits. */
+  static boolean asked(Context context) {
+    JSONArray list = failures(context);
+    for (int i = 0; i < list.length(); i++) if (list.optJSONObject(i).optString("kind").equals("asked")) return true;
+    return false;
   }
 
   /** Failures waiting for the next report. */

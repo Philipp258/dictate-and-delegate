@@ -340,7 +340,9 @@ public final class HandsFreeService extends Service {
                       + " (first byte " + p.firstByteMs() + " ms)" + (android ? ": Android's voice reads it" : ": no Android voice on this phone"));
                   HandsFreeSession s = session;
                   if (s != null) s.voiceFailed(p.fallback(), android);
+                  if (callAssistant == 0) Telemetry.problem("voice", "voice", android ? "read by the Android voice" : "not read");
                 }
+                if (p.ready() && callAssistant == 0) Telemetry.settled("voice", "voice");
                 return p;
               }
 
@@ -658,6 +660,7 @@ public final class HandsFreeService extends Service {
         why -> {
           HandsFreeSession h = session;
           if (h != null) h.liveFailed(why);
+          if (callWith() == 0) Telemetry.problem("live text", "live text", "given up"); // The network log's lines say why.
         };
     s.onDropped =
         why -> {
@@ -668,6 +671,7 @@ public final class HandsFreeService extends Service {
         () -> {
           HandsFreeSession h = session;
           if (h != null) h.liveOpened();
+          if (callWith() == 0) Telemetry.settled("live text", "live text");
         };
     session.live = s;
     s.speech(); // Open now.

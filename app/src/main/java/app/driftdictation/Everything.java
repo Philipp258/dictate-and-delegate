@@ -24,6 +24,9 @@ final class Everything {
   /** Longer recordings stay here, unread: too big for bb's text channel, and for the memory to encode them. */
   static final long LONGEST = AudioFiles.BYTES_PER_SECOND * 300L;
 
+  /** All recordings of one send together at most: they're in memory at once. */
+  static final int TOTAL_MAX = 8_000_000;
+
   static boolean fits(File pcm) {
     return pcm.length() <= LONGEST;
   }
@@ -84,12 +87,13 @@ final class Everything {
         write(dir, CALLS, gzip(HandsFreeLog.callsWith(HandsFreeService.log(c), 0, !Assistants.connected(c).contains(1))));
         about.add(CALLS + ": what the calls heard and did, with what was said");
       }
+      int total = 0;
       if (audio)
         for (File f : recordings(c)) {
           String name = "recording-" + Telemetry.tag(f.getName()) + ".flac";
           String length = AudioFiles.elapsed(f.length() * 1000L / AudioFiles.BYTES_PER_SECOND);
           byte[] flac = null;
-          if (fits(f)) {
+          if (fits(f) && total < TOTAL_MAX) {
             byte[] pcm = Files.readAllBytes(f.toPath());
             flac = Flac.encode(pcm, 0, pcm.length);
           }
@@ -99,6 +103,7 @@ final class Everything {
             continue;
           }
           write(dir, name, flac);
+          total += flac.length;
           about.add(name + " (" + length + "): couldn't be written down");
         }
       prefs(c).edit().putString(REQUEST, ChiefText.requestId()).putString(ABOUT, String.join("\n", about)).putString(LEFT, String.join("; ", left)).remove(ERROR).remove(TRIES).remove(NEXT).commit();

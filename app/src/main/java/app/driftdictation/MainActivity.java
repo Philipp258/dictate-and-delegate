@@ -2686,7 +2686,8 @@ public final class MainActivity extends Activity {
     toast(tr("Sending the report…"));
     io.execute(
         () -> {
-          boolean went = Outbox.flush(this, true) && Outbox.failuresWaiting(this) == 0;
+          Outbox.flush(this, true);
+          boolean went = !Outbox.asked(this);
           main.post(
               () -> {
                 toast(went ? tr("Report sent") : tr("bb can't be reached right now. The report goes by itself once it can."));
@@ -4680,6 +4681,7 @@ public final class MainActivity extends Activity {
                 main.post(() -> updateLine(tr("Android asks you to confirm the update.")));
                 Updates.install(this, apk);
               } catch (Exception ex) {
+                Telemetry.problem("update", "update", Telemetry.error(ex));
                 main.post(() -> updateLine(tr("The update couldn't be installed: %1$s", why(ex))));
               }
             },

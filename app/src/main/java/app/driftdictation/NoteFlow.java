@@ -142,7 +142,7 @@ final class NoteFlow {
 
   static boolean sending(JSONObject n, long now) {
     long at = n.optLong("chiefSending");
-    return at > 0 && now - at < SENDING_STALE_MS;
+    return at > 0 && now - at < SENDING_STALE_MS && at - now < SENDING_STALE_MS; // Not one from "tomorrow": the clock was set back.
   }
 
   static boolean transcribed(JSONObject n) {
@@ -157,7 +157,9 @@ final class NoteFlow {
     if (sending(n, now)) return Delivery.SENDING;
     if (!fresh(n, now)) return Delivery.NEEDS_OK;
     if (n.optInt("chiefTries") > 0 && !n.optBoolean("chiefQueued")) return Delivery.NEEDS_OK;
-    if (n.optBoolean("chiefQueued") && n.optLong("chiefNextTry") > now) return Delivery.WAITING;
+    // Further away than any wait: the clock was set back meanwhile, so it's due.
+    long next = n.optLong("chiefNextTry");
+    if (n.optBoolean("chiefQueued") && next > now && next <= now + Outbox.delayMs(50)) return Delivery.WAITING;
     return Delivery.DUE;
   }
 
