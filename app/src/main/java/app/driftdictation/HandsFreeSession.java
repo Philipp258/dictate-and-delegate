@@ -416,6 +416,20 @@ final class HandsFreeSession {
   long overAt(String request) {
     return overOf.getOrDefault(request, clock.getAsLong());
   }
+
+  /**
+   * The words of a message that failed go with the next one handed over: its wait counts from the
+   * first one's end, and its tries go on from there (0: nothing failed). Under this object's lock.
+   */
+  private long missedSince;
+  private int missedTries;
+  private final java.util.Map<String, Integer> triesOf = new java.util.concurrent.ConcurrentHashMap<>();
+
+  /** Which try the message with this request ID is for the words it carries. */
+  int tries(String request) {
+    return triesOf.getOrDefault(request, 1);
+  }
+
   /**
    * A phrase came while one was being checked ("Over. Over." while Jev was still asked about the
    * first): once that check ends without a send, the live text as it is then is checked again.
@@ -3767,7 +3781,10 @@ final class HandsFreeSession {
     String request = sender.newRequest();
     requests.add(request);
     requestNumber.put(request, number);
-    overOf.put(request, last || overAt == 0 ? handedAt : overAt);
+    long over = last || overAt == 0 ? handedAt : overAt;
+    overOf.put(request, missedSince > 0 ? Math.min(over, missedSince) : over);
+    triesOf.put(request, missedTries + 1);
+    missedSince = missedTries = 0;
     overAt = 0;
     // Replies still waiting answer an earlier message: dropped now, and this message says so.
     for (java.util.Iterator<Held> it = held.iterator(); it.hasNext(); ) {
@@ -3894,6 +3911,9 @@ final class HandsFreeSession {
       synchronized (this) {
         onTheWay.remove(number);
         unclaim(number);
+        long over = overAt(request);
+        missedSince = missedSince > 0 ? Math.min(missedSince, over) : over;
+        missedTries = Math.max(missedTries, tries(request));
       }
       // Kept, before whatever you said since, so the next check or Send tries again.
       synchronized (turnAudio) {

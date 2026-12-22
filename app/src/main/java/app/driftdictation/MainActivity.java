@@ -2687,10 +2687,11 @@ public final class MainActivity extends Activity {
     io.execute(
         () -> {
           Outbox.flush(this, true);
-          boolean went = !Outbox.asked(this);
+          boolean went = !Outbox.asked(this), busy = Outbox.busy();
           main.post(
               () -> {
-                toast(went ? tr("Report sent") : tr("bb can't be reached right now. The report goes by itself once it can."));
+                // Something else is being sent right now: the report goes with or after it.
+                if (went || !busy) toast(went ? tr("Report sent") : tr("bb can't be reached right now. The report goes by itself once it can."));
                 if (page.equals("note") || page.equals("home")) show(page);
               });
         });

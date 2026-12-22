@@ -256,10 +256,7 @@ public final class HandsFreeService extends Service {
     for (String w : HandsFree.words(prefs, HandsFree.SEND_WORDS, HandsFree.DEFAULT_SEND)) if (!hints.contains(w)) hints.add(w);
     for (String w : HandsFree.list(HandsFree.endSetting(prefs))) if (!hints.contains(w)) hints.add(w);
     cues = new Cues(this);
-    // The words of a message that failed go with the next one: their wait counts from the first.
     java.util.concurrent.atomic.AtomicReference<HandsFreeSession> mine = new java.util.concurrent.atomic.AtomicReference<>();
-    java.util.concurrent.atomic.AtomicLong missedSince = new java.util.concurrent.atomic.AtomicLong(Long.MAX_VALUE);
-    java.util.concurrent.atomic.AtomicInteger missed = new java.util.concurrent.atomic.AtomicInteger();
     session =
         new HandsFreeSession(
             HandsFree.pauseMs(prefs),
@@ -290,13 +287,11 @@ public final class HandsFreeService extends Service {
               if (dropped.get()) throw new java.io.IOException("the call was cancelled: not sent");
               long asked = android.os.SystemClock.elapsedRealtime();
               HandsFreeSession from = mine.get();
-              long over = Math.min(from == null ? System.currentTimeMillis() : from.overAt(request), missedSince.get());
+              long over = from == null ? System.currentTimeMillis() : from.overAt(request);
+              int tries = from == null ? 1 : from.tries(request);
               java.util.function.Consumer<Throwable> done =
                   why -> {
-                    Telemetry.message(callAssistant, null, request, android.os.SystemClock.elapsedRealtime() - asked, System.currentTimeMillis() - over, missed.get() + 1, true, why);
-                    boolean again = why != null && !(why instanceof HandsFreeSession.PartlySent);
-                    missedSince.set(again ? over : Long.MAX_VALUE);
-                    missed.set(again ? missed.get() + 1 : 0);
+                    Telemetry.message(callAssistant, null, request, android.os.SystemClock.elapsedRealtime() - asked, System.currentTimeMillis() - over, tries, true, why);
                     // The words of a message that failed go with the next: with this one they arrived.
                     if (why == null) Outbox.callsArrive(this, callAssistant);
                   };
@@ -351,7 +346,8 @@ public final class HandsFreeService extends Service {
                   if (s != null) s.voiceFailed(p.fallback(), android);
                   if (callAssistant == 0) Telemetry.problem("voice", "voice", android ? "read by the Android voice" : "not read");
                 }
-                if (p.ready() && callAssistant == 0) Telemetry.settled("voice", "voice");
+                // It works, or you chose Android's voice since.
+                if ((p.ready() || c.model().isEmpty()) && callAssistant == 0) Telemetry.settled("voice", "voice");
                 return p;
               }
 
@@ -643,7 +639,10 @@ public final class HandsFreeService extends Service {
    * the call's start line says about it.
    */
   private String startLive(SharedPreferences prefs, java.util.List<String> sendWords, java.util.List<String> endWords) {
-    if (!prefs.getBoolean(HandsFree.LIVE, true)) return "off";
+    if (!prefs.getBoolean(HandsFree.LIVE, true)) {
+      if (assistant == 0) Telemetry.settled("live text", "live text"); // You don't use it any more.
+      return "off";
+    }
     StreamingSpeech.Choice c = StreamingSpeech.choice(prefs.getString(HandsFree.LIVE_MODEL, StreamingSpeech.DEFAULT.id()));
     String key;
     try {

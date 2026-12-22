@@ -260,11 +260,24 @@ final class Outbox {
     }
   }
 
-  /** This assistant's report waits: its failures go to Desk. Not when you tapped Send report. */
-  private static boolean held(Context context, int assistant, JSONArray list) {
-    if (assistant != 0 || !Telemetry.delivers(context)) return false;
-    for (int i = 0; i < list.length(); i++) if (list.optJSONObject(i).optString("kind").equals("asked")) return false;
-    return true;
+  /**
+   * What the chief is told of an assistant's failures: all of them, or, while Desk takes the first
+   * assistant's, only those Desk won't get (they couldn't be written down for it). Empty: the
+   * report waits. When you tapped Send report, all of them go.
+   */
+  static JSONArray forChief(JSONArray list, boolean deskTakes) {
+    if (!deskTakes) return list;
+    JSONArray out = new JSONArray();
+    for (int i = 0; i < list.length(); i++) {
+      JSONObject f = list.optJSONObject(i);
+      if (f.optString("kind").equals("asked")) return list;
+      if (!f.optBoolean(DESK)) out.put(f);
+    }
+    return out;
+  }
+
+  private static JSONArray forChief(Context context, int assistant, JSONArray list) {
+    return forChief(list, assistant == 0 && Telemetry.delivers(context));
   }
 
   /** On a failure: it was written down for Desk too (not with a full disk). */
@@ -464,6 +477,11 @@ final class Outbox {
 
   private static volatile boolean flushing;
 
+  /** A flush is under way: another one asked for now leaves everything to it. */
+  static boolean busy() {
+    return flushing;
+  }
+
   /**
    * Sends the queued notes that are due (all: every queued one, as bb just took something), each
    * to its own assistant, then, for each assistant none of whose notes failed, its failure report.
@@ -526,8 +544,8 @@ final class Outbox {
     JSONArray list;
     String next = Assistants.key(assistant, REPORT_NEXT), triesKey = Assistants.key(assistant, REPORT_TRIES), idKey = Assistants.key(assistant, "reportId");
     synchronized (LOCK) {
-      list = forAssistant(failures(context), assistant, firstReady(context));
-      if (list.length() == 0 || held(context, assistant, list)) return true;
+      list = forChief(context, assistant, forAssistant(failures(context), assistant, firstReady(context)));
+      if (list.length() == 0) return true;
       if (!force && prefs(context).getLong(next, 0) > System.currentTimeMillis()) return true;
     }
     BbBridge bb = new BbBridge(context, assistant);
@@ -598,7 +616,7 @@ final class Outbox {
       int first = firstReady(context);
       for (int a = 0; a < Assistants.COUNT; a++)
         if (!waiting[a] && forAssistant(list, a, first).length() > 0)
-          next = Math.min(next, held(context, a, forAssistant(list, a, first)) ? now + 3600_000L : Math.max(now, prefs(context).getLong(Assistants.key(a, REPORT_NEXT), now)));
+          next = Math.min(next, forChief(context, a, forAssistant(list, a, first)).length() == 0 ? now + 3600_000L : Math.max(now, prefs(context).getLong(Assistants.key(a, REPORT_NEXT), now)));
     }
     next = Math.min(next, Everything.next(context));
     if (next != Long.MAX_VALUE) schedule(context, Math.max(0, next - now));
