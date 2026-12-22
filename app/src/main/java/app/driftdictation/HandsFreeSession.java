@@ -2042,7 +2042,7 @@ final class HandsFreeSession {
     end(true);
   }
 
-  /** Ends the call; sendWords false (a long silence): what you said but didn't send isn't sent. */
+  /** Ends the call; sendWords false (a discarded call): what you said but didn't send isn't sent. */
   void end(boolean sendWords) {
     if (state == State.ENDED) return;
     // What you're saying right now is part of your last words.

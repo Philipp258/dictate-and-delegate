@@ -439,8 +439,8 @@ class StreamingSpeech {
       this.drops = 0;
       this.events('streaming transcription: connected for ' + StreamingSpeech.RECOVERED_MS / 1000 + ' s again, lost connections counted afresh');
     }
-    // Also with words of yours still unsent: they're kept, and go on with what you say next.
-    if (now - this.lastSpeech >= IDLE_MS) {
+    // With words of yours unsent it stays open: opening it again could cost the first ones you add.
+    if (now - this.lastSpeech >= IDLE_MS && this.text() === '') {
       this.events(`streaming transcription closed: no speech for ${IDLE_MS / 1000} s (it's billed while open)`);
       this.socket = null;
       ws.close();

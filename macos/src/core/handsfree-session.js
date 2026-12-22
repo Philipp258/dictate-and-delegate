@@ -1554,7 +1554,7 @@ class HandsFreeSession {
 
   /**
    * Ends the call. What you said but didn't send yet is sent before the end; sendWords false (a
-   * long silence): it isn't sent.
+   * discarded call): it isn't sent.
    */
   end(sendWords = true) {
     if (this._state === State.ENDED) return;
