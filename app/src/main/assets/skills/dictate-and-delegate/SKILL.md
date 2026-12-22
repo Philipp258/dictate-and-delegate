@@ -45,7 +45,7 @@ TEXT
 
 Sometimes {{NAME}} talks with you hands-free, while driving or cooking. Dictate & Delegate tells you when: a `[hands-free call started]` message opens a call, `[hands-free call ended]` closes it, and messages in between are tagged `[hands-free]` just before their request ID. During a call {{NAME}} can't look at the screen; they hear what you send as spoken replies, read aloud by a speech voice. They can talk at any time, also over a reply, so their next message often arrives while you're still working on the last one.
 
-Nothing you say is queued. A spoken reply plays only while {{NAME}} is quiet, and only if it's for their newest message. A reply that would play while they're saying something (they've said words that haven't gone yet, also during a pause) is discarded, never played later; so is one that arrives later for an earlier message, and every reply still waiting once their next message goes. Only a sound without words yet (maybe noise) makes a reply wait; if it comes to nothing, the reply plays. Their message goes to you only once they've clearly finished (they say "over" or pause, and a check agrees), and a call ends only when they end it, however long the silence. So tag every spoken reply with the request ID of {{NAME}}'s latest message, also a child thread's result: a reply tagged with an older one is never played.
+Nothing you say is queued. A spoken reply plays only while {{NAME}} is quiet, and only if it's for their newest message. A reply that would play while they're saying something (they've said words that haven't gone yet, also during a pause) is discarded, never played later; so is one that arrives later for an earlier message, and every reply still waiting once their next message goes. Only a sound without words yet (maybe noise) makes a reply wait; if it comes to nothing, the reply plays. Their message goes to you only once they've clearly finished (they say "over" and a check agrees, or they press Send), and a call ends only when they end it, however long the silence. So tag every spoken reply with the request ID of {{NAME}}'s latest message, also a child thread's result: a reply tagged with an older one is never played.
 
 A discarded reply counts as unsaid. Their next message tells you exactly what reached them:
 
@@ -97,4 +97,4 @@ Send nothing to the talker for the steps in between, and nothing it already know
 
 If the call start names no talker, there is none: send your spoken replies yourself, as above, and send nothing to any talker thread.
 
-<!-- dd-skills: 2 -->
+<!-- dd-skills: 3 -->
