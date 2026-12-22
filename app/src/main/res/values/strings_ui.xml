@@ -33,6 +33,7 @@
     <string name="t_064b8a10" formatted="false">Couldn\'t refine this note: %1$s Below is what you said.</string>
     <string name="t_0656ff35" formatted="false">Dictate &amp; Delegate</string>
     <string name="t_068966f6" formatted="false">Refine: Anthropic credits ≈%1$s</string>
+    <string name="t_074195f3" formatted="false">Send</string>
     <string name="t_074e1bea" formatted="false">It isn\'t written down yet.</string>
     <string name="t_0751ac10" formatted="false">Listening… Words appear here as they are spoken.</string>
     <string name="t_07b02a7c" formatted="false">Meeting agent</string>
@@ -50,6 +51,7 @@
     <string name="t_09b31ec9" formatted="false">Send ignored: just sent (%1$.1f s ago)</string>
     <string name="t_09ea3edd" formatted="false">The app was stopped while it was being written down.</string>
     <string name="t_0a02afc6" formatted="false">Every request of the last days: when, what, the result, how long, sizes, and the body of error answers. No keys or what you said.</string>
+    <string name="t_0a12cd86" formatted="false">Problems and speed</string>
     <string name="t_0a3cb13f" formatted="false">fastest, cheapest, less accurate</string>
     <string name="t_0a7ebfef" formatted="false">Added</string>
     <string name="t_0ae539d0" formatted="false">Your words</string>
@@ -63,6 +65,7 @@
     <string name="t_0c39377e" formatted="false">🧑‍💼 Chief ✓</string>
     <string name="t_0c4ebb56" formatted="false">Prices per million tokens in / out, Anthropic\'s list prices.</string>
     <string name="t_0c4f3914" formatted="false">Open recording recovery</string>
+    <string name="t_0c52e6e6" formatted="false">bb has newer texts from another device (%1$s); they stay. Update this app to match.</string>
     <string name="t_0c8b88ef" formatted="false">%1$s answered with HTTP %2$d.</string>
     <string name="t_0cf56167" formatted="false">bb\'s sign-in server sent something unexpected.</string>
     <string name="t_0d22dfd9" formatted="false">Voice failed (%1$s): Android\'s voice reads the reply</string>
@@ -105,6 +108,7 @@
     <string name="t_189a9f2b" formatted="false">The voice models run through OpenRouter with your key; what they cost shows on each note and in Usage. Android\'s voice works offline, and takes over when OpenRouter fails. When a voice model fails, the call bar says why.</string>
     <string name="t_18d0ca78" formatted="false">MCP address</string>
     <string name="t_18d2e01f" formatted="false">A call with %1$s is on. End it first.</string>
+    <string name="t_18e177ba" formatted="false">%1$d waiting.</string>
     <string name="t_19269cba" formatted="false">End the call after this much silence (seconds)</string>
     <string name="t_1959e611" formatted="false">Open source, MIT License · github.com/Philipp258/dictate-and-delegate</string>
     <string name="t_1964b988" formatted="false">Stop</string>
@@ -136,6 +140,7 @@
     <string name="t_1f0c41b6" formatted="false">Not sent to %1$s (%2$d× tried, last at %3$s): %4$s It doesn\'t go by itself any more: read it, then Send.</string>
     <string name="t_1f0e3297" formatted="false">Speech model</string>
     <string name="t_1f3603cf" formatted="false">Start from any app</string>
+    <string name="t_1f79c5d2" formatted="false">Don\'t send it</string>
     <string name="t_1f89d608" formatted="false">Not written down: %1$s It\'s kept in your notes; ↻ tries again.</string>
     <string name="t_1f8d5f9c" formatted="false">Optional. With your own Anthropic key, ✨ Refine goes to Claude directly and is paid from your Anthropic credits. Speech and Jev stay on OpenRouter. If Anthropic fails, Refine goes through OpenRouter instead.</string>
     <string name="t_1fde91b3" formatted="false">Your Anthropic credits are used up.</string>
@@ -198,6 +203,7 @@
     <string name="t_2c467e9e" formatted="false">Tap to stop</string>
     <string name="t_2cac7b80" formatted="false">It\'s tried again every 15 s.</string>
     <string name="t_2cad992e" formatted="false">File</string>
+    <string name="t_2cd2df70" formatted="false">For each request: when, how long it took, how much was sent, the kind of network, the model, and the error if it failed. For each note and call: how long it was, how long it took and whether it worked. Problems stay open in Desk until they\'re over.\n\nNever what you said, recordings, names, keys or addresses. It goes only to your own bb, and waits here while there\'s no network.</string>
     <string name="t_2ce33943" formatted="false">Default</string>
     <string name="t_2d53863e" formatted="false">Add to this dictation</string>
     <string name="t_2d68f394" formatted="false">Call cancelled: nothing was sent.</string>
@@ -226,6 +232,7 @@
     <string name="t_32cb8094" formatted="false">That isn\'t a bb thread link or id (it starts with thr_).</string>
     <string name="t_337a04be" formatted="false">Unlink the meeting agent?</string>
     <string name="t_339c2181" formatted="false">Dictate &amp; Delegate writes your application with these details, ready to paste.</string>
+    <string name="t_33b89e9d" formatted="false">Not sent yet: %1$s It goes by itself when it can.</string>
     <string name="t_33e841f4" formatted="false">Not sent to your chief of staff: %1$s</string>
     <string name="t_33fdfd35" formatted="false">Helps Dictate &amp; Delegate spell names right and process each note for its purpose.</string>
     <string name="t_345a4ad2" formatted="false">Each assistant has its own topic, so replies and text to paste come back to the right place. In the ntfy app, give this subscription the assistant\'s name.</string>
@@ -238,6 +245,7 @@
     <string name="t_35dab0c1" formatted="false">Reply couldn\'t be played: %1$s. Your next message tells the chief</string>
     <string name="t_36138497" formatted="false">Stop trying: the recording stays in your notes to retry</string>
     <string name="t_36633739" formatted="false">Writes down what you say while you speak, so a send word sends at once. It runs with your own key for the provider, billed by them for the time it\'s listening (closed after a minute without speech).</string>
+    <string name="t_36a1e64d" formatted="false">Try now</string>
     <string name="t_36ab2407" formatted="false">audio gone</string>
     <string name="t_36ab8c14" formatted="false">Send ignored: a reply is playing and you have nothing unsent</string>
     <string name="t_36bb51ee" formatted="false">Copy as Markdown</string>
@@ -253,10 +261,12 @@
     <string name="t_38b17551" formatted="false">End</string>
     <string name="t_392604e7" formatted="false">Reply waits: you\'re talking</string>
     <string name="t_3a98665a" formatted="false">For example: I build an app called Dictate &amp; Delegate. Jana is a colleague. Write numbers as digits.</string>
+    <string name="t_3b45163d" formatted="false">Nothing sent yet.</string>
     <string name="t_3b6d3bbe" formatted="false">The template you name is used when you tap ✨ Refine.</string>
     <string name="t_3b71f15b" formatted="false">Best overall</string>
     <string name="t_3b9793b3" formatted="false">%1$s didn\'t answer in time. Try again.</string>
     <string name="t_3b9938d1" formatted="false">Delete this template?</string>
+    <string name="t_3c3f747e" formatted="false">This bb has no Desk that takes it; tried again once a day.</string>
     <string name="t_3c847f8f" formatted="false">Floating panel · optional</string>
     <string name="t_3cd9539d" formatted="false">Your words come at your pause</string>
     <string name="t_3ce1b08b" formatted="false">best voice</string>
@@ -337,6 +347,7 @@
     <string name="t_4e2535bc" formatted="false">Not recording</string>
     <string name="t_4e3aca8c" formatted="false">Paste your key</string>
     <string name="t_4e543ac2" formatted="false">next around %1$s if anything is said</string>
+    <string name="t_4f2b7693" formatted="false">Call logs, with what was said</string>
     <string name="t_4f3f4751" formatted="false">Anthropic couldn\'t run this request (HTTP %1$d).</string>
     <string name="t_4f723805" formatted="false">2 · Or hold a volume key</string>
     <string name="t_4f86c85b" formatted="false">In which bb:</string>
@@ -371,6 +382,7 @@
     <string name="t_5300e89a" formatted="false">Keep audio for 7 days</string>
     <string name="t_5305888b" formatted="false">Insert where you type</string>
     <string name="t_53862dd4" formatted="false">Copied instead, paste with a long press. Insert needs the Accessibility permission (Settings → Start).</string>
+    <string name="t_53b19702" formatted="false">Couldn\'t go along: %1$s</string>
     <string name="t_53e69361" formatted="false">Bluetooth</string>
     <string name="t_53e8d50f" formatted="false">Hands-free with your chief</string>
     <string name="t_54609bf9" formatted="false">Your transcripts appear here.</string>
@@ -408,6 +420,7 @@
     <string name="t_5b08232c" formatted="false">Voice-to-text</string>
     <string name="t_5bc4deda" formatted="false">$%1$s per million characters</string>
     <string name="t_5c4323d8" formatted="false">Couldn\'t start the call: %1$s. Nothing was sent.</string>
+    <string name="t_5c43660e" formatted="false">The last try failed: %1$s</string>
     <string name="t_5c53b93a" formatted="false">Microphone was interrupted. Saved audio can be retried.</string>
     <string name="t_5c6858d4" formatted="false">This transcript has no meeting agent.</string>
     <string name="t_5c9445ff" formatted="false">The name in your bb address: &lt;handle&gt;.getbb.app. Your browser opens bb\'s account page; approve Dictate &amp; Delegate there.</string>
@@ -445,6 +458,7 @@
     <string name="t_6542df76" formatted="false">When you stop, your words are written down and a small panel floats over the app you\'re in.</string>
     <string name="t_65579ecd" formatted="false">This note cost %1$s so far.</string>
     <string name="t_657ce781" formatted="false">No models match.</string>
+    <string name="t_6592dd4a" formatted="false">The install chat runs on bb\'s default settings, not below the chief: %1$s</string>
     <string name="t_65c84835" formatted="false">No speech recognized</string>
     <string name="t_65d60c24" formatted="false">Couldn\'t install the chief\'s skills: %1$s</string>
     <string name="t_65d993f1" formatted="false">This transcript is still the current one: press End first, then delete it.</string>
@@ -511,11 +525,13 @@
     <string name="t_7a8fe19e" formatted="false">An earlier recording wasn\'t written down: %1$s It\'s kept in your notes to retry.</string>
     <string name="t_7a933498" formatted="false">Could not delete all audio</string>
     <string name="t_7abc2e98" formatted="false">Send: writing down your turn, then it goes</string>
+    <string name="t_7ae431b8" formatted="false">What is sent</string>
     <string name="t_7b65d791" formatted="false">Dictate &amp; Delegate calls the speech and text models through OpenRouter with this key.</string>
     <string name="t_7ba0bba4" formatted="false">The transcript that was being recorded (%1$s) can\'t be read back: %2$s</string>
     <string name="t_7bd974ca" formatted="false">Recording until you tap Stop. Switch apps freely.</string>
     <string name="t_7c160dc5" formatted="false">Enter the MCP address, starting with https:// or http://</string>
     <string name="t_7c3766eb" formatted="false">Dictate &amp; Delegate is in Quick Settings, at the end. Swipe down, then left to find it.</string>
+    <string name="t_7c9032c3" formatted="false">Recordings that couldn\'t be written down: %1$d</string>
     <string name="t_7c98c897" formatted="false">It goes with the next send: Send now, or after Resume.</string>
     <string name="t_7ca59c81" formatted="false">ntfy.sh, or your own ntfy server.</string>
     <string name="t_7cbef380" formatted="false">This is too long for bb (%1$d characters, at most %2$d).</string>
@@ -551,6 +567,7 @@
     <string name="t_836fe364" formatted="false">Retry, then send</string>
     <string name="t_84119bba" formatted="false">Could not save encrypted data.</string>
     <string name="t_842cec6c" formatted="false">Invalid recording ID</string>
+    <string name="t_84432f70" formatted="false">bb isn\'t connected.</string>
     <string name="t_84737d17" formatted="false">Call with your chief</string>
     <string name="t_8490116f" formatted="false">GitHub\'s limit for now; it checks again later</string>
     <string name="t_84dd077d" formatted="false">cheap</string>
@@ -625,6 +642,7 @@
     <string name="t_97f7842f" formatted="false">Nothing is being recorded.</string>
     <string name="t_980cb9e2" formatted="false">Anthropic took too long.</string>
     <string name="t_982bfd4e" formatted="false">Notifications are off for Dictate &amp; Delegate: if the recording stops while you\'re in another app or the screen is off, only this screen says so.</string>
+    <string name="t_98b7d5b6" formatted="false">Last sent %1$s.</string>
     <string name="t_9931e57c" formatted="false">Could not start. Check permissions and try again.</string>
     <string name="t_99743864" formatted="false">Only a send word at the end sends (a pause never does): Jev checks it was meant, after a moment of quiet (the send word alone, without Jev). Separate several with commas.</string>
     <string name="t_998a8ce0" formatted="false">Copied instead, paste with a long press</string>
@@ -677,6 +695,7 @@
     <string name="t_a385a418" formatted="false">Your own</string>
     <string name="t_a3b4d495" formatted="false">bb refused the request (HTTP 403). Is this address allowed to use bb\'s MCP server?</string>
     <string name="t_a3c82a2d" formatted="false">offline, free</string>
+    <string name="t_a3efe7eb" formatted="false">Send everything to your chief of staff?</string>
     <string name="t_a42608c9" formatted="false">unfinished</string>
     <string name="t_a43d1375" formatted="false">Keep texts you write again and again, like an application for an apartment. Then dictate which one you want and what\'s different this time.</string>
     <string name="t_a47dbae1" formatted="false">This note already used the most accurate model.</string>
@@ -759,6 +778,7 @@
     <string name="t_b48c5f39" formatted="false">Jev · nothing starts by itself</string>
     <string name="t_b4c82195" formatted="false">Dictate &amp; Delegate calls the speech and text models through OpenRouter, with your own key. You pay OpenRouter for what you use; Dictate &amp; Delegate has no server and takes no cut.</string>
     <string name="t_b50cba8b" formatted="false">Insert from chief</string>
+    <string name="t_b519b51e" formatted="false">Off. Nothing technical is sent by itself.</string>
     <string name="t_b51c34bc" formatted="false">Reply stopped: you talked over it. Your next message tells the chief how far you heard</string>
     <string name="t_b5384083" formatted="false">Couldn\'t reach %1$s: %2$s. The call ended; nothing was sent.</string>
     <string name="t_b561b378" formatted="false">1 · Quick Settings tile</string>
@@ -883,6 +903,7 @@
     <string name="t_d0fac387" formatted="false">Sent to %1$s at %2$s</string>
     <string name="t_d1101d1a" formatted="false">Finding your bb…</string>
     <string name="t_d14ee127" formatted="false">Recording stopped around %1$s: Android closed the app. Press Resume to go on in this transcript, or End.</string>
+    <string name="t_d19ef52c" formatted="false">Sent to your chief of staff.</string>
     <string name="t_d1d743a4" formatted="false">Open the chat with %1$s ↗</string>
     <string name="t_d1e4a3ee" formatted="false">Home</string>
     <string name="t_d27e302d" formatted="false">Your chief of staff gets all of it: pasted text in the message, images and PDFs as attachments.</string>
@@ -919,6 +940,7 @@
     <string name="t_dafb72ef" formatted="false">The transcript couldn\'t be saved on this phone: %1$s</string>
     <string name="t_db10ee6f" formatted="false">Sending “[meeting ended]” to the agent…</string>
     <string name="t_db5195fa" formatted="false">pasted text</string>
+    <string name="t_db812427" formatted="false">Sent %1$s.</string>
     <string name="t_dbde124f" formatted="false">Audio for this note wasn\'t kept, so it can\'t be redone.</string>
     <string name="t_dbe48d14" formatted="false">Never</string>
     <string name="t_dc3fc076" formatted="false">bb refused the upload (HTTP %1$d)</string>
@@ -997,6 +1019,7 @@
     <string name="t_e8914ef2" formatted="false">It won\'t be sent.</string>
     <string name="t_e8ef0352" formatted="false">Refine again</string>
     <string name="t_e9079371" formatted="false">not written down yet (the app stopped). The audio is kept.</string>
+    <string name="t_e9165d51" formatted="false">One is still on its way.</string>
     <string name="t_e939503f" formatted="false">Add a word or name</string>
     <string name="t_e972981e" formatted="false">Try it once</string>
     <string name="t_e977d56e" formatted="false">Not written down, so not sent to %1$s: %2$s It\'s kept in your notes; ↻ tries again and then sends it.</string>
@@ -1039,6 +1062,7 @@
     <string name="t_f032e365" formatted="false">Get a key on console.anthropic.com</string>
     <string name="t_f0522bac" formatted="false">writing down</string>
     <string name="t_f05beeb6" formatted="false">Cheapest</string>
+    <string name="t_f06e51b0" formatted="false">Send technical data to your bb</string>
     <string name="t_f08ccc4e" formatted="false">Couldn\'t check for updates: %1$s</string>
     <string name="t_f09ac247" formatted="false">the model is busy (HTTP 429)</string>
     <string name="t_f0d83244" formatted="false">The speech model returned no transcript. The recording is kept; try again.</string>
@@ -1050,6 +1074,7 @@
     <string name="t_f1d71ab7" formatted="false">Word and speed dots are editorial estimates, not measurements of your voice. Prices per minute from %1$s.</string>
     <string name="t_f1eb4151" formatted="false">fastest</string>
     <string name="t_f23a5730" formatted="false">Add your OpenRouter key in Dictate &amp; Delegate\'s Settings first.</string>
+    <string name="t_f255219e" formatted="false">To your chief of staff, when something is slow or doesn\'t work</string>
     <string name="t_f2744bc8" formatted="false">Live transcription is connecting again: what you say is kept and written down once it\'s back, or press Send</string>
     <string name="t_f2784936" formatted="false">Your words are written down as you speak, and a send word sends at once. Off, or without a key: written down at each pause.</string>
     <string name="t_f37b2ae0" formatted="false">bb couldn\'t do it: %1$s</string>
@@ -1104,7 +1129,9 @@
     <string name="t_feccbddf" formatted="false">Refined. The text is in Dictate &amp; Delegate.</string>
     <string name="t_ff1ae3ef" formatted="false">Not needed: screen recording, notifications, contacts, location.</string>
     <string name="t_ff38152f" formatted="false">Storage is nearly full. Recording stopped; saved audio can be retried.</string>
+    <string name="t_ff5cff87" formatted="false">Send everything</string>
     <string name="t_ff769841" formatted="false">Stop trying</string>
     <string name="t_ff770e18" formatted="false">Costs and activity</string>
+    <string name="t_ffbf861c" formatted="false">Times, sizes, models, errors. Never text or audio.</string>
     <string name="t_ffd9a681" formatted="false">Redoing with a smarter model… You can leave this screen.</string>
 </resources>

@@ -285,18 +285,20 @@ public final class HandsFreeService extends Service {
               // what was already on its way.
               if (dropped.get()) throw new java.io.IOException("the call was cancelled: not sent");
               try {
+                long asked = android.os.SystemClock.elapsedRealtime();
                 if (callTalker.isEmpty()) {
                   bb.sendHandsFree(bb.chiefId(), said, request);
+                  Telemetry.message(callAssistant, null, request, android.os.SystemClock.elapsedRealtime() - asked, 1, true, null);
                   keepNote(said, request, model, callAssistant);
                   return;
                 }
                 sendBoth(bb, said, request, model, callTalker, callAssistant);
               } catch (HandsFreeSession.PartlySent p) {
-                if (p.chiefMissed) Outbox.failure(this, "call:" + request, "call", "Hands-free message " + request + " (the talker got it)", p.getMessage(), callAssistant);
+                if (p.chiefMissed) Outbox.failure(this, "call:" + request, "call", "Hands-free message " + request + " (the talker got it)", p.getMessage(), p, callAssistant);
                 throw p;
               } catch (Exception ex) {
                 // Your words are kept by the call and go with the next message; this is for the report.
-                Outbox.failure(this, "call:" + request, "call", "Hands-free message " + request, DictationService.friendly(ex), callAssistant);
+                Outbox.failure(this, "call:" + request, "call", "Hands-free message " + request, DictationService.friendly(ex), ex, callAssistant);
                 throw ex;
               }
             },
@@ -1258,6 +1260,9 @@ public final class HandsFreeService extends Service {
     HandsFreeSession s = session;
     session = null;
     if (s != null) s.end(!discard);
+    if (s != null && !discard)
+      Telemetry.call(assistant, android.os.SystemClock.elapsedRealtime() - startedAt, s.messages(), !s.endedBy.isEmpty() ? s.endedBy : failed ? "error" : "by hand",
+          s.live instanceof StreamingSpeech l ? l.lost() : 0, s.live instanceof StreamingSpeech l ? l.model() : "");
     if (failed && cues != null && prefsSounds()) cues.play(HandsFreeSession.Cue.FAILED);
     if (why != null) {
       event(why);

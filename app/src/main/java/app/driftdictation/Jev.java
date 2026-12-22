@@ -102,6 +102,24 @@ final class Jev {
     };
   }
 
+  static final String LAST_WORD =
+      "The speaker sends what they've said by saying a send word (\"send_words\") as the very last word."
+          + " The speech model wrote \"send_word_at_end\" there instead, which may be the send word"
+          + " misheard or a word they really said. Which is it?";
+
+  static final String[] LAST_WORD_CHOICES = {"send_word", "own_word"};
+
+  static String lastWordCriterion(String choice) {
+    return choice.equals("send_word")
+        ? "The send word, misheard: what comes before is complete without it, and the word makes no sense as a"
+            + " part of it or as the start of something more (\"…ship it on Monday, ober.\", \"…still there, Ova?\")."
+        : "Their own word: it belongs to the sentence, or starts another part that they broke off"
+            + " (\"…did it work? Or\", \"…today or\", \"…they made us an offer\"). Also when it could be either.";
+  }
+
+  /** At this probability a word that only sounds like the send word counts as it. */
+  static final double LAST_WORD_AT = 0.7;
+
   private static String quoted(List<String> words, String fallback) {
     StringBuilder s = new StringBuilder();
     for (String w : words) if (!w.isBlank()) s.append(s.length() == 0 ? "" : ", ").append('"').append(w.trim()).append('"');
@@ -132,13 +150,37 @@ final class Jev {
           .put("pause_before_ms", ending.pauseBeforeMs() == null ? JSONObject.NULL : (Object) Math.round(ending.pauseBeforeMs()))
           .put("quiet_after_ms", ending.quietAfterMs() == null ? JSONObject.NULL : (Object) Math.round(ending.quietAfterMs()));
     }
-    return new JSONObject()
-        .put("model", MODEL)
-        .put("state", state)
-        .put(
-            "questions",
-            new JSONObject()
-                .put("turn", new JSONObject().put("type", "choice").put("instructions", word ? TURN_WITH_WORD : TURN).put("criteria", criteria)));
+    JSONObject questions =
+        new JSONObject()
+            .put("turn", new JSONObject().put("type", "choice").put("instructions", word ? TURN_WITH_WORD : TURN).put("criteria", criteria));
+    if (word && misheard(said, sendWords)) {
+      JSONObject which = new JSONObject();
+      for (String c : LAST_WORD_CHOICES) which.put(c, lastWordCriterion(c));
+      questions.put("last_word", new JSONObject().put("type", "choice").put("instructions", LAST_WORD).put("criteria", which));
+    }
+    return new JSONObject().put("model", MODEL).put("state", state).put("questions", questions);
+  }
+
+  /** What was said doesn't end with a send word as such, only with what one may be misheard as. */
+  static boolean misheard(String said, List<String> sendWords) {
+    List<String> words = sendWords == null || sendWords.isEmpty() ? List.of("over") : sendWords;
+    return HandsFree.endsWith(said, words) == null && HandsFree.endsWith(said, HandsFree.sendCandidates(words)) != null;
+  }
+
+  /** turnVerdict for a turn that ends in a misheard send word: done only if that's what it was. */
+  static HandsFreeSession.Verdict misheardVerdict(JSONObject response) {
+    HandsFreeSession.Verdict v = turnVerdict(response);
+    JSONObject last = response.optJSONObject("answers").optJSONObject("last_word"); // turnVerdict threw without answers
+    double send = 0;
+    if (last != null) {
+      JSONObject p = last.optJSONObject("probabilities");
+      if (p != null) send = p.optDouble("send_word", 0);
+      else if (last.optString("choice").equals("send_word")) send = last.optDouble("confidence", 1);
+    }
+    if (send >= LAST_WORD_AT) return new HandsFreeSession.Verdict(v.choice(), Math.min(v.send(), send), v.end(), v.cost());
+    // "own word": the sentence broke off or goes on, whatever the turn question made of it.
+    boolean more = v.choice().equals("more") || v.choice().equals("end");
+    return new HandsFreeSession.Verdict(more ? v.choice() : "unfinished", Math.min(v.send(), send), v.end(), v.cost());
   }
 
   /**
@@ -166,7 +208,8 @@ final class Jev {
   /** Hands-free: asks Jev whether the turn is done; throws when it fails or is slower than TIMEOUT_MS. */
   static HandsFreeSession.Verdict turn(Context context, String said, List<String> sendWords, List<String> endWords, HandsFreeSession.Ending ending)
       throws Exception {
-    return turnVerdict(new OpenRouter(context).decide(turnBody(said, sendWords, endWords, ending), TIMEOUT_MS));
+    JSONObject answer = new OpenRouter(context).decide(turnBody(said, sendWords, endWords, ending), TIMEOUT_MS);
+    return ending != null && !ending.candidate().isEmpty() && misheard(said, sendWords) ? misheardVerdict(answer) : turnVerdict(answer);
   }
 
   /** Asks Jev which template the dictation names; throws when it fails or takes longer than TIMEOUT_MS. */

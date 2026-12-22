@@ -33,6 +33,7 @@
     <string name="t_064b8a10" formatted="false">Nie udało się dopracować tej notatki: %1$s Poniżej znajduje się to, co zostało powiedziane.</string>
     <string name="t_0656ff35" formatted="false">Dictate &amp; Delegate</string>
     <string name="t_068966f6" formatted="false">Dopracuj: środki Anthropic ≈%1$s</string>
+    <string name="t_074195f3" formatted="false">Wyślij</string>
     <string name="t_074e1bea" formatted="false">Nie jest jeszcze przetranskrybowane.</string>
     <string name="t_0751ac10" formatted="false">Słucham… Słowa pojawiają się tutaj na bieżąco.</string>
     <string name="t_07b02a7c" formatted="false">Agent spotkania</string>
@@ -50,6 +51,7 @@
     <string name="t_09b31ec9" formatted="false">Zignorowano Wyślij: dopiero co wysłano (%1$.1f s temu)</string>
     <string name="t_09ea3edd" formatted="false">Aplikacja została zatrzymana w trakcie transkrypcji.</string>
     <string name="t_0a02afc6" formatted="false">Każde żądanie z ostatnich dni: kiedy, co, wynik, jak długo, rozmiary i treść odpowiedzi z błędem. Bez kluczy i bez tego, co powiedziałeś.</string>
+    <string name="t_0a12cd86" formatted="false">Problemy i szybkość</string>
     <string name="t_0a3cb13f" formatted="false">najszybszy, najtańszy, mniej dokładny</string>
     <string name="t_0a7ebfef" formatted="false">Dodano</string>
     <string name="t_0ae539d0" formatted="false">Twoje słowa</string>
@@ -63,6 +65,7 @@
     <string name="t_0c39377e" formatted="false">🧑‍💼 Szef ✓</string>
     <string name="t_0c4ebb56" formatted="false">Ceny za milion tokenów wejścia / wyjścia, cennik Anthropic.</string>
     <string name="t_0c4f3914" formatted="false">Otwórz odzyskiwanie nagrań</string>
+    <string name="t_0c52e6e6" formatted="false">bb ma nowsze teksty z innego urządzenia (%1$s); zostają. Po aktualizacji tej aplikacji będą zgodne.</string>
     <string name="t_0c8b88ef" formatted="false">%1$s zwrócił kod HTTP %2$d.</string>
     <string name="t_0cf56167" formatted="false">Serwer logowania bb przesłał nieoczekiwaną odpowiedź.</string>
     <string name="t_0d22dfd9" formatted="false">Błąd głosu (%1$s): głos Androida odczytuje odpowiedź</string>
@@ -105,6 +108,7 @@
     <string name="t_189a9f2b" formatted="false">Modele głosowe działają przez OpenRouter z Twoim kluczem; ich koszt widać przy każdej notatce i w zakładce Zużycie. Rozpoznawanie mowy Androida działa offline i przejmuje zadanie, gdy OpenRouter zawiedzie. Jeśli model głosowy napotka błąd, pasek połączenia wyświetli przyczynę.</string>
     <string name="t_18d0ca78" formatted="false">Adres MCP</string>
     <string name="t_18d2e01f" formatted="false">Trwa rozmowa z: %1$s. Najpierw ją zakończ.</string>
+    <string name="t_18e177ba" formatted="false">Oczekuje: %1$d.</string>
     <string name="t_19269cba" formatted="false">Anruf nach so viel Stille beenden (Sekunden)</string>
     <string name="t_1959e611" formatted="false">Open source, licencja MIT · github.com/Philipp258/dictate-and-delegate</string>
     <string name="t_1964b988" formatted="false">Stop</string>
@@ -136,6 +140,7 @@
     <string name="t_1f0c41b6" formatted="false">Nie wysłano do: %1$s (próby: %2$d×, ostatnia o %3$s): %4$s Nie wyśle się już samo: przeczytaj i dotknij Wyślij.</string>
     <string name="t_1f0e3297" formatted="false">Model mowy</string>
     <string name="t_1f3603cf" formatted="false">Uruchamiaj z dowolnej aplikacji</string>
+    <string name="t_1f79c5d2" formatted="false">Nie wysyłaj</string>
     <string name="t_1f89d608" formatted="false">Nie przetranskrybowano: %1$s Nagranie jest zapisane w notatkach; ↻ spróbuje ponownie.</string>
     <string name="t_1f8d5f9c" formatted="false">Opcjonalnie. Z własnym kluczem Anthropic funkcja ✨ Dopracuj łączy się bezpośrednio z Claude i korzysta z Twoich środków w Anthropic. Mowa i Jev pozostają w OpenRouter. Jeśli Anthropic zawiedzie, Dopracuj użyje OpenRouter.</string>
     <string name="t_1fde91b3" formatted="false">Twoje środki w Anthropic się wyczerpały.</string>
@@ -198,6 +203,7 @@
     <string name="t_2c467e9e" formatted="false">Dotknij, aby zatrzymać</string>
     <string name="t_2cac7b80" formatted="false">Ponawiane co 15 s.</string>
     <string name="t_2cad992e" formatted="false">Plik</string>
+    <string name="t_2cd2df70" formatted="false">Dla każdego żądania: kiedy, jak długo trwało, ile wysłano, rodzaj sieci, model i błąd, jeśli się nie udało. Dla każdej notatki i rozmowy: jak była długa, ile to zajęło i czy się udało. Problemy pozostają otwarte w Desku, aż miną.\n\nNigdy to, co powiedziałeś, nagrania, nazwy, klucze ani adresy. Trafia tylko do twojego bb i czeka tutaj, dopóki nie ma sieci.</string>
     <string name="t_2ce33943" formatted="false">Domyślne</string>
     <string name="t_2d53863e" formatted="false">Dodaj do tego dyktowania</string>
     <string name="t_2d68f394" formatted="false">Rozmowa anulowana: nic nie wysłano.</string>
@@ -226,6 +232,7 @@
     <string name="t_32cb8094" formatted="false">To nie jest link ani ID wątku bb (powinno zaczynać się od thr_).</string>
     <string name="t_337a04be" formatted="false">Odłączyć agenta spotkania?</string>
     <string name="t_339c2181" formatted="false">Dictate &amp; Delegate sporządzi Twoją aplikację z tymi danymi, gotową do wklejenia.</string>
+    <string name="t_33b89e9d" formatted="false">Jeszcze nie wysłano: %1$s Wyśle się samo, gdy będzie to możliwe.</string>
     <string name="t_33e841f4" formatted="false">Nie wysłano do szefa sztabu: %1$s</string>
     <string name="t_33fdfd35" formatted="false">Pomaga Dictate &amp; Delegate poprawnie zapisywać imiona i przetwarzać każdą notatkę zgodnie z jej celem.</string>
     <string name="t_345a4ad2" formatted="false">Każdy asystent ma własny temat, więc odpowiedzi i tekst do wklejenia trafiają we właściwe miejsce. W aplikacji ntfy nadaj tej subskrypcji nazwę asystenta.</string>
@@ -238,6 +245,7 @@
     <string name="t_35dab0c1" formatted="false">Nie można odtworzyć odpowiedzi: %1$s. Następna wiadomość powiadomi szefa</string>
     <string name="t_36138497" formatted="false">Przestań próbować: nagranie zostaje w notatkach do ponownej próby</string>
     <string name="t_36633739" formatted="false">Zapisuje to, co mówisz w trakcie mowy, dzięki czemu słowo wysyłające wysyła od razu. Działa z Twoim własnym kluczem dostawcy, rozliczanym przez niego za czas nasłuchiwania (zamykane po minucie ciszy).</string>
+    <string name="t_36a1e64d" formatted="false">Spróbuj teraz</string>
     <string name="t_36ab2407" formatted="false">brak dźwięku</string>
     <string name="t_36ab8c14" formatted="false">Zignorowano Wyślij: trwa odpowiedź i nie masz nic niewysłanego</string>
     <string name="t_36bb51ee" formatted="false">Kopiuj jako Markdown</string>
@@ -253,10 +261,12 @@
     <string name="t_38b17551" formatted="false">Zakończ</string>
     <string name="t_392604e7" formatted="false">Odpowiedź czeka: mówisz</string>
     <string name="t_3a98665a" formatted="false">Na przykład: Tworzę aplikację Dictate &amp; Delegate. Jana to moja współpracowniczka. Zapisuj liczby cyframi.</string>
+    <string name="t_3b45163d" formatted="false">Jeszcze nic nie wysłano.</string>
     <string name="t_3b6d3bbe" formatted="false">Szablon, który wymienisz, zostanie użyty, gdy dotkniesz ✨ Dopracuj.</string>
     <string name="t_3b71f15b" formatted="false">Najlepszy ogólnie</string>
     <string name="t_3b9793b3" formatted="false">%1$s nie odpowiada w wyznaczonym czasie. Spróbuj ponownie.</string>
     <string name="t_3b9938d1" formatted="false">Usunąć ten szablon?</string>
+    <string name="t_3c3f747e" formatted="false">Ten bb nie ma Deska, który to przyjmuje; ponowna próba raz dziennie.</string>
     <string name="t_3c847f8f" formatted="false">Pływający panel · opcjonalnie</string>
     <string name="t_3cd9539d" formatted="false">Twoje słowa pojawią się przy pauzie</string>
     <string name="t_3ce1b08b" formatted="false">najlepszy głos</string>
@@ -337,6 +347,7 @@
     <string name="t_4e2535bc" formatted="false">Nie nagrywa</string>
     <string name="t_4e3aca8c" formatted="false">Wklej swój klucz</string>
     <string name="t_4e543ac2" formatted="false">następna około %1$s, jeśli coś zostanie powiedziane</string>
+    <string name="t_4f2b7693" formatted="false">Dzienniki rozmów, z tym, co powiedziano</string>
     <string name="t_4f3f4751" formatted="false">Anthropic nie mógł przetworzyć tego żądania (HTTP %1$d).</string>
     <string name="t_4f723805" formatted="false">2 · Lub przytrzymaj klawisz głośności</string>
     <string name="t_4f86c85b" formatted="false">W którym bb:</string>
@@ -371,6 +382,7 @@
     <string name="t_5300e89a" formatted="false">Przechowuj dźwięk przez 7 dni</string>
     <string name="t_5305888b" formatted="false">Wstawiaj tam, gdzie piszesz</string>
     <string name="t_53862dd4" formatted="false">Zamiast tego skopiowano, wklej długim naciśnięciem. Wstawianie wymaga uprawnień ułatwień dostępu (Ustawienia → Start).</string>
+    <string name="t_53b19702" formatted="false">Nie udało się dołączyć: %1$s</string>
     <string name="t_53e69361" formatted="false">Bluetooth</string>
     <string name="t_53e8d50f" formatted="false">Tryb głośnomówiący z szefem</string>
     <string name="t_54609bf9" formatted="false">Tutaj pojawiają się twoje transkrypcje.</string>
@@ -408,6 +420,7 @@
     <string name="t_5b08232c" formatted="false">Mowa na tekst</string>
     <string name="t_5bc4deda" formatted="false">$%1$s za milion znaków</string>
     <string name="t_5c4323d8" formatted="false">Nie udało się rozpocząć rozmowy: %1$s. Nic nie wysłano.</string>
+    <string name="t_5c43660e" formatted="false">Ostatnia próba się nie udała: %1$s</string>
     <string name="t_5c53b93a" formatted="false">Praca mikrofonu została przerwana. Zapisany dźwięk można ponowić.</string>
     <string name="t_5c6858d4" formatted="false">Ta transkrypcja nie ma agenta spotkania.</string>
     <string name="t_5c9445ff" formatted="false">Nazwa w Twoim adresie bb: &lt;nazwa&gt;.getbb.app. Przeglądarka otworzy stronę konta bb; zatwierdź tam Dictate &amp; Delegate.</string>
@@ -445,6 +458,7 @@
     <string name="t_6542df76" formatted="false">Gdy skończysz, twoje słowa zostaną zapisane, a nad używaną aplikacją pojawi się mały panel.</string>
     <string name="t_65579ecd" formatted="false">Ta notatka kosztowała dotąd %1$s.</string>
     <string name="t_657ce781" formatted="false">Brak pasujących modeli.</string>
+    <string name="t_6592dd4a" formatted="false">Czat instalacyjny działa na domyślnych ustawieniach bb, nie pod chiefem: %1$s</string>
     <string name="t_65c84835" formatted="false">Nie rozpoznano mowy</string>
     <string name="t_65d60c24" formatted="false">Nie udało się zainstalować umiejętności asystenta: %1$s</string>
     <string name="t_65d993f1" formatted="false">Ta transkrypcja jest wciąż bieżąca: najpierw dotknij Zakończ, potem ją usuń.</string>
@@ -511,11 +525,13 @@
     <string name="t_7a8fe19e" formatted="false">Wcześniejszego nagrania nie przetranskrybowano: %1$s Jest zapisane w notatkach, możesz spróbować ponownie.</string>
     <string name="t_7a933498" formatted="false">Nie udało się usunąć całego dźwięku</string>
     <string name="t_7abc2e98" formatted="false">Wyślij: zapisuję Twoją wypowiedź, zaraz wyślę</string>
+    <string name="t_7ae431b8" formatted="false">Co jest wysyłane</string>
     <string name="t_7b65d791" formatted="false">Dictate &amp; Delegate łączy się z modelami mowy i tekstu przez OpenRouter przy użyciu tego klucza.</string>
     <string name="t_7ba0bba4" formatted="false">Nagrywanej transkrypcji (%1$s) nie można ponownie odczytać: %2$s</string>
     <string name="t_7bd974ca" formatted="false">Nagrywanie trwa, dopóki nie dotkniesz Stop. Możesz swobodnie zmieniać aplikacje.</string>
     <string name="t_7c160dc5" formatted="false">Wpisz adres MCP zaczynający się od https:// lub http://</string>
     <string name="t_7c3766eb" formatted="false">Dictate &amp; Delegate znajduje się w Szybkich ustawieniach, na samym końcu. Przesuń w dół, a potem w lewo, aby je znaleźć.</string>
+    <string name="t_7c9032c3" formatted="false">Nagrania, których nie udało się zapisać jako tekst: %1$d</string>
     <string name="t_7c98c897" formatted="false">Pójdzie z następnym wysłaniem: Wyślij teraz albo po Wznów.</string>
     <string name="t_7ca59c81" formatted="false">ntfy.sh lub Twój własny serwer ntfy.</string>
     <string name="t_7cbef380" formatted="false">To jest zbyt długie dla bb (znaków: %1$d, maks. %2$d).</string>
@@ -551,6 +567,7 @@
     <string name="t_836fe364" formatted="false">Ponów, potem wyślij</string>
     <string name="t_84119bba" formatted="false">Nie udało się zapisać zaszyfrowanych danych.</string>
     <string name="t_842cec6c" formatted="false">Nieprawidłowe ID nagrania</string>
+    <string name="t_84432f70" formatted="false">bb nie jest połączony.</string>
     <string name="t_84737d17" formatted="false">Rozmowa z szefem</string>
     <string name="t_8490116f" formatted="false">Osiągnięto limit GitHuba; sprawdzi ponownie później</string>
     <string name="t_84dd077d" formatted="false">tani</string>
@@ -625,6 +642,7 @@
     <string name="t_97f7842f" formatted="false">Nic nie jest nagrywane.</string>
     <string name="t_980cb9e2" formatted="false">Anthropic odpowiadał zbyt długo.</string>
     <string name="t_982bfd4e" formatted="false">Powiadomienia Dictate &amp; Delegate są wyłączone: jeśli nagrywanie się zatrzyma, gdy jesteś w innej aplikacji albo ekran jest wyłączony, powie o tym tylko ten ekran.</string>
+    <string name="t_98b7d5b6" formatted="false">Ostatnio wysłano: %1$s.</string>
     <string name="t_9931e57c" formatted="false">Nie udało się uruchomić. Sprawdź uprawnienia i spróbuj ponownie.</string>
     <string name="t_99743864" formatted="false">Wysyła tylko słowo wysyłania na końcu (przerwa nigdy): Jev sprawdza po chwili ciszy, czy było zamierzone (bez Jev samo słowo). Kilka oddziel przecinkami.</string>
     <string name="t_998a8ce0" formatted="false">Zamiast tego skopiowano, wklej długim naciśnięciem</string>
@@ -677,6 +695,7 @@
     <string name="t_a385a418" formatted="false">Własne</string>
     <string name="t_a3b4d495" formatted="false">bb odrzuciło żądanie (HTTP 403). Czy ten adres ma dostęp do serwera MCP w bb?</string>
     <string name="t_a3c82a2d" formatted="false">offline, darmowy</string>
+    <string name="t_a3efe7eb" formatted="false">Wysłać wszystko do twojego chief of staff?</string>
     <string name="t_a42608c9" formatted="false">nieukończone</string>
     <string name="t_a43d1375" formatted="false">Zapisuj teksty, które często powtarzasz, np. zgłoszenie o mieszkanie. Potem podyktuj, który szablon wybrać i co zmienić.</string>
     <string name="t_a47dbae1" formatted="false">W tej notatce użyto już najdokładniejszego modelu.</string>
@@ -759,6 +778,7 @@
     <string name="t_b48c5f39" formatted="false">Jev · nic nie startuje samo</string>
     <string name="t_b4c82195" formatted="false">Dictate &amp; Delegate łączy się z modelami mowy i tekstu przez OpenRouter przy użyciu Twojego klucza. Płacisz OpenRouter za rzeczywiste zużycie; Dictate &amp; Delegate nie ma serwera i nie pobiera prowizji.</string>
     <string name="t_b50cba8b" formatted="false">Wstaw od szefa</string>
+    <string name="t_b519b51e" formatted="false">Wyłączone. Nic technicznego nie jest wysyłane samo.</string>
     <string name="t_b51c34bc" formatted="false">Odpowiedź zatrzymana: mówiłeś w trakcie. Twoja następna wiadomość powie szefowi, ile usłyszałeś</string>
     <string name="t_b5384083" formatted="false">Nie można połączyć się z %1$s: %2$s. Rozmowa zakończona; nic nie wysłano.</string>
     <string name="t_b561b378" formatted="false">1 · Kafel szybkich ustawień</string>
@@ -883,6 +903,7 @@
     <string name="t_d0fac387" formatted="false">Wysłano do: %1$s, %2$s</string>
     <string name="t_d1101d1a" formatted="false">Szukanie Twojego bb…</string>
     <string name="t_d14ee127" formatted="false">Nagrywanie zatrzymało się około %1$s: Android zamknął aplikację. Dotknij Wznów, aby kontynuować tę transkrypcję, albo Zakończ.</string>
+    <string name="t_d19ef52c" formatted="false">Wysłano do twojego chief of staff.</string>
     <string name="t_d1d743a4" formatted="false">Otwórz czat: %1$s ↗</string>
     <string name="t_d1e4a3ee" formatted="false">Start</string>
     <string name="t_d27e302d" formatted="false">Twój szef sztabu otrzymuje wszystko: wklejony tekst w wiadomości, obrazy i pliki PDF jako załączniki.</string>
@@ -919,6 +940,7 @@
     <string name="t_dafb72ef" formatted="false">Transkrypcja nie została zapisana na tym telefonie: %1$s</string>
     <string name="t_db10ee6f" formatted="false">Wysyłanie „[meeting ended]” do agenta…</string>
     <string name="t_db5195fa" formatted="false">wklejony tekst</string>
+    <string name="t_db812427" formatted="false">Wysłano: %1$s.</string>
     <string name="t_dbde124f" formatted="false">Dźwięk dla tej notatki nie został zachowany, więc nie można jej poprawić.</string>
     <string name="t_dbe48d14" formatted="false">Nigdy</string>
     <string name="t_dc3fc076" formatted="false">bb odrzuciło przesyłanie (HTTP %1$d)</string>
@@ -997,6 +1019,7 @@
     <string name="t_e8914ef2" formatted="false">Nie zostanie wysłane.</string>
     <string name="t_e8ef0352" formatted="false">Dopracuj ponownie</string>
     <string name="t_e9079371" formatted="false">jeszcze nie przetranskrybowano (aplikacja została zatrzymana). Dźwięk zostaje zachowany.</string>
+    <string name="t_e9165d51" formatted="false">Jedna wysyłka jest jeszcze w drodze.</string>
     <string name="t_e939503f" formatted="false">Dodaj słowo lub nazwę</string>
     <string name="t_e972981e" formatted="false">Wypróbuj raz</string>
     <string name="t_e977d56e" formatted="false">Nie przetranskrybowano, więc nie wysłano do: %1$s. %2$s Nagranie jest zapisane w notatkach; ↻ spróbuje ponownie, a potem je wyśle.</string>
@@ -1039,6 +1062,7 @@
     <string name="t_f032e365" formatted="false">Pobierz klucz na console.anthropic.com</string>
     <string name="t_f0522bac" formatted="false">transkrypcja</string>
     <string name="t_f05beeb6" formatted="false">Najtańszy</string>
+    <string name="t_f06e51b0" formatted="false">Wysyłaj dane techniczne do swojego bb</string>
     <string name="t_f08ccc4e" formatted="false">Nie udało się sprawdzić aktualizacji: %1$s</string>
     <string name="t_f09ac247" formatted="false">model jest zajęty (HTTP 429)</string>
     <string name="t_f0d83244" formatted="false">Model mowy nie zwrócił transkrypcji. Nagranie zostało zachowane; spróbuj ponownie.</string>
@@ -1050,6 +1074,7 @@
     <string name="t_f1d71ab7" formatted="false">Kropki słów i szybkości to szacunki redakcyjne, a nie pomiary Twojego głosu. Ceny za minutę od %1$s.</string>
     <string name="t_f1eb4151" formatted="false">najszybszy</string>
     <string name="t_f23a5730" formatted="false">Najpierw dodaj swój klucz OpenRouter w Ustawieniach Dictate &amp; Delegate.</string>
+    <string name="t_f255219e" formatted="false">Do twojego chief of staff, gdy coś działa wolno lub wcale</string>
     <string name="t_f2744bc8" formatted="false">Transkrypcja na żywo ponownie się łączy: to, co mówisz, jest zachowane i zostanie zapisane, gdy wróci, albo naciśnij Wyślij</string>
     <string name="t_f2784936" formatted="false">Twoje słowa są zapisywane na bieżąco, a słowo wysyłające wysyła od razu. Gdy wyłączone lub bez klucza: zapisywane po każdej pauzie.</string>
     <string name="t_f37b2ae0" formatted="false">bb nie mogło wykonać zadania: %1$s</string>
@@ -1104,7 +1129,9 @@
     <string name="t_feccbddf" formatted="false">Udoskonalono. Tekst znajduje się w Dictate &amp; Delegate.</string>
     <string name="t_ff1ae3ef" formatted="false">Niepotrzebne: nagrywanie ekranu, powiadomienia, kontakty, lokalizacja.</string>
     <string name="t_ff38152f" formatted="false">Pamięć niemal pełna. Nagrywanie zatrzymane; zapisany dźwięk można ponowić.</string>
+    <string name="t_ff5cff87" formatted="false">Wyślij wszystko</string>
     <string name="t_ff769841" formatted="false">Przestań próbować</string>
     <string name="t_ff770e18" formatted="false">Koszty i aktywność</string>
+    <string name="t_ffbf861c" formatted="false">Czasy, rozmiary, modele, błędy. Nigdy tekst ani dźwięk.</string>
     <string name="t_ffd9a681" formatted="false">Poprawianie inteligentniejszym modelem… Możesz opuścić ten ekran.</string>
 </resources>

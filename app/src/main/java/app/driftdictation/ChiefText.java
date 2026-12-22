@@ -119,6 +119,7 @@ final class ChiefText {
       else if (t.equalsIgnoreCase(BbBridge.PASTE_TAG)) kind = "paste";
     }
     long time = m.optLong("time") * 1000;
+    if (!request.isEmpty()) Telemetry.answered(request, time);
     String late = time <= 0 ? "" : "published " + NetLog.stamp(time) + ", here " + Math.max(0, NetLog.clock.getAsLong() - time) / 1000 + " s later";
     int size = m.optString("message").getBytes(StandardCharsets.UTF_8).length;
     NetLog.event(

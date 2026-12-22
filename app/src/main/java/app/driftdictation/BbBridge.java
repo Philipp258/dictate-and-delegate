@@ -703,6 +703,11 @@ final class BbBridge {
     return snippet("run", code);
   }
 
+  /** A delivery to Desk (Telemetry.snippet): may go twice, Desk knows each event by its ID. */
+  JSONObject telemetry(String code) throws Exception {
+    return snippet("run", code, code);
+  }
+
   /** Runs a snippet that only looks (bb skill list/show) with the read tool. */
   JSONObject read(String code) throws Exception {
     return snippet("read", code);
@@ -719,7 +724,7 @@ final class BbBridge {
         throw new IOException(tr("This is too long for bb (%1$d characters, at most %2$d).", s.length(), CODE_LIMIT));
     return call(
         Assistants.logName(assistant) + " " + what(code, tool, chiefId(), talkerId()),
-        again != null,
+        again != null || tool.equals("read"), // looking twice changes nothing
         (c, round) -> {
           JSONObject result = c.callResult(tool, new JSONObject().put("code", round > 0 && again != null ? again : code));
           String text = Mcp.Connection.text(result).trim();
@@ -745,6 +750,7 @@ final class BbBridge {
       String id = tell.group(1);
       return "tell " + (!id.isEmpty() && id.equals(chief) ? "chief" : !id.isEmpty() && id.equals(talker) ? "talker" : id);
     }
+    if (code.contains("[\"desk\",\"voice\",\"ingest\"")) return "telemetry";
     if (code.contains("[\"skill\",\"list\"]")) return "check skills";
     if (code.contains("[\"thread\",\"spawn\"")) return "spawn thread";
     if (code.contains("[\"thread\",\"archive\"")) return "archive thread";
@@ -775,7 +781,7 @@ final class BbBridge {
       for (int round = 0; ; round++) {
         boolean[] opened = {false};
         try {
-          return session(url, connect, what, work, round, opened);
+          return session(url, connect, what, repeatable, work, round, opened);
         } catch (Mcp.McpException ex) {
           if (!ex.passing() || round >= AGAIN_MS.length || opened[0] && !repeatable) throw ex;
           try {
@@ -800,7 +806,7 @@ final class BbBridge {
     }
   }
 
-  private <T> T session(String url, boolean connect, String what, Call<T> work, int round, boolean[] opened) throws Exception {
+  private <T> T session(String url, boolean connect, String what, boolean repeatable, Call<T> work, int round, boolean[] opened) throws Exception {
     for (int attempt = 0; ; attempt++) {
       String token = connect ? BbOAuth.accessToken(context, assistant, attempt > 0) : customToken();
       Mcp.Connection c = new Mcp.Connection(new Mcp.Server("bb", url, token));
@@ -808,7 +814,10 @@ final class BbBridge {
       c.retry = round + attempt;
       opened[0] = false;
       try {
-        c.open();
+        // Work that may be repeated goes straight to its call (Mcp.Connection.callResult), which
+        // saves the handshake's two round trips. Other work keeps it: while bb is away for a
+        // moment, that's what fails and is tried again, never the work itself.
+        if (!repeatable) c.open();
         opened[0] = true;
         return work.with(c, round);
       } catch (Mcp.McpException ex) {

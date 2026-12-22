@@ -182,6 +182,7 @@ final class Attachments {
     String fileName() {
       String ext = image() ? ".jpg" : ".pdf";
       String base = name.replaceAll("[^A-Za-z0-9._-]", "_");
+      if (kind.equals("file")) return base; // The app's own (Everything): named right already.
       return base.toLowerCase().endsWith(ext) ? base : base.replaceFirst("\\.[A-Za-z0-9]+$", "") + ext;
     }
   }

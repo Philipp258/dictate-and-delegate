@@ -67,7 +67,13 @@ final class Mcp {
       this.server = server;
     }
 
+    /** Servers that want the handshake before a tool runs (seen since the app started), by address. */
+    private static final java.util.Set<String> HANDSHAKE = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    private boolean opened;
+
     void open() throws Exception {
+      opened = true;
       request(
           "initialize",
           new JSONObject()
@@ -110,7 +116,31 @@ final class Mcp {
 
     /** The raw result of tools/call: {"content": [...], "isError": …}. */
     JSONObject callResult(String tool, JSONObject arguments) throws Exception {
-      return request("tools/call", new JSONObject().put("name", tool).put("arguments", arguments));
+      JSONObject params = new JSONObject().put("name", tool).put("arguments", arguments);
+      if (!opened && HANDSHAKE.contains(server.url())) open();
+      if (opened) return request("tools/call", params);
+      try {
+        return request("tools/call", params);
+      } catch (McpException ex) {
+        // The server says it didn't run the tool: only then is it called once more.
+        if (!wantsHandshake(ex)) throw ex;
+      }
+      open();
+      JSONObject result = request("tools/call", params);
+      HANDSHAKE.add(server.url());
+      return result;
+    }
+
+    /**
+     * An answer that means "initialize first", before any tool ran: HTTP 400, 404 or 409 (how
+     * session-keeping servers answer a request without a session), or a JSON-RPC error that says so.
+     * A break or timeout is never one.
+     */
+    static boolean wantsHandshake(McpException ex) {
+      if (ex.unreachable) return false;
+      if (ex.status == 400 || ex.status == 404 || ex.status == 409) return true;
+      String m = String.valueOf(ex.getMessage()).toLowerCase(java.util.Locale.ROOT);
+      return ex.status == 0 && (m.contains("not initialized") || m.contains("uninitialized") || m.contains("session"));
     }
 
     /** A tool result's content as text, parts joined by line breaks. */
@@ -208,6 +238,12 @@ final class Mcp {
         c.setRequestProperty("Content-Type", "application/json");
         c.setRequestProperty("Accept", "application/json, text/event-stream");
         c.setRequestProperty("MCP-Protocol-Version", PROTOCOL);
+        // A call without a handshake before it gets a connection of its own: a kept-alive one the
+        // network forgot would break off, and whether the tool ran would be unknown.
+        if (!opened && c instanceof javax.net.ssl.HttpsURLConnection s) {
+          s.setSSLSocketFactory(OpenRouter.ownSockets());
+          c.setRequestProperty("Connection", "close");
+        }
         if (session != null) c.setRequestProperty("Mcp-Session-Id", session);
         if (!server.token().isBlank())
           c.setRequestProperty("Authorization", "Bearer " + server.token().trim());

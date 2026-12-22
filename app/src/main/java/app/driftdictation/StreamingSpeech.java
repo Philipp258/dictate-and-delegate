@@ -132,6 +132,11 @@ abstract class StreamingSpeech implements HandsFreeSession.LiveText {
     this.key = key;
   }
 
+  /** The live model it runs on. */
+  final String model() {
+    return choice.model();
+  }
+
   abstract String url();
 
   abstract java.util.Map<String, String> headers();
@@ -537,6 +542,7 @@ abstract class StreamingSpeech implements HandsFreeSession.LiveText {
     long wait = RETRY_MS * Math.min(drops, RETRY_STEPS);
     nextTry = now + wait;
     events.accept("streaming transcription: " + why + "; connecting again (try " + drops + ", in " + wait / 1000.0 + " s)");
+    if (lost) this.lost++;
     if (lost) onDropped.accept(why); // Each loss may cost words: the session keeps the turn.
     // Open again at once when you're talking (else at your next words).
     if (now - lastSpeech < IDLE_MS)
@@ -556,6 +562,13 @@ abstract class StreamingSpeech implements HandsFreeSession.LiveText {
               "live-reconnect")
           .start();
     return true;
+  }
+
+  private volatile int lost;
+
+  /** How often an open connection was lost, for Desk's numbers. */
+  int lost() {
+    return lost;
   }
 
   /** Connections opened so far: each is a session of its own at the provider. */

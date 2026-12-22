@@ -193,11 +193,19 @@ final class Outbox {
 
   /** Keeps a failure for the next report (see addFailure), and makes sure a try is scheduled. */
   static void failure(Context context, String key, String kind, String what, String why) {
-    failure(context, key, kind, what, why, NONE);
+    failure(context, key, kind, what, why, null, NONE);
   }
 
-  /** The same, for an assistant's note or call: reported to that assistant's chief. */
-  static void failure(Context context, String key, String kind, String what, String why, int assistant) {
+  /**
+   * The same, for an assistant's note or call: reported to that assistant's chief. When Desk takes
+   * the app's technical data (Telemetry.delivers), the first assistant's failures and those of none
+   * show up there, and Desk decides who is told: no message to the chief's chat for each one.
+   */
+  static void failure(Context context, String key, String kind, String what, String why, Throwable cause, int assistant) {
+    if (assistant <= 0) {
+      Telemetry.problem(key, kind.equals("chief") ? "message" : kind, Telemetry.error(cause));
+      if (Telemetry.delivers(context)) return;
+    }
     synchronized (LOCK) {
       try {
         JSONArray list = addFailure(failures(context), key, kind, what, why, assistant, System.currentTimeMillis());
@@ -211,6 +219,7 @@ final class Outbox {
 
   /** The failure with this key went through in the end. */
   static void resolved(Context context, String key) {
+    Telemetry.settled(key, key.startsWith("chief:") ? "message" : key.startsWith("call:") ? "call" : "recording");
     synchronized (LOCK) {
       try {
         JSONArray list = failures(context);
@@ -290,7 +299,11 @@ final class Outbox {
     JobScheduler js = context.getSystemService(JobScheduler.class);
     if (js != null && js.getPendingJob(JOB) != null) return;
     // Also for notes that wait for the transcript or the user: one may need its notification.
-    if (waiting(context) || failuresWaiting(context) > 0 || !queuedRecordings(context).isEmpty()) schedule(context, 0);
+    if (waiting(context) || failuresWaiting(context) > 0 || !queuedRecordings(context).isEmpty() || Everything.waiting(context)) schedule(context, 0);
+  }
+
+  static int waitingCount(Context context) {
+    return queued(context).size();
   }
 
   /** Notes queued for the chief. */
@@ -422,6 +435,7 @@ final class Outbox {
         if (failed[a]) ok = false;
         else if (!sendReport(context, a, went[a])) ok = false;
       }
+      if (Everything.send(context, force == ALL) != null) ok = false;
       return ok;
     } finally {
       flushing = false;
@@ -516,6 +530,7 @@ final class Outbox {
         if (!waiting[a] && forAssistant(list, a, first).length() > 0)
           next = Math.min(next, Math.max(now, prefs(context).getLong(Assistants.key(a, REPORT_NEXT), now)));
     }
+    next = Math.min(next, Everything.next(context));
     if (next != Long.MAX_VALUE) schedule(context, Math.max(0, next - now));
   }
 

@@ -206,6 +206,8 @@ final class NetLog {
       if (!body.isEmpty()) l += SEP + "body " + body;
       if (noteId != null) l += SEP + noteTag(noteId);
       append(l);
+      // The same as numbers and codes, for Desk; never the body or headers.
+      Telemetry.request(what, result(status, failure), status, failure != null, started, ms, retry, sent, received, netAfter, noteId, request);
     }
   }
 

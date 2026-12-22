@@ -1533,6 +1533,7 @@ final class HandsFreeSession {
       log(String.format(java.util.Locale.ROOT, "%d s of silence: ending the call, sending nothing%s", silenceEndMs / 1000,
           hasTurn() || !pending.isEmpty() ? " (your unsent words \"" + tail(pending) + "\" are let go)" : ""));
       reason("Call ended after %1$d s of silence; nothing was sent", silenceEndMs / 1000);
+      endedBy = "silence";
       end(false);
       return;
     }
@@ -2026,6 +2027,14 @@ final class HandsFreeSession {
   synchronized boolean sentAny() {
     return handedOff > 0;
   }
+
+  /** Messages handed over so far, for Desk's numbers. */
+  synchronized int messages() {
+    return handedOff;
+  }
+
+  /** What ended the call, if it ended itself: "silence" or "end words"; "" while it runs or when you hung up. */
+  volatile String endedBy = "";
 
   /** Ends the call. What you said but didn't send yet is sent first. */
   void end() {
@@ -3151,6 +3160,7 @@ final class HandsFreeSession {
     if (end) {
       log("end of the call");
       reason("Ending the call: you said goodbye");
+      endedBy = "end words";
       if (!rest.isEmpty()) send(rest, "end phrase", audio.size(), prefix);
       end();
       return;
@@ -3535,6 +3545,7 @@ final class HandsFreeSession {
     if (end) {
       log("end of the call");
       reason("Ending the call: you said goodbye");
+      endedBy = "end words";
       String sent = finalText.apply(text), cut = HandsFree.endsWith(sent, endWords);
       String rest = cut != null ? cut : ended != null && sent.equals(text) ? ended : sent;
       if (!rest.isEmpty()) send(rest, "end phrase", parts, prefix);

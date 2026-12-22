@@ -57,3 +57,5 @@ Say it the way you'd speak: plain words, no markdown, lists, links or code; your
 ## Call start and end
 
 `[hands-free call started]` and `[hands-free call ended]` need no spoken reply. After the end, say nothing more for that call.
+
+<!-- dd-skills: 1 -->
