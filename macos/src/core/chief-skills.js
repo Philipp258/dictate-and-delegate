@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const { tr, sleep: defaultSleep, SerialQueue } = require('./util');
 const assets = require('./assets');
 const bridgeLib = require('./bb-bridge');
+const telemetry = require('./telemetry');
 
 const CHIEF = 'chief-of-staff';
 const ROUTER = 'dictate-and-delegate';
@@ -215,6 +216,8 @@ function spawnSnippet(prompt, chief = '') {
     'let r = await bb.cli([...base, ' + more + ', "--json"], {stdin: prompt}), plain = "";\n' +
     'if (r.exitCode !== 0) {\n' +
     '  plain = String((r.json && r.json.error && r.json.error.message) || r.stderr || r.stdout || "").slice(0, 200);\n' +
+    // Only when bb said no to how it was asked: after a stall or a break the first may be running.
+    '  if (!/HTTP 4\\d\\d|unknown option|invalid/i.test(plain)) throw new Error(plain || "bb couldn\'t start the install chat");\n' +
     '  r = {json: await bb.json(base, {stdin: prompt})};\n' +
     '}\n' +
     'return {id: r.json.id, status: r.json.status, plain};'
@@ -401,10 +404,12 @@ class ChiefSkills {
         this.prefs.set(CHECKED_VERSION, this.appVersion);
         this.talkerSkillProblem = missing.includes(TALKER) ? tr("bb didn't install the talker's skill. It's tried again next time.") : '';
         this.problem = '';
+        telemetry.settled('skills', 'skills');
         this.setState(State.INSTALLED);
         await this.tellOlderChief();
       } catch (ex) {
         this.problem = (ex && ex.message) || String(ex);
+        telemetry.problem('skills', 'skills', telemetry.error(ex));
         this.setState(State.FAILED);
       }
       tellTalker = true;
