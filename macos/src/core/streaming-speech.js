@@ -182,6 +182,8 @@ function openSocket(url, headers, listener, timeoutMs, what = 'live transcriptio
 class StreamingSpeech {
   constructor(choice, key, opts = {}) {
     this.choice = choice;
+    /** How often an open connection was lost, for Desk's numbers. */
+    this.lost = 0;
     this.key = key;
     /** The provider's address (tests point it at a fake); else the class's. */
     this.baseUrl = opts.url || null;
@@ -592,6 +594,7 @@ class StreamingSpeech {
     const wait = StreamingSpeech.RETRY_MS * Math.min(this.drops, StreamingSpeech.RETRY_STEPS);
     this.nextTry = now + wait;
     this.events('streaming transcription: ' + why + '; connecting again (try ' + this.drops + ', in ' + wait / 1000 + ' s)');
+    if (lost) this.lost++;
     if (lost) this.onDropped(why); // Each loss may cost words: the session keeps the turn.
     // Open again at once when you're talking (else at your next words).
     if (now - this.lastSpeech < IDLE_MS) {

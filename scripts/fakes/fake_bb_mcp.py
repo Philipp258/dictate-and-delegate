@@ -310,7 +310,9 @@ class Handler(BaseHTTPRequestHandler):
         elif kind == "skills":
             with lock:
                 value = {"skills": {n: skills["installed"].get(n, "")
-                                    for n in ("chief-of-staff", "dictate-and-delegate", "dictate-and-delegate-talker", "talk-router")}}
+                                    for n in ("chief-of-staff", "dictate-and-delegate", "dictate-and-delegate-talker", "talk-router")},
+                         "revisions": {n: int((re.search(r"<!-- dd-skills: (\d+) -->", f) or [0, 0])[1])
+                                       for n, f in skills["files"].items()}}
         elif kind == "contents":
             with lock:
                 value = {"contents": {n: skills["files"].get(n, "") if skills["installed"].get(n) else ""
@@ -318,7 +320,7 @@ class Handler(BaseHTTPRequestHandler):
         elif kind == "archive":
             value = {"archived": True}
         elif kind == "spawn" and "Dictate & Delegate: install skills" in code:
-            prompt = json.loads(re.search(r'\{stdin: ("(?:[^"\\]|\\.)*")\}', code).group(1))
+            prompt = json.loads(re.search(r'(?:\{stdin: |prompt = )("(?:[^"\\]|\\.)*")', code).group(1))
             with lock:
                 if not skills["stall"]:
                     # The old name of the second skill goes, as the prompt asks.

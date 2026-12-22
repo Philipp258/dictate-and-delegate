@@ -15,6 +15,7 @@
 
 const netLog = require('./net-log');
 const flow = require('./note-flow');
+const telemetry = require('./telemetry');
 
 /** The failures kept for the next report, at most. */
 const FAILURES_MAX = 20;
@@ -180,17 +181,74 @@ class Outbox {
     this.prefs.set('outboxFailures', list);
   }
 
-  /** Keeps a failure for the next report (see addFailure), and makes sure a try is scheduled. */
-  failure(key, kind, what, why) {
-    this.setFailures(addFailure(this.failures(), key, kind, what, why, this.clock()));
+  /**
+   * Keeps a failure for the next report (see addFailure), and makes sure a try is scheduled. When
+   * Desk takes the app's technical data (telemetry.delivers), failures show up there, and Desk
+   * decides who is told: the report waits (held) and is dropped once they arrived there (deskHas).
+   * When Desk stops taking them, the chief gets it as before. cause: the error itself.
+   */
+  failure(key, kind, what, why, cause = null) {
+    const desk = telemetry.problem(key, kind === 'chief' ? 'message' : kind, telemetry.error(cause));
+    const list = addFailure(this.failures(), key, kind, what, why, this.clock());
+    // On its way to Desk (a full disk, or switched off: then only the chief hears of it).
+    const f = list.find((x) => x.key === key && !has(x, 'resolved'));
+    if (desk) f.desk = true;
+    else delete f.desk;
+    this.setFailures(list);
     this.schedule(delayMs(1));
   }
 
   /** The failure with this key went through in the end. */
   resolved(key) {
+    telemetry.settled(key, key.startsWith('chief:') ? 'message' : key.startsWith('call:') ? 'call' : 'recording');
     const list = this.failures();
     resolve(list, key, this.clock());
     this.setFailures(list);
+  }
+
+  /** The report waits: Desk gets all of it. Not with one it doesn't, or when you tapped Send report. */
+  held(list) {
+    return telemetry.delivers() && list.every((f) => f.desk === true);
+  }
+
+  /** Everything collected reached Desk: its failures needn't go to the chief. */
+  deskHas() {
+    const list = this.failures();
+    const left = list.filter((f) => f.desk !== true);
+    if (left.length < list.length) this.setFailures(left);
+  }
+
+  /** What waited for Desk was thrown away (switched off): the chief hears of the failures. */
+  deskLost() {
+    const list = this.failures();
+    if (!list.some((f) => f.desk)) return;
+    for (const f of list) delete f.desk;
+    this.setFailures(list);
+    this.schedule(delayMs(1));
+  }
+
+  /** Desk can't take them for now: the report goes. */
+  deskStuck() {
+    if (this.failuresWaiting() > 0) this.schedule(delayMs(1));
+  }
+
+  /** You let a note go (Don't send, discarded, deleted): what failed with it is no problem any more. */
+  letGo(key, kind) {
+    telemetry.settled(key, kind);
+    const list = this.failures();
+    const left = list.filter((f) => f.key !== key);
+    if (left.length < list.length) this.setFailures(left);
+  }
+
+  /** A call message got through: the words of earlier ones that failed went with it. */
+  callsArrive() {
+    for (const f of this.failures()) if (f.key.startsWith('call:') && !has(f, 'resolved')) this.resolved(f.key);
+    for (const key of telemetry.open('call:')) telemetry.settled(key, 'call'); // Those Desk has already.
+  }
+
+  /** The report's next try, never further off than the longest wait: a clock set back doesn't hold it up. */
+  reportNext(now) {
+    return Math.min(Number(this.prefs.get('outboxReportNext', 0)) || 0, now + delayMs(99));
   }
 
   failuresWaiting() {
@@ -300,9 +358,9 @@ class Outbox {
   /** Sends the failure report, if there's one and it's due. False when it couldn't be sent. */
   async sendReport(force) {
     const list = this.failures();
-    if (!list.length) return true;
+    if (!list.length || this.held(list)) return true;
     const now = this.clock();
-    if (!force && (Number(this.prefs.get('outboxReportNext', 0)) || 0) > now) return true;
+    if (!force && this.reportNext(now) > now) return true;
     // Nobody to tell yet, or a call is on (the chief would read it out): kept for later.
     const call = this.inCall();
     if (!this.connected() || !this.chiefId() || call) {
@@ -344,7 +402,8 @@ class Outbox {
     for (const n of await this.recent())
       if (flow.delivery(n, now) === flow.Delivery.SENDING) next = Math.min(next, Number(n.chiefSending) + flow.SENDING_STALE_MS + 1_000);
     // The report goes after the notes, when one of them got through; alone, at its own time.
-    if (!notes.length && this.failuresWaiting() > 0) next = Math.max(now, Number(this.prefs.get('outboxReportNext', now)) || now);
+    const list = this.failures();
+    if (!notes.length && list.length) next = Math.min(next, this.held(list) ? now + 3600_000 : Math.max(now, this.reportNext(now)));
     if (next !== Infinity) this.schedule(Math.max(0, next - now));
     else this.cancel();
   }

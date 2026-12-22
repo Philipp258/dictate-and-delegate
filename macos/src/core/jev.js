@@ -7,6 +7,7 @@
 
 const { format } = require('./util');
 const openrouter = require('./openrouter');
+const handsFree = require('./handsfree');
 
 const MODEL = '~typesafe/jev-latest';
 const NAME = 'Jev';
@@ -103,6 +104,33 @@ function turnCriterion(choice, sendWords, endWords) {
   }
 }
 
+const LAST_WORD =
+  'The speaker sends what they\'ve said by saying a send word ("send_words") as the very last word.' +
+  ' The speech model wrote "send_word_at_end" there instead, which may be the send word' +
+  ' misheard or a word they really said. Which is it?';
+
+const LAST_WORD_CHOICES = ['send_word', 'own_word'];
+
+function lastWordCriterion(choice) {
+  return choice === 'send_word'
+    ? 'The send word, misheard: what comes before is complete without it, and the word makes no sense as a' +
+        ' part of it or as the start of something more ("…ship it on Monday, ober.", "…still there, Ova?").'
+    : 'Their own word: it belongs to the sentence, or starts another part that they broke off' +
+        ' ("…did it work? Or", "…today or", "…they made us an offer"). Also when it could be either.';
+}
+
+/** At this probability a word that only sounds like the send word counts as it. */
+const LAST_WORD_AT = 0.7;
+
+/** The most a verdict says for sending below that: under the session's PHRASE_SEND_AT, so it never sends. */
+const NOT_SENT = 0.5;
+
+/** What was said doesn't end with a send word as such, only with what one may be misheard as. */
+function misheard(said, sendWords) {
+  const words = sendWords && sendWords.length ? sendWords : ['over'];
+  return handsFree.endsWith(said, words) === null && handsFree.endsWith(said, handsFree.sendCandidates(words)) !== null;
+}
+
 /** The end of what was said is enough to judge it, and keeps the request small. */
 const SAID_CHARS = 1500;
 
@@ -123,11 +151,28 @@ function turnBody(said, sendWords, endWords, context = {}) {
     state.pause_before_ms = context.pauseBeforeMs == null ? null : Math.round(context.pauseBeforeMs);
     state.quiet_after_ms = context.quietAfterMs == null ? null : Math.round(context.quietAfterMs);
   }
-  return {
-    model: MODEL,
-    state,
-    questions: { turn: { type: 'choice', instructions: context.candidate ? TURN_WITH_WORD : TURN, criteria } },
-  };
+  const questions = { turn: { type: 'choice', instructions: context.candidate ? TURN_WITH_WORD : TURN, criteria } };
+  if (context.candidate && misheard(text, sendWords)) {
+    const which = {};
+    for (const c of LAST_WORD_CHOICES) which[c] = lastWordCriterion(c);
+    questions.last_word = { type: 'choice', instructions: LAST_WORD, criteria: which };
+  }
+  return { model: MODEL, state, questions };
+}
+
+/** turnVerdict for a turn that ends in a misheard send word: done only if that's what it was. */
+function misheardVerdict(response) {
+  const v = turnVerdict(response);
+  const last = obj(response.answers.last_word);
+  let word = 0; // No answer to it: not sent.
+  if (last) {
+    const p = obj(last.probabilities);
+    if (p) word = optDouble(p, 'send_word', 0);
+    else if (last.choice === 'send_word') word = optDouble(last, 'confidence', 1);
+  }
+  if (word >= LAST_WORD_AT) return { ...v, send: Math.min(v.send, word) };
+  // "own word": the sentence broke off or goes on, whatever the turn question made of it.
+  return { ...v, choice: v.choice === 'more' || v.choice === 'end' ? v.choice : 'unfinished', send: Math.min(NOT_SENT, v.send, word) };
 }
 
 /** org.json's optDouble: a number, or a numeric string; else the fallback. */
@@ -166,7 +211,8 @@ function turnVerdict(response) {
  * TIMEOUT_MS. openRouter: an OpenRouter client.
  */
 async function turn(openRouter, said, sendWords, endWords, { timeoutMs = TIMEOUT_MS, context = {} } = {}) {
-  return turnVerdict(await openRouter.decide(turnBody(said, sendWords, endWords, context), timeoutMs));
+  const answer = await openRouter.decide(turnBody(said, sendWords, endWords, context), timeoutMs);
+  return context.candidate && misheard(said, sendWords) ? misheardVerdict(answer) : turnVerdict(answer);
 }
 
 /**
@@ -205,6 +251,11 @@ module.exports = {
   turnCriterion,
   turnBody,
   turnVerdict,
+  LAST_WORD,
+  LAST_WORD_CHOICES,
+  LAST_WORD_AT,
+  misheard,
+  misheardVerdict,
   turn,
   makeJudge,
   ask,

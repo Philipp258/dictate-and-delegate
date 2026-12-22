@@ -339,6 +339,8 @@ class HandsFreeSession {
      * latest handed over is dropped.
      */
     this.handedOff = 0;
+    /** What ended the call, if it ended itself: "silence" or "end words"; "" while it runs or when you hung up. */
+    this.endedBy = '';
     this.latestSent = 0;
     this.onTheWay = new Set();
     this.requestNumber = new Map();
@@ -1325,6 +1327,7 @@ class HandsFreeSession {
           this.hasTurn() || this._pending !== '' ? ' (your unsent words "' + tail(this._pending) + '" are let go)' : ''),
       );
       this.reason('Call ended after %1$d s of silence; nothing was sent', Math.trunc(this.silenceEndMs / 1000));
+      this.endedBy = 'silence';
       this.end(false);
       return;
     }
@@ -2652,6 +2655,7 @@ class HandsFreeSession {
     if (end) {
       this.log('end of the call');
       this.reason('Ending the call: you said goodbye');
+      this.endedBy = 'end words';
       if (rest !== '') this.send(rest, 'end phrase', audio.length, prefix);
       this.end();
       return;
@@ -3218,6 +3222,7 @@ class HandsFreeSession {
     if (end) {
       this.log('end of the call');
       this.reason('Ending the call: you said goodbye');
+      this.endedBy = 'end words';
       const sent = await finalText(text);
       const cut = HandsFree.endsWith(sent, this.endWords);
       const rest = cut != null ? cut : ended != null && sent === text ? ended : sent;
