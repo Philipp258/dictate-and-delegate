@@ -1,0 +1,1 @@
+The same as Android 3.9.0: uploads at about half the size, fewer requests per message, **Problems and speed** with **Send everything** in Settings, a trailing "or" no longer sends by mistake, a tap without audio is no failure, and the skills' install chat sits below your chief of staff.
