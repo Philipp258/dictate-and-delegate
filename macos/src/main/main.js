@@ -30,6 +30,10 @@ const { RemoteDictation } = require('../core/remote-dictation');
 const { Dictation, FilePendingAudio } = require('../core/dictation');
 const { Outbox } = require('../core/outbox');
 const netLog = require('../core/net-log');
+const telemetry = require('../core/telemetry');
+const { Everything, steps } = require('../core/everything');
+const { FilePrefs } = require('../core/store');
+const handsFreeLog = require('../core/handsfree-log');
 const { panelModel } = require('../core/panel-model');
 const chiefText = require('../core/chief-text');
 const openrouter = require('../core/openrouter');
@@ -171,13 +175,25 @@ function start() {
     // Fail loudly, never by quitting: a JavaScript error is logged with its stack (Settings → App log)
     // and shown as a notification; the app, your notes and a saved recording stay.
     process.on('uncaughtException', (e) => {
+      telemetry.crash(e);
       ctx.log('app: error: ' + ((e && e.stack) || e));
       problemNotice({ id: '', title: 'Something went wrong in Dictate & Delegate', text: String((e && e.message) || e) + ' (details in Settings → App log)' });
     });
-    process.on('unhandledRejection', (e) => ctx.log('app: unhandled: ' + ((e && e.stack) || e)));
+    process.on('unhandledRejection', (e) => {
+      if (netLog.classify(e) !== 'cancelled') telemetry.crash(e);
+      ctx.log('app: unhandled: ' + ((e && e.stack) || e));
+    });
     audio = new AudioBridge({ log: ctx.log });
     ctx.outbox = createOutbox();
     dictation = createDictation();
+    ctx.everything = createEverything();
+    ctx.telemetry.desk = { has: () => ctx.outbox.deskHas(), lost: () => ctx.outbox.deskLost(), stuck: () => ctx.outbox.deskStuck() };
+    // Technical data goes only while nothing the user waits for is going on.
+    ctx.telemetry.busy = () => {
+      const s = dictation.session;
+      return dictation.busy() || dictation.sendingNotes.size > 0 || [s.refine, s.chief].includes('running') || !!(call && call.active());
+    };
+    ctx.telemetry.counts = async () => ({ waiting: dictation.hasSavedRecording() ? 1 : 0, queued: (await ctx.outbox.queued()).length });
     transcripts = require('./transcript').createTranscripts({ ctx, audio, preload: PRELOAD });
     panel = createPanel();
     notifier = new Notifier(ctx, {
@@ -232,6 +248,7 @@ function start() {
     registerHotkeys();
     ctx.on('settings', (key) => {
       if (key === HOTKEY || key === CALL_HOTKEY) registerHotkeys();
+      if (['bbMode', 'bbHandle', 'bbUrl', 'bbAuth'].includes(key)) ctx.telemetry.connectionChanged();
       if (['ntfyServer', 'bbMode', 'bbHandle', 'bbUrl', 'chiefId', 'macNotifications'].includes(key)) notifier.refresh();
       remote.refresh(); // Cheap: it reconnects only when the server or topic changed.
     });
@@ -272,10 +289,29 @@ function start() {
     }, 6 * 3600_000);
     // Notes not at the chief yet, and failures not reported: a try now, and when the Mac wakes up.
     ctx.outbox.kick();
+    await dictation.settleNothing().catch((e) => ctx.log(`dictation: ${e.message}`));
     // A recording left from before (the app quit while recording or writing it down): say so.
     if (dictation.hasSavedRecording())
       problemNotice({ id: ctx.prefs.get('sessionId', ''), title: 'Recording not written down', text: 'A saved recording is waiting. Open Dictate & Delegate to retry or discard it.' });
-    powerMonitor.on('resume', () => ctx.outbox.kick());
+    // An update that didn't install is over once another version runs.
+    if (ctx.telemetry.state.get('version', '') !== app.getVersion()) {
+      telemetry.settled('update', 'update');
+      ctx.telemetry.state.set('version', app.getVersion());
+    }
+    ctx.telemetry.kick();
+    ctx.everything.kick();
+    powerMonitor.on('resume', () => {
+      ctx.outbox.kick();
+      ctx.telemetry.kick();
+      ctx.everything.kick();
+    });
+    app.on('did-become-active', () => ctx.telemetry.kick());
+    if (ctx.netState)
+      ctx.netState.watch((online) => {
+        if (!online) return;
+        ctx.telemetry.kick();
+        ctx.everything.kick();
+      });
   }
 
   // ---------------------------------------------------------------- the outbox
@@ -294,6 +330,36 @@ function start() {
       readLog: () => netLog.read(),
       app: 'Dictate & Delegate ' + app.getVersion() + ' (macOS ' + (process.getSystemVersion ? process.getSystemVersion() : '') + ')',
       requestId: () => chiefText.requestId(),
+      log: ctx.log,
+    });
+  }
+
+  // ---------------------------------------------------------------- send everything
+
+  function createEverything() {
+    const name = () => 'Dictate & Delegate ' + app.getVersion() + ' (macOS ' + (process.getSystemVersion ? process.getSystemVersion() : '') + ')';
+    return new Everything({
+      dir: ctx.files.everything,
+      state: new FilePrefs(ctx.files.everything + '.json'),
+      bb: ctx.bb,
+      requestId: () => chiefText.requestId(),
+      technical: () => {
+        let notes;
+        try {
+          notes = ctx.history.list(100, 0).map((e) => steps(e.json)).join('\n');
+        } catch (e) {
+          notes = `(couldn't be read: ${e.name})`;
+        }
+        return `${name()}\nSpeech model: ${ctx.profile.fixedModel()}\nTechnical data for Desk: ${ctx.telemetry.line()}\n\n== Recent notes: steps ==\n${notes}\n\n== Not sent to Desk yet ==\n${ctx.telemetry.read()}\n\n== Network log ==\n${netLog.report(name(), netLog.read())}`;
+      },
+      calls: () => handsFreeLog.read(ctx.files.handsFreeLog),
+      // The Mac keeps at most one recording that isn't written down.
+      recording: async () => {
+        if (!dictation.hasSavedRecording() || (await dictation.nothingRecorded())) return null;
+        return { id: ctx.prefs.get('recordingId', '') || ctx.prefs.get('sessionId', ''), bytes: dictation.pending.length(), read: () => fs.promises.readFile(ctx.files.recording) };
+      },
+      inCall: () => !!(call && call.active()),
+      onChange: () => ctx.emit('settings', 'everything'),
       log: ctx.log,
     });
   }
@@ -318,6 +384,7 @@ function start() {
       refine: (text, o) => ctx.refine(text, o),
       refineModel: () => require('../core/text-model').model(ctx.prefs),
       chiefReady: () => ctx.bb.ready(),
+      warmChief: () => ctx.bb.warm(),
       chiefThread: () => {
         const id = ctx.bb.chiefId();
         return id ? { id, link: ctx.bb.threadLink(id) } : null;
@@ -815,7 +882,7 @@ function start() {
       // Send report: what failed goes to the chief now, or as soon as bb takes messages again.
       sendReport: async (what, why) => {
         ctx.outbox.askReport(what, why);
-        return (await ctx.outbox.flush(true)) && ctx.outbox.failuresWaiting() === 0;
+        return (await ctx.outbox.flush(true)) && !ctx.outbox.failures().some((f) => f.kind === 'asked'); // What failed meanwhile is another report's.
       },
       retryRecording: () => dictation.retry().then(() => true),
       discardRecording: () => dictation.discard().then(() => true),

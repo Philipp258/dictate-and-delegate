@@ -406,6 +406,30 @@ final class HandsFreeSession {
   /** A send phrase heard in the live text is being acted on (and when it was heard, for the log). */
   private volatile boolean keyword;
   private volatile long keywordAt;
+  /** When you last ended a turn (the send word was heard, or Send pressed), and per message: from there on you wait. */
+  private volatile long overAt;
+  /** When your voice stopped before the check running now: your turn's end when the send word is recognised at a pause. */
+  private volatile long quietAt;
+  private final java.util.Map<String, Long> overOf = new java.util.concurrent.ConcurrentHashMap<>();
+
+  /** When the turn of the message with this request ID was over. */
+  long overAt(String request) {
+    return overOf.getOrDefault(request, clock.getAsLong());
+  }
+
+  /**
+   * The words of a message that failed go with the next one handed over: its wait counts from the
+   * first one's end, and its tries go on from there (0: nothing failed). Under this object's lock.
+   */
+  private long missedSince;
+  private int missedTries;
+  private final java.util.Map<String, Integer> triesOf = new java.util.concurrent.ConcurrentHashMap<>();
+
+  /** Which try the message with this request ID is for the words it carries. */
+  int tries(String request) {
+    return triesOf.getOrDefault(request, 1);
+  }
+
   /**
    * A phrase came while one was being checked ("Over. Over." while Jev was still asked about the
    * first): once that check ends without a send, the live text as it is then is checked again.
@@ -1533,6 +1557,7 @@ final class HandsFreeSession {
       log(String.format(java.util.Locale.ROOT, "%d s of silence: ending the call, sending nothing%s", silenceEndMs / 1000,
           hasTurn() || !pending.isEmpty() ? " (your unsent words \"" + tail(pending) + "\" are let go)" : ""));
       reason("Call ended after %1$d s of silence; nothing was sent", silenceEndMs / 1000);
+      endedBy = "silence";
       end(false);
       return;
     }
@@ -1619,7 +1644,7 @@ final class HandsFreeSession {
       return;
     }
     keyword = true;
-    keywordAt = clock.getAsLong();
+    overAt = keywordAt = clock.getAsLong();
     phraseWord = matched(text, phrase.equals("end") ? endWords : sendHeard);
     log("live text ends with the " + phrase + " phrase: \"" + tail(text) + "\"");
     check(phrase.equals("end") ? "end phrase" : "send phrase");
@@ -1703,6 +1728,7 @@ final class HandsFreeSession {
   void sendNow() {
     if (state == State.ENDED) return;
     activeAt = clock.getAsLong();
+    if (!sendPressed) overAt = activeAt;
     if (sendPressed) {
       log("send pressed again: already sending");
       reason("Send ignored: already sending");
@@ -2026,6 +2052,14 @@ final class HandsFreeSession {
   synchronized boolean sentAny() {
     return handedOff > 0;
   }
+
+  /** Messages handed over so far, for Desk's numbers. */
+  synchronized int messages() {
+    return handedOff;
+  }
+
+  /** What ended the call, if it ended itself: "silence" or "end words"; "" while it runs or when you hung up. */
+  volatile String endedBy = "";
 
   /** Ends the call. What you said but didn't send yet is sent first. */
   void end() {
@@ -2810,6 +2844,7 @@ final class HandsFreeSession {
       }
       long start = clock.getAsLong();
       writingSince = start;
+      quietAt = start - segmenter.silentMs();
       listener.changed();
       String text = prefix;
       int bytes = 0;
@@ -3151,6 +3186,7 @@ final class HandsFreeSession {
     if (end) {
       log("end of the call");
       reason("Ending the call: you said goodbye");
+      endedBy = "end words";
       if (!rest.isEmpty()) send(rest, "end phrase", audio.size(), prefix);
       end();
       return;
@@ -3535,8 +3571,10 @@ final class HandsFreeSession {
     if (end) {
       log("end of the call");
       reason("Ending the call: you said goodbye");
+      endedBy = "end words";
       String sent = finalText.apply(text), cut = HandsFree.endsWith(sent, endWords);
       String rest = cut != null ? cut : ended != null && sent.equals(text) ? ended : sent;
+      overAt = quietAt;
       if (!rest.isEmpty()) send(rest, "end phrase", parts, prefix);
       end();
       return;
@@ -3572,6 +3610,7 @@ final class HandsFreeSession {
         return;
       }
       reason("Sent: you said %1$s", "\"" + sendWords.get(0) + "\"");
+      overAt = quietAt;
       send(rest, "send word at a pause", parts, prefix);
       return;
     }
@@ -3742,6 +3781,11 @@ final class HandsFreeSession {
     String request = sender.newRequest();
     requests.add(request);
     requestNumber.put(request, number);
+    long over = last || overAt == 0 ? handedAt : overAt;
+    overOf.put(request, missedSince > 0 ? Math.min(over, missedSince) : over);
+    triesOf.put(request, missedTries + 1);
+    missedSince = missedTries = 0;
+    overAt = 0;
     // Replies still waiting answer an earlier message: dropped now, and this message says so.
     for (java.util.Iterator<Held> it = held.iterator(); it.hasNext(); ) {
       Held w = it.next();
@@ -3867,6 +3911,9 @@ final class HandsFreeSession {
       synchronized (this) {
         onTheWay.remove(number);
         unclaim(number);
+        long over = overAt(request);
+        missedSince = missedSince > 0 ? Math.min(missedSince, over) : over;
+        missedTries = Math.max(missedTries, tries(request));
       }
       // Kept, before whatever you said since, so the next check or Send tries again.
       synchronized (turnAudio) {

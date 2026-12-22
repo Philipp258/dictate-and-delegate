@@ -1419,8 +1419,9 @@ public final class MainActivity extends Activity {
         skillsLine.setText(tr("Installing the chief's skills in bb…"));
       }
       case INSTALLED -> {
-        skillsLine.setTextColor(Ui.TEAL);
-        skillsLine.setText(tr("✓  Installed in bb"));
+        String note = ChiefSkills.note(bbShown);
+        skillsLine.setTextColor(note.isEmpty() ? Ui.TEAL : Ui.MUTED);
+        skillsLine.setText(tr("✓  Installed in bb") + (note.isEmpty() ? "" : "\n" + note));
       }
       case FAILED -> {
         skillsLine.setTextColor(Ui.WARN);
@@ -2640,7 +2641,10 @@ public final class MainActivity extends Activity {
                         try {
                           long t = System.currentTimeMillis();
                           DictationService.update(this, id, n -> {
-                            if (NoteFlow.dropChief(n.json, t)) NoteFlow.event(n.json, t, "you tapped Don't send");
+                            if (NoteFlow.dropChief(n.json, t)) {
+                              NoteFlow.event(n.json, t, "you tapped Don't send");
+                              Outbox.letGo(this, id, n.json);
+                            }
                           });
                           Problems.clear(this, id);
                           prefs.edit().putLong("historyRevision", System.nanoTime()).apply();
@@ -2682,10 +2686,12 @@ public final class MainActivity extends Activity {
     toast(tr("Sending the report…"));
     io.execute(
         () -> {
-          boolean went = Outbox.flush(this, true) && Outbox.failuresWaiting(this) == 0;
+          Outbox.flush(this, true);
+          boolean went = !Outbox.asked(this), busy = Outbox.busy();
           main.post(
               () -> {
-                toast(went ? tr("Report sent") : tr("bb can't be reached right now. The report goes by itself once it can."));
+                // Something else is being sent right now: the report goes with or after it.
+                if (went || !busy) toast(went ? tr("Report sent") : tr("bb can't be reached right now. The report goes by itself once it can."));
                 if (page.equals("note") || page.equals("home")) show(page);
               });
         });
@@ -3383,6 +3389,7 @@ public final class MainActivity extends Activity {
                 toast(tr("Change the language in Android settings → Apps → Dictate & Delegate."));
               }
             }));
+    problemsCard();
     // Dictate & Delegate has no server: everything it keeps is here, on the phone.
     ui.add(content, ui.label(tr("Data on this phone")), 22);
     LinearLayout data = ui.add(content, ui.card(Ui.BG, 0), 8);
@@ -3422,6 +3429,134 @@ public final class MainActivity extends Activity {
     TextView version = ui.text("Dictate & Delegate " + BuildConfig.VERSION_NAME, 12, Ui.MUTED);
     version.setGravity(Gravity.CENTER);
     ui.add(content, version, 18);
+  }
+
+  private TextView everythingLine;
+
+  /** Settings → When something goes wrong: what goes to the user's own bb by itself, and everything on a tap. */
+  private void problemsCard() {
+    BbBridge bb = new BbBridge(this, 0);
+    // Never set up: there's nobody to send it to. Signed out: it stays, with what waits.
+    if (!bb.connected() && bb.chiefId().isEmpty() && !Everything.waiting(this)) return;
+    if (bb.connected()) Telemetry.connected(this);
+    ui.add(content, ui.label(tr("Problems and speed")), 22);
+    LinearLayout card = ui.add(content, ui.card(Ui.BG, 0), 8);
+    card.setPadding(0, 0, 0, 0);
+    Switch on = ui.toggle(Telemetry.on(this));
+    LinearLayout auto = ui.row(tr("Send technical data to your bb"), Telemetry.line(this), on, null);
+    TextView line = (TextView) ((LinearLayout) auto.getChildAt(0)).getChildAt(1);
+    line.setMaxLines(8); // An error is shown whole.
+    on.setOnCheckedChangeListener(
+        (b, c) -> {
+          Telemetry.turn(this, c);
+          line.setText(Telemetry.line(this));
+        });
+    card.addView(auto);
+    card.addView(ui.divider());
+    card.addView(
+        ui.row(
+            tr("What is sent"),
+            tr("Times, sizes, models, errors. Never text or audio."),
+            null,
+            v ->
+                new AlertDialog.Builder(this)
+                    .setTitle(tr("What is sent"))
+                    .setMessage(
+                        tr("For each request: when, how long it took, how much was sent, the kind of network, the model, and the error if it failed. For each note and call: how long it was, how long it took and whether it worked. Problems stay open in Desk until they're over.\n\nNever what you said, recordings, names, keys or addresses. It goes only to your own bb, and waits here while there's no network."))
+                    .setPositiveButton(tr("OK"), null)
+                    .show()));
+    card.addView(ui.divider());
+    LinearLayout all = ui.row(tr("Send everything"), " ", null, v -> sendEverything());
+    everythingLine = (TextView) ((LinearLayout) all.getChildAt(0)).getChildAt(1);
+    everythingLine.setMaxLines(8);
+    card.addView(all);
+    renderEverything();
+  }
+
+  private void renderEverything() {
+    if (everythingLine == null) return;
+    String state = Everything.line(this);
+    everythingLine.setText(state.isEmpty() ? tr("To your chief of staff, when something is slow or doesn't work") : state);
+  }
+
+  /** What goes along is chosen here; recordings and what was said only with their boxes ticked. */
+  private void sendEverything() {
+    if (Everything.waiting(this)) {
+      new AlertDialog.Builder(this)
+          .setTitle(tr("One is still on its way."))
+          .setMessage(Everything.line(this))
+          .setPositiveButton(tr("Try now"), (d, w) -> pushEverything(null))
+          .setNegativeButton(tr("Don't send it"), (d, w) -> {
+            boolean going = Everything.sending;
+            Everything.drop(this);
+            toast(going ? tr("It was just being sent, so it may still arrive.") : tr("It won't be sent."));
+            renderEverything();
+          })
+          .show();
+      return;
+    }
+    List<File> all = Everything.recordings(this);
+    long ms = 0;
+    int fit = 0;
+    for (File f : all)
+      if (Everything.fits(f)) {
+        fit++;
+        ms += f.length() * 1000 / AudioFiles.BYTES_PER_SECOND;
+      }
+    List<String> choices = new ArrayList<>();
+    choices.add(tr("Always: the network log and the recent notes' steps, without text"));
+    choices.add(tr("Call logs, with what was said"));
+    if (!all.isEmpty()) {
+      String longer = all.size() > fit ? tr("Longer than 5 minutes, stays here: %1$d", all.size() - fit) : "";
+      choices.add(tr("Recordings that couldn't be written down: %1$d", fit) + (fit > 0 ? " (" + AudioFiles.elapsed(ms) + ")" : "") + (longer.isEmpty() ? "" : ". " + longer));
+    }
+    boolean[] ticked = new boolean[choices.size()];
+    ticked[0] = ticked[1] = true;
+    new AlertDialog.Builder(this)
+        .setTitle(tr("Send everything to your chief of staff?"))
+        .setMultiChoiceItems(
+            choices.toArray(new String[0]),
+            ticked,
+            (d, i, on) -> {
+              if (i > 0) ticked[i] = on;
+              else ((AlertDialog) d).getListView().setItemChecked(0, true); // This part always goes.
+            })
+        .setPositiveButton(
+            tr("Send"),
+            (d, w) -> {
+              boolean calls = ticked[1], audio = ticked.length > 2 && ticked[2];
+              pushEverything(() -> Everything.prepare(getApplicationContext(), calls, audio));
+            })
+        .setNegativeButton(tr("Cancel"), null)
+        .show();
+  }
+
+  private interface Prepare {
+    void run() throws Exception;
+  }
+
+  private void pushEverything(Prepare first) {
+    if (everythingLine != null) everythingLine.setText(tr("Sending…"));
+    android.content.Context app = getApplicationContext();
+    new Thread(
+            () -> {
+              String why;
+              try {
+                if (first != null) first.run();
+                why = Everything.send(app, true);
+              } catch (Exception ex) {
+                why = DictationService.friendly(ex);
+              }
+              String said = why == null ? tr("Sent to your chief of staff.") + Everything.missing(app) : Everything.waiting(app) ? Everything.line(app) : why;
+              main.post(
+                  () -> {
+                    if (isDestroyed()) return;
+                    toast(said);
+                    renderEverything();
+                  });
+            },
+            "everything")
+        .start();
   }
 
   private View keepAudioRow() {
@@ -4107,6 +4242,8 @@ public final class MainActivity extends Activity {
                 HandsFreeService.logFile(this).delete();
                 Transcripts.deleteAll(this);
                 NetLog.clear();
+                Telemetry.clear(this);
+                Everything.drop(this);
                 vault.remove("transcript");
                 vault.remove("progress");
                 BbBridge.forgetAll(this);
@@ -4545,6 +4682,7 @@ public final class MainActivity extends Activity {
                 main.post(() -> updateLine(tr("Android asks you to confirm the update.")));
                 Updates.install(this, apk);
               } catch (Exception ex) {
+                Telemetry.problem("update", "update", Telemetry.error(ex));
                 main.post(() -> updateLine(tr("The update couldn't be installed: %1$s", why(ex))));
               }
             },

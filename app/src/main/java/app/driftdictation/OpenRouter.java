@@ -26,9 +26,11 @@ final class OpenRouter {
   record Result(String text, BigDecimal cost) {}
 
   private final Vault vault;
+  private final android.content.SharedPreferences prefs;
 
   OpenRouter(Context context) {
     vault = new Vault(context.getApplicationContext());
+    prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE);
   }
 
   static String base() {
@@ -71,15 +73,41 @@ final class OpenRouter {
 
   /** The same, tried again within control's budget, and stopped by its Cancel. */
   Result transcribe(byte[] wav, String model, List<String> words, Control control) throws Exception {
-    JSONObject r =
-        call(
-            "/audio/transcriptions",
-            transcriptionBody(model, Base64.getEncoder().encodeToString(wav), words),
-            control);
+    String key = vault.get(KEY);
+    if (key.isBlank()) throw new IOException(tr("Add your OpenRouter key in Dictate & Delegate's Settings first."));
+    String wavOnly = WAV_ONLY + model;
+    boolean flac = prefs.getInt(wavOnly, 0) != BuildConfig.VERSION_CODE;
+    JSONObject r = speech(base() + "/audio/transcriptions", key, wav, model, words, control, flac);
+    // Taken as WAV after FLAC was refused: this model gets WAV until the app is updated.
+    if (flac && control.format.equals("wav")) prefs.edit().putInt(wavOnly, BuildConfig.VERSION_CODE).apply();
     if (!(r.opt("text") instanceof String text))
       throw new IOException(
           tr("The speech model returned no transcript. The recording is kept; try again."));
     return new Result(text.trim(), cost(r));
+  }
+
+  /** Setting: this model's host refused FLAC (the app version that saw it). */
+  private static final String WAV_ONLY = "wavOnly:";
+
+  /**
+   * The speech request, as FLAC (lossless, about half the upload) unless flac is false. A host that
+   * refuses the request (Refused: nothing ran) gets the same audio as WAV at once; control.format
+   * says which one was taken, and formatNote that and why it changed, for the note's log.
+   */
+  static JSONObject speech(String url, String key, byte[] wav, String model, List<String> words, Control control, boolean flac)
+      throws Exception {
+    control.formatNote = "";
+    if (flac) {
+      control.format = "flac";
+      byte[] small = Flac.fromWav(wav);
+      try {
+        return post(url, transcriptionBody(model, Base64.getEncoder().encodeToString(small), "flac", words), key, control);
+      } catch (Refused refused) {
+        control.formatNote = "FLAC refused (HTTP " + refused.status + "), sent again as WAV";
+      }
+    }
+    control.format = "wav";
+    return post(url, transcriptionBody(model, Base64.getEncoder().encodeToString(wav), "wav", words), key, control);
   }
 
   /** A chat completion (body from chatBody); the answer's text, never empty. */
@@ -123,11 +151,17 @@ final class OpenRouter {
   /** OpenRouter's speech-to-text request, with the word hints in the model host's own format. */
   static JSONObject transcriptionBody(String model, String audio, List<String> words)
       throws JSONException {
+    return transcriptionBody(model, audio, "wav", words);
+  }
+
+  /** format: "wav" or "flac". */
+  static JSONObject transcriptionBody(String model, String audio, String format, List<String> words)
+      throws JSONException {
     JSONObject body =
         new JSONObject()
             .put("model", model)
             .put("response_format", "json")
-            .put("input_audio", new JSONObject().put("format", "wav").put("data", audio));
+            .put("input_audio", new JSONObject().put("format", format).put("data", audio));
     JSONObject provider = providerOptions(model, words);
     if (provider != null) body.put("provider", provider);
     return body;
@@ -321,6 +355,8 @@ final class OpenRouter {
     final long budgetMs;
     /** How often an answer of "busy" (429, 5xx) is tried again here; 0: the caller does it. */
     volatile int busyTries = 2;
+    /** How the last speech request sent its audio ("flac", "wav"), and why it changed ("" if not). */
+    volatile String format = "", formatNote = "";
     private volatile boolean cancelled, awaiting;
     private volatile Runnable abort;
     private volatile Retrying listener;
@@ -438,6 +474,23 @@ final class OpenRouter {
     String kind = NetLog.classify(ex);
     return kind.equals("DNS failure") || kind.equals("connect timeout") || kind.equals("connection refused")
         || kind.equals("network unreachable") || kind.equals("no route to host") || kind.equals("connect failed");
+  }
+
+  /**
+   * The host refused the request as it is (HTTP 400, 415, 422): nothing ran. Its message is ready to
+   * show, like any plain IOException here.
+   */
+  static final class Refused extends IOException {
+    final int status;
+
+    Refused(int status, String message) {
+      super(message);
+      this.status = status;
+    }
+
+    static boolean is(int status) {
+      return status == 400 || status == 415 || status == 422;
+    }
   }
 
   /** HTTP 401, turned into a readable message by the callers. */
@@ -564,6 +617,10 @@ final class OpenRouter {
    * One per upload: the upload gets a connection of its own (never one the network may have
    * forgotten while it was idle), and close() breaks it off even in the middle of a write.
    */
+  static javax.net.ssl.SSLSocketFactory ownSockets() {
+    return new SmallSendBuffer(new Control(0));
+  }
+
   private static final class SmallSendBuffer extends javax.net.ssl.SSLSocketFactory {
     private final javax.net.ssl.SSLSocketFactory d = javax.net.ssl.HttpsURLConnection.getDefaultSSLSocketFactory();
     /** The plain sockets under the TLS ones: closing them ends a write without TLS I/O. */
@@ -731,15 +788,19 @@ final class OpenRouter {
       // OpenRouter may answer 200 with an error object when the provider failed mid-way.
       JSONObject error = json.optJSONObject("error");
       if (status >= 200 && status < 300 && error == null) return json;
+      int refusal = status;
       if (error != null && status < 300) {
         // 200 with an error: the provider failed mid-way. Its own code says whether it's "busy".
         net.body(text);
         int code = error.optInt("code");
         if (busyStatus(code)) throw new Busy(code, describe(code, text) + " " + tr("(inside an HTTP %1$d answer)", status), 0);
+        refusal = code;
       }
       // The real answer too, unless the words carry it already (a provider's details are added).
       String message = error == null ? "" : error.optString("message"), words = error(status, message), said = status >= 300 ? describe(status, text) : "";
-      throw new IOException(words + (!said.isEmpty() && (message.isEmpty() || !words.contains(message) || said.contains(" from ")) ? " [" + said + "]" : ""));
+      String why = words + (!said.isEmpty() && (message.isEmpty() || !words.contains(message) || said.contains(" from ")) ? " [" + said + "]" : "");
+      if (Refused.is(refusal)) throw new Refused(refusal, why);
+      throw new IOException(why);
     } catch (SocketTimeoutException ex) {
       if (control.cancelled()) throw new Cancelled(ex);
       if (NetLog.classify(ex).equals("connect timeout"))
@@ -756,7 +817,7 @@ final class OpenRouter {
       throw new IOException(
           tr("No connection to OpenRouter. Check your internet connection, then try again."), ex);
     } catch (IOException ex) {
-      if (ex instanceof Unauthorized || ex instanceof Busy || ex.getClass() == IOException.class && status > 0) throw ex;
+      if (ex instanceof Unauthorized || ex instanceof Busy || ex instanceof Refused || ex.getClass() == IOException.class && status > 0) throw ex;
       if (control.cancelled()) {
         net.note("stopped (" + NetLog.size(written[0]) + " of " + NetLog.size(total) + " sent)");
         throw new Cancelled(ex);

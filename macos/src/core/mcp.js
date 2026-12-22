@@ -4,6 +4,7 @@
 
 const { tr } = require('./util');
 const netLog = require('./net-log');
+const { freshFetch } = require('./fresh-fetch');
 
 const PROTOCOL = '2025-06-18';
 
@@ -54,20 +55,38 @@ function networkKind(ex) {
   return 'broken';
 }
 
+/** Servers that want the handshake before a tool runs (seen since the app started), by address. */
+const HANDSHAKE = new Set();
+
+/**
+ * An answer that means "initialize first", before any tool ran: HTTP 400, 404 or 409 (how
+ * session-keeping servers answer a request without a session), or a JSON-RPC error that says so. A
+ * break or timeout is never one.
+ */
+function wantsHandshake(ex) {
+  if (!(ex instanceof McpError) || ex.unreachable) return false;
+  if (ex.status === 400 || ex.status === 404 || ex.status === 409) return true;
+  return ex.status === 0 && /not initialized|uninitialized|session/i.test(ex.message);
+}
+
 /** One session with one server: { name, url, token }. */
 class Connection {
-  constructor(server, { fetch: fetchImpl = globalThis.fetch, timeoutMs = 60_000 } = {}) {
+  /** fetch: for tests; it then also stands in for the fresh connections (freshFetch). */
+  constructor(server, { fetch: fetchImpl, timeoutMs = 60_000 } = {}) {
     this.server = { name: server.name, url: server.url, token: server.token || '' };
-    this.fetch = fetchImpl;
+    this.fetch = fetchImpl || globalThis.fetch;
+    this.freshFetch = fetchImpl || freshFetch;
     this.timeoutMs = timeoutMs;
     this.session = null;
     this.nextId = 1;
+    this.opened = false;
     /** What this session is for, in the network log ("bb tell chief"), and which try it is. */
     this.what = 'MCP';
     this.retry = 0;
   }
 
   async open() {
+    this.opened = true;
     await this.request('initialize', {
       protocolVersion: PROTOCOL,
       capabilities: {},
@@ -99,8 +118,20 @@ class Connection {
   }
 
   /** The raw result of tools/call: {"content": [...], "isError": …}. */
-  callResult(tool, args) {
-    return this.request('tools/call', { name: tool, arguments: args });
+  async callResult(tool, args) {
+    const params = { name: tool, arguments: args };
+    if (!this.opened && HANDSHAKE.has(this.server.url)) await this.open();
+    if (this.opened) return this.request('tools/call', params);
+    try {
+      return await this.request('tools/call', params);
+    } catch (ex) {
+      // The server says it didn't run the tool: only then is it called once more.
+      if (!wantsHandshake(ex)) throw ex;
+    }
+    await this.open();
+    const result = await this.request('tools/call', params);
+    HANDSHAKE.add(this.server.url);
+    return result;
   }
 
   /** A tool result's content as text, parts joined by line breaks. */
@@ -187,7 +218,8 @@ class Connection {
     if (this.server.token.trim()) headers.Authorization = 'Bearer ' + this.server.token.trim();
     const body = JSON.stringify(message);
     net.request(netLog.requestIn(body)).sent(Buffer.byteLength(body, 'utf8'));
-    const res = await this.fetch(this.server.url, {
+    // Without a handshake before it, a call gets a connection of its own.
+    const res = await (this.opened ? this.fetch : this.freshFetch)(this.server.url, {
       method: 'POST',
       headers,
       body,
@@ -262,4 +294,4 @@ async function readLimited(res, max) {
   return Buffer.concat(chunks).toString('utf8');
 }
 
-module.exports = { PROTOCOL, VERSION, McpError, Connection, networkKind };
+module.exports = { PROTOCOL, VERSION, HANDSHAKE, wantsHandshake, McpError, Connection, networkKind };

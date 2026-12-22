@@ -193,14 +193,24 @@ final class Outbox {
 
   /** Keeps a failure for the next report (see addFailure), and makes sure a try is scheduled. */
   static void failure(Context context, String key, String kind, String what, String why) {
-    failure(context, key, kind, what, why, NONE);
+    failure(context, key, kind, what, why, null, NONE);
   }
 
-  /** The same, for an assistant's note or call: reported to that assistant's chief. */
-  static void failure(Context context, String key, String kind, String what, String why, int assistant) {
+  /**
+   * The same, for an assistant's note or call: reported to that assistant's chief. When Desk takes
+   * the app's technical data (Telemetry.delivers), the first assistant's failures and those of none
+   * show up there, and Desk decides who is told: the report waits (held) and is dropped once they
+   * arrived there (deskHas). When Desk stops taking them, the chief gets it as before.
+   */
+  static void failure(Context context, String key, String kind, String what, String why, Throwable cause, int assistant) {
+    boolean desk = assistant <= 0 && Telemetry.problem(key, kind.equals("chief") ? "message" : kind, Telemetry.error(cause));
     synchronized (LOCK) {
       try {
         JSONArray list = addFailure(failures(context), key, kind, what, why, assistant, System.currentTimeMillis());
+        for (int i = 0; i < list.length(); i++) {
+          JSONObject f = list.getJSONObject(i);
+          if (f.optString("key").equals(key) && !f.has("resolved")) f.put(DESK, desk);
+        }
         prefs(context).edit().putString(FAILURES, list.toString()).apply();
       } catch (Exception ignored) {
         /* The report is a help, not a must. */
@@ -211,6 +221,7 @@ final class Outbox {
 
   /** The failure with this key went through in the end. */
   static void resolved(Context context, String key) {
+    Telemetry.settled(key, key.startsWith("chief:") ? "message" : key.startsWith("call:") ? "call" : "recording");
     synchronized (LOCK) {
       try {
         JSONArray list = failures(context);
@@ -247,6 +258,82 @@ final class Outbox {
       }
       prefs(context).edit().putString(FAILURES, left.toString()).remove(Assistants.key(assistant, REPORT_TRIES)).remove(Assistants.key(assistant, REPORT_NEXT)).remove(Assistants.key(assistant, "reportId")).apply();
     }
+  }
+
+  /**
+   * What the chief is told of an assistant's failures: all of them, or, while Desk takes the first
+   * assistant's, only those Desk won't get (they couldn't be written down for it). Empty: the
+   * report waits. When you tapped Send report, all of them go.
+   */
+  static JSONArray forChief(JSONArray list, boolean deskTakes) {
+    if (!deskTakes) return list;
+    JSONArray out = new JSONArray();
+    for (int i = 0; i < list.length(); i++) {
+      JSONObject f = list.optJSONObject(i);
+      if (f.optString("kind").equals("asked")) return list;
+      if (!f.optBoolean(DESK)) out.put(f);
+    }
+    return out;
+  }
+
+  private static JSONArray forChief(Context context, int assistant, JSONArray list) {
+    return forChief(list, assistant == 0 && Telemetry.delivers(context));
+  }
+
+  /** On a failure: it was written down for Desk too (not with a full disk). */
+  static final String DESK = "desk";
+
+  /** What Desk got of a list of failures (all up to then) leaves it: not the second assistant's, not what you asked to report. */
+  static JSONArray withoutDesks(JSONArray list, long upTo) {
+    JSONArray left = new JSONArray();
+    for (int i = 0; i < list.length(); i++) {
+      JSONObject f = list.optJSONObject(i);
+      if (!f.optBoolean(DESK) || f.optInt("assistant", NONE) > 0 || f.optString("kind").equals("asked") || Math.max(f.optLong("last"), f.optLong("resolved")) > upTo) left.put(f);
+    }
+    return left;
+  }
+
+  static void deskHas(Context context, long upTo) {
+    synchronized (LOCK) {
+      JSONArray list = failures(context), left = withoutDesks(list, upTo);
+      if (left.length() < list.length()) prefs(context).edit().putString(FAILURES, left.toString()).apply();
+    }
+  }
+
+  /** You let a note go (Don't send, discarded, deleted): what failed with it is no problem any more. */
+  static void letGo(Context context, String id, JSONObject note) {
+    String recording = "recording:" + id, chief = "chief:" + note.optString("chiefRequest");
+    Telemetry.settled(recording, "recording", true);
+    Telemetry.settled(chief, "message", true);
+    synchronized (LOCK) {
+      JSONArray list = failures(context), left = new JSONArray();
+      for (int i = 0; i < list.length(); i++) {
+        String key = list.optJSONObject(i).optString("key");
+        if (!key.equals(recording) && !key.equals(chief)) left.put(list.optJSONObject(i));
+      }
+      if (left.length() < list.length()) prefs(context).edit().putString(FAILURES, left.toString()).apply();
+    }
+  }
+
+  /** A call message got through: earlier ones that failed went with it. */
+  static void callsArrive(Context context, int assistant) {
+    java.util.List<String> keys = new ArrayList<>();
+    synchronized (LOCK) {
+      JSONArray list = failures(context);
+      for (int i = 0; i < list.length(); i++) {
+        JSONObject f = list.optJSONObject(i);
+        if (f.optString("key").startsWith("call:") && !f.has("resolved") && f.optInt("assistant", NONE) == assistant) keys.add(f.optString("key"));
+      }
+    }
+    for (String key : keys) resolved(context, key);
+    if (assistant == 0) for (String key : Telemetry.open("call:")) Telemetry.settled(key, "call"); // Those Desk has already.
+  }
+
+  /** What you asked to report still waits. */
+  static boolean asked(Context context) {
+    JSONArray list = failures(context);
+    for (int i = 0; i < list.length(); i++) if (list.optJSONObject(i).optString("kind").equals("asked")) return true;
+    return false;
   }
 
   /** Failures waiting for the next report. */
@@ -290,7 +377,11 @@ final class Outbox {
     JobScheduler js = context.getSystemService(JobScheduler.class);
     if (js != null && js.getPendingJob(JOB) != null) return;
     // Also for notes that wait for the transcript or the user: one may need its notification.
-    if (waiting(context) || failuresWaiting(context) > 0 || !queuedRecordings(context).isEmpty()) schedule(context, 0);
+    if (waiting(context) || failuresWaiting(context) > 0 || !queuedRecordings(context).isEmpty() || Everything.waiting(context)) schedule(context, 0);
+  }
+
+  static int waitingCount(Context context) {
+    return queued(context).size();
   }
 
   /** Notes queued for the chief. */
@@ -386,6 +477,11 @@ final class Outbox {
 
   private static volatile boolean flushing;
 
+  /** A flush is under way: another one asked for now leaves everything to it. */
+  static boolean busy() {
+    return flushing;
+  }
+
   /**
    * Sends the queued notes that are due (all: every queued one, as bb just took something), each
    * to its own assistant, then, for each assistant none of whose notes failed, its failure report.
@@ -422,6 +518,7 @@ final class Outbox {
         if (failed[a]) ok = false;
         else if (!sendReport(context, a, went[a])) ok = false;
       }
+      Everything.send(context, false); // Says itself how it stands.
       return ok;
     } finally {
       flushing = false;
@@ -447,7 +544,7 @@ final class Outbox {
     JSONArray list;
     String next = Assistants.key(assistant, REPORT_NEXT), triesKey = Assistants.key(assistant, REPORT_TRIES), idKey = Assistants.key(assistant, "reportId");
     synchronized (LOCK) {
-      list = forAssistant(failures(context), assistant, firstReady(context));
+      list = forChief(context, assistant, forAssistant(failures(context), assistant, firstReady(context)));
       if (list.length() == 0) return true;
       if (!force && prefs(context).getLong(next, 0) > System.currentTimeMillis()) return true;
     }
@@ -489,6 +586,11 @@ final class Outbox {
     return true;
   }
 
+  /** The network log without the other assistant's lines. */
+  static String ownLog(Context context, int assistant) {
+    return ownLines(NetLog.read(), assistant, otherHosts(context, assistant));
+  }
+
   static String appName() {
     return "Dictate & Delegate " + BuildConfig.VERSION_NAME + " (Android " + android.os.Build.VERSION.RELEASE + ")";
   }
@@ -514,8 +616,9 @@ final class Outbox {
       int first = firstReady(context);
       for (int a = 0; a < Assistants.COUNT; a++)
         if (!waiting[a] && forAssistant(list, a, first).length() > 0)
-          next = Math.min(next, Math.max(now, prefs(context).getLong(Assistants.key(a, REPORT_NEXT), now)));
+          next = Math.min(next, forChief(context, a, forAssistant(list, a, first)).length() == 0 ? now + 3600_000L : Math.max(now, prefs(context).getLong(Assistants.key(a, REPORT_NEXT), now)));
     }
+    next = Math.min(next, Everything.next(context));
     if (next != Long.MAX_VALUE) schedule(context, Math.max(0, next - now));
   }
 

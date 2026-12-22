@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const { tr, sleep: defaultSleep, SerialQueue } = require('./util');
 const assets = require('./assets');
 const bridgeLib = require('./bb-bridge');
+const telemetry = require('./telemetry');
 
 const CHIEF = 'chief-of-staff';
 const ROUTER = 'dictate-and-delegate';
@@ -31,6 +32,7 @@ const TALKER_TOLD = 'talkerToldSkill';
 /** Prefs: the user's name; the hashes installed last time; the app version that checked. */
 const USER_NAME = 'bbUserName';
 const INSTALLED = 'skillsInstalled';
+const NOTE = 'skillsNote';
 const CHECKED_VERSION = 'skillsCheckedVersion';
 
 /** Prefs: the chief was told to use the skills (new chiefs at once, older ones after install). */
@@ -88,6 +90,21 @@ function hash(filled) {
   return crypto.createHash('sha256').update(filled, 'utf8').digest('hex').substring(0, 12);
 }
 
+/**
+ * Which revision of the app's skill texts a file is (counted up with every change of a template); 0
+ * for one from before 0.7.0. An app with older texts leaves newer ones alone: the phone and the Mac
+ * aren't updated at the same moment, and each put its own back.
+ */
+function revision(content) {
+  const m = /<!-- dd-skills: (\d+) -->/.exec(content || '');
+  return m ? Number(m[1]) : 0;
+}
+
+/** The skills bb has in a higher revision than this app's. */
+function newer(files, revisions) {
+  return Object.keys(files).filter((n) => (Number(revisions && revisions[n]) || 0) > revision(files[n]));
+}
+
 /** The hash in a filled file's marker; "" without one. */
 function marker(content) {
   const m = /<!-- ([a-z-]+)-skill: ([0-9a-f]+) -->/.exec(content || '');
@@ -107,19 +124,21 @@ function summary(files) {
 
 // ------------------------------------------------------------------ bb snippets
 
-/** Reads the markers of the installed user skills: {"skills": {name: hash, "" missing, "old" unmarked}}. */
+/** Reads the markers of the installed user skills: {"skills": {name: hash, "" missing, "old" unmarked}, "revisions": {name: N}}. */
 function checkSnippet() {
   return (
     'const l = await bb.json(["skill","list"]);\n' +
-    'const out = {};\n' +
+    'const out = {}, revisions = {};\n' +
     'for (const name of ["' + CHIEF + '","' + ROUTER + '","' + TALKER + '","' + OLD_ROUTER + '"]) {\n' +
     '  const s = (l.skills || []).find(x => x.name === name && x.scope === "bb-user");\n' +
     '  if (!s) { out[name] = ""; continue; }\n' +
     '  const f = await bb.json(["skill","show",s.id]);\n' +
     '  const m = /<!-- [a-z-]+-skill: ([0-9a-f]+) -->/.exec(f.content || "");\n' +
     '  out[name] = m ? m[1] : "old";\n' +
+    '  const n = /<!-- dd-skills: (\\d+) -->/.exec(f.content || "");\n' +
+    '  revisions[name] = n ? Number(n[1]) : 0;\n' +
     '}\n' +
-    'return {skills: out};'
+    'return {skills: out, revisions};'
   );
 }
 
@@ -147,9 +166,13 @@ function installPrompt(files) {
   const names = Object.keys(files).map((n) => '`' + n + '`');
   const listed = names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names.join('');
   let s =
-    "Please install or update bb user skills from Dictate & Delegate, the voice app on the user's phone: " +
+    'Please install or update ' +
+    (names.length === 1 ? 'a bb user skill' : 'bb user skills') +
+    " from Dictate & Delegate, the voice app on the user's phone: " +
     listed +
-    ". `chief-of-staff` describes the role of the user's chief of staff, `dictate-and-delegate` explains the messages the app sends and how to notify the user or send text back through ntfy, and `dictate-and-delegate-talker` is for the talker, the thread that does the talking in the user's hands-free calls. Install exactly the files below.\n\n" +
+    '. ' +
+    about(files) +
+    " Install exactly what's below; other skills of the app that bb has already aren't part of this and stay as they are.\n\n" +
     "bb loads user skills only from its data folder on the bb server (`<data folder>/skills/<name>/SKILL.md`), which isn't always `~/.bb/skills`: a copy anywhere else isn't loaded. For a skill bb already lists as a user skill (`bb skill list --json`), replace it through bb: save the file to a temporary path, then run `bb skill update <id> --file <path> --revision <revision>` with the revision from `bb skill show <id> --json`. For one bb doesn't list yet, create `<folder>/<name>/SKILL.md`, where `<folder>` is the folder holding the other user skills (from their `filePath`), or `$BB_DATA_DIR/skills` if there are none. Each file ends with a line like `<!-- dictate-and-delegate-skill: 3f2a9c1b04de -->`: the app reads that line to tell whether the installed skill is current, so keep it as it is. If something in a file wouldn't load (bb skips a skill whose front matter isn't valid YAML, for example), fix it the way the author obviously meant, and keep the meaning.\n\n" +
     "The second skill used to be called `" +
     OLD_ROUTER +
@@ -163,6 +186,15 @@ function installPrompt(files) {
   return s;
 }
 
+/** What each skill is for, only the ones in this brief: one named without its text was reported as missing. */
+function about(files) {
+  const out = [];
+  if (CHIEF in files) out.push("`chief-of-staff` describes the role of the user's chief of staff.");
+  if (ROUTER in files) out.push('`dictate-and-delegate` explains the messages the app sends and how to notify the user or send text back through ntfy.');
+  if (TALKER in files) out.push("`dictate-and-delegate-talker` is for the talker, the thread that does the talking in the user's hands-free calls.");
+  return out.join(' ');
+}
+
 /** For a failed install: per skill still not current, what bb has. */
 function whatBbHas(left, skills) {
   return left
@@ -173,15 +205,22 @@ function whatBbHas(left, skills) {
     .join('; ');
 }
 
-function spawnSnippet(prompt) {
+const INSTALL_MODEL = 'claude-opus-5-6';
+
+function spawnSnippet(prompt, chief = '') {
+  const js = bridgeLib.js;
+  const base = '["thread","spawn","--project",' + js(bridgeLib.PROJECT) + ',"--title",' + js(INSTALL_TITLE) + ',"--prompt-file","-"]';
+  const more = (chief ? '"--parent-thread",' + js(chief) + ',' : '') + '"--model",' + js(INSTALL_MODEL) + ',"--reasoning-level","medium","--service-tier","default"';
   return (
-    'const t = await bb.json(["thread","spawn","--project",' +
-    bridgeLib.js(bridgeLib.PROJECT) +
-    ',"--title",' +
-    bridgeLib.js(INSTALL_TITLE) +
-    ',"--prompt-file","-"], {stdin: ' +
-    bridgeLib.js(prompt) +
-    '});\nreturn {id: t.id, status: t.status};'
+    'const base = ' + base + ', prompt = ' + js(prompt) + ';\n' +
+    'let r = await bb.cli([...base, ' + more + ', "--json"], {stdin: prompt}), plain = "";\n' +
+    'if (r.exitCode !== 0) {\n' +
+    '  plain = String((r.json && r.json.error && r.json.error.message) || r.stderr || r.stdout || "").slice(0, 200);\n' +
+    // Only when bb said no to how it was asked: after a stall or a break the first may be running.
+    '  if (!/HTTP 4\\d\\d|unknown option|invalid/i.test(plain)) throw new Error(plain || "bb couldn\'t start the install chat");\n' +
+    '  r = {json: await bb.json(base, {stdin: prompt})};\n' +
+    '}\n' +
+    'return {id: r.json.id, status: r.json.status, plain};'
   );
 }
 
@@ -302,6 +341,16 @@ class ChiefSkills {
     }
   }
 
+  /** What the last check found worth knowing although it worked ("" nothing); kept, as the next start may not ask bb. */
+  note() {
+    return this.prefs.get(NOTE, '');
+  }
+
+  setNote(text) {
+    if (text) this.prefs.set(NOTE, text);
+    else if (this.note()) this.prefs.remove(NOTE);
+  }
+
   /** What the talker setting says is wrong, "" when nothing is. */
   talkerProblem() {
     return this.talkerSkillProblem || this.talkerTellProblem;
@@ -355,10 +404,12 @@ class ChiefSkills {
         this.prefs.set(CHECKED_VERSION, this.appVersion);
         this.talkerSkillProblem = missing.includes(TALKER) ? tr("bb didn't install the talker's skill. It's tried again next time.") : '';
         this.problem = '';
+        telemetry.settled('skills', 'skills');
         this.setState(State.INSTALLED);
         await this.tellOlderChief();
       } catch (ex) {
         this.problem = (ex && ex.message) || String(ex);
+        telemetry.problem('skills', 'skills', telemetry.error(ex));
         this.setState(State.FAILED);
       }
       tellTalker = true;
@@ -375,10 +426,16 @@ class ChiefSkills {
   async ensure(files) {
     const bb = this.bridge;
     this.setState(State.CHECKING);
-    const installed = (await bb.read(checkSnippet())).skills;
-    if (outdated(files, installed || {}).length === 0) return [];
+    const { skills: installed, revisions } = await bb.read(checkSnippet());
+    // Newer texts from the user's other device stay.
+    const kept = newer(files, revisions);
+    this.setNote(kept.length ? tr('bb has newer texts from another device (%1$s); they stay. Update this app to match.', kept.join(', ')) : '');
+    files = Object.fromEntries(Object.entries(files).filter(([n]) => !kept.includes(n)));
+    if (Object.keys(files).length === 0 || outdated(files, installed || {}).length === 0) return [];
     this.setState(State.INSTALLING);
-    const id = (await bb.run(spawnSnippet(installPrompt(files)))).id || '';
+    const started = await bb.run(spawnSnippet(installPrompt(files), bb.chiefId()));
+    if (started.plain) this.setNote(tr("The install chat runs on bb's default settings, not below the chief: %1$s", started.plain));
+    const id = started.id || '';
     if (!id) throw new Error(tr("bb didn't say which thread it created."));
     let failed = false;
     try {
@@ -387,7 +444,7 @@ class ChiefSkills {
       for (;;) {
         await this.sleep(this.pollMs);
         const skills = (await bb.read(checkSnippet())).skills;
-        const left = skills && typeof skills === 'object' ? outdated(files, skills) : [CHIEF];
+        const left = skills && typeof skills === 'object' ? outdated(files, skills) : [Object.keys(files)[0]];
         if (left.length === 0) return [];
         if (!left.includes(CHIEF) && !left.includes(ROUTER) && !left.includes(OLD_ROUTER)) {
           // The chief's are in: the talker's gets a little longer (written last), then it's said apart.
@@ -540,6 +597,10 @@ module.exports = {
   TALKER_TOLD,
   USER_NAME,
   INSTALLED,
+  NOTE,
+  INSTALL_MODEL,
+  revision,
+  newer,
   CHECKED_VERSION,
   CHIEF_TOLD,
   APP_VERSION,

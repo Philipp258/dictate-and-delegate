@@ -209,8 +209,9 @@ function createCall({ ctx, audio, shell }) {
       bb,
       transcribe: (wav, { model, hints, signal }) => openRouter.transcribe(wav, model, hints, { signal }),
       speechModel: profile.fixedModel(),
-      sendFailed: (request, why, partly) =>
-        ctx.outbox && ctx.outbox.failure('call:' + request, 'call', 'Hands-free message ' + request + (partly ? ' (the talker got it)' : ''), why),
+      sendFailed: (request, why, partly, ex) =>
+        ctx.outbox && ctx.outbox.failure('call:' + request, 'call', 'Hands-free message ' + request + (partly ? ' (the talker got it)' : ''), why, ex),
+      sent: () => ctx.outbox && ctx.outbox.callsArrive(),
       hintWords: profile.hintWords(),
       judge: (said, { sendWords, endWords, context }) => jev.turn(openRouter, said, sendWords, endWords, { context }),
       createLive: (keyterms, { onText, onFailure, log }) => {
@@ -233,6 +234,7 @@ function createCall({ ctx, audio, shell }) {
         start: (onFrame) =>
           audio.micStart({ call: true, deviceId: prefs.get('micDevice', '') }, onFrame, (why) => {
             ctx.log('hands-free: ' + why);
+            if (controller) controller.broke = true;
             api.end();
           }),
         stop: () => audio.micStop(),

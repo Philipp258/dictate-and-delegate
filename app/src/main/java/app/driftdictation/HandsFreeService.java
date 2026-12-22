@@ -256,6 +256,7 @@ public final class HandsFreeService extends Service {
     for (String w : HandsFree.words(prefs, HandsFree.SEND_WORDS, HandsFree.DEFAULT_SEND)) if (!hints.contains(w)) hints.add(w);
     for (String w : HandsFree.list(HandsFree.endSetting(prefs))) if (!hints.contains(w)) hints.add(w);
     cues = new Cues(this);
+    java.util.concurrent.atomic.AtomicReference<HandsFreeSession> mine = new java.util.concurrent.atomic.AtomicReference<>();
     session =
         new HandsFreeSession(
             HandsFree.pauseMs(prefs),
@@ -284,19 +285,33 @@ public final class HandsFreeService extends Service {
               // A call that was cancelled or couldn't reach its assistant sends nothing, also
               // what was already on its way.
               if (dropped.get()) throw new java.io.IOException("the call was cancelled: not sent");
+              long asked = android.os.SystemClock.elapsedRealtime();
+              HandsFreeSession from = mine.get();
+              long over = from == null ? System.currentTimeMillis() : from.overAt(request);
+              int tries = from == null ? 1 : from.tries(request);
+              java.util.function.Consumer<Throwable> done =
+                  why -> {
+                    Telemetry.message(callAssistant, null, request, android.os.SystemClock.elapsedRealtime() - asked, System.currentTimeMillis() - over, tries, true, why);
+                    // The words of a message that failed go with the next: with this one they arrived.
+                    if (why == null) Outbox.callsArrive(this, callAssistant);
+                  };
               try {
                 if (callTalker.isEmpty()) {
                   bb.sendHandsFree(bb.chiefId(), said, request);
+                  done.accept(null);
                   keepNote(said, request, model, callAssistant);
                   return;
                 }
                 sendBoth(bb, said, request, model, callTalker, callAssistant);
+                done.accept(null);
               } catch (HandsFreeSession.PartlySent p) {
-                if (p.chiefMissed) Outbox.failure(this, "call:" + request, "call", "Hands-free message " + request + " (the talker got it)", p.getMessage(), callAssistant);
+                done.accept(p.chiefMissed ? p : null);
+                if (p.chiefMissed) Outbox.failure(this, "call:" + request, "call", "Hands-free message " + request + " (the talker got it)", p.getMessage(), p, callAssistant);
                 throw p;
               } catch (Exception ex) {
                 // Your words are kept by the call and go with the next message; this is for the report.
-                Outbox.failure(this, "call:" + request, "call", "Hands-free message " + request, DictationService.friendly(ex), callAssistant);
+                done.accept(ex);
+                Outbox.failure(this, "call:" + request, "call", "Hands-free message " + request, DictationService.friendly(ex), ex, callAssistant);
                 throw ex;
               }
             },
@@ -329,7 +344,10 @@ public final class HandsFreeService extends Service {
                       + " (first byte " + p.firstByteMs() + " ms)" + (android ? ": Android's voice reads it" : ": no Android voice on this phone"));
                   HandsFreeSession s = session;
                   if (s != null) s.voiceFailed(p.fallback(), android);
+                  if (callAssistant == 0) Telemetry.problem("voice", "voice", android ? "read by the Android voice" : "not read");
                 }
+                // It works, or you chose Android's voice since.
+                if ((p.ready() || c.model().isEmpty()) && callAssistant == 0) Telemetry.settled("voice", "voice");
                 return p;
               }
 
@@ -366,6 +384,7 @@ public final class HandsFreeService extends Service {
               }
             },
             () -> main.post(this::changed));
+    mine.set(session);
     session.onEvent(this::event);
     // At each longer pause Jev says whether the turn is done (sent) or you want to end the call.
     java.util.List<String> sendWords = session.sendWords, endWords = session.endWords;
@@ -387,6 +406,7 @@ public final class HandsFreeService extends Service {
     callCost = BigDecimal.ZERO;
     callId = UUID.randomUUID().toString();
     HandsFreeLog.append(logFile(this), HandsFreeLog.callStarted(new java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(new java.util.Date())));
+    event(HandsFreeLog.with(callAssistant));
     if (!withName.isEmpty()) event("with assistant " + (assistant + 1) + " (" + Assistants.name(prefs, assistant) + "), chief " + bb.chiefId() + ", replies from its topic only");
     NetLog.callStarted();
     event(
@@ -619,7 +639,10 @@ public final class HandsFreeService extends Service {
    * the call's start line says about it.
    */
   private String startLive(SharedPreferences prefs, java.util.List<String> sendWords, java.util.List<String> endWords) {
-    if (!prefs.getBoolean(HandsFree.LIVE, true)) return "off";
+    if (!prefs.getBoolean(HandsFree.LIVE, true)) {
+      if (assistant == 0) Telemetry.settled("live text", "live text"); // You don't use it any more.
+      return "off";
+    }
     StreamingSpeech.Choice c = StreamingSpeech.choice(prefs.getString(HandsFree.LIVE_MODEL, StreamingSpeech.DEFAULT.id()));
     String key;
     try {
@@ -646,6 +669,7 @@ public final class HandsFreeService extends Service {
         why -> {
           HandsFreeSession h = session;
           if (h != null) h.liveFailed(why);
+          if (callWith() == 0) Telemetry.problem("live text", "live text", "given up"); // The network log's lines say why.
         };
     s.onDropped =
         why -> {
@@ -656,6 +680,7 @@ public final class HandsFreeService extends Service {
         () -> {
           HandsFreeSession h = session;
           if (h != null) h.liveOpened();
+          if (callWith() == 0) Telemetry.settled("live text", "live text");
         };
     session.live = s;
     s.speech(); // Open now.
@@ -1258,6 +1283,9 @@ public final class HandsFreeService extends Service {
     HandsFreeSession s = session;
     session = null;
     if (s != null) s.end(!discard);
+    if (s != null && !discard)
+      Telemetry.call(assistant, android.os.SystemClock.elapsedRealtime() - startedAt, s.messages(), !s.endedBy.isEmpty() ? s.endedBy : failed ? "error" : "by hand",
+          s.live instanceof StreamingSpeech l ? l.lost() : 0, s.live instanceof StreamingSpeech l ? l.model() : "");
     if (failed && cues != null && prefsSounds()) cues.play(HandsFreeSession.Cue.FAILED);
     if (why != null) {
       event(why);

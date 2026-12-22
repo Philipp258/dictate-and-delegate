@@ -61,5 +61,7 @@
         <receiver android:name=".UpdateReceiver" android:exported="false" />
         <!-- Sends notes that didn't reach the chief again, and the failure report, once there's a network. -->
         <service android:name=".Outbox$Job" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
+        <!-- Sends technical data (times, sizes, errors; never text or audio) to the user's own bb. -->
+        <service android:name=".Telemetry$Job" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>
 </manifest>

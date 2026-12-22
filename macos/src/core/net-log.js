@@ -58,6 +58,8 @@ const state = {
   network: () => '',
   /** Asked to look at the network again soon (after a failure); the Mac's network watcher. */
   stale: () => {},
+  /** Gets each request too, as its parts: what telemetry.js counts (never the body or headers). */
+  observer: null,
   appended: 0,
   lastNetwork: null,
   /** For tests: the wall clock, and the UTC offset in minutes at a moment (the zone the lines are in). */
@@ -71,6 +73,11 @@ function init(file, network, { stale } = {}) {
   state.file = file || null;
   state.network = typeof network === 'function' ? network : () => '';
   state.stale = typeof stale === 'function' ? stale : () => {};
+}
+
+/** fn gets each finished request: { what, result, status, failed, started, ms, retry, up, down, network, noteId, request }. */
+function observe(fn) {
+  state.observer = typeof fn === 'function' ? fn : null;
 }
 
 /** For tests: { clock, offset, zone }. */
@@ -190,6 +197,25 @@ class Call {
     if (this._body) l += SEP + 'body ' + this._body;
     if (this.noteId) l += SEP + noteTag(this.noteId);
     append(l);
+    if (!state.observer) return;
+    try {
+      state.observer({
+        what: this.what,
+        result: result(this._status, this.failure),
+        status: this._status,
+        failed: this.failure != null,
+        started: this.started,
+        ms,
+        retry: this._retry,
+        up: this._sent,
+        down: this._received,
+        network: netAfter,
+        noteId: this.noteId,
+        request: this._request,
+      });
+    } catch {
+      /* Counting never breaks a request. */
+    }
   }
 }
 
@@ -505,6 +531,7 @@ module.exports = {
   SEP,
   CALL_STARTED,
   init,
+  observe,
   configure,
   file,
   request,

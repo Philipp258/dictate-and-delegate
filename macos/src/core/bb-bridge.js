@@ -286,10 +286,12 @@ class BbBridge {
    * prefs and vault as in store.js; oauth a BbOAuth on the same vault (made here if not given);
    * skills the ChiefSkills that keeps bb's skills current (made on first use if not given).
    */
-  constructor({ prefs, vault, oauth, fetch: fetchImpl = globalThis.fetch, log = () => {}, skills } = {}) {
+  constructor({ prefs, vault, oauth, fetch: fetchImpl, log = () => {}, skills } = {}) {
     this.prefs = prefs;
     this.vault = vault;
-    this.fetch = fetchImpl;
+    this.fetch = fetchImpl || globalThis.fetch;
+    /** Given only by tests: every connection's fetch then. */
+    this.givenFetch = fetchImpl;
     this.oauth = oauth || new oauthLib.BbOAuth({ vault, fetch: fetchImpl });
     this.log = log;
     this._skills = skills || null;
@@ -531,6 +533,19 @@ class BbBridge {
     if (res.status >= 300) throw new Error(tr('The ntfy server answered with HTTP %1$d.', res.status));
   }
 
+  /**
+   * A recording started: the sign-in's token is renewed now, in the background, if it ends soon, so
+   * that doesn't take its 1 to 8 s once the text is waiting to go. A failure changes nothing: the
+   * send renews it as before (the network log has the try).
+   */
+  async warm() {
+    try {
+      if (this.ready() && this.mode() === CONNECT) await this.oauth.warm();
+    } catch {
+      /* The send tries again and says so. */
+    }
+  }
+
   /** Sends a message to a thread: queued behind a turn that is running, else it starts one. */
   async send(chiefId, msg) {
     await this.tell(chiefId, msg);
@@ -747,6 +762,11 @@ class BbBridge {
     return this.snippet('run', code);
   }
 
+  /** A delivery to Desk (telemetry.js): may go twice, Desk knows each event by its ID. */
+  telemetry(code) {
+    return this.snippet('run', code, code);
+  }
+
   /** Runs a snippet that only looks (bb skill list/show) with the read tool. */
   read(code) {
     return this.snippet('read', code);
@@ -759,7 +779,7 @@ class BbBridge {
         throw new Error(tr('This is too long for bb (%1$d characters, at most %2$d).', s.length, CODE_LIMIT));
       }
     }
-    return this.call('bb ' + what(code, tool, this.chiefId(), this.talkerId()), again != null, async (c, round) => {
+    return this.call('bb ' + what(code, tool, this.chiefId(), this.talkerId()), again != null || tool === 'read', async (c, round) => { // Looking twice changes nothing.
       const result = await c.callResult(tool, { code: round > 0 && again != null ? again : code });
       let text = mcp.Connection.text(result).trim();
       if (result.isError) {
@@ -793,7 +813,7 @@ class BbBridge {
       for (let round = 0; ; round++) {
         const opened = { yes: false };
         try {
-          return await this.session(url, connect, label, work, round, opened);
+          return await this.session(url, connect, label, repeatable, work, round, opened);
         } catch (ex) {
           const passing = ex instanceof mcp.McpError && ex.passing();
           if (!passing || round >= this.againMs.length || (opened.yes && !repeatable)) throw ex;
@@ -808,15 +828,18 @@ class BbBridge {
     }
   }
 
-  async session(url, connect, label, work, round, opened) {
+  async session(url, connect, label, repeatable, work, round, opened) {
     for (let attempt = 0; ; attempt++) {
       const token = connect ? await this.oauth.accessToken(attempt > 0) : this.customToken();
-      const c = new mcp.Connection({ name: 'bb', url, token }, { fetch: this.fetch });
+      const c = new mcp.Connection({ name: 'bb', url, token }, { fetch: this.givenFetch });
       c.what = label;
       c.retry = round + attempt;
       opened.yes = false;
       try {
-        await c.open();
+        // Work that may be repeated goes straight to its call (mcp Connection.callResult), which
+        // saves the handshake's two round trips. Other work keeps it: while bb is away for a
+        // moment, that's what fails and is tried again, never the work itself.
+        if (!repeatable) await c.open();
         opened.yes = true;
         return await work(c, round);
       } catch (ex) {
@@ -837,6 +860,7 @@ function what(code, tool, chief, talker) {
     const id = tell[1];
     return 'tell ' + (id && id === chief ? 'chief' : id && id === talker ? 'talker' : id);
   }
+  if (code.includes('["desk","voice","ingest"')) return 'telemetry';
   if (code.includes('["skill","list"]')) return 'check skills';
   if (code.includes('["thread","spawn"')) return 'spawn thread';
   if (code.includes('["thread","archive"')) return 'archive thread';

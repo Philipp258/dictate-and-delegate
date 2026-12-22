@@ -27,6 +27,7 @@ const streaming = require('../core/streaming-speech');
 const HandsFree = require('../core/handsfree');
 const HandsFreeLog = require('../core/handsfree-log');
 const netLog = require('../core/net-log');
+const telemetry = require('../core/telemetry');
 const bridgeLib = require('../core/bb-bridge');
 const oauthLib = require('../core/bb-oauth');
 const skillsLib = require('../core/chief-skills');
@@ -74,6 +75,8 @@ const RUNTIME_PREFS = new Set([
   'permissionsRequested',
   skillsLib.INSTALLED,
   skillsLib.CHECKED_VERSION,
+  skillsLib.NOTE,
+  ...[...profileLib.OFFERED.keys()].map((m) => openrouter.WAV_ONLY + m), // Which models refused FLAC, for this version.
 ]);
 const MAX_IMPORT_BYTES = 2_000_000;
 
@@ -213,6 +216,7 @@ function validators() {
   return {
     onboarded: bool,
     retainAudio: bool,
+    [telemetry.ON]: bool,
     windowLog: bool,
     model: oneOf([...profileLib.OFFERED]),
     fallbackModel: oneOf(['', 'none', ...profileLib.OFFERED]),
@@ -572,7 +576,7 @@ function createMethods(ctx, shell = {}, push = () => {}) {
       case skillsLib.State.INSTALLING:
         return { text: tr("Installing the chief's skills in bb…"), tone: 'muted' };
       case skillsLib.State.INSTALLED:
-        return { text: tr('✓  Installed in bb'), tone: 'ok' };
+        return { text: tr('✓  Installed in bb') + (skills.note() ? '. ' + skills.note() : ''), tone: 'ok' };
       case skillsLib.State.FAILED:
         return { text: tr("Couldn't install the chief's skills: %1$s", skills.problem), tone: 'warn' };
       default:
@@ -740,6 +744,9 @@ function createMethods(ctx, shell = {}, push = () => {}) {
           macVoice: prefs.get(MAC_VOICE, ''),
         },
         retainAudio: prefs.get('retainAudio', true) !== false,
+        // Problems and speed: what goes to the user's own bb, and Send everything.
+        telemetry: ctx.telemetry ? { on: ctx.telemetry.on(), line: ctx.telemetry.line() } : null,
+        everything: ctx.everything ? { waiting: ctx.everything.waiting(), line: ctx.everything.line() } : null,
         windowLog: prefs.get('windowLog', false) === true,
         dictation: (await call('dictationState')) || null,
         handsFreeAvailable: typeof shell.callAvailable === 'function' ? !!(await shell.callAvailable()) : typeof shell.startCall === 'function',
@@ -996,6 +1003,7 @@ function createMethods(ctx, shell = {}, push = () => {}) {
       if (s && s.busy && s.recordingId === id) throw new Error(tr('Wait until this note finishes'));
       let failed = false;
       for (const v of history.versions(String(id))) {
+        if (ctx.outbox) ctx.outbox.letGo('chief:' + v.json.chiefRequest, 'message');
         try {
           history.delete(v.id());
         } catch {
@@ -1086,7 +1094,9 @@ function createMethods(ctx, shell = {}, push = () => {}) {
       if (!n) throw new Error(tr('This note was deleted.'));
       const now = Date.now();
       await shell.updateNote(flowEntry(n).id(), (e) => {
-        if (flow.dropChief(e, now)) flow.event(e, now, "you tapped Don't send");
+        if (!flow.dropChief(e, now)) return;
+        flow.event(e, now, "you tapped Don't send");
+        if (ctx.outbox) ctx.outbox.letGo('chief:' + e.chiefRequest, 'message'); // No longer a problem.
       });
       notesChanged(String(id));
       return tr("It won't be sent.");
@@ -1535,7 +1545,10 @@ function createMethods(ctx, shell = {}, push = () => {}) {
     /** Update: downloads, checks and installs the new version, then the app restarts. */
     async installUpdate() {
       if (!updater()) throw new Error(tr('Updates are not available in this build.'));
-      return updater().install();
+      return updater().install().catch((e) => {
+        telemetry.problem('update', 'update', telemetry.error(e));
+        throw e;
+      });
     },
 
     /** Copy network log: every request of the last days, with a header that says how to read the times. */
@@ -1655,6 +1668,29 @@ function createMethods(ctx, shell = {}, push = () => {}) {
       return tr('Saved audio deleted');
     },
 
+    /** The switch "Send technical data to your bb"; off, nothing waits any more. */
+    setTelemetry(on) {
+      ctx.telemetry.turn(on === true);
+      return ctx.telemetry.line();
+    },
+    /** What Send everything could take along: { waiting, line, recording: its length or "" }. */
+    everythingOffer() {
+      return ctx.everything.offer();
+    },
+    /** Send everything: puts it together as it is now and sends it; without a network it waits and goes by itself. */
+    async sendEverything({ calls = false, audio = false } = {}) {
+      await ctx.everything.prepare({ calls: calls === true, audio: audio === true });
+      return (await ctx.everything.send(true)) === null ? tr('Sent to your chief of staff.') + ctx.everything.missing() : ctx.everything.line();
+    },
+    /** The one that waits: tried now, or let go. */
+    async retryEverything() {
+      return (await ctx.everything.send(true)) === null ? tr('Sent to your chief of staff.') + ctx.everything.missing() : ctx.everything.line();
+    },
+    dropEverything() {
+      ctx.everything.drop();
+      return true;
+    },
+
     /** Everything Dictate & Delegate keeps lives on this Mac; this removes all of it. */
     async deleteLocalData() {
       if (dictationBusy()) throw new Error(tr('Finish recording or upload first'));
@@ -1683,6 +1719,8 @@ function createMethods(ctx, shell = {}, push = () => {}) {
       tryTo(() => fs.rmSync(ctx.files.handsFreeLog, { force: true }));
       tryTo(() => fs.rmSync(ctx.files.netLog, { force: true }));
       tryTo(() => fs.rmSync(ctx.files.windowLog, { force: true }));
+      if (ctx.telemetry) tryTo(() => ctx.telemetry.clear(true));
+      if (ctx.everything) tryTo(() => ctx.everything.forget());
       tryTo(() => bb.forgetAll());
       tryTo(() => {
         for (const k of Object.keys(prefs.all())) prefs.remove(k);

@@ -1167,6 +1167,7 @@ public final class DictationService extends Service {
     String chief = bb.chiefId();
     long asked = SystemClock.elapsedRealtime();
     String why = null;
+    Exception cause = null;
     BbBridge.Sent sent = null;
     try {
       if (chief.isEmpty() || !bb.connected())
@@ -1176,12 +1177,14 @@ public final class DictationService extends Service {
           bb.sendRequest(
               chief, said, attachments.texts(entry.recordingId()), attachments.binaries(entry.recordingId()), request, again);
     } catch (Exception ex) {
+      cause = ex;
       why = withDetail(ex.getClass() == IOException.class && ex.getMessage() != null ? ex.getMessage() : tr("bb couldn't be reached. Try again."), ex);
     }
     String failed = why;
     BbBridge.Sent files = sent;
     long ms = SystemClock.elapsedRealtime() - asked;
     long end = System.currentTimeMillis();
+    Telemetry.message(assistant, id, request, ms, end - NoteFlow.waitingSince(entry.json), entry.json.optInt("chiefTries") + 1, false, cause);
     NoteFlow.Delivery after;
     HistoryEntry saved;
     try {
@@ -1205,7 +1208,7 @@ public final class DictationService extends Service {
     after = saved == null ? NoteFlow.Delivery.NONE : NoteFlow.delivery(saved.json, System.currentTimeMillis());
     String key = "chief:" + request;
     if (failed != null) {
-      Outbox.failure(context, key, "chief", "Note to you, request " + request, failed, assistant);
+      Outbox.failure(context, key, "chief", "Note to you, request " + request, failed, cause, assistant);
       if (saved != null && (after == NoteFlow.Delivery.NEEDS_OK || saved.json.optInt("chiefTries") >= 2))
         Problems.notSent(context, saved, failed);
     } else {
@@ -1280,6 +1283,7 @@ public final class DictationService extends Service {
     requireKey(this);
     foreground(true);
     newSession(keyAssistant);
+    BbOAuth.warm(this);
     vault.remove("progress");
     prefs.edit().remove("recordingId").remove("sessionIntent").commit();
     prefs.edit().putString("sessionModel", new Profile(prefs).fixedModel()).commit();
@@ -1456,6 +1460,11 @@ public final class DictationService extends Service {
     volatile boolean stopped;
     /** Its thread runs (a job only registered isn't yet). */
     volatile boolean started;
+    /** When you tapped stop (or Retry: again), and how many requests it took, for Desk. */
+    final long since = SystemClock.elapsedRealtime();
+    volatile boolean again;
+    volatile int parts, tries;
+    volatile String used = "";
 
     Job(String id, String recordingId, Session session) {
       this.id = id;
@@ -1585,6 +1594,7 @@ public final class DictationService extends Service {
           entry = HistoryEntry.create(id, model, to.length() / (double) AudioFiles.BYTES_PER_SECOND);
           entry.json.put("recordingId", recordingId);
           entry.json.put("created", prefs.getLong("sessionCreated", System.currentTimeMillis()));
+          entry.json.put("endedAt", System.currentTimeMillis()); // Your stop: from here on you wait.
           // Carry forward a version 1.0 checkpoint, whose billing metadata was not recorded.
           String legacy = vault.get("progress");
           if (!legacy.isEmpty()) {
@@ -1701,6 +1711,7 @@ public final class DictationService extends Service {
       /* The retry still runs. */
     }
     Job job = new Job(id, e.recordingId(), s);
+    job.again = true;
     if (JOBS.putIfAbsent(id, job) != null) return;
     startJob(job, panel);
   }
@@ -1757,6 +1768,7 @@ public final class DictationService extends Service {
     synchronized (NOTES) {
       try (HistoryStore history = new HistoryStore(context)) {
         HistoryEntry e = history.get(id);
+        if (e != null) Outbox.letGo(context, id, e.json);
         if (e != null && !e.json.optString("status").equals("complete") && !e.json.optString("status").equals("no speech")) {
           e.json.put("status", "audio discarded");
           long now = System.currentTimeMillis();
@@ -1810,6 +1822,39 @@ public final class DictationService extends Service {
     }
   }
 
+  /** A tap (under 0.1 s: no word fits), or under a second of only digital silence (a microphone warming up). */
+  static boolean nothingRecorded(File pcm) throws IOException {
+    long bytes = pcm.exists() ? pcm.length() : -1;
+    return bytes >= 0 && (bytes < AudioFiles.BYTES_PER_SECOND / 10 || bytes < AudioFiles.BYTES_PER_SECOND && AudioFiles.peak(pcm, true) <= AudioFiles.SILENT_PEAK);
+  }
+
+  /**
+   * At the app's start: recordings with nothing in them that an earlier version marked "needs
+   * attention" become "no speech". Their audio is kept like any other's.
+   */
+  static void settleNothing(Context context) {
+    for (String id : unfinished(context)) {
+      if (JOBS.containsKey(id)) continue;
+      File pcm = recording(context, id);
+      synchronized (NOTES) {
+        try (HistoryStore history = new HistoryStore(context)) {
+          HistoryEntry e = history.get(id);
+          if (e == null || !e.json.optString("status").equals("needs attention") || e.offset() != 0 || !nothingRecorded(pcm)) continue;
+          e.json.put("status", "no speech").put("offset", pcm.length() & ~1L);
+          e.json.remove("transcribeFailed");
+          NoteFlow.event(e.json, System.currentTimeMillis(), "nothing was recorded: settled as no speech");
+          history.save(e);
+          new AudioArchive(context).retain(e.recordingId(), pcm);
+          pcm.delete();
+          Outbox.resolved(context, "recording:" + id);
+          Problems.clear(context, id);
+        } catch (Exception ignored) {
+          /* It stays as it was, to retry or discard. */
+        }
+      }
+    }
+  }
+
   /** Writes one recording down, chunk by chunk, resuming where an earlier try stopped. */
   private void transcribe(Job job) {
     String id = job.id;
@@ -1828,7 +1873,12 @@ public final class DictationService extends Service {
         entry = history.get(id);
       }
       if (entry == null) throw new IOException(tr("This note was deleted."));
-      if (job.control.cancelled()) throw new OpenRouter.Cancelled(null);
+      if (entry.offset() == 0 && nothingRecorded(pcm)) {
+        // A tap, or stopped before the microphone gave anything: like "no speech", also when Stop
+        // trying came right after. Nothing to retry, so nothing "needs attention".
+        NoteFlow.event(entry.json, System.currentTimeMillis(), "nothing recorded (" + pcm.length() * 1000 / AudioFiles.BYTES_PER_SECOND + " ms): not sent to the speech model");
+        entry.json.put("offset", pcm.length() & ~1L);
+      } else if (job.control.cancelled()) throw new OpenRouter.Cancelled(null);
       if (!pcm.exists()) throw new IOException(tr("The audio of this recording is gone. Its text so far is in your notes."));
       int peak = entry.offset() == 0 && pcm.length() >= AudioFiles.BYTES_PER_SECOND ? AudioFiles.peak(pcm, true) : Integer.MAX_VALUE;
       if (peak <= AudioFiles.SILENT_PEAK) {
@@ -1867,6 +1917,9 @@ public final class DictationService extends Service {
           entry.beginRequest();
           save(history, entry); // A lost response leaves an explicit unknown charge.
           long asked = SystemClock.elapsedRealtime(), at = System.currentTimeMillis();
+          job.parts = chunks;
+          job.tries++;
+          job.used = use;
           String target = use + " · part " + chunks + " · " + AudioFiles.elapsed((chunk.nextOffset() - entry.offset()) * 1000 / AudioFiles.BYTES_PER_SECOND);
           try {
             result = openRouter.transcribe(chunk.wav(), use, words, job.control);
@@ -1889,12 +1942,14 @@ public final class DictationService extends Service {
           } catch (Exception failure) {
             long ms = SystemClock.elapsedRealtime() - asked;
             String why = withDetail(friendly(failure), failure);
+            if (!job.control.formatNote.isEmpty()) NoteFlow.event(entry.json, at, job.control.formatNote);
             entry.step("speech", use, ms, null, why);
             NoteFlow.log(entry.json, at, "speech", target + " · try " + (round + 1), ms, why);
             save(history, entry);
             throw failure;
           }
           long ms = SystemClock.elapsedRealtime() - asked;
+          if (!job.control.formatNote.isEmpty()) NoteFlow.event(entry.json, at, job.control.formatNote);
           entry.accept(result, chunk.nextOffset());
           entry.step("speech", use, ms, result.cost(), null);
           NoteFlow.log(entry.json, at, "speech", target + " · try " + (round + 1), ms, null);
@@ -1913,6 +1968,7 @@ public final class DictationService extends Service {
       entry.json.put("processingMs", entry.json.optLong("processingMs") + SystemClock.elapsedRealtime() - uploadStarted);
       save(history, entry);
       Outbox.resolved(this, "recording:" + id);
+      Telemetry.dictation(id, job.used, job.control.format, Math.round(entry.duration() * 1000), SystemClock.elapsedRealtime() - job.since, chunks, job.tries, job.again, empty ? "no speech" : "ok", null);
       Problems.clear(this, id);
       // Meant for a chief: should the panel not send it (the app stopped meanwhile), the outbox does.
       if (NoteFlow.meantForChief(entry.json)) Outbox.soon(this, 45_000);
@@ -1950,9 +2006,10 @@ public final class DictationService extends Service {
           /* Keep the original error and recoverable audio. */
         }
       }
+      Telemetry.dictation(id, job.used, job.control.format, pcm.length() * 1000 / AudioFiles.BYTES_PER_SECOND, SystemClock.elapsedRealtime() - job.since, job.parts, job.tries, job.again, cancelled ? "stopped" : "failed", cancelled ? null : ex);
       // For the next failure report: the recording is kept for Retry. Stop trying is yours.
       if (!cancelled)
-        Outbox.failure(this, "recording:" + id, "recording", "Recording (writing it down)", failed);
+        Outbox.failure(this, "recording:" + id, "recording", "Recording (writing it down)", failed, ex, Outbox.NONE);
     } finally {
       NetLog.forNote(null);
       reporting.incrementAndGet(); // the service stays until finished() took the result
@@ -2110,7 +2167,7 @@ public final class DictationService extends Service {
     // Dictate & Delegate's own errors are plain IOExceptions with a translated message. Subclasses come from
     // the network stack (connection reset, TLS, timeouts) and carry raw English, if anything.
     if (ex.getClass() == IOException.class && ex.getMessage() != null) return ex.getMessage();
-    if (ex instanceof OpenRouter.Cancelled || ex instanceof OpenRouter.Busy) return ex.getMessage();
+    if (ex instanceof OpenRouter.Cancelled || ex instanceof OpenRouter.Busy || ex instanceof OpenRouter.Refused) return ex.getMessage();
     if (ex instanceof java.io.FileNotFoundException
         || ex instanceof java.nio.file.FileSystemException
         || ex instanceof java.io.EOFException

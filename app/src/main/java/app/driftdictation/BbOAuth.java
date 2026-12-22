@@ -305,6 +305,35 @@ final class BbOAuth {
     return body;
   }
 
+  /** How long before its end warm() renews a token. */
+  static final long WARM_MS = 10 * 60_000;
+
+  /**
+   * A recording started: the token is renewed now, in the background, if it ends soon, so that
+   * doesn't take its 1 to 8 s once the text is waiting to go. A failure changes nothing: the send
+   * renews it as before (the network log has the try).
+   */
+  static void warm(Context context) {
+    Context app = context.getApplicationContext();
+    for (int a : Assistants.ready(app)) {
+      if (!new BbBridge(app, a).mode().equals(BbBridge.CONNECT)) continue;
+      new Thread(
+              () -> {
+                try {
+                  synchronized (REFRESHING[Assistants.clamp(a)]) {
+                    String saved = new Vault(app).get(tokens(a));
+                    long expires = saved.isEmpty() ? 0 : new JSONObject(saved).optLong("expires");
+                    if (expires > 0 && expires - WARM_MS < System.currentTimeMillis()) accessTokenLocked(app, a, true);
+                  }
+                } catch (Exception ignored) {
+                  /* The send tries again and says so. */
+                }
+              },
+              "bb-warm")
+          .start();
+    }
+  }
+
   /** An access token, refreshed first when it expires within a minute or when forced (after 401). */
   /** One refresh at a time per assistant: one bb's slow sign-in server doesn't hold up the other's calls. */
   private static final Object[] REFRESHING = {new Object(), new Object()};
@@ -332,7 +361,7 @@ final class BbOAuth {
     Map<String, String> body = refreshBody(t);
     JSONObject tokens;
     try {
-      tokens = postForm(t.optString("token"), body);
+      tokens = json(request(Assistants.logName(assistant) + " token refresh", "POST", t.optString("token"), form(body), "application/x-www-form-urlencoded"));
     } catch (HttpError ex) {
       if (ex.status == 400 || ex.status == 401) {
         // The refresh token was revoked or expired: signed out for good.
@@ -425,7 +454,12 @@ final class BbOAuth {
 
   /** A small HTTPS call; errors carry the server's OAuth error text when it sent one. */
   static String request(String method, String url, String body, String type) throws Exception {
-    return NetLog.request(what(body), method, url, net -> exchange(method, url, body, type, net));
+    return request(what(body), method, url, body, type);
+  }
+
+  /** what: its name in the network log (whose bb it's for). */
+  private static String request(String what, String method, String url, String body, String type) throws Exception {
+    return NetLog.request(what, method, url, net -> exchange(method, url, body, type, net));
   }
 
   /** What a sign-in call is for, in the network log (from its form; never the form's values). */

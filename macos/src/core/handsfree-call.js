@@ -70,6 +70,7 @@ const crypto = require('crypto');
 const HandsFree = require('./handsfree');
 const HandsFreeLog = require('./handsfree-log');
 const netLog = require('./net-log');
+const telemetry = require('./telemetry');
 const { HandsFreeSession, Live, Phase } = require('./handsfree-session');
 const { HistoryEntry } = require('./history-entry');
 const decimal = require('./decimal');
@@ -257,6 +258,12 @@ function brief(failed) {
   return j < 0 ? failed : failed.substring(0, j);
 }
 
+/** A failure's words ("Kokoro: HTTP 503: …") as a code: the status in them, never the rest. */
+function said(why) {
+  const m = /HTTP \d{3}/.exec(String(why));
+  return m ? m[0] : 'failed';
+}
+
 class HandsFreeCall {
   constructor(opts) {
     this.opts = opts;
@@ -302,6 +309,8 @@ class HandsFreeCall {
     if (this.session != null) return this.session;
     const { prefs, bb, opts } = this;
     this.callEnded = false;
+    this.startedAt = Date.now();
+    this.broke = false;
     this.talker = bb.talkerId() || '';
     this.chief = bb.chiefId() || '';
     // Its notes carry it; a voice cost looked up late counts for its own call only.
@@ -349,11 +358,11 @@ class HandsFreeCall {
         return r.text;
       },
       sender: {
-        send: (said, request) =>
-          call.sendMessage(said, request, model).catch((ex) => {
+        send: (said, request, wait) =>
+          call.sendMessage(said, request, model, wait).catch((ex) => {
             // Your words are kept by the call and go with the next message; this is for the report.
             if (typeof opts.sendFailed === 'function' && (!isPartlySent(ex) || ex.chiefMissed))
-              opts.sendFailed(request, ex && ex.message ? ex.message : String(ex), isPartlySent(ex));
+              opts.sendFailed(request, ex && ex.message ? ex.message : String(ex), isPartlySent(ex), ex);
             throw ex;
           }),
       },
@@ -439,10 +448,12 @@ class HandsFreeCall {
         if (started && typeof started.catch === 'function')
           started.catch((ex) => {
             call.event('microphone failed: ' + (ex && ex.message));
+            call.broke = true;
             call.finish();
           });
       } catch (ex) {
         this.event('microphone failed: ' + (ex && ex.message));
+        this.broke = true;
         this.finish();
         return session;
       }
@@ -477,6 +488,7 @@ class HandsFreeCall {
     const onFailure = (why) => {
       const h = call.session;
       if (h != null) h.liveFailed(why);
+      telemetry.problem('live text', 'live text', said(why));
     };
     const onDropped = (why) => {
       const h = call.session;
@@ -485,6 +497,7 @@ class HandsFreeCall {
     const onOpened = () => {
       const h = call.session;
       if (h != null) h.liveOpened();
+      telemetry.settled('live text', 'live text');
     };
     const log = (e) => call.event(e);
     let s;
@@ -534,19 +547,33 @@ class HandsFreeCall {
   voiceFailed(why, android) {
     const s = this.session;
     if (s != null) s.voiceFailed(why, android);
+    telemetry.problem('voice', 'voice', said(why));
   }
 
   /**
    * A message of the call: to the chief, and with a talker to both at once, the same text and
-   * request ID. Throws when nobody got it (your words are kept); PartlySent when one did. Each
+   * request ID. wait: { from: when the turn ended whose words wait longest, tries: with this one }.
+   * Throws when nobody got it (your words are kept); PartlySent when one did. Each
    * message that reached someone is kept as a note.
    */
-  async sendMessage(said, request, model) {
+  async sendMessage(said, request, model, { from = 0, tries = 1 } = {}) {
     // The chief as set now (Android reads it at each send), the talker fixed for the call.
     this.chief = this.bb.chiefId() || this.chief;
     const events = (line) => this.event(line);
+    const asked = Date.now();
+    const counted = (why = null, ms = Date.now() - asked) => {
+      telemetry.message({ request, ms, waitedFrom: from, tries, handsFree: true, why });
+      // The words of a message that failed go with the next: with this one they arrived.
+      if (why == null && typeof this.opts.sent === 'function') this.opts.sent(request);
+    };
     if (!this.talker) {
-      await this.bb.sendHandsFree(this.chief, said, request, '', events);
+      try {
+        await this.bb.sendHandsFree(this.chief, said, request, '', events);
+      } catch (ex) {
+        counted(ex);
+        throw ex;
+      }
+      counted();
       await this.keepNote(said, request, model);
       return;
     }
@@ -554,9 +581,11 @@ class HandsFreeCall {
     try {
       r = await this.bb.sendHandsFree(this.chief, said, request, this.talker, events);
     } catch (ex) {
+      counted(isPartlySent(ex) && !ex.chiefMissed ? null : ex);
       if (isPartlySent(ex)) await this.keepNote(said, request, model);
       throw ex;
     }
+    counted(null, (r && r.took && r.took[this.chief]) || Date.now() - asked);
     await this.keepNote(said, request, model);
     const took = (r && r.took) || {};
     this.event(format('sent %s to the talker too (bb took %d ms for the talker, %d ms for the chief)', request, took[this.talker] || 0, took[this.chief] || 0));
@@ -598,6 +627,7 @@ class HandsFreeCall {
    * call doesn't count for this one's total).
    */
   async chargeVoice({ request, choice = null, cost, costText = null, ms = 0, callId = this.callId }) {
+    telemetry.settled('voice', 'voice'); // A reply was read by the voice model again.
     if (cost == null) return;
     const price = decimal.of(costText != null ? costText : cost);
     if (callId === this.callId) this.callCost = decimal.add(this.callCost, price);
@@ -802,6 +832,14 @@ class HandsFreeCall {
     this.session = null;
     this.lastSession = s; // The call bar shows it ended.
     if (s != null) s.end();
+    if (s != null)
+      telemetry.call({
+        ms: Date.now() - this.startedAt,
+        turns: s.handedOff,
+        ended: s.endedBy || (this.broke ? 'error' : 'by hand'),
+        reconnects: (s.live && s.live.lost) || 0,
+        liveModel: (s.live && s.live.choice && s.live.choice.model) || '',
+      });
     if (this.unwatchNetwork) this.unwatchNetwork();
     this.unwatchNetwork = null;
     if (this.opts.microphone) {

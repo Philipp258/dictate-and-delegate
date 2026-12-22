@@ -39,7 +39,9 @@ const num = (v) => Number(v) || 0;
 /** The user chose to send this note to the chief (now). Nothing changes once it's sent. */
 function wantChief(n, now) {
   if (sent(n)) return;
-  n.intent = { to: 'chief', assistant: 0, at: now };
+  // since: the first choice; a tap to try again makes it fresh (at) but doesn't shorten the wait.
+  const since = n.intent && typeof n.intent === 'object' ? num(n.intent.since) || num(n.intent.at) : 0;
+  n.intent = { to: 'chief', assistant: 0, at: now, ...(since > 0 && since !== now ? { since } : {}) };
   delete n.intentDropped;
   n.route = 'chief';
 }
@@ -77,6 +79,13 @@ function recordedAt(n) {
   return num(n.created) + Math.round(num(n.duration) * 1000);
 }
 
+/** Since when the user waits for the chief to get it: the stop, or choosing the chief if that came later; 0 unknown. */
+function waitsSince(n) {
+  if (!has(n, 'created')) return 0;
+  const chosen = n.intent && typeof n.intent === 'object' ? num(n.intent.since) || num(n.intent.at) : 0;
+  return Math.max(recordedAt(n), chosen);
+}
+
 /** The latest of: the recording ending, the intent being chosen, the user tapping Send. */
 function anchor(n) {
   return Math.max(recordedAt(n), chosenAt(n), num(n.chiefOkAt));
@@ -110,7 +119,7 @@ function sent(n) {
 
 function sending(n, now) {
   const at = num(n.chiefSending);
-  return at > 0 && now - at < SENDING_STALE_MS;
+  return at > 0 && Math.abs(now - at) < SENDING_STALE_MS; // Either way: the clock may be set back.
 }
 
 function transcribed(n) {
@@ -125,7 +134,8 @@ function delivery(n, now) {
   if (sending(n, now)) return Delivery.SENDING;
   if (!fresh(n, now)) return Delivery.NEEDS_OK;
   if (num(n.chiefTries) > 0 && n.chiefQueued !== true) return Delivery.NEEDS_OK;
-  if (n.chiefQueued === true && num(n.chiefNextTry) > now) return Delivery.WAITING;
+  // Never further off than the longest wait: a clock set back doesn't hold it up.
+  if (n.chiefQueued === true && num(n.chiefNextTry) > now && num(n.chiefNextTry) <= now + AUTO_MS) return Delivery.WAITING;
   return Delivery.DUE;
 }
 
@@ -415,6 +425,7 @@ module.exports = {
   OWNED,
   Delivery,
   wantChief,
+  waitsSince,
   dropChief,
   confirm,
   meantForChief,

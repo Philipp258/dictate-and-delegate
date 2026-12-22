@@ -105,8 +105,11 @@ function toast(message) {
   toast.timer = setTimeout(() => toastEl.classList.remove('show'), Math.min(8000, 2600 + message.length * 30));
 }
 
-/** A small dialog: resolves true for the first button, false for Cancel/Keep or Escape. */
-function confirmDialog({ title, message = '', ok = 'OK', cancel = 'Cancel', danger = false }) {
+/**
+ * A small dialog: resolves true for the first button, false for Cancel/Keep or Escape. checks:
+ * [{ key, label, checked }] adds a box each; the first button then resolves { key: ticked }.
+ */
+function confirmDialog({ title, message = '', ok = 'OK', cancel = 'Cancel', danger = false, checks = null }) {
   return new Promise((resolve) => {
     const done = (v) => {
       modalEl.classList.add('hidden');
@@ -120,9 +123,11 @@ function confirmDialog({ title, message = '', ok = 'OK', cancel = 'Cancel', dang
         done(false);
       }
     };
-    const okBtn = h('button', { class: 'btn primary' + (danger ? ' recording' : ''), onclick: () => done(true) }, ok);
+    const boxes = (checks || []).map((c) => [c.key, h('input', { type: 'checkbox', checked: c.checked }), c.label]);
+    const answer = () => (checks ? Object.fromEntries(boxes.map(([key, input]) => [key, input.checked])) : true);
+    const okBtn = h('button', { class: 'btn primary' + (danger ? ' recording' : ''), onclick: () => done(answer()) }, ok);
     modalEl.replaceChildren(
-      h('div', { class: 'dialog' }, h('h2', { text: title }), message ? h('p', { class: 'pre', text: message }) : null, h('div', { class: 'btns' }, h('button', { class: 'btn outline', onclick: () => done(false) }, cancel), okBtn)),
+      h('div', { class: 'dialog' }, h('h2', { text: title }), message ? h('p', { class: 'pre', text: message }) : null, boxes.map(([, input, text]) => h('label', { class: 'check' }, input, text)), h('div', { class: 'btns' }, h('button', { class: 'btn outline', onclick: () => done(false) }, cancel), okBtn)),
     );
     modalEl.classList.remove('hidden');
     document.addEventListener('keydown', onKey, true);
@@ -1400,6 +1405,8 @@ function pageSettings(root) {
       prefRow('Window log', 'Logs what opens windows and takes the focus, for a bug report', 'windowLog', S.windowLog),
       row({ title: 'Copy window log', sub: 'Paste it where you report the problem', onclick: () => act(() => api('copyWindowLog'), toast) }),
       row({ title: 'Delete local data', sub: 'Notes, audio, templates, keys, bb sign-in and settings', onclick: deleteLocalData, warn: true })),
+    // Only hidden while bb was never set up: with the sign-in ended it stays, with what waits.
+    S.telemetry && (S.bb.connected || S.bb.chiefId || (S.everything && S.everything.waiting)) ? [label('Problems and speed'), problemsCard()] : null,
     label('About'),
     card('list',
       h('div', { class: 'row' }, p("Your voice and text go only to the providers you choose. There's no Dictate & Delegate server.", 'muted')),
@@ -1408,6 +1415,67 @@ function pageSettings(root) {
       row({ title: 'Check for updates', sub: updateLine(), id: 'check-updates', onclick: () => act(() => api('checkUpdates')) })),
     p('Dictate & Delegate ' + S.version, 'muted small center gap-16'),
   ]);
+}
+
+/** What goes to the user's own bb by itself, and everything at once on a click. */
+function problemsCard() {
+  const waits = S.everything && S.everything.waiting;
+  return card('list',
+    row({
+      title: 'Send technical data to your bb',
+      sub: S.telemetry.line,
+      control: switchEl(S.telemetry.on, (on, input) =>
+        api('setTelemetry', on).then(() => render(), (e) => {
+          input.checked = !on;
+          toast(e.message);
+        }), 'Send technical data to your bb'),
+    }),
+    row({ title: 'What is sent', sub: 'Times, sizes, models, errors. Never text or audio.', onclick: whatIsSent }),
+    row({ title: 'Send everything', sub: (S.everything && S.everything.line) || "To your chief of staff, when something is slow or doesn't work", onclick: waits ? retryEverything : sendEverything, id: 'send-everything' }),
+    waits ? row({ title: "Don't send it", onclick: dropEverything, warn: true, id: 'drop-everything' }) : null);
+}
+
+const whatIsSent = () =>
+  confirmDialog({
+    title: 'What is sent',
+    message: "For each request: when, how long it took, how much was sent, the kind of network, the model, and the error if it failed. For each note and call: how long it was, how long it took and whether it worked. Problems stay open in Desk until they're over.\n\nNever what you said, recordings, names, keys or addresses. It goes only to your own bb, and waits here while there's no network.",
+    ok: 'OK',
+    cancel: 'Close',
+  });
+
+async function sendEverything() {
+  const offer = await attempt(null, () => api('everythingOffer'));
+  if (!offer) return;
+  if (offer.waiting) return render();
+  const picked = await confirmDialog({
+    title: 'Send everything to your chief of staff?',
+    message: "Always goes along: the network log, and each recent note's steps without its text. It goes to your own bb; without a network it waits here and goes by itself." + (offer.stays ? '\n\n' + offer.stays : ''),
+    ok: 'Send',
+    cancel: 'Cancel',
+    checks: [
+      { key: 'calls', label: 'Call logs, with what was said', checked: true },
+      offer.recording ? { key: 'audio', label: fmt("The recording that couldn't be written down (%1$s)", offer.recording), checked: false } : null,
+    ].filter(Boolean),
+  });
+  if (!picked) return;
+  toast('Sending…');
+  const r = await attempt(null, () => api('sendEverything', picked));
+  if (r) toast(r);
+  refreshSoon();
+}
+
+/** One waits for bb: tried now. */
+async function retryEverything() {
+  toast('Sending…');
+  const r = await attempt(null, () => api('retryEverything'));
+  if (r) toast(r);
+  refreshSoon();
+}
+
+async function dropEverything() {
+  if (!(await confirmDialog({ title: "Don't send it?", message: 'What was put together is deleted. If it is being sent right now, it may still arrive.', ok: "Don't send it", cancel: 'Keep', danger: true }))) return;
+  await attempt(null, () => api('dropEverything'));
+  refreshSoon();
 }
 
 async function deleteAudio() {

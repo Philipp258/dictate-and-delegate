@@ -81,6 +81,18 @@ final class ChiefSkills {
 
   private static final Pattern MARKER = Pattern.compile("<!-- ([a-z-]+)-skill: ([0-9a-f]+) -->");
 
+  private static final Pattern REVISION = Pattern.compile("<!-- dd-skills: (\\d+) -->");
+
+  /**
+   * Which revision of the app's skill texts a file is (counted up with every change of a template);
+   * 0 for one from before 3.9.0. An app with older texts leaves newer ones alone: the phone and the
+   * Mac aren't updated at the same moment, and each put its own back.
+   */
+  static int revision(String content) {
+    Matcher m = REVISION.matcher(content);
+    return m.find() ? Integer.parseInt(m.group(1)) : 0;
+  }
+
   /** The hash in a filled file's marker; "" without one. */
   static String marker(String content) {
     Matcher m = MARKER.matcher(content);
@@ -122,15 +134,17 @@ final class ChiefSkills {
   /** Reads the markers of the installed user skills: {"skills": {name: hash, "" missing, "old" unmarked}}. */
   static String checkSnippet() {
     return "const l = await bb.json([\"skill\",\"list\"]);\n"
-        + "const out = {};\n"
+        + "const out = {}, revisions = {};\n"
         + "for (const name of [\"" + CHIEF + "\",\"" + ROUTER + "\",\"" + TALKER + "\",\"" + OLD_ROUTER + "\"]) {\n"
         + "  const s = (l.skills || []).find(x => x.name === name && x.scope === \"bb-user\");\n"
         + "  if (!s) { out[name] = \"\"; continue; }\n"
         + "  const f = await bb.json([\"skill\",\"show\",s.id]);\n"
         + "  const m = /<!-- [a-z-]+-skill: ([0-9a-f]+) -->/.exec(f.content || \"\");\n"
         + "  out[name] = m ? m[1] : \"old\";\n"
+        + "  const n = /<!-- dd-skills: (\\d+) -->/.exec(f.content || \"\");\n"
+        + "  revisions[name] = n ? Number(n[1]) : 0;\n"
         + "}\n"
-        + "return {skills: out};";
+        + "return {skills: out, revisions};";
   }
 
   /**
@@ -149,9 +163,13 @@ final class ChiefSkills {
             : String.join("", names);
     StringBuilder s =
         new StringBuilder(
-            "Please install or update bb user skills from Dictate & Delegate, the voice app on the user's phone: "
+            "Please install or update "
+                + (files.size() == 1 ? "a bb user skill" : "bb user skills")
+                + " from Dictate & Delegate, the voice app on the user's phone: "
                 + listed
-                + ". `chief-of-staff` describes the role of the user's chief of staff, `dictate-and-delegate` explains the messages the app sends and how to notify the user or send text back through ntfy, and `dictate-and-delegate-talker` is for the talker, the thread that does the talking in the user's hands-free calls. Install exactly the files below.\n\n"
+                + ". "
+                + about(files.keySet())
+                + " Install exactly what's below; other skills of the app that bb has already aren't part of this and stay as they are.\n\n"
                 + "bb loads user skills only from its data folder on the bb server (`<data folder>/skills/<name>/SKILL.md`), which isn't always `~/.bb/skills`: a copy anywhere else isn't loaded. For a skill bb already lists as a user skill (`bb skill list --json`), replace it through bb: save the file to a temporary path, then run `bb skill update <id> --file <path> --revision <revision>` with the revision from `bb skill show <id> --json`. For one bb doesn't list yet, create `<folder>/<name>/SKILL.md`, where `<folder>` is the folder holding the other user skills (from their `filePath`), or `$BB_DATA_DIR/skills` if there are none. Each file ends with a line like `<!-- dictate-and-delegate-skill: 3f2a9c1b04de -->`: the app reads that line to tell whether the installed skill is current, so keep it as it is. If something in a file wouldn't load (bb skips a skill whose front matter isn't valid YAML, for example), fix it the way the author obviously meant, and keep the meaning.\n\n"
                 + "The second skill used to be called `"
                 + OLD_ROUTER
@@ -170,14 +188,35 @@ final class ChiefSkills {
     return s.toString();
   }
 
+  /** What each skill is for, only the ones in this brief: one named without its text was reported as missing. */
+  private static String about(java.util.Set<String> names) {
+    List<String> out = new ArrayList<>();
+    if (names.contains(CHIEF)) out.add("`chief-of-staff` describes the role of the user's chief of staff.");
+    if (names.contains(ROUTER)) out.add("`dictate-and-delegate` explains the messages the app sends and how to notify the user or send text back through ntfy.");
+    if (names.contains(TALKER)) out.add("`dictate-and-delegate-talker` is for the talker, the thread that does the talking in the user's hands-free calls.");
+    return String.join(" ", out);
+  }
+
+  static final String INSTALL_MODEL = "claude-opus-5-6";
+
   static String spawnSnippet(String prompt) {
-    return "const t = await bb.json([\"thread\",\"spawn\",\"--project\","
-        + BbBridge.js(BbBridge.PROJECT)
-        + ",\"--title\","
-        + BbBridge.js(INSTALL_TITLE)
-        + ",\"--prompt-file\",\"-\"], {stdin: "
-        + BbBridge.js(prompt)
-        + "});\nreturn {id: t.id, status: t.status};";
+    return spawnSnippet(prompt, "");
+  }
+
+  static String spawnSnippet(String prompt, String chief) {
+    String base = "[\"thread\",\"spawn\",\"--project\"," + BbBridge.js(BbBridge.PROJECT) + ",\"--title\"," + BbBridge.js(INSTALL_TITLE) + ",\"--prompt-file\",\"-\"]";
+    String more =
+        (chief.isEmpty() ? "" : "\"--parent-thread\"," + BbBridge.js(chief) + ",")
+            + "\"--model\"," + BbBridge.js(INSTALL_MODEL) + ",\"--reasoning-level\",\"medium\",\"--service-tier\",\"default\"";
+    return "const base = " + base + ", prompt = " + BbBridge.js(prompt) + ";\n"
+        + "let r = await bb.cli([...base, " + more + ", \"--json\"], {stdin: prompt}), plain = \"\";\n"
+        + "if (r.exitCode !== 0) {\n"
+        + "  plain = String((r.json && r.json.error && r.json.error.message) || r.stderr || r.stdout || \"\").slice(0, 200);\n"
+        // Only when bb said no to how it was asked: after a stall or a break the first may be running.
+        + "  if (!/HTTP 4\\d\\d|unknown option|invalid/i.test(plain)) throw new Error(plain || \"bb couldn't start the install chat\");\n"
+        + "  r = {json: await bb.json(base, {stdin: prompt})};\n"
+        + "}\n"
+        + "return {id: r.json.id, status: r.json.status, plain};";
   }
 
   static String archiveSnippet(String id) {
@@ -208,6 +247,13 @@ final class ChiefSkills {
   private static final State[] states = {State.IDLE, State.IDLE};
 
   private static final String[] problems = {"", ""};
+
+  /** What the last check found worth knowing although it worked ("" nothing). */
+  private static final String[] notes = {"", ""};
+
+  static String note(int assistant) {
+    return notes[assistant];
+  }
   private static final boolean[] running = new boolean[Assistants.COUNT];
 
   static State state(int assistant) {
@@ -287,10 +333,12 @@ final class ChiefSkills {
                 if (assistant == 0) talkerSkillProblem = missing.contains(TALKER) ? tr("bb didn't install the talker's skill. It's tried again next time.") : "";
                 states[assistant] = State.INSTALLED;
                 problems[assistant] = "";
+                if (assistant == 0) Telemetry.settled("skills", "skills");
                 tellOlderChief(app, assistant);
               } catch (Exception ex) {
                 problems[assistant] = DictationService.friendly(ex);
                 states[assistant] = State.FAILED;
+                if (assistant == 0) Telemetry.problem("skills", "skills", Telemetry.error(ex));
               } finally {
                 running[assistant] = false;
               }
@@ -307,11 +355,21 @@ final class ChiefSkills {
   static List<String> ensure(Context app, int assistant, Map<String, String> files) throws Exception {
     BbBridge bb = new BbBridge(app, assistant);
     states[assistant] = State.CHECKING;
-    JSONObject installed = bb.read(checkSnippet()).optJSONObject("skills");
+    JSONObject checked = bb.read(checkSnippet()), installed = checked.optJSONObject("skills");
+    // Newer texts from the user's other device stay.
+    List<String> newer = newer(files, checked.optJSONObject("revisions"));
+    notes[assistant] = newer.isEmpty() ? "" : tr("bb has newer texts from another device (%1$s); they stay. Update this app to match.", String.join(", ", newer));
+    if (!newer.isEmpty()) {
+      files = new LinkedHashMap<>(files);
+      for (String n : newer) files.remove(n);
+    }
     List<String> outdated = outdated(files, installed == null ? new JSONObject() : installed);
-    if (outdated.isEmpty()) return List.of();
+    // Nothing of this app's to install (bb's are all newer): the newer app takes the old one away.
+    if (outdated.isEmpty() || files.isEmpty()) return List.of();
     states[assistant] = State.INSTALLING;
-    String id = bb.run(spawnSnippet(installPrompt(files))).optString("id");
+    JSONObject started = bb.run(spawnSnippet(installPrompt(files), bb.chiefId()));
+    String id = started.optString("id"), plain = started.optString("plain");
+    if (!plain.isEmpty()) notes[assistant] = tr("The install chat runs on bb's default settings, not below the chief: %1$s", plain);
     if (id.isEmpty()) throw new IOException(tr("bb didn't say which thread it created."));
     boolean failed = false;
     try {
@@ -319,7 +377,7 @@ final class ChiefSkills {
       while (true) {
         Thread.sleep(pollMs);
         JSONObject skills = bb.read(checkSnippet()).optJSONObject("skills");
-        List<String> left = skills == null ? List.of(CHIEF) : outdated(files, skills);
+        List<String> left = skills == null ? List.of(files.keySet().iterator().next()) : outdated(files, skills);
         if (left.isEmpty()) return List.of();
         if (!left.contains(CHIEF) && !left.contains(ROUTER) && !left.contains(OLD_ROUTER)) {
           // The chief's are in: the talker's gets a little longer (written last), then it's said apart.
@@ -339,6 +397,14 @@ final class ChiefSkills {
         /* The thread stays; it did its job or failed. */
       }
     }
+  }
+
+  /** The skills bb has in a higher revision than this app's. */
+  static List<String> newer(Map<String, String> files, JSONObject revisions) {
+    List<String> out = new ArrayList<>();
+    for (Map.Entry<String, String> e : files.entrySet())
+      if (revisions != null && revisions.optInt(e.getKey()) > revision(e.getValue())) out.add(e.getKey());
+    return out;
   }
 
   /** For a failed install: per skill still not current, what bb has. */
