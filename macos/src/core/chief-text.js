@@ -10,6 +10,7 @@ const crypto = require('crypto');
 const { sleep } = require('./util');
 const bridgeLib = require('./bb-bridge');
 const netLog = require('./net-log');
+const telemetry = require('./telemetry');
 
 /** The ntfy tag on spoken replies in hands-free mode (the dictate-and-delegate skill). */
 const SPEAK_TAG = 'talkrouter-speak';
@@ -93,6 +94,7 @@ function logMessage(what, m, clock = Date.now) {
   for (const t of tagsOf(m)) if (t.toLowerCase().startsWith('req-')) request = t.substring(4);
   const kind = tags.includes(PASTE_TAG) ? 'paste' : tags.includes(SPEAK_TAG) ? 'speak' : isMessage(m) ? 'notification' : String(m.event);
   const time = Number(m.time) || 0;
+  if (request) telemetry.answered(request, time * 1000);
   const delay = time ? ', ' + Math.max(0, clock() - time * 1000) + ' ms after ntfy got it' : '';
   netLog.event(what + ' message', '', 'id ' + String(m.id || '?'), request, kind + delay);
 }

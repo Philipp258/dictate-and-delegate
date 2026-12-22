@@ -15,6 +15,7 @@ const { EventEmitter } = require('events');
 const { tr, format, SerialQueue, withTimeout } = require('./util');
 const flow = require('./note-flow');
 const netLogLib = require('./net-log');
+const telemetry = require('./telemetry');
 const { busyPlan, notRun } = require('./openrouter');
 
 // States, as DictationService's (also the "state" a tray or the app may show).
@@ -944,6 +945,7 @@ class Dictation extends EventEmitter {
 
   async stopRecording(transcribe) {
     if (this.state !== RECORDING) return;
+    this.stoppedAt = this.clock();
     this.transition(STOPPING, tr('Saving recording…'));
     this.stopTicker();
     const failure = await this.stopMicrophone();
@@ -951,6 +953,7 @@ class Dictation extends EventEmitter {
     if (failure || !transcribe) {
       // Ended without Stop: never sent anywhere without the user (NoteFlow.fresh).
       this.prefs.set('sessionInterrupted', true);
+      if (failure) telemetry.problem('recording:' + this.prefs.get('sessionId', ''), 'recording', 'microphone interrupted');
       this.transition(ERROR, failure ? friendly(failure) : tr('Recording interrupted. Saved audio can be retried.'));
     }
     else await this.upload();
@@ -1031,6 +1034,7 @@ class Dictation extends EventEmitter {
     if (this.busy()) return;
     this.newSession();
     this.hidden = false;
+    this.stoppedAt = 0;
     await this.upload();
   }
 
@@ -1038,7 +1042,9 @@ class Dictation extends EventEmitter {
   async discard() {
     if (this.busy()) return;
     try {
+      const id = this.prefs.get('sessionId', '');
       await this.clearPending();
+      telemetry.settled('recording:' + id, 'recording'); // Let go: no longer a problem.
       this.transition(READY, READY_DETAIL);
     } catch (ex) {
       this.transition(ERROR, friendly(ex));
@@ -1096,6 +1102,9 @@ class Dictation extends EventEmitter {
     this.prefs.set('sessionId', sessionId);
     this.prefs.set('recordingId', this.prefs.get('recordingId', sessionId));
     const uploadStarted = this.clock();
+    // For Desk's numbers: how long from stop (else from Retry), with how many requests.
+    const took = { noteId: sessionId, model: '', format: '', audioMs: (pending.length() * 1000) / BYTES_PER_SECOND, began: this.stoppedAt || uploadStarted, parts: 0, tries: 0, again: !this.stoppedAt };
+    this.stoppedAt = 0;
     try {
       const model = this.prefs.get('sessionModel', '') || this.fixedModel();
       let entry = await this.loadNote(sessionId);
@@ -1166,10 +1175,12 @@ class Dictation extends EventEmitter {
           entry.unconfirmed = (entry.unconfirmed || 0) + 1;
           await this.saveMerged(entry); // A lost response leaves an explicit unknown charge.
           const asked = this.clock();
+          Object.assign(took, { parts: part, tries: took.tries + 1, model: use });
           const target = use + ' · part ' + part + ' · ' + elapsed(Math.round(((chunk.nextOffset - (entry.offset || 0)) * 1000) / BYTES_PER_SECOND)) + ' · try ' + (round + 1);
           try {
             result = (await this.transcribeChunk(chunk.wav, words, use, { busyTries: 0 })) || { text: '', cost: null };
           } catch (failed) {
+            took.format = (failed && failed.audioFormat) || took.format;
             const ms = this.clock() - asked;
             const why = friendly(failed);
             addStep(entry, 'speech', use, ms, null, why);
@@ -1182,9 +1193,9 @@ class Dictation extends EventEmitter {
             if (notRun(failed.status)) entry.unconfirmed = Math.max(0, (entry.unconfirmed || 0) - 1);
             await this.saveMerged(entry);
             if (round + 1 >= plan.length)
-              throw new DictationError(
+              throw Object.assign(new DictationError(
                 tr('Tried %1$d times over %2$d s (%3$s), all busy. Last answer: %4$s', round + 1, Math.ceil((this.clock() - firstTry) / 1000), [...new Set(plan.map((p) => p[0].split('/').pop()))].join(' ' + tr('and') + ' '), failed.message),
-              );
+              ), { cause: failed });
             const next = plan[round + 1][0];
             const pause = Math.max(plan[round + 1][1], next === use ? Math.min(failed.retryAfterMs || 0, 60_000) : 0);
             plan[round + 1] = [next, pause];
@@ -1201,6 +1212,7 @@ class Dictation extends EventEmitter {
           }
           const ms = this.clock() - asked;
           const cost = plain(result.cost);
+          took.format = result.format || took.format;
           if (result.formatNote) flow.event(entry, asked, result.formatNote);
           entry.text = appendText(entry.text || '', result.text || '');
           entry.offset = chunk.nextOffset;
@@ -1237,6 +1249,7 @@ class Dictation extends EventEmitter {
       this.emit('notes', entry.id);
       this.emit('resolved', entry.id);
       this.outbox.resolved('recording:' + sessionId);
+      telemetry.dictation({ ...took, result: empty ? 'no speech' : 'ok' });
       const redo = recordingIdOf(entry) !== entry.id;
       try {
         await this.archiveAudio(recordingIdOf(entry), pending);
@@ -1303,8 +1316,9 @@ class Dictation extends EventEmitter {
         /* Keep the original error and recoverable audio. */
       }
       this.emit('notes', sessionId);
+      telemetry.dictation({ ...took, result: 'failed', why: ex });
       // For the next failure report: the recording is kept for Retry.
-      this.outbox.failure('recording:' + sessionId, 'recording', 'Recording (writing it down)', why);
+      this.outbox.failure('recording:' + sessionId, 'recording', 'Recording (writing it down)', why, ex);
       // Fail loudly: a notification too, until it's written down or discarded.
       this.emit('problem', {
         id: sessionId,
@@ -1574,16 +1588,19 @@ class Dictation extends EventEmitter {
     }
     const asked = this.clock();
     let why = null,
+      cause = null,
       files = null;
     try {
       if (!chief || !chief.id) throw new DictationError(tr('No chief of staff is set up. Set one up in Settings → bb.'));
       files = await this.sendToChief(said, { request, recordingId: recordingIdOf(entry), chiefId: chief.id, again });
     } catch (ex) {
+      cause = ex;
       const words = plainMessage(ex) ? ex.message : tr("bb couldn't be reached. Try again.");
       const detail = ex && ex.message && !words.includes(ex.message) ? ' (' + String(ex.message).replace(/\s+/g, ' ').slice(0, 300) + ')' : '';
       why = words + detail;
     }
     const ms = this.clock() - asked;
+    telemetry.message({ noteId: id, request, ms, tries: (Number(entry.chiefTries) || 0) + 1, why: cause });
     let saved = null;
     try {
       await this.update(id, (e) => {
@@ -1602,7 +1619,7 @@ class Dictation extends EventEmitter {
     }
     const key = 'chief:' + request;
     if (why !== null) {
-      this.outbox.failure(key, 'chief', 'Note to you, request ' + request, why);
+      this.outbox.failure(key, 'chief', 'Note to you, request ' + request, why, cause);
       if (saved && (flow.delivery(saved, this.clock()) === flow.Delivery.NEEDS_OK || (Number(saved.chiefTries) || 0) >= 2))
         this.emit('problem', { id, title: tr('Not sent to %1$s', tr('your chief of staff')), text: why });
     } else {

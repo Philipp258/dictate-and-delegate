@@ -15,6 +15,7 @@
 
 const netLog = require('./net-log');
 const flow = require('./note-flow');
+const telemetry = require('./telemetry');
 
 /** The failures kept for the next report, at most. */
 const FAILURES_MAX = 20;
@@ -180,14 +181,21 @@ class Outbox {
     this.prefs.set('outboxFailures', list);
   }
 
-  /** Keeps a failure for the next report (see addFailure), and makes sure a try is scheduled. */
-  failure(key, kind, what, why) {
+  /**
+   * Keeps a failure for the next report (see addFailure), and makes sure a try is scheduled. When
+   * Desk takes the app's technical data (telemetry.delivers), failures show up there, and Desk
+   * decides who is told: no message to the chief's chat for each one. cause: the error itself.
+   */
+  failure(key, kind, what, why, cause = null) {
+    telemetry.problem(key, kind === 'chief' ? 'message' : kind, telemetry.error(cause));
+    if (telemetry.delivers()) return;
     this.setFailures(addFailure(this.failures(), key, kind, what, why, this.clock()));
     this.schedule(delayMs(1));
   }
 
   /** The failure with this key went through in the end. */
   resolved(key) {
+    telemetry.settled(key, key.startsWith('chief:') ? 'message' : key.startsWith('call:') ? 'call' : 'recording');
     const list = this.failures();
     resolve(list, key, this.clock());
     this.setFailures(list);

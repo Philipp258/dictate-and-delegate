@@ -11,7 +11,7 @@ const MAX_ORDER = 4;
 const MAX_PARTITIONS = 5;
 const MAX_RICE = 14;
 
-/** Blocks between two turns of the event loop in fromWavInBackground (2 s of audio, a few ms). */
+/** Blocks between two turns of the event loop in encodeInBackground (2 s of audio, a few ms). */
 const BLOCKS_AT_ONCE = 8;
 
 /** The samples of a WAV this app made (44-byte header). */
@@ -22,8 +22,12 @@ function fromWav(wav) {
 }
 
 /** Like fromWav, without holding up the app: a long recording is 2 minutes per part. */
-async function fromWavInBackground(wav) {
-  const steps = encoding(samplesOf(wav));
+function fromWavInBackground(wav) {
+  return encodeInBackground(samplesOf(wav));
+}
+
+async function encodeInBackground(pcm) {
+  const steps = encoding(pcm);
   for (;;) {
     const { done, value } = steps.next();
     if (done) return value;
@@ -240,4 +244,4 @@ class Bits {
   }
 }
 
-module.exports = { encode, fromWav, fromWavInBackground, crc8, crc16, BLOCK };
+module.exports = { encode, fromWav, fromWavInBackground, encodeInBackground, crc8, crc16, BLOCK };

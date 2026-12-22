@@ -760,6 +760,11 @@ class BbBridge {
     return this.snippet('run', code);
   }
 
+  /** A delivery to Desk (telemetry.js): may go twice, Desk knows each event by its ID. */
+  telemetry(code) {
+    return this.snippet('run', code, code);
+  }
+
   /** Runs a snippet that only looks (bb skill list/show) with the read tool. */
   read(code) {
     return this.snippet('read', code);
@@ -853,6 +858,7 @@ function what(code, tool, chief, talker) {
     const id = tell[1];
     return 'tell ' + (id && id === chief ? 'chief' : id && id === talker ? 'talker' : id);
   }
+  if (code.includes('["desk","voice","ingest"')) return 'telemetry';
   if (code.includes('["skill","list"]')) return 'check skills';
   if (code.includes('["thread","spawn"')) return 'spawn thread';
   if (code.includes('["thread","archive"')) return 'archive thread';

@@ -22,6 +22,7 @@ const { BbBridge } = require('../core/bb-bridge');
 const { ChiefSkills } = require('../core/chief-skills');
 const handsFreeLog = require('../core/handsfree-log');
 const netLog = require('../core/net-log');
+const telemetryLib = require('../core/telemetry');
 const { NetState } = require('../core/net-state');
 const { WindowLog, PREF: WINDOW_LOG } = require('../core/window-log');
 
@@ -76,6 +77,8 @@ async function createContext({ log: baseLog } = {}) {
     handsFreeLog: path.join(data, 'handsfree.log'),
     netLog: path.join(data, 'network.log'),
     windowLog: path.join(data, 'window.log'),
+    telemetry: path.join(data, 'telemetry.jsonl'),
+    everything: path.join(data, 'everything'),
     transcripts: dir('transcripts'),
     meetingPages: dir('meeting-pages'),
   };
@@ -110,6 +113,19 @@ async function createContext({ log: baseLog } = {}) {
   const bb = new BbBridge({ prefs, vault, oauth, log });
   const skills = new ChiefSkills({ bridge: bb, prefs, log, onChange: () => ctx.emit('skills') });
   bb.skills = skills;
+  // Times, sizes and failures for the user's own bb (Desk). main says later what counts as busy.
+  const telemetry = telemetryLib.install(
+    new telemetryLib.Telemetry({
+      file: files.telemetry,
+      state: new FilePrefs(path.join(data, 'telemetry.json')),
+      prefs,
+      bb,
+      network: () => (netState ? netState.describe() : ''),
+      os: process.getSystemVersion ? process.getSystemVersion() : '',
+      app: app.getVersion(),
+      log,
+    }),
+  );
 
   const listeners = new Map();
   const ctx = {
@@ -128,6 +144,7 @@ async function createContext({ log: baseLog } = {}) {
     oauth,
     bb,
     skills,
+    telemetry,
     version: app.getVersion(),
     /** The opt-in window log (Settings → Data): what opened windows and took the focus. */
     windowLog: new WindowLog({ file: files.windowLog, enabled: () => prefs.get(WINDOW_LOG, false) === true }),
