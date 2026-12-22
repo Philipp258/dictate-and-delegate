@@ -326,15 +326,15 @@ class Telemetry {
     return this.add('problem', { key, what: PROBLEMS.has(kind) ? kind : 'other', error: code(why) || 'other', count: o.count + 1, first: o.first, last: now }, PROBLEM_MS);
   }
 
-  /** The problem with this key, if there was one, is over: it went through, or the user let it go. */
-  settled(key, kind) {
+  /** The problem with this key, if there was one, is over: it went through, or (letGo) the user let it go. */
+  settled(key, kind, letGo = false) {
     const open = { ...this.state.get('open', {}) };
     if (!this.on() || !open[key]) return;
     const { first } = open[key];
     delete open[key];
     this.keep('open', open);
     const now = this.clock();
-    this.add('problem', { key, what: PROBLEMS.has(kind) ? kind : 'other', first, last: now, resolved: now }, PROBLEM_MS);
+    this.add('problem', { key, what: PROBLEMS.has(kind) ? kind : 'other', first, last: now, resolved: now, letGo: letGo || null }, PROBLEM_MS);
   }
 
   /** The open problems whose key starts so. */

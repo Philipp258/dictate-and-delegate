@@ -234,7 +234,7 @@ class Outbox {
 
   /** You let a note go (Don't send, discarded, deleted): what failed with it is no problem any more. */
   letGo(key, kind) {
-    telemetry.settled(key, kind);
+    telemetry.settled(key, kind, true);
     const list = this.failures();
     const left = list.filter((f) => f.key !== key);
     if (left.length < list.length) this.setFailures(left);
