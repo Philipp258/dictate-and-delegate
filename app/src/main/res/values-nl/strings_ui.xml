@@ -130,6 +130,7 @@
     <string name="t_1cba9d5e" formatted="false">Transcriptie %1$s kan niet gelezen worden: het bestand is beschadigd.</string>
     <string name="t_1cbdcf91" formatted="false">✨ Opnieuw verfijnen</string>
     <string name="t_1d56e934" formatted="false">Live transcriptie</string>
+    <string name="t_1dab1890" formatted="false">Langer dan 5 minuten, blijft hier: %1$d</string>
     <string name="t_1dba215a" formatted="false">Update downloaden…</string>
     <string name="t_1e4ae9cd" formatted="false">Of gebruik een bestaande thread</string>
     <string name="t_1e4c249b" formatted="false">Meer in Alle notities</string>
@@ -307,6 +308,7 @@
     <string name="t_4409a889" formatted="false">Geen live tekst · woorden bij pauzes</string>
     <string name="t_446b3ccc" formatted="false">%1$d u %2$d min</string>
     <string name="t_449d8bae" formatted="false">%1$s verwijderen</string>
+    <string name="t_4594c3ea" formatted="false">Altijd: het netwerklogboek en de stappen van recente notities, zonder tekst</string>
     <string name="t_45a0c8fa" formatted="false">Verfijnd via OpenRouter in plaats van Anthropic: %1$s</string>
     <string name="t_45c0f60f" formatted="false">Deze assistent verwijderen</string>
     <string name="t_45cb3322" formatted="false">Test verzenden</string>
@@ -537,6 +539,7 @@
     <string name="t_7d5cd920" formatted="false">Tik op Start. Wat de microfoon hoort (de ruimte, of een vergadering op de luidspreker van een ander apparaat) wordt live opgeschreven, met de sprekers uit elkaar gehouden. Na de start kan een bb-agent het als vergadering volgen: een nieuwe thread of een die je koppelt.</string>
     <string name="t_7d72ac62" formatted="false">Verzenden genegeerd: nog niets gehoord</string>
     <string name="t_7d7c4de0" formatted="false">Niet verzonden: nog geen %1$s</string>
+    <string name="t_7db61362" formatted="false">een opname van %1$s</string>
     <string name="t_7e30ea7f" formatted="false">Geen app opent deze link: %1$s</string>
     <string name="t_7e3cebf7" formatted="false">Voor %1$s: </string>
     <string name="t_7ecae18c" formatted="false">De pagina van de agent verschijnt hier zodra hij er een geschreven heeft, een paar minuten na de start van de vergadering. Er wordt elke 15 s naar gezocht.</string>
@@ -866,6 +869,7 @@
     <string name="t_ca4b7d63" formatted="false">Antwoord wacht: controleren of je klaar bent</string>
     <string name="t_ca513a47" formatted="false">Vanaf je volgende handsfree oproep</string>
     <string name="t_caf67b49" formatted="false">Claude heeft geweigerd deze tekst te verfijnen.</string>
+    <string name="t_cb6c3793" formatted="false">Je hebt het teruggenomen. Als het net verstuurd werd, kan het nog aankomen.</string>
     <string name="t_cba5c7dd" formatted="false">Volume omlaag</string>
     <string name="t_cc1ec5e4" formatted="false">ntfy is gratis en open source. Installeer het en tik nogmaals op Openen in ntfy.</string>
     <string name="t_cc8c6eb8" formatted="false">Iets nieuws opnemen</string>
@@ -885,6 +889,7 @@
     <string name="t_cf47d48c" formatted="false">Annuleren: er wordt niets getranscribeerd of verzonden</string>
     <string name="t_cf584634" formatted="false">Dicteren</string>
     <string name="t_cf684db1" formatted="false">OpenRouter kon dit verzoek niet uitvoeren (HTTP %1$d): %2$s</string>
+    <string name="t_cf8ea063" formatted="false">Het werd net verstuurd, dus het kan nog aankomen.</string>
     <string name="t_cfb498fe" formatted="false">Verzonden: je zei %1$s</string>
     <string name="t_cfd7960b" formatted="false">Test van Dictate &amp; Delegate. Meldingen van je stafchef zien er zo uit.</string>
     <string name="t_d024ef7f" formatted="false">Zwevend paneel</string>

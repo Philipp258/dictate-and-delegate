@@ -130,6 +130,7 @@
     <string name="t_1cba9d5e" formatted="false">Das Transkript %1$s kann nicht gelesen werden: seine Datei ist beschädigt.</string>
     <string name="t_1cbdcf91" formatted="false">✨ Erneut verfeinern</string>
     <string name="t_1d56e934" formatted="false">Live-Transkript</string>
+    <string name="t_1dab1890" formatted="false">Länger als 5 Minuten, bleibt hier: %1$d</string>
     <string name="t_1dba215a" formatted="false">Update wird geladen…</string>
     <string name="t_1e4ae9cd" formatted="false">Oder bestehenden Thread nutzen</string>
     <string name="t_1e4c249b" formatted="false">Mehr unter Alle Notizen</string>
@@ -307,6 +308,7 @@
     <string name="t_4409a889" formatted="false">Kein Live-Text · Worte bei Pausen</string>
     <string name="t_446b3ccc" formatted="false">%1$d h %2$d min</string>
     <string name="t_449d8bae" formatted="false">%1$s entfernen</string>
+    <string name="t_4594c3ea" formatted="false">Immer: das Netzwerkprotokoll und die Schritte der letzten Notizen, ohne Text</string>
     <string name="t_45a0c8fa" formatted="false">Über OpenRouter statt Anthropic verfeinert: %1$s</string>
     <string name="t_45c0f60f" formatted="false">Diesen Assistenten entfernen</string>
     <string name="t_45cb3322" formatted="false">Test senden</string>
@@ -537,6 +539,7 @@
     <string name="t_7d5cd920" formatted="false">Tippe auf Start. Was das Mikrofon hört (der Raum oder ein Meeting über den Lautsprecher eines anderen Geräts), wird live aufgeschrieben und die Sprecher werden unterschieden. Nach dem Start kann ein bb-Agent es als Meeting begleiten: ein neuer Thread oder einer, den du verknüpfst.</string>
     <string name="t_7d72ac62" formatted="false">Senden ignoriert: noch nichts gehört</string>
     <string name="t_7d7c4de0" formatted="false">Nicht gesendet: noch kein %1$s</string>
+    <string name="t_7db61362" formatted="false">eine Aufnahme von %1$s</string>
     <string name="t_7e30ea7f" formatted="false">Keine App öffnet diesen Link: %1$s</string>
     <string name="t_7e3cebf7" formatted="false">Für %1$s: </string>
     <string name="t_7ecae18c" formatted="false">Die Seite des Agenten erscheint hier, sobald er eine geschrieben hat, ein paar Minuten nach Beginn des Meetings. Alle 15 s wird nach ihr geschaut.</string>
@@ -866,6 +869,7 @@
     <string name="t_ca4b7d63" formatted="false">Antwort wartet: prüfe, ob du fertig bist</string>
     <string name="t_ca513a47" formatted="false">Ab deinem nächsten Freisprechanruf</string>
     <string name="t_caf67b49" formatted="false">Claude hat es abgelehnt, diesen Text zu verfeinern.</string>
+    <string name="t_cb6c3793" formatted="false">Du hast es zurückgenommen. Falls es gerade gesendet wurde, kann es noch ankommen.</string>
     <string name="t_cba5c7dd" formatted="false">Lautstärke leiser</string>
     <string name="t_cc1ec5e4" formatted="false">ntfy ist kostenlos und Open Source. Installiere es und tippe erneut auf „In ntfy öffnen“.</string>
     <string name="t_cc8c6eb8" formatted="false">Etwas Neues aufnehmen</string>
@@ -885,6 +889,7 @@
     <string name="t_cf47d48c" formatted="false">Abbrechen: Nichts wird transkribiert oder gesendet</string>
     <string name="t_cf584634" formatted="false">Diktat</string>
     <string name="t_cf684db1" formatted="false">OpenRouter konnte diese Anfrage nicht ausführen (HTTP %1$d): %2$s</string>
+    <string name="t_cf8ea063" formatted="false">Es wurde gerade gesendet, es kann also noch ankommen.</string>
     <string name="t_cfb498fe" formatted="false">Gesendet: du hast %1$s gesagt</string>
     <string name="t_cfd7960b" formatted="false">Test von Dictate &amp; Delegate. Benachrichtigungen deines Chief of Staff kommen so an.</string>
     <string name="t_d024ef7f" formatted="false">Schwebendes Fenster</string>

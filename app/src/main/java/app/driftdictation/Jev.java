@@ -120,6 +120,9 @@ final class Jev {
   /** At this probability a word that only sounds like the send word counts as it. */
   static final double LAST_WORD_AT = 0.7;
 
+  /** The most a verdict says for sending below that: under the session's PHRASE_SEND_AT. */
+  static final double NOT_SENT = 0.5;
+
   private static String quoted(List<String> words, String fallback) {
     StringBuilder s = new StringBuilder();
     for (String w : words) if (!w.isBlank()) s.append(s.length() == 0 ? "" : ", ").append('"').append(w.trim()).append('"');
@@ -180,7 +183,8 @@ final class Jev {
     if (send >= LAST_WORD_AT) return new HandsFreeSession.Verdict(v.choice(), Math.min(v.send(), send), v.end(), v.cost());
     // "own word": the sentence broke off or goes on, whatever the turn question made of it.
     boolean more = v.choice().equals("more") || v.choice().equals("end");
-    return new HandsFreeSession.Verdict(more ? v.choice() : "unfinished", Math.min(v.send(), send), v.end(), v.cost());
+    // Whatever the numbers: never enough to send (PHRASE_SEND_AT is lower than LAST_WORD_AT).
+    return new HandsFreeSession.Verdict(more ? v.choice() : "unfinished", Math.min(NOT_SENT, Math.min(v.send(), send)), v.end(), v.cost());
   }
 
   /**

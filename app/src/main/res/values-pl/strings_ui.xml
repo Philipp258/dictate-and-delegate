@@ -130,6 +130,7 @@
     <string name="t_1cba9d5e" formatted="false">Nie można odczytać transkrypcji %1$s: jej plik jest uszkodzony.</string>
     <string name="t_1cbdcf91" formatted="false">✨ Dopracuj ponownie</string>
     <string name="t_1d56e934" formatted="false">Transkrypcja na żywo</string>
+    <string name="t_1dab1890" formatted="false">Dłuższe niż 5 minut, zostaje tutaj: %1$d</string>
     <string name="t_1dba215a" formatted="false">Pobieranie aktualizacji…</string>
     <string name="t_1e4ae9cd" formatted="false">Lub użyj istniejącego wątku</string>
     <string name="t_1e4c249b" formatted="false">Więcej we Wszystkich notatkach</string>
@@ -309,6 +310,7 @@
     <string name="t_4409a889" formatted="false">Brak tekstu na żywo · słowa przy pauzach</string>
     <string name="t_446b3ccc" formatted="false">%1$d godz. %2$d min</string>
     <string name="t_449d8bae" formatted="false">Usuń %1$s</string>
+    <string name="t_4594c3ea" formatted="false">Zawsze: dziennik sieci i kroki ostatnich notatek, bez tekstu</string>
     <string name="t_45a0c8fa" formatted="false">Dopracowano przez OpenRouter zamiast Anthropic: %1$s</string>
     <string name="t_45c0f60f" formatted="false">Usuń tego asystenta</string>
     <string name="t_45cb3322" formatted="false">Wyślij test</string>
@@ -541,6 +543,7 @@
     <string name="t_7d5cd920" formatted="false">Dotknij Start. To, co słyszy mikrofon (pomieszczenie albo spotkanie na głośniku innego urządzenia), jest zapisywane na żywo z rozróżnieniem mówców. Po starcie agent bb może śledzić to jako spotkanie: w nowym wątku albo w takim, który połączysz.</string>
     <string name="t_7d72ac62" formatted="false">Zignorowano Wyślij: jeszcze nic nie usłyszano</string>
     <string name="t_7d7c4de0" formatted="false">Nie wysłano: brak %1$s</string>
+    <string name="t_7db61362" formatted="false">nagranie o długości %1$s</string>
     <string name="t_7e30ea7f" formatted="false">Żadna aplikacja nie otwiera tego linku: %1$s</string>
     <string name="t_7e3cebf7" formatted="false">Do: %1$s – </string>
     <string name="t_7ecae18c" formatted="false">Strona agenta pojawi się tutaj, gdy ją napisze, kilka minut po rozpoczęciu spotkania. Sprawdzane co 15 s.</string>
@@ -878,6 +881,7 @@
     <string name="t_ca4b7d63" formatted="false">Odpowiedź czeka: sprawdzam, czy to koniec</string>
     <string name="t_ca513a47" formatted="false">Od następnego połączenia w trybie głośnomówiącym</string>
     <string name="t_caf67b49" formatted="false">Claude odmówił dopracowania tego tekstu.</string>
+    <string name="t_cb6c3793" formatted="false">Wysyłka cofnięta. Jeśli właśnie trwała, może jeszcze dotrzeć.</string>
     <string name="t_cba5c7dd" formatted="false">Ciszej</string>
     <string name="t_cc1ec5e4" formatted="false">ntfy jest darmowe i open source. Zainstaluj je, a następnie dotknij ponownie Otwórz w ntfy.</string>
     <string name="t_cc8c6eb8" formatted="false">Nagraj coś nowego</string>
@@ -897,6 +901,7 @@
     <string name="t_cf47d48c" formatted="false">Anuluj: nic nie zostanie przetranskrybowane ani wysłane</string>
     <string name="t_cf584634" formatted="false">Dyktowanie</string>
     <string name="t_cf684db1" formatted="false">OpenRouter nie mógł przetworzyć tego żądania (HTTP %1$d): %2$s</string>
+    <string name="t_cf8ea063" formatted="false">Było właśnie wysyłane, więc może jeszcze dotrzeć.</string>
     <string name="t_cfb498fe" formatted="false">Wysłano: powiedziałeś %1$s</string>
     <string name="t_cfd7960b" formatted="false">Test z Dictate &amp; Delegate. Powiadomienia od Twojego szefa sztabu przychodzą w ten sposób.</string>
     <string name="t_d024ef7f" formatted="false">Pływający panel</string>

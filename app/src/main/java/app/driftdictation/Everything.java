@@ -21,10 +21,17 @@ final class Everything {
 
   static final String TECHNICAL = "dictate-and-delegate-technical.txt.gz", CALLS = "dictate-and-delegate-calls.txt.gz";
 
+  /** Longer recordings stay here, unread: too big for bb's text channel, and for the memory to encode them. */
+  static final long LONGEST = AudioFiles.BYTES_PER_SECOND * 300L;
+
+  static boolean fits(File pcm) {
+    return pcm.length() <= LONGEST;
+  }
+
   /** A recording larger than this doesn't fit bb's text channel (BbBridge.BASE64_MAX): it's named instead. */
   static final int RECORDING_MAX = 2_900_000;
 
-  private static final String PREFS = "everything", REQUEST = "request", ERROR = "error", NEXT = "next", TRIES = "tries", SENT = "sent", ABOUT = "about", MISSING = "missing";
+  private static final String PREFS = "everything", REQUEST = "request", ERROR = "error", NEXT = "next", TRIES = "tries", SENT = "sent", ABOUT = "about", MISSING = "missing", LEFT = "left";
 
   private static SharedPreferences prefs(Context c) {
     return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
@@ -69,27 +76,32 @@ final class Everything {
       File dir = folder(c);
       clear(dir);
       if (!dir.mkdirs() && !dir.isDirectory()) throw new IOException(tr("Dictate & Delegate couldn't read or write its files. Check available storage, then retry."));
-      List<String> about = new ArrayList<>();
+      List<String> about = new ArrayList<>(), left = new ArrayList<>();
       write(dir, TECHNICAL, gzip(technical(c)));
       about.add(TECHNICAL + ": network log, the recent notes' steps without their text, what Desk hasn't got yet, settings that matter");
       if (calls) {
-        write(dir, CALLS, gzip(HandsFreeLog.lastCalls(HandsFreeService.log(c), Integer.MAX_VALUE)));
+        // The second assistant's calls are none of this chief's business.
+        write(dir, CALLS, gzip(HandsFreeLog.callsWith(HandsFreeService.log(c), 0, !Assistants.connected(c).contains(1))));
         about.add(CALLS + ": what the calls heard and did, with what was said");
       }
       if (audio)
         for (File f : recordings(c)) {
           String name = "recording-" + Telemetry.tag(f.getName()) + ".flac";
-          byte[] pcm = Files.readAllBytes(f.toPath());
-          byte[] flac = Flac.encode(pcm, 0, pcm.length);
-          String length = AudioFiles.elapsed(pcm.length * 1000L / AudioFiles.BYTES_PER_SECOND);
-          if (flac.length > RECORDING_MAX) {
+          String length = AudioFiles.elapsed(f.length() * 1000L / AudioFiles.BYTES_PER_SECOND);
+          byte[] flac = null;
+          if (fits(f)) {
+            byte[] pcm = Files.readAllBytes(f.toPath());
+            flac = Flac.encode(pcm, 0, pcm.length);
+          }
+          if (flac == null || flac.length > RECORDING_MAX) {
             about.add(name + " (" + length + "): too big to go along, it's still in the app");
+            left.add(tr("a recording of %1$s", length));
             continue;
           }
           write(dir, name, flac);
           about.add(name + " (" + length + "): couldn't be written down");
         }
-      prefs(c).edit().putString(REQUEST, ChiefText.requestId()).putString(ABOUT, String.join("\n", about)).remove(ERROR).remove(TRIES).remove(NEXT).commit();
+      prefs(c).edit().putString(REQUEST, ChiefText.requestId()).putString(ABOUT, String.join("\n", about)).putString(LEFT, String.join("; ", left)).remove(ERROR).remove(TRIES).remove(NEXT).commit();
     }
   }
 
@@ -112,7 +124,7 @@ final class Everything {
   private static void drop(Context c, String request) {
     synchronized (Everything.class) {
       if (!prefs(c).getString(REQUEST, "").equals(request)) return;
-      prefs(c).edit().remove(REQUEST).remove(ERROR).remove(NEXT).remove(TRIES).remove(ABOUT).commit();
+      prefs(c).edit().remove(REQUEST).remove(ERROR).remove(NEXT).remove(TRIES).remove(ABOUT).remove(LEFT).commit();
       clear(folder(c));
     }
   }
@@ -123,12 +135,12 @@ final class Everything {
         .append("\nTechnical data for Desk: ").append(Telemetry.line(c)).append("\n\n== Recent notes: steps ==\n");
     synchronized (DictationService.NOTES) {
       try (HistoryStore h = new HistoryStore(c)) {
-        for (HistoryEntry e : h.list(100, 0)) s.append(steps(e.json)).append('\n');
+        for (HistoryEntry e : h.list(100, 0)) if (NoteFlow.assistant(e.json) == 0) s.append(steps(e.json)).append('\n');
       } catch (Exception ex) {
         s.append("(couldn't be read: ").append(ex.getClass().getSimpleName()).append(")\n");
       }
     }
-    return s.append("\n== Not sent to Desk yet ==\n").append(Telemetry.read(c)).append("\n\n== Network log ==\n").append(NetLog.report(Outbox.appName(), NetLog.read())).toString();
+    return s.append("\n== Not sent to Desk yet ==\n").append(Telemetry.read(c)).append("\n\n== Network log ==\n").append(NetLog.report(Outbox.appName(), Outbox.ownLog(c, 0))).toString();
   }
 
   /** The fields of a note that say how it went; a list, so no text slips in with a new field. */
@@ -152,13 +164,34 @@ final class Everything {
   /** One try at a time. Not the lock Cancel takes: that must not wait for the network. */
   private static final Object SENDING = new Object();
 
+  /** A try is under way right now: what's taken back may still arrive. */
+  static volatile boolean sending;
+
+  /** The next try, never further away than the longest wait: a clock set back doesn't hold it up. */
+  private static long due(SharedPreferences p) {
+    return Math.min(p.getLong(NEXT, 0), System.currentTimeMillis() + Outbox.delayMs(50));
+  }
+
+  private static String taken() {
+    return tr("You took it back. If it was just being sent, it may still arrive.");
+  }
+
   /** Sends what waits, if anything does and it's due (now: at once). Returns why it didn't go, null when it did or nothing waits. */
   static String send(Context c, boolean now) {
     synchronized (SENDING) {
       SharedPreferences p = prefs(c);
       String request = p.getString(REQUEST, "");
       if (request.isEmpty()) return null;
-      if (!now && p.getLong(NEXT, 0) > System.currentTimeMillis()) return p.getString(ERROR, "");
+      if (!now && due(p) > System.currentTimeMillis()) {
+        p.edit().putLong(NEXT, due(p)).apply();
+        return p.getString(ERROR, "");
+      }
+      // A call with this chief is on: it would read it out.
+      if (!now && HandsFreeService.callWith() == 0) {
+        p.edit().putLong(NEXT, System.currentTimeMillis() + 5 * 60_000L).apply();
+        return p.getString(ERROR, "");
+      }
+      sending = true;
       // Counted before the try: should the app be stopped in the middle, the next one knows it may have arrived.
       int tries = p.getInt(TRIES, 0) + 1;
       p.edit().putInt(TRIES, tries).commit();
@@ -168,7 +201,7 @@ final class Everything {
         List<Attachments.Binary> files = new ArrayList<>();
         String said;
         synchronized (Everything.class) {
-          if (!p.getString(REQUEST, "").equals(request)) return null; // Cancelled.
+          if (!p.getString(REQUEST, "").equals(request)) return taken();
           File[] all = folder(c).listFiles((d, n) -> !n.endsWith(".tmp"));
           if (all != null) {
             java.util.Arrays.sort(all);
@@ -176,25 +209,28 @@ final class Everything {
           }
           said = "[app data] I tapped \"Send everything\" in Dictate & Delegate: what it knows about its problems. Look into what went wrong or was slow.\n\n" + p.getString(ABOUT, "");
         }
+        String left = p.getString(LEFT, "");
         BbBridge.Sent sent = bb.sendRequest(bb.chiefId(), said, List.of(), files, request, tries > 1);
         drop(c, request);
-        p.edit().putLong(SENT, System.currentTimeMillis()).putString(MISSING, String.join("; ", sent.failed())).apply();
+        p.edit().putLong(SENT, System.currentTimeMillis()).putString(MISSING, String.join("; ", sent.failed()) + (left.isEmpty() || sent.failed().isEmpty() ? "" : "; ") + left).apply();
         return null;
       } catch (Exception ex) {
         String why = DictationService.friendly(ex);
         synchronized (Everything.class) {
-          if (!p.getString(REQUEST, "").equals(request)) return null; // Cancelled meanwhile.
+          if (!p.getString(REQUEST, "").equals(request)) return taken();
           p.edit().putString(ERROR, why).putLong(NEXT, System.currentTimeMillis() + Outbox.delayMs(tries)).commit();
         }
         Outbox.soon(c, Outbox.delayMs(tries));
         return why;
+      } finally {
+        sending = false;
       }
     }
   }
 
   /** When the next try is due, Long.MAX_VALUE without one: for Outbox's job. */
   static long next(Context c) {
-    return waiting(c) ? prefs(c).getLong(NEXT, System.currentTimeMillis()) : Long.MAX_VALUE;
+    return waiting(c) ? due(prefs(c)) : Long.MAX_VALUE;
   }
 
   /** The line below the button: on its way, when it went, or why not. */
@@ -206,7 +242,12 @@ final class Everything {
     }
     long sent = p.getLong(SENT, 0);
     if (sent == 0) return "";
-    String missing = p.getString(MISSING, "");
-    return tr("Sent %1$s.", android.text.format.DateUtils.getRelativeTimeSpanString(sent)) + (missing.isEmpty() ? "" : " " + tr("Couldn't go along: %1$s", missing));
+    return tr("Sent %1$s.", android.text.format.DateUtils.getRelativeTimeSpanString(sent)) + missing(c);
+  }
+
+  /** " Couldn't go along: …" for the last one sent, "" when all of it went. */
+  static String missing(Context c) {
+    String missing = prefs(c).getString(MISSING, "");
+    return missing.isEmpty() ? "" : " " + tr("Couldn't go along: %1$s", missing);
   }
 }

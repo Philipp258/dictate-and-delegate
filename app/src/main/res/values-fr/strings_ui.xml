@@ -130,6 +130,7 @@
     <string name="t_1cba9d5e" formatted="false">La transcription %1$s est illisible : son fichier est endommagé.</string>
     <string name="t_1cbdcf91" formatted="false">✨ Peaufiner à nouveau</string>
     <string name="t_1d56e934" formatted="false">Transcription en direct</string>
+    <string name="t_1dab1890" formatted="false">Plus de 5 minutes, reste ici : %1$d</string>
     <string name="t_1dba215a" formatted="false">Téléchargement de la mise à jour…</string>
     <string name="t_1e4ae9cd" formatted="false">Ou utiliser un fil existant</string>
     <string name="t_1e4c249b" formatted="false">Plus dans Toutes les notes</string>
@@ -308,6 +309,7 @@
     <string name="t_4409a889" formatted="false">Pas de texte en direct · mots aux pauses</string>
     <string name="t_446b3ccc" formatted="false">%1$d h %2$d min</string>
     <string name="t_449d8bae" formatted="false">Supprimer %1$s</string>
+    <string name="t_4594c3ea" formatted="false">Toujours : le journal réseau et les étapes des notes récentes, sans texte</string>
     <string name="t_45a0c8fa" formatted="false">Affiné via OpenRouter au lieu d\'Anthropic : %1$s</string>
     <string name="t_45c0f60f" formatted="false">Supprimer cet assistant</string>
     <string name="t_45cb3322" formatted="false">Envoyer un test</string>
@@ -539,6 +541,7 @@
     <string name="t_7d5cd920" formatted="false">Appuie sur Démarrer. Ce que le micro entend (la pièce, ou une réunion sur le haut-parleur d\'un autre appareil) est transcrit en direct, et les intervenants sont distingués. Après le démarrage, un agent bb peut suivre la réunion : un nouveau fil, ou un fil que tu lies.</string>
     <string name="t_7d72ac62" formatted="false">Envoi ignoré : rien entendu</string>
     <string name="t_7d7c4de0" formatted="false">Non envoyé : pas encore de %1$s</string>
+    <string name="t_7db61362" formatted="false">un enregistrement de %1$s</string>
     <string name="t_7e30ea7f" formatted="false">Aucune appli n\'ouvre ce lien : %1$s</string>
     <string name="t_7e3cebf7" formatted="false">Pour %1$s : </string>
     <string name="t_7ecae18c" formatted="false">La page de l\'agent apparaît ici dès qu\'il en a écrit une, quelques minutes après le début de la réunion. Elle est recherchée toutes les 15 s.</string>
@@ -872,6 +875,7 @@
     <string name="t_ca4b7d63" formatted="false">Réponse en attente : vérification si tu as fini</string>
     <string name="t_ca513a47" formatted="false">Dès ton prochain appel mains libres</string>
     <string name="t_caf67b49" formatted="false">Claude a refusé d\'affiner ce texte.</string>
+    <string name="t_cb6c3793" formatted="false">Tu l\'as annulé. Si l\'envoi était en cours, il peut encore arriver.</string>
     <string name="t_cba5c7dd" formatted="false">Volume bas</string>
     <string name="t_cc1ec5e4" formatted="false">ntfy est gratuit et open source. Installe-le, puis réappuie sur Ouvrir dans ntfy.</string>
     <string name="t_cc8c6eb8" formatted="false">Enregistrer autre chose</string>
@@ -891,6 +895,7 @@
     <string name="t_cf47d48c" formatted="false">Annuler : rien n\'est transcrit ni envoyé</string>
     <string name="t_cf584634" formatted="false">Dictée</string>
     <string name="t_cf684db1" formatted="false">OpenRouter n\'a pas pu traiter cette requête (HTTP %1$d) : %2$s</string>
+    <string name="t_cf8ea063" formatted="false">L\'envoi était en cours, il peut donc encore arriver.</string>
     <string name="t_cfb498fe" formatted="false">Envoyé : tu as dit %1$s</string>
     <string name="t_cfd7960b" formatted="false">Test de Dictate &amp; Delegate. Les notifications de ton chef d\'état-major arrivent ainsi.</string>
     <string name="t_d024ef7f" formatted="false">Panneau flottant</string>

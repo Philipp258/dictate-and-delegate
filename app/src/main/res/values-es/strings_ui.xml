@@ -130,6 +130,7 @@
     <string name="t_1cba9d5e" formatted="false">No se puede leer la transcripción %1$s: su archivo está dañado.</string>
     <string name="t_1cbdcf91" formatted="false">✨ Pulir de nuevo</string>
     <string name="t_1d56e934" formatted="false">Transcripción en vivo</string>
+    <string name="t_1dab1890" formatted="false">Más de 5 minutos, se queda aquí: %1$d</string>
     <string name="t_1dba215a" formatted="false">Descargando la actualización…</string>
     <string name="t_1e4ae9cd" formatted="false">O usa un hilo existente</string>
     <string name="t_1e4c249b" formatted="false">Más en Todas las notas</string>
@@ -308,6 +309,7 @@
     <string name="t_4409a889" formatted="false">Sin texto en directo · palabras en las pausas</string>
     <string name="t_446b3ccc" formatted="false">%1$d h %2$d min</string>
     <string name="t_449d8bae" formatted="false">Eliminar %1$s</string>
+    <string name="t_4594c3ea" formatted="false">Siempre: el registro de red y los pasos de las notas recientes, sin texto</string>
     <string name="t_45a0c8fa" formatted="false">Mejorado a través de OpenRouter en vez de Anthropic: %1$s</string>
     <string name="t_45c0f60f" formatted="false">Quitar este asistente</string>
     <string name="t_45cb3322" formatted="false">Enviar prueba</string>
@@ -539,6 +541,7 @@
     <string name="t_7d5cd920" formatted="false">Pulsa Iniciar. Lo que oye el micrófono (la sala, o una reunión en el altavoz de otro dispositivo) se transcribe en vivo y se distinguen los interlocutores. Tras iniciar, un agente de bb puede seguirla como reunión: un hilo nuevo, o uno que vincules.</string>
     <string name="t_7d72ac62" formatted="false">Envío ignorado: aún no se ha oído nada</string>
     <string name="t_7d7c4de0" formatted="false">No enviado: aún no hay %1$s</string>
+    <string name="t_7db61362" formatted="false">una grabación de %1$s</string>
     <string name="t_7e30ea7f" formatted="false">Ninguna app abre este enlace: %1$s</string>
     <string name="t_7e3cebf7" formatted="false">Para %1$s: </string>
     <string name="t_7ecae18c" formatted="false">La página del agente aparece aquí cuando haya escrito una, unos minutos después de empezar la reunión. Se busca cada 15 s.</string>
@@ -872,6 +875,7 @@
     <string name="t_ca4b7d63" formatted="false">Respuesta en espera: comprobando si has terminado</string>
     <string name="t_ca513a47" formatted="false">A partir de tu próxima llamada con manos libres</string>
     <string name="t_caf67b49" formatted="false">Claude rechazó mejorar este texto.</string>
+    <string name="t_cb6c3793" formatted="false">Lo cancelaste. Si se estaba enviando, aún puede llegar.</string>
     <string name="t_cba5c7dd" formatted="false">Bajar volumen</string>
     <string name="t_cc1ec5e4" formatted="false">ntfy es gratuito y de código abierto. Instálalo y luego toca «Abrir en ntfy» de nuevo.</string>
     <string name="t_cc8c6eb8" formatted="false">Grabar algo nuevo</string>
@@ -891,6 +895,7 @@
     <string name="t_cf47d48c" formatted="false">Cancelar: no se transcribe ni se envía nada</string>
     <string name="t_cf584634" formatted="false">Dictado</string>
     <string name="t_cf684db1" formatted="false">OpenRouter no pudo procesar esta petición (HTTP %1$d): %2$s</string>
+    <string name="t_cf8ea063" formatted="false">Se estaba enviando, así que aún puede llegar.</string>
     <string name="t_cfb498fe" formatted="false">Enviado: has dicho %1$s</string>
     <string name="t_cfd7960b" formatted="false">Prueba de Dictate &amp; Delegate. Así llegan las notificaciones de tu jefe de gabinete.</string>
     <string name="t_d024ef7f" formatted="false">Panel flotante</string>

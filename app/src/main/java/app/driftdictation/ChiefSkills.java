@@ -364,7 +364,8 @@ final class ChiefSkills {
       for (String n : newer) files.remove(n);
     }
     List<String> outdated = outdated(files, installed == null ? new JSONObject() : installed);
-    if (outdated.isEmpty()) return List.of();
+    // Nothing of this app's to install (bb's are all newer): the newer app takes the old one away.
+    if (outdated.isEmpty() || files.isEmpty()) return List.of();
     states[assistant] = State.INSTALLING;
     JSONObject started = bb.run(spawnSnippet(installPrompt(files), bb.chiefId()));
     String id = started.optString("id"), plain = started.optString("plain");

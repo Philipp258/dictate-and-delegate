@@ -29,6 +29,9 @@ final class Telemetry {
   static final int KEEP = 1000, BATCH = 200;
   static final long KEEP_MS = 14L * 24 * 3600_000;
 
+  /** After so many deliveries failed in a row the chief hears of failures in the chat again. */
+  static final int FAILING = 3;
+
   /** A batch's JSON at most: with its escapes it stays under bb's limit for a snippet. */
   static final int BATCH_CHARS = 60_000;
 
@@ -61,7 +64,8 @@ final class Telemetry {
   /** A request's name here from the network log's ("OpenRouter transcribe x/y" → "transcribe"); null: left out. */
   static String what(String logged) {
     // Its own deliveries would never end; the second assistant's bb is nobody's business here.
-    if (logged.startsWith("bb telemetry") || logged.startsWith("bb2 ")) return null;
+    // Signing in and out isn't named by assistant, and he watches it anyway.
+    if (logged.startsWith("bb telemetry") || logged.startsWith("bb2 ") || logged.startsWith("bb sign-")) return null;
     if (logged.startsWith("OpenRouter transcribe")) return "transcribe";
     if (logged.startsWith("OpenRouter chat") || logged.startsWith("Anthropic")) return "refine";
     if (logged.startsWith("Jev")) return "jev";
@@ -277,6 +281,7 @@ final class Telemetry {
     if (what == null) return;
     boolean ok = !failed && status >= 100 && status < 300;
     if (ok && (what.equals("ntfy") || what.equals("update") || what.equals("bb read"))) return; // noise
+    if (what.equals("ntfy") && Assistants.connected(app).contains(1)) return; // Whose topic it was isn't known here.
     if (result.endsWith("closed by the app") || result.equals("cancelled")) return; // what he stopped is no failure
     Event e = new Event("request").put("what", what).put("model", model(logged)).put("result", ok ? "ok" : result).put("ms", ms);
     if (status > 0) e.put("status", status);
@@ -402,13 +407,31 @@ final class Telemetry {
     add(new Event("problem").put("key", key).put("what", PROBLEMS.contains(what) ? what : "other").put("first", first).put("last", now).put("resolved", now), now, network(), PROBLEM_MS);
   }
 
+  /** The open problems whose key starts so. */
+  static List<String> open(String prefix) {
+    List<String> out = new ArrayList<>();
+    if (app == null) return out;
+    synchronized (LOCK) {
+      try {
+        for (java.util.Iterator<String> i = new JSONObject(prefs(app).getString(OPEN, "{}")).keys(); i.hasNext(); ) {
+          String k = i.next();
+          if (k.startsWith(prefix)) out.add(k);
+        }
+      } catch (org.json.JSONException ignored) {
+        /* None known. */
+      }
+    }
+    return out;
+  }
+
   /**
    * Desk gets the problems, so the chief needn't be told in the chat as well: monitoring is on, a
-   * delivery worked in the last days, and Desk didn't say since that it can't.
+   * delivery worked in the last days, Desk didn't say since that it can't, and no FAILING
+   * deliveries in a row failed.
    */
   static boolean delivers(Context c) {
     SharedPreferences p = prefs(c);
-    return on(c) && p.getLong(UNSUPPORTED, 0) == 0 && System.currentTimeMillis() - p.getLong(LAST_OK, 0) < 3 * 24 * 3600_000L;
+    return on(c) && p.getLong(UNSUPPORTED, 0) == 0 && p.getInt(TRIES, 0) < FAILING && !p.getString(LAST_ERROR, "").equals("not connected") && System.currentTimeMillis() - p.getLong(LAST_OK, 0) < 3 * 24 * 3600_000L;
   }
 
   // ------------------------------------------------------------------ delivery
@@ -442,6 +465,7 @@ final class Telemetry {
       }
       for (int round = 0; round < 10; round++) {
         List<String> lines;
+        long read = System.currentTimeMillis();
         int dropped = p.getInt(DROPPED, 0);
         synchronized (LOCK) {
           try {
@@ -450,7 +474,10 @@ final class Telemetry {
             return RETRY_MS;
           }
         }
-        if (lines.isEmpty()) return -1;
+        if (lines.isEmpty()) {
+          if (round > 0) Outbox.deskHas(c, read);
+          return -1;
+        }
         p.edit().putLong(LAST_TRY, System.currentTimeMillis()).apply();
         String error;
         try {
@@ -528,8 +555,16 @@ final class Telemetry {
     long now = System.currentTimeMillis(), due = prefs(c).getLong(DUE, 0);
     SharedPreferences p = prefs(c);
     // While deliveries fail or can't be taken, new events don't bring the next try forward.
-    if (js != null && js.getPendingJob(JOB) != null && (due <= now + wait || p.contains(LAST_ERROR))) return;
+    if (js != null && js.getPendingJob(JOB) != null && (due <= now + wait || p.contains(LAST_ERROR) && !p.getString(LAST_ERROR, "").equals("not connected"))) return;
     schedule(c, wait);
+  }
+
+  /** bb is connected again: what waited for that goes now. */
+  static void connected(Context c) {
+    if (on(c) && prefs(c).getString(LAST_ERROR, "").equals("not connected")) {
+      prefs(c).edit().remove(LAST_ERROR).apply();
+      schedule(c, 5_000);
+    }
   }
 
   /** Once there's a network; survives restarts. */

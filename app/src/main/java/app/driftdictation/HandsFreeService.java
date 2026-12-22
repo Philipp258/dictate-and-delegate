@@ -284,20 +284,29 @@ public final class HandsFreeService extends Service {
               // A call that was cancelled or couldn't reach its assistant sends nothing, also
               // what was already on its way.
               if (dropped.get()) throw new java.io.IOException("the call was cancelled: not sent");
+              long asked = android.os.SystemClock.elapsedRealtime();
+              java.util.function.Consumer<Throwable> done =
+                  why -> {
+                    Telemetry.message(callAssistant, null, request, android.os.SystemClock.elapsedRealtime() - asked, 1, true, why);
+                    // The words of a message that failed go with the next: with this one they arrived.
+                    if (why == null) Outbox.callsArrive(this, callAssistant);
+                  };
               try {
-                long asked = android.os.SystemClock.elapsedRealtime();
                 if (callTalker.isEmpty()) {
                   bb.sendHandsFree(bb.chiefId(), said, request);
-                  Telemetry.message(callAssistant, null, request, android.os.SystemClock.elapsedRealtime() - asked, 1, true, null);
+                  done.accept(null);
                   keepNote(said, request, model, callAssistant);
                   return;
                 }
                 sendBoth(bb, said, request, model, callTalker, callAssistant);
+                done.accept(null);
               } catch (HandsFreeSession.PartlySent p) {
+                done.accept(p.chiefMissed ? p : null);
                 if (p.chiefMissed) Outbox.failure(this, "call:" + request, "call", "Hands-free message " + request + " (the talker got it)", p.getMessage(), p, callAssistant);
                 throw p;
               } catch (Exception ex) {
                 // Your words are kept by the call and go with the next message; this is for the report.
+                done.accept(ex);
                 Outbox.failure(this, "call:" + request, "call", "Hands-free message " + request, DictationService.friendly(ex), ex, callAssistant);
                 throw ex;
               }
@@ -389,6 +398,7 @@ public final class HandsFreeService extends Service {
     callCost = BigDecimal.ZERO;
     callId = UUID.randomUUID().toString();
     HandsFreeLog.append(logFile(this), HandsFreeLog.callStarted(new java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(new java.util.Date())));
+    event(HandsFreeLog.with(callAssistant));
     if (!withName.isEmpty()) event("with assistant " + (assistant + 1) + " (" + Assistants.name(prefs, assistant) + "), chief " + bb.chiefId() + ", replies from its topic only");
     NetLog.callStarted();
     event(

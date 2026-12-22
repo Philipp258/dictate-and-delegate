@@ -1767,6 +1767,7 @@ public final class DictationService extends Service {
     synchronized (NOTES) {
       try (HistoryStore history = new HistoryStore(context)) {
         HistoryEntry e = history.get(id);
+        if (e != null) Outbox.letGo(context, id, e.json);
         if (e != null && !e.json.optString("status").equals("complete") && !e.json.optString("status").equals("no speech")) {
           e.json.put("status", "audio discarded");
           long now = System.currentTimeMillis();
@@ -1820,10 +1821,10 @@ public final class DictationService extends Service {
     }
   }
 
-  /** Shorter than any word (0.3 s), or under a second of only digital silence (a microphone warming up). */
+  /** A tap (under 0.1 s: no word fits), or under a second of only digital silence (a microphone warming up). */
   static boolean nothingRecorded(File pcm) throws IOException {
     long bytes = pcm.exists() ? pcm.length() : -1;
-    return bytes >= 0 && (bytes < AudioFiles.BYTES_PER_SECOND * 3 / 10 || bytes < AudioFiles.BYTES_PER_SECOND && AudioFiles.peak(pcm, true) <= AudioFiles.SILENT_PEAK);
+    return bytes >= 0 && (bytes < AudioFiles.BYTES_PER_SECOND / 10 || bytes < AudioFiles.BYTES_PER_SECOND && AudioFiles.peak(pcm, true) <= AudioFiles.SILENT_PEAK);
   }
 
   /**
@@ -1940,6 +1941,7 @@ public final class DictationService extends Service {
           } catch (Exception failure) {
             long ms = SystemClock.elapsedRealtime() - asked;
             String why = withDetail(friendly(failure), failure);
+            if (!job.control.formatNote.isEmpty()) NoteFlow.event(entry.json, at, job.control.formatNote);
             entry.step("speech", use, ms, null, why);
             NoteFlow.log(entry.json, at, "speech", target + " · try " + (round + 1), ms, why);
             save(history, entry);

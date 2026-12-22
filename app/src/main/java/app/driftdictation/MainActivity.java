@@ -2641,7 +2641,10 @@ public final class MainActivity extends Activity {
                         try {
                           long t = System.currentTimeMillis();
                           DictationService.update(this, id, n -> {
-                            if (NoteFlow.dropChief(n.json, t)) NoteFlow.event(n.json, t, "you tapped Don't send");
+                            if (NoteFlow.dropChief(n.json, t)) {
+                              NoteFlow.event(n.json, t, "you tapped Don't send");
+                              Outbox.letGo(this, id, n.json);
+                            }
                           });
                           Problems.clear(this, id);
                           prefs.edit().putLong("historyRevision", System.nanoTime()).apply();
@@ -3431,7 +3434,9 @@ public final class MainActivity extends Activity {
   /** Settings → When something goes wrong: what goes to the user's own bb by itself, and everything on a tap. */
   private void problemsCard() {
     BbBridge bb = new BbBridge(this, 0);
-    if (!bb.connected()) return; // Without bb there's nobody to send it to.
+    // Never set up: there's nobody to send it to. Signed out: it stays, with what waits.
+    if (!bb.connected() && bb.chiefId().isEmpty() && !Everything.waiting(this)) return;
+    if (bb.connected()) Telemetry.connected(this);
     ui.add(content, ui.label(tr("Problems and speed")), 22);
     LinearLayout card = ui.add(content, ui.card(Ui.BG, 0), 8);
     card.setPadding(0, 0, 0, 0);
@@ -3480,25 +3485,44 @@ public final class MainActivity extends Activity {
           .setMessage(Everything.line(this))
           .setPositiveButton(tr("Try now"), (d, w) -> pushEverything(null))
           .setNegativeButton(tr("Don't send it"), (d, w) -> {
+            boolean going = Everything.sending;
             Everything.drop(this);
+            toast(going ? tr("It was just being sent, so it may still arrive.") : tr("It won't be sent."));
             renderEverything();
           })
           .show();
       return;
     }
-    int recordings = Everything.recordings(this).size();
+    List<File> all = Everything.recordings(this);
+    long ms = 0;
+    int fit = 0;
+    for (File f : all)
+      if (Everything.fits(f)) {
+        fit++;
+        ms += f.length() * 1000 / AudioFiles.BYTES_PER_SECOND;
+      }
     List<String> choices = new ArrayList<>();
+    choices.add(tr("Always: the network log and the recent notes' steps, without text"));
     choices.add(tr("Call logs, with what was said"));
-    if (recordings > 0) choices.add(tr("Recordings that couldn't be written down: %1$d", recordings));
+    if (!all.isEmpty()) {
+      String longer = all.size() > fit ? tr("Longer than 5 minutes, stays here: %1$d", all.size() - fit) : "";
+      choices.add(tr("Recordings that couldn't be written down: %1$d", fit) + (fit > 0 ? " (" + AudioFiles.elapsed(ms) + ")" : "") + (longer.isEmpty() ? "" : ". " + longer));
+    }
     boolean[] ticked = new boolean[choices.size()];
-    ticked[0] = true;
+    ticked[0] = ticked[1] = true;
     new AlertDialog.Builder(this)
         .setTitle(tr("Send everything to your chief of staff?"))
-        .setMultiChoiceItems(choices.toArray(new String[0]), ticked, (d, i, on) -> ticked[i] = on)
+        .setMultiChoiceItems(
+            choices.toArray(new String[0]),
+            ticked,
+            (d, i, on) -> {
+              if (i > 0) ticked[i] = on;
+              else ((AlertDialog) d).getListView().setItemChecked(0, true); // This part always goes.
+            })
         .setPositiveButton(
             tr("Send"),
             (d, w) -> {
-              boolean calls = ticked[0], audio = ticked.length > 1 && ticked[1];
+              boolean calls = ticked[1], audio = ticked.length > 2 && ticked[2];
               pushEverything(() -> Everything.prepare(getApplicationContext(), calls, audio));
             })
         .setNegativeButton(tr("Cancel"), null)
@@ -3521,7 +3545,7 @@ public final class MainActivity extends Activity {
               } catch (Exception ex) {
                 why = DictationService.friendly(ex);
               }
-              String said = why == null ? tr("Sent to your chief of staff.") : Everything.waiting(app) ? Everything.line(app) : why;
+              String said = why == null ? tr("Sent to your chief of staff.") + Everything.missing(app) : Everything.waiting(app) ? Everything.line(app) : why;
               main.post(
                   () -> {
                     if (isDestroyed()) return;

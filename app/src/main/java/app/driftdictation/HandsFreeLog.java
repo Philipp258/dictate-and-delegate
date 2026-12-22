@@ -78,6 +78,21 @@ final class HandsFreeLog {
 
   private static final String CALL_STARTED = "── call started ";
 
+  /** The event after it that says whose call it is (0 the first assistant's). */
+  static String with(int assistant) {
+    return "call with assistant " + (assistant + 1);
+  }
+
+  /** Only an assistant's calls; one from before 3.9.0 doesn't say whose it is: only with unsaid. */
+  static String callsWith(String log, int assistant, boolean unsaid) {
+    StringBuilder out = new StringBuilder();
+    for (String call : log.split("(?m)^(?=" + CALL_STARTED + ")")) {
+      java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?m)^\\d\\d:\\d\\d:\\d\\d call with assistant (\\d)$").matcher(call);
+      if (m.find() ? m.group(1).equals(String.valueOf(assistant + 1)) : unsaid) out.append(call);
+    }
+    return out.toString();
+  }
+
   /**
    * The last calls of a log, newest included: from the line that started the oldest of them to
    * the end, so no call is cut. The whole log if it holds fewer calls.
