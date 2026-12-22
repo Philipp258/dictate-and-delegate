@@ -51,7 +51,9 @@ final class NoteFlow {
   /** The user chose to send this note to an assistant's chief (now). Nothing changes once it's sent. */
   static void wantChief(JSONObject n, int assistant, long now) throws Exception {
     if (sent(n)) return;
-    n.put("intent", new JSONObject().put("to", "chief").put("assistant", assistant).put("at", now));
+    // since: the first choice; a tap to try again makes it fresh (at) but doesn't shorten the wait.
+    long since = chosenSince(n);
+    n.put("intent", new JSONObject().put("to", "chief").put("assistant", assistant).put("at", now).put("since", since > 0 ? since : now));
     n.remove("intentDropped");
     // Older code and the notes list read these.
     n.put("route", "chief").put("assistant", assistant);
@@ -98,6 +100,12 @@ final class NoteFlow {
     return intent == null ? 0 : intent.optLong("at");
   }
 
+  /** When the user first chose it, before any tap to try again; 0 without a choice. */
+  static long chosenSince(JSONObject n) {
+    JSONObject intent = n.optJSONObject("intent");
+    return intent == null ? 0 : intent.optLong("since", intent.optLong("at"));
+  }
+
   /** When the recording ended. */
   static long recordedAt(JSONObject n) {
     return n.optLong("created") + Math.round(n.optDouble("duration", 0) * 1000);
@@ -108,7 +116,7 @@ final class NoteFlow {
    * assistant when that came later. Every try, restart and hour without a network counts.
    */
   static long waitingSince(JSONObject n) {
-    return Math.max(n.has("endedAt") ? n.optLong("endedAt") : recordedAt(n), chosenAt(n));
+    return Math.max(n.has("endedAt") ? n.optLong("endedAt") : recordedAt(n), chosenSince(n));
   }
 
   /** The latest of: the recording ending, the intent being chosen, the user tapping Send. */

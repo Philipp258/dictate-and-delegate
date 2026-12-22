@@ -408,6 +408,8 @@ final class HandsFreeSession {
   private volatile long keywordAt;
   /** When you last ended a turn (the send word was heard, or Send pressed), and per message: from there on you wait. */
   private volatile long overAt;
+  /** When your voice stopped before the check running now: your turn's end when the send word is recognised at a pause. */
+  private volatile long quietAt;
   private final java.util.Map<String, Long> overOf = new java.util.concurrent.ConcurrentHashMap<>();
 
   /** When the turn of the message with this request ID was over. */
@@ -2828,6 +2830,7 @@ final class HandsFreeSession {
       }
       long start = clock.getAsLong();
       writingSince = start;
+      quietAt = start - segmenter.silentMs();
       listener.changed();
       String text = prefix;
       int bytes = 0;
@@ -3557,6 +3560,7 @@ final class HandsFreeSession {
       endedBy = "end words";
       String sent = finalText.apply(text), cut = HandsFree.endsWith(sent, endWords);
       String rest = cut != null ? cut : ended != null && sent.equals(text) ? ended : sent;
+      overAt = quietAt;
       if (!rest.isEmpty()) send(rest, "end phrase", parts, prefix);
       end();
       return;
@@ -3592,6 +3596,7 @@ final class HandsFreeSession {
         return;
       }
       reason("Sent: you said %1$s", "\"" + sendWords.get(0) + "\"");
+      overAt = quietAt;
       send(rest, "send word at a pause", parts, prefix);
       return;
     }
