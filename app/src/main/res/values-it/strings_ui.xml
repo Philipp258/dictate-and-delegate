@@ -476,7 +476,6 @@
     <string name="t_67c5a895" formatted="false">Ieri</string>
     <string name="t_67f28cc8" formatted="false">Collega un thread</string>
     <string name="t_68138ed6" formatted="false">il modello vocale ha richiesto oltre %1$.0f s</string>
-    <string name="t_68483500" formatted="false">Non è stato possibile trascrivere l\'ultima cosa che hai detto in una chiamata.</string>
     <string name="t_693a913d" formatted="false">Cerca nelle trascrizioni</string>
     <string name="t_694eaa92" formatted="false">%1$s non ha risposto.</string>
     <string name="t_69b5c31b" formatted="false">Una risposta non è stata riprodotta: stavi dicendo qualcosa. Il tuo prossimo messaggio lo dice al capo</string>

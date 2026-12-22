@@ -476,7 +476,6 @@
     <string name="t_67c5a895" formatted="false">Ayer</string>
     <string name="t_67f28cc8" formatted="false">Vincular un hilo</string>
     <string name="t_68138ed6" formatted="false">el modelo de voz tardó más de %1$.0f s</string>
-    <string name="t_68483500" formatted="false">Lo último que dijiste en una llamada no se pudo transcribir.</string>
     <string name="t_693a913d" formatted="false">Buscar en las transcripciones</string>
     <string name="t_694eaa92" formatted="false">%1$s no respondió.</string>
     <string name="t_69b5c31b" formatted="false">Una respuesta no se reprodujo: estabas diciendo algo. Tu próximo mensaje se lo dice al jefe</string>

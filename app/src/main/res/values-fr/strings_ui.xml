@@ -476,7 +476,6 @@
     <string name="t_67c5a895" formatted="false">Hier</string>
     <string name="t_67f28cc8" formatted="false">Lier un fil</string>
     <string name="t_68138ed6" formatted="false">le modèle vocal a pris plus de %1$.0f s</string>
-    <string name="t_68483500" formatted="false">Ce que tu as dit en dernier dans un appel n\'a pas pu être transcrit.</string>
     <string name="t_693a913d" formatted="false">Rechercher dans les transcriptions</string>
     <string name="t_694eaa92" formatted="false">%1$s n\'a pas répondu.</string>
     <string name="t_69b5c31b" formatted="false">Une réponse n\'a pas été lue : tu étais en train de parler. Ton prochain message le dit au chef</string>

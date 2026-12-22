@@ -476,7 +476,6 @@
     <string name="t_67c5a895" formatted="false">Ontem</string>
     <string name="t_67f28cc8" formatted="false">Ligar um thread</string>
     <string name="t_68138ed6" formatted="false">o modelo de voz demorou mais de %1$.0f s</string>
-    <string name="t_68483500" formatted="false">Não foi possível transcrever o que disseste por último numa chamada.</string>
     <string name="t_693a913d" formatted="false">Pesquisar nas transcrições</string>
     <string name="t_694eaa92" formatted="false">%1$s não respondeu.</string>
     <string name="t_69b5c31b" formatted="false">Uma resposta não foi reproduzida: estavas a dizer algo. A tua próxima mensagem diz ao chefe</string>
