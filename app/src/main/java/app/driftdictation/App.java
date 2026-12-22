@@ -21,6 +21,8 @@ public final class App extends android.app.Application {
     // Notes not at the chief yet, and failures not reported: a try soon, once there's a network.
     new Thread(
             () -> {
+              I18n.init(this);
+              CallLeftovers.adopt(this); // What a call left that the app was killed in.
               DictationService.settleNothing(this);
               Outbox.kick(this);
             },

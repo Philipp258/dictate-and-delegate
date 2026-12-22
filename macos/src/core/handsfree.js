@@ -205,6 +205,19 @@ class Bytes {
   toBuffer() {
     return Buffer.concat(this.chunks, this.size);
   }
+
+  /** From this byte on, without copying what comes before. */
+  from(at) {
+    const out = [];
+    let end = this.size;
+    for (let i = this.chunks.length - 1; i >= 0 && end > at; i--) {
+      const c = this.chunks[i];
+      const start = end - c.length;
+      out.unshift(start >= at ? c : c.subarray(at - start));
+      end = start;
+    }
+    return Buffer.concat(out);
+  }
 }
 
 /**
@@ -216,7 +229,8 @@ class Bytes {
  * above BURST_MIN (3); shorter ones are noise. It ends after pauseMs without speech, and keeps a
  * little audio before and after it. Silence in between never goes to the speech model.
  *
- * The listener: { segment(pcm), started?(level, background), noise?(speechMs, level, background),
+ * The listener: { segment(pcm), piece?(pcm) (a long stretch goes on, cutLong: its sound so far;
+ * what follows comes as the next piece, or with segment at its end; nobody stopped talking), started?(level, background), noise?(speechMs, level, background),
  * tooQuiet?(ms, level, background) }, or a function taking segment's pcm.
  */
 class Segmenter {
@@ -260,6 +274,16 @@ class Segmenter {
     this.noiseAt = 0;
     /** The short-burst rule applies (not over a reply: a clatter mustn't stop it). */
     this.bursts = true;
+    /**
+     * Long stretches are cut (a TV talks for hours without a pause of ours): from CUT_AFTER_S on
+     * at the next gap between words (CUT_GAP_MS), at CUT_LATEST_S also without one, at its
+     * quietest moment. No sample is lost or doubled. Off: segment() gets every stretch whole.
+     */
+    this.cuts = false;
+    /** Pieces the stretch going on was cut into so far, how much of it unsaved() gave, and where mark() was. */
+    this.pieces = this.saved = this.markedAt = 0;
+    this.sinceMark = 0; // Loud frames since mark().
+    this.sounds = 0; // How many there were so far, counted as speech or not.
   }
 
   /** Milliseconds since the last confirmed speech (or since the start). */
@@ -289,9 +313,49 @@ class Segmenter {
     return this.current == null ? this._quietMs : this.silentFrames * Segmenter.FRAME_MS;
   }
 
-  /** The audio of the stretch going on, from its start (with the little before it); empty if none. */
+  /** The audio of the stretch going on, from its start or its last cut (with the little before it); empty if none. */
   stretchAudio() {
     return this.current == null ? Buffer.alloc(0) : this.current.toBuffer();
+  }
+
+  /** How much of it there is, in bytes. */
+  stretchBytes() {
+    return this.current == null ? 0 : this.current.size;
+  }
+
+  /** Its last bytes, at most this many. */
+  stretchTail(bytes) {
+    return this.current == null ? Buffer.alloc(0) : this.current.from(Math.max(0, this.current.size - bytes));
+  }
+
+  /** The stretch going on was cut before: what comes now follows without a pause. */
+  following() {
+    return this.pieces > 0;
+  }
+
+  /** What the stretch has so far is someone's already (a message took it): true if one goes on. */
+  mark() {
+    this.sinceMark = 0;
+    this.markedAt = this.current == null ? 0 : this.current.size;
+    return this.current != null;
+  }
+
+  /** Where mark() was in the piece or stretch now ending. */
+  marked() {
+    return this.markedAt;
+  }
+
+  /** Milliseconds of voice in the stretch since mark(). */
+  voicedSinceMark() {
+    return this.sinceMark * Segmenter.FRAME_MS;
+  }
+
+  /** What the stretch has more since the last time (sinceMark: only from mark() on), for its file. */
+  unsaved(sinceMark) {
+    if (this.current == null) return Buffer.alloc(0);
+    const more = this.current.from(Math.min(this.current.size, sinceMark ? Math.max(this.saved, this.markedAt) : this.saved));
+    this.saved = this.current.size;
+    return more;
   }
 
   /** Milliseconds of voice within the window: how much it took to count. */
@@ -336,6 +400,7 @@ class Segmenter {
         this.current = new Bytes();
         for (const b of this.before) this.current.write(b);
         this.before = [];
+        this.sounds++;
         this.speechFrames = this.streak;
         this.silentFrames = 0;
         this.confirmed = false;
@@ -347,6 +412,7 @@ class Segmenter {
     this.current.write(frame);
     if (loud) {
       this.speechFrames++;
+      this.sinceMark++;
       this.silentFrames = 0;
       this.peak = Math.max(this.peak, level);
       this.confirm(level);
@@ -356,6 +422,41 @@ class Segmenter {
     }
     // Both end after the pause: a candidate's little gaps (between words) don't end it.
     if (this.silentFrames >= this.pauseFrames) this.finish();
+    else if (this.cuts && this.current.size >= Segmenter.CUT_AFTER_S * BYTES_PER_SECOND) this.cutLong();
+  }
+
+  /** The stretch is long: cut at a gap, or once it's too long for waiting on one. */
+  cutLong() {
+    const late = this.current.size >= Segmenter.CUT_LATEST_S * BYTES_PER_SECOND;
+    if (!this.confirmed) {
+      // Sounds for a minute that never counted as speech: noise, as it would be at a pause.
+      if (this.silentFrames > 0 || late) this.finish();
+      return;
+    }
+    if (this.silentFrames < Segmenter.CUT_GAP_MS / Segmenter.FRAME_MS && !late) return;
+    const all = this.current.toBuffer();
+    const at = late ? Segmenter.quietest(all, all.length - 2 * BYTES_PER_SECOND) : all.length;
+    this.current = new Bytes();
+    if (at < all.length) this.current.write(all.subarray(at));
+    if (this.listener.piece) this.listener.piece(Buffer.from(all.subarray(0, at)));
+    this.pieces++;
+    this.saved = 0;
+    this.markedAt = Math.max(0, this.markedAt - at);
+  }
+
+  /** The middle of the quietest frame from a byte on: where a cut hurts least. */
+  static quietest(pcm, from) {
+    let best = Infinity;
+    let at = pcm.length;
+    const size = (BYTES_PER_SECOND * Segmenter.FRAME_MS) / 1000;
+    for (let i = Math.max(0, from) & ~1; i + size <= pcm.length; i += size) {
+      const level = Segmenter.level(pcm.subarray(i, i + size), size);
+      if (level < best) {
+        best = level;
+        at = (i + size / 2) & ~1;
+      }
+    }
+    return at;
   }
 
   /**
@@ -426,6 +527,7 @@ class Segmenter {
   /** Forgets everything in progress (a reply was read meanwhile). */
   reset() {
     this.current = null;
+    this.pieces = this.saved = this.markedAt = 0;
     this.before = [];
     this.silentFrames = 0;
     this.speechFrames = 0;
@@ -459,12 +561,16 @@ class Segmenter {
       this.noiseAt = this.frameNo;
       if (this.listener.noise) this.listener.noise(ms, this.peak, this._background);
     }
+    this.pieces = this.saved = this.markedAt = 0;
   }
 }
 
 Segmenter.FRAME_MS = 20;
 Segmenter.PAD_MS = 300;
 Segmenter.WINDOW_MS = 1500;
+Segmenter.CUT_AFTER_S = 60;
+Segmenter.CUT_LATEST_S = 120;
+Segmenter.CUT_GAP_MS = 300;
 Segmenter.BURST_FRAMES = 5;
 Segmenter.BURST = 10;
 /**

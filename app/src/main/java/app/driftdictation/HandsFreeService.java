@@ -384,6 +384,9 @@ public final class HandsFreeService extends Service {
             },
             () -> main.post(this::changed));
     mine.set(session);
+    callId = UUID.randomUUID().toString();
+    startedWall = System.currentTimeMillis();
+    session.keepIn(CallLeftovers.open(this, callId));
     session.onEvent(this::event);
     // At each longer pause Jev says whether the turn is done (sent) or you want to end the call.
     java.util.List<String> sendWords = session.sendWords, endWords = session.endWords;
@@ -403,7 +406,6 @@ public final class HandsFreeService extends Service {
     String live = startLive(prefs, sendWords, endWords);
     if (!choice.model().isEmpty()) voice.warm();
     callCost = BigDecimal.ZERO;
-    callId = UUID.randomUUID().toString();
     HandsFreeLog.append(logFile(this), HandsFreeLog.callStarted(new java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(new java.util.Date())));
     event(HandsFreeLog.with(callAssistant));
     if (!withName.isEmpty()) event("with assistant " + (assistant + 1) + " (" + Assistants.name(prefs, assistant) + "), chief " + bb.chiefId() + ", replies from its topic only");
@@ -830,6 +832,7 @@ public final class HandsFreeService extends Service {
                 if (failed.containsKey(id)) event("couldn't tell " + who + " " + to.get(id) + ": " + failed.get(id));
                 else event("told " + who + ": " + to.get(id));
               }
+              if (after != null) after.endTold(!failed.containsKey(chief));
             },
             "call-signal");
     t.start();
@@ -847,6 +850,7 @@ public final class HandsFreeService extends Service {
     return HandsFreeLog.read(logFile(context));
   }
 
+  private static final int NOTE_LINES = 1000;
   private final java.util.List<String> sinceLastNote = new java.util.ArrayList<>();
 
   /**
@@ -855,10 +859,18 @@ public final class HandsFreeService extends Service {
    */
   private static volatile String callId = "";
 
-  synchronized void event(String e) {
+  /**
+   * Not under the service's lock: the session logs while it holds its own locks, and finish() holds
+   * the service's while it ends the session (the two would wait for each other).
+   */
+  void event(String e) {
     String line =
         new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.ROOT).format(new java.util.Date()) + " " + e;
-    sinceLastNote.add(line);
+    synchronized (sinceLastNote) {
+      sinceLastNote.add(line);
+      // A call can go on for hours without a message: the note gets the last of it, the log has all.
+      if (sinceLastNote.size() > 2 * NOTE_LINES) sinceLastNote.subList(0, NOTE_LINES).clear();
+    }
     HandsFreeLog.append(logFile(this), line); // Appended under the app's one lock for the log.
   }
 
@@ -880,7 +892,7 @@ public final class HandsFreeService extends Service {
         .put("chiefLink", bb.threadLink(bb.chiefId()))
         .put("chiefSent", System.currentTimeMillis())
         .put("chiefRequest", request);
-    synchronized (this) {
+    synchronized (sinceLastNote) {
       // What happened in this turn, for a failed one: Activity shows the note, the log its events.
       e.json.put("handsFreeLog", new org.json.JSONArray(sinceLastNote));
       sinceLastNote.clear();
@@ -1099,6 +1111,21 @@ public final class HandsFreeService extends Service {
 
   /** When this call started (elapsedRealtime). */
   private volatile long startedAt;
+
+  /** The same on the clock on the wall. */
+  private volatile long startedWall;
+
+  /**
+   * How long what has waited since then still waits for the call with this assistant (any: -1); 0
+   * without one, or once the call is quiet or it waited its longest (CallWait).
+   */
+  static long wait(int with, long since, long longest) {
+    HandsFreeService service = instance;
+    if (service == null || with >= 0 && service.assistant != with) return 0;
+    HandsFreeSession s = service.session;
+    if (s == null || service.callEnded) return CallWait.AGAIN_MS; // It ends right now: its last words first.
+    return CallWait.ms(s.quietMs(), s.working(), s.onItsWay(), System.currentTimeMillis() - Math.max(since, service.startedWall), longest);
+  }
 
   /** How long the chief may take to hear the call started before the call ends as unreachable. */
   static final long REACH_MS = 25_000;
@@ -1321,6 +1348,7 @@ public final class HandsFreeService extends Service {
     boolean noEnd = s == null || discard && !reached && !callId.equals(startToldFor);
     if (s != null && noEnd) endSkippedFor = callId; // Its start still on its way: the end follows it (reach).
     Thread ended = noEnd ? null : signal(new BbBridge(this, assistant), HandsFree.CALL_ENDED, discard ? null : s);
+    if (s != null) keepLeftovers(s, ended);
     if (replies != null) replies.finish();
     unwatchNetwork();
     if (voice != null) voice.shutdown();
@@ -1369,6 +1397,24 @@ public final class HandsFreeService extends Service {
                   });
             },
             "call-end")
+        .start();
+  }
+
+  /** Once nothing of the ended call is on its way any more: what is left of it becomes a note to retry. */
+  private void keepLeftovers(HandsFreeSession s, Thread ended) {
+    Context c = getApplicationContext();
+    new Thread(
+            () -> {
+              try {
+                s.awaitSettled(2 * 3600_000L);
+                if (ended != null) ended.join();
+              } catch (InterruptedException ignored) {
+                /* What there is now. */
+              }
+              CallLeftovers.close(c, s.sounds);
+              s.soundsClosed();
+            },
+            "call-leftovers")
         .start();
   }
 

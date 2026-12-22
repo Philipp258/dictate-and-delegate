@@ -2,6 +2,7 @@ package app.driftdictation;
 
 import static app.driftdictation.I18n.tr;
 
+import app.driftdictation.CallSounds.Sound;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
@@ -435,6 +436,8 @@ final class HandsFreeSession {
   private volatile boolean phraseAgain;
   /** The stretch of speech going on when a send phrase sent the turn: its audio was in that message. */
   private volatile boolean dropStretch;
+  /** Sound went with words taken from live transcription; more of its words may still come, only there (takeRest). */
+  private volatile boolean restDue;
   /** When you started speaking in this turn, and whether its first live words were logged. */
   private volatile long turnSpeechAt;
   /** When the stretch of speech going on started (each one). */
@@ -456,6 +459,8 @@ final class HandsFreeSession {
   private volatile int overProbes;
   private volatile int overProbed;
   private final List<byte[]> overParts = new ArrayList<>();
+  /** How many of overParts, at their end, are pieces of the sound still going on. */
+  private int overGoing;
   private volatile String overLogged = "";
   /** You talked over a reply and no stretch of yours has been checked since: the next one ending is. */
   private volatile boolean bargeUnchecked;
@@ -480,14 +485,24 @@ final class HandsFreeSession {
    */
   volatile Judge judge;
   /** The audio of this turn's parts, in order (under its lock), and what changes it counts. */
-  private final List<byte[]> turnAudio = new ArrayList<>();
+  private final List<Sound> turnAudio = new ArrayList<>();
+  /** Where it's kept: in files too in a real call (HandsFreeService sets it before the first frame). */
+  volatile CallSounds sounds = new CallSounds(null);
+  /** The pieces of the stretch going on that are in the turn already (under turnAudio's lock). */
+  private final List<Sound> stretchParts = new ArrayList<>();
+  /** After the end: the sound of your last words until their text is known (under turnAudio's lock). */
+  private List<Sound> endAudio = List.of();
+  /** The texts of messages on their way, until bb has them (under turnAudio's lock). */
+  private final List<String> carried = new ArrayList<>();
+  /** Words left for the end line: kept until it was told (endTold). */
+  private String endWordsLeft = "";
   private int turnVersion;
   /**
    * What each part said, once written down (under turnAudio's lock; by identity): a later check
    * only writes down the parts that are new. Parts written down together have their text on the
    * last of them ("" on the others).
    */
-  private final java.util.Map<byte[], String> written = new java.util.IdentityHashMap<>();
+  private final java.util.Map<Sound, String> written = new java.util.IdentityHashMap<>();
   /**
    * The whole turn written down in one pass, started at a check alongside the new part (under
    * turnAudio's lock): what's sent. A part written down on its own misses the words around it, and
@@ -498,12 +513,12 @@ final class HandsFreeSession {
 
   /** A pass over a turn's parts in one, running in the background. */
   private static final class Whole {
-    final List<byte[]> parts;
+    final List<Sound> parts;
     final long started;
     volatile long done;
     java.util.concurrent.Future<String> text;
 
-    Whole(List<byte[]> parts, long started) {
+    Whole(List<Sound> parts, long started) {
       this.parts = parts;
       this.started = started;
     }
@@ -535,11 +550,11 @@ final class HandsFreeSession {
   private void stuckCheck(long now) {
     long since = checkSince;
     if (since <= 0 || stuckSaid == since) return;
-    int bytes = 0;
+    long bytes;
     synchronized (turnAudio) {
-      for (byte[] p : turnAudio) bytes += p.length;
+      bytes = bytes(turnAudio);
     }
-    long limit = 3 * (writeTimeoutMs + (long) bytes * WRITE_MS_PER_SECOND / AudioFiles.BYTES_PER_SECOND) + STUCK_EXTRA_MS;
+    long limit = 3 * (writeTimeoutMs + bytes * WRITE_MS_PER_SECOND / AudioFiles.BYTES_PER_SECOND) + STUCK_EXTRA_MS;
     if (now - since < limit) return;
     stuckSaid = since;
     StringBuilder at = new StringBuilder();
@@ -611,7 +626,10 @@ final class HandsFreeSession {
   private volatile long cueUntil;
   /** A sound was heard while the microphone was paused after a reply (said once per reply). */
   private volatile boolean tailHeard;
-  private int sinceCheck;
+  private int sinceCheck, sinceSaved;
+  private static final int SAVE_FRAMES = 1000 / HandsFree.Segmenter.FRAME_MS;
+  /** When something last went on in the call (quietMs). */
+  private volatile long activeAt = Long.MIN_VALUE;
   private volatile java.util.function.Consumer<String> events = e -> {};
   /** Plays a sound, true if it did; HandsFreeService's are quiet and short, and may be off. */
   volatile java.util.function.Predicate<Cue> cues = c -> false;
@@ -678,12 +696,16 @@ final class HandsFreeSession {
                   return;
                 }
                 bargeUnchecked = false;
+                boolean follows = segmenter.following();
+                synchronized (turnAudio) {
+                  stretchParts.clear();
+                }
                 if (cutting) { // The cut for a catch-up (cutTurn): this stretch is the last before it.
                   cutting = false;
                   // Part of it may have gone with a send word already ("Over. Build it."): kept
                   // whole all the same; twice is better than lost.
                   dropStretch = false;
-                  addPart(pcm);
+                  addPart(pcm, follows, true);
                   markCut();
                   if (sendAfterFlush) check("button"); // Send pressed at the same moment: it goes after.
                   return;
@@ -694,24 +716,71 @@ final class HandsFreeSession {
                   // twice; never lost).
                   dropStretch = false;
                   log("the rest of the stretch with the phrase is kept from its audio: live transcription is away");
-                  addPart(pcm);
+                  addPart(pcm, follows, true);
                   check(sendAfterFlush ? "button" : "pause");
                   return;
                 }
                 if (dropStretch) { // Its words were taken from live transcription (sent, or in the turn's words).
                   dropStretch = false;
+                  LiveText heard = streaming() ? live : null;
+                  if ((heard == null || heard.text().isEmpty()) && segmenter.voicedSinceMark() >= SHORT_MS) {
+                    // You talked on after they were taken, and live transcription has no words for
+                    // it: it's a part like any other.
+                    int sent = Math.min(segmenter.marked(), pcm.length);
+                    log(String.format(java.util.Locale.ROOT, "%.1f s of the stretch came after its words were taken: kept from its audio", (pcm.length - sent) / (double) AudioFiles.BYTES_PER_SECOND));
+                    addPart(java.util.Arrays.copyOfRange(pcm, sent, pcm.length), false, true);
+                    check(sendAfterFlush ? "button" : "pause");
+                    return;
+                  }
+                  restDue = true;
+                  sounds.dropGoing();
                   log(String.format(java.util.Locale.ROOT, "the rest of the stretch with the phrase (%.1f s) was taken from live transcription already", pcm.length / (double) AudioFiles.BYTES_PER_SECOND));
                   // What you said after the phrase in the same breath ("Over. Build it.") is in the
                   // live text only: it's your turn's, and this is a pause like any other.
                   if (streaming()) check("rest");
                   return;
                 }
-                addPart(pcm);
+                addPart(pcm, follows, true);
                 // A longer pause: is the turn done? With Send pressed: it goes, no question.
                 check(sendAfterFlush ? "button" : "pause");
               }
 
+              /** A long stretch was cut (you, or a TV, talk on): kept like any part, but nothing is decided. */
+              public void piece(byte[] pcm) {
+                boolean follows = segmenter.following();
+                if (state == State.READING) {
+                  synchronized (overParts) {
+                    overParts.add(pcm);
+                    overGoing++;
+                  }
+                  overProbed = 0;
+                  return;
+                }
+                byte[] mine = pcm;
+                if (dropStretch && !catchUp) {
+                  // It went with a send word: what came before that is in the message; what came
+                  // after is your turn's.
+                  int sent = segmenter.marked();
+                  if (sent > pcm.length) return; // All of it; the next piece has the rest.
+                  mine = java.util.Arrays.copyOfRange(pcm, sent, pcm.length);
+                  follows = false;
+                }
+                dropStretch = false;
+                Sound part = addPart(mine, follows, true);
+                boolean much = false;
+                synchronized (turnAudio) {
+                  if (part != null) stretchParts.add(part);
+                  long fresh = 0;
+                  for (Sound p : turnAudio) if (!written.containsKey(p)) fresh += p.length;
+                  much = fresh > LONG_TURN_S * (long) AudioFiles.BYTES_PER_SECOND;
+                }
+                // Without live transcription a turn this long is written down as it goes on, so Send
+                // doesn't wait for all of it.
+                if (much && !streaming() && !catchUp && !offline) check("piece");
+              }
+
               public void started(double level, double background) {
+                activeAt = clock.getAsLong();
                 if (state == State.READING) { // Loud as speech; only words stop a reply.
                   log(String.format(java.util.Locale.ROOT, "a sound over the reply (level %.0f, background %.0f): it plays on unless %d words of yours are heard in it", level, background, BARGE_WORDS));
                   return;
@@ -760,6 +829,7 @@ final class HandsFreeSession {
                 if (state != State.READING) reason("Didn't count as speech: too quiet (level %1$.0f < %2$.1f× background %3$.0f)", level, gate, background);
               }
             });
+    segmenter.cuts = true;
   }
 
   State state() {
@@ -878,6 +948,7 @@ final class HandsFreeSession {
    * has no key (the whole call), or it brought no words for NO_WORDS_MS of your speech.
    */
   String trouble() {
+    if (sounds.failing()) return tr("What you say can't be stored: it's only in memory, and lost if the app stops");
     if (offline) return tr("No internet connection: what you say is kept, and goes once it's back");
     if (catchUp && cut && catchUpFailed) return tr("Couldn't write down what you said: kept; tried again shortly, or press Send");
     if (catchUp) return tr("Live transcription is connecting again: what you say is kept and written down once it's back, or press Send");
@@ -894,6 +965,7 @@ final class HandsFreeSession {
    * call bar says that in the call's first minute (liveOffRecent).
    */
   String troubleShort() {
+    if (sounds.failing()) return tr("Storage full · words in memory");
     if (offline) return tr("No internet connection");
     if (catchUp && cut && catchUpFailed) return tr("Writing down failed · kept");
     if (catchUp) return tr("Live text away · words kept");
@@ -1048,6 +1120,8 @@ final class HandsFreeSession {
       synchronized (turnAudio) {
         text = turnPrefix.trim();
         turnPrefix = "";
+        if (!text.isEmpty()) carried.add(text);
+        kept();
       }
       if (text.isEmpty()) return true;
       log("words a message couldn't take before the end: sending them now" + (tries > 0 ? " (try " + (tries + 1) + ")" : ""));
@@ -1069,6 +1143,8 @@ final class HandsFreeSession {
         synchronized (turnAudio) {
           left = turnPrefix.trim();
           turnPrefix = "";
+          endWordsLeft = (endWordsLeft + " " + left).trim();
+          kept();
         }
         synchronized (this) {
           if (!left.isEmpty()) unsentEnd.append("\n\n").append(notSent(left));
@@ -1190,6 +1266,13 @@ final class HandsFreeSession {
     // A sound of ours just played: it can't start a stretch of speech (one going on goes on).
     if (cue && !segmenter.candidate()) return;
     segmenter.frame(frame);
+    // The stretch going on goes to its file every second: the app being killed loses no more.
+    if (++sinceSaved >= SAVE_FRAMES) {
+      sinceSaved = 0;
+      synchronized (segmenter) { // In one step with takeLive: what went isn't added after it.
+        if (segmenter.speaking()) sounds.going(segmenter.unsaved(dropStretch));
+      }
+    }
     // Only frames loud as your voice count (not the gaps between words or the pause after them):
     // the warning rather comes late than when you're simply pausing.
     if (segmenter.speaking() && segmenter.silentMs() == 0 && streaming()) noWords(HandsFree.Segmenter.FRAME_MS);
@@ -1255,14 +1338,20 @@ final class HandsFreeSession {
         overFed = false;
         l.audio(SILENCE);
       }
-    } else if (segmenter.speaking()) probe(token, segmenter.stretchAudio(), false);
+    } else if (segmenter.speaking() && !overProbing && segmenter.stretchBytes() - overProbed >= PROBE_MS * AudioFiles.BYTES_PER_SECOND / 1000) {
+      overProbed = segmenter.stretchBytes();
+      probe(token, segmenter.stretchTail(PROBE_TAIL_BYTES), false);
+    }
   }
+
+  private static final int PROBE_TAIL_BYTES = (int) (PROBE_TAIL_MS * AudioFiles.BYTES_PER_SECOND / 1000);
 
   /** A sound over the reply ended before its words decided: kept, it's yours if they do. */
   private void overStretch(byte[] pcm) {
     int token = reading;
     synchronized (overParts) {
       overParts.add(pcm);
+      overGoing = 0;
     }
     overProbed = 0;
     log(String.format(java.util.Locale.ROOT, "a sound over the reply ended (%.1f s): it's yours if %d words of yours are heard in it", pcm.length / (double) AudioFiles.BYTES_PER_SECOND, BARGE_WORDS));
@@ -1277,17 +1366,13 @@ final class HandsFreeSession {
    */
   private void probe(int token, byte[] pcm, boolean ended) {
     if (pcm.length == 0) return;
-    long bytes = PROBE_MS * AudioFiles.BYTES_PER_SECOND / 1000;
-    if (!ended && (overProbing || pcm.length - overProbed < bytes)) return;
-    if (!ended) overProbed = pcm.length;
     if (overProbes >= MAX_PROBES) {
       if (overProbes++ == MAX_PROBES) log("sounds over the reply: " + MAX_PROBES + " checks in this reply, no more (it plays on)");
       return;
     }
     overProbes++;
     // The last PROBE_TAIL_MS of it: a long sound isn't written down again and again from its start.
-    int tailBytes = (int) (PROBE_TAIL_MS * AudioFiles.BYTES_PER_SECOND / 1000);
-    byte[] last = pcm.length <= tailBytes ? pcm : java.util.Arrays.copyOfRange(pcm, pcm.length - tailBytes, pcm.length);
+    byte[] last = pcm.length <= PROBE_TAIL_BYTES ? pcm : java.util.Arrays.copyOfRange(pcm, pcm.length - PROBE_TAIL_BYTES, pcm.length);
     overProbing = true;
     String r = reply;
     int at = speaker.heardChars();
@@ -1392,9 +1477,12 @@ final class HandsFreeSession {
     }
     speaker.stop();
     List<byte[]> parts;
+    int same; // The last ones are pieces of the sound still going on.
     synchronized (overParts) {
       parts = new ArrayList<>(overParts);
+      same = overGoing;
       overParts.clear();
+      overGoing = 0;
     }
     LiveText l = live;
     // Live transcription didn't get the sounds over the reply: it gets them now, so your turn's
@@ -1412,7 +1500,7 @@ final class HandsFreeSession {
       synchronized (this) {
         unheard.add(new Note(note));
       }
-    for (byte[] p : parts) addPart(p);
+    for (int i = 0; i < parts.size(); i++) addPart(parts.get(i), i > parts.size() - same, false);
     // What ended already is checked now; a sound going on is, once it ends.
     boolean going = segmenter.candidate();
     if (!parts.isEmpty() || !going) check("pause");
@@ -1516,6 +1604,8 @@ final class HandsFreeSession {
     boolean late;
     long now = clock.getAsLong();
     liveCheck(now);
+    if (activeAt == Long.MIN_VALUE || working() || segmenter.speaking()) activeAt = now;
+    sounds.tick();
     synchronized (this) {
       token = reading;
       late = state == State.READING && now > readingDeadline;
@@ -1578,6 +1668,7 @@ final class HandsFreeSession {
    */
   void liveText(String text) {
     if (!text.isEmpty() && !text.equals(wordsSeen)) words(text);
+    if (!text.isEmpty()) lateWords();
     if (state == State.READING && overLive && !text.isEmpty()) {
       // Heard over the reply: BARGE_WORDS words of yours stop it; else it plays on.
       int token = reading;
@@ -1695,7 +1786,14 @@ final class HandsFreeSession {
     if (pcm.length == 0) return;
     log(String.format(java.util.Locale.ROOT, "started from a dictation (%.1f s)", pcm.length / (double) AudioFiles.BYTES_PER_SECOND));
     takenByYou = true;
-    addPart(pcm);
+    // A long one in pieces, as a long stretch of the call is cut.
+    int most = HandsFree.Segmenter.CUT_LATEST_S * AudioFiles.BYTES_PER_SECOND;
+    for (int from = 0; from < pcm.length; ) {
+      int to = pcm.length;
+      if (to - from > most) to = HandsFree.Segmenter.quietest(java.util.Arrays.copyOfRange(pcm, from, from + most), most - 2 * AudioFiles.BYTES_PER_SECOND) + from;
+      addPart(java.util.Arrays.copyOfRange(pcm, from, to), from > 0, false);
+      from = to;
+    }
     check("seed"); // Shown; you go on talking, so not judged yet.
   }
 
@@ -1727,7 +1825,7 @@ final class HandsFreeSession {
       takenByYou = true;
       log(String.format(java.util.Locale.ROOT, "send pressed: writing down the last %.1f s of sounds that didn't count as speech", noise.length / (double) AudioFiles.BYTES_PER_SECOND));
       reason("Send: writing down what didn't count as speech, then it goes");
-      addPart(noise);
+      addPart(noise, false, false);
       check("button");
       return;
     }
@@ -1902,15 +2000,13 @@ final class HandsFreeSession {
       log("catch-up waits: no internet connection (it goes once the connection is back)");
       return;
     }
-    List<byte[]> audio;
+    List<Sound> audio;
     int gen;
     synchronized (turnAudio) {
       audio = new ArrayList<>(turnAudio.subList(0, Math.min(cutParts, turnAudio.size())));
       gen = catchUpGen;
     }
-    int bytes = 0;
-    for (byte[] p : audio) bytes += p.length;
-    double seconds = bytes / (double) AudioFiles.BYTES_PER_SECOND;
+    double seconds = bytes(audio) / (double) AudioFiles.BYTES_PER_SECOND;
     long start = clock.getAsLong();
     catchUpTriedAt = start;
     String text = "";
@@ -1920,14 +2016,8 @@ final class HandsFreeSession {
       listener.changed();
       try {
         // In batches of up to CATCH_UP_BATCH_S at the parts' edges (after a long outage one request
-        // would be huge): each batch written stays written (writeTurn), also when a later one fails.
-        int end = 0;
-        while (end < audio.size()) {
-          int batch = 0;
-          do batch += audio.get(end++).length;
-          while (end < audio.size() && batch + audio.get(end).length <= CATCH_UP_BATCH_S * AudioFiles.BYTES_PER_SECOND);
-          text = writeTurn(audio.subList(0, end), "catch-up").text();
-        }
+        // would be huge): each batch written stays written, also when a later one fails.
+        text = writeTurn(audio, "catch-up", CATCH_UP_BATCH_S).text();
       } catch (Exception ex) {
         log(String.format(java.util.Locale.ROOT, "catch-up: %.1f s of your turn couldn't be written down (%s): kept; tried again at your next pause or in %d s, Send sends it", seconds, ex.getMessage(), CATCH_UP_RETRY_MS / 1000));
         catchUpFailed = true;
@@ -1951,9 +2041,9 @@ final class HandsFreeSession {
         return;
       }
       turnAudio.subList(0, n).clear();
-      written.keySet().retainAll(turnAudio);
       turnPrefix = (turnPrefix + " " + text).trim();
       turnVersion++;
+      kept();
       lostAgain = catchUpGen != gen;
       // A newer cut counted these parts too: they're written down now.
       cutParts = Math.max(0, cutParts - n);
@@ -2045,8 +2135,18 @@ final class HandsFreeSession {
   /** Ends the call; sendWords false (a discarded call): what you said but didn't send isn't sent. */
   void end(boolean sendWords) {
     if (state == State.ENDED) return;
-    // What you're saying right now is part of your last words.
-    if (state == State.LISTENING && sendWords) segmenter.flush(true);
+    // What you're saying right now is part of your last words. A sound that didn't count as speech
+    // (a tap, a cough, a very short word) is written down too, unless live transcription works and
+    // heard nothing in it: the model may invent words for it. Words it heard in it go.
+    boolean sound = false;
+    byte[] faint = null; // Written down only if live transcription fails at the end.
+    if (state == State.LISTENING && sendWords)
+      synchronized (segmenter) {
+        sound = segmenter.candidate();
+        boolean live = streaming();
+        if (sound && live && !segmenter.speaking() && !dropStretch) faint = segmenter.stretchAudio();
+        segmenter.flush(!live);
+      }
     int at = state == State.READING ? speaker.heardChars() : 0;
     StringBuilder note = new StringBuilder();
     int waiting;
@@ -2070,13 +2170,16 @@ final class HandsFreeSession {
     for (Held h : dropped) speaker.drop(h.prepared); // Not played: not fetched on.
     endNote = note.toString();
     if (waiting > 0) log("ended with " + waiting + " reply(ies) still waiting: the chief is told");
-    if (sendWords) sendUnsent();
+    if (sendWords) sendUnsent(sound || restDue, faint);
     else
       synchronized (turnAudio) { // Let go: nothing goes after a silent end.
+        endTook = discarded = true;
+        taken = null;
         turnAudio.clear();
         written.clear();
         turnPrefix = "";
         turnVersion++;
+        kept();
       }
     log("ended");
     speaker.stop();
@@ -2121,6 +2224,7 @@ final class HandsFreeSession {
     long since;
     boolean old;
     String dropped = null;
+    boolean speaking = segmenter.speaking(); // Asked before the session's lock (lock order).
     synchronized (this) {
       if (state == State.ENDED) { // Ended meanwhile: end() took what was waiting.
         replyAfterEnd(request, text);
@@ -2134,7 +2238,7 @@ final class HandsFreeSession {
       // Not kept for later (its voice isn't even fetched): a reply for an older message, or one
       // arriving while you're saying something (words of yours this turn: dropsReplies).
       if (outdated(h)) dropped = "it answers an older message than your latest";
-      else if (dropsReplies(yourTurn(clock.getAsLong()))) dropped = "it came during your turn";
+      else if (dropsReplies(yourTurn(clock.getAsLong(), speaking))) dropped = "it came during your turn";
       old = dropped != null;
       if (old) outdated.add(new Note(text));
       else held.addLast(h);
@@ -2213,10 +2317,11 @@ final class HandsFreeSession {
     String waits, plays = null;
     long now = clock.getAsLong(), fetching = 0;
     List<Held> talkedOver = null;
+    boolean speaking = segmenter.speaking(); // Asked before the session's lock (lock order).
     synchronized (this) {
       if (state != State.LISTENING || held.isEmpty()) return;
       Held first = held.peekFirst();
-      waits = holds(first, now);
+      waits = holds(first, now, speaking);
       if (dropsReplies(waits)) {
         talkedOver = new ArrayList<>(held);
         held.clear();
@@ -2272,13 +2377,19 @@ final class HandsFreeSession {
     // when that sound brought fewer than 2 words of yours (not your turn): it isn't cut into a
     // part to check or send (the reset below drops it); the live text keeps any word of it.
     if (!streaming()) segmenter.flush(segmenter.speaking());
-    synchronized (this) {
-      if (state != State.LISTENING || held.isEmpty() || holds(held.peekFirst(), clock.getAsLong()) != null) return;
+    synchronized (segmenter) { synchronized (this) { // In that order: it's reset in one step with the turn.
+      if (state != State.LISTENING || held.isEmpty() || holds(held.peekFirst(), clock.getAsLong(), segmenter.speaking()) != null) return;
       next = held.removeFirst();
       state = State.READING;
       reply = next.text;
       current = next;
       playing = false;
+      // Pieces a long one was cut into go with it (the reset below).
+      if (streaming())
+        synchronized (turnAudio) {
+          if (turnAudio.removeAll(stretchParts)) turnVersion++;
+          kept();
+        }
       // With live text, a sound going on now brought fewer than 2 words of yours (else the reply
       // would wait): it wasn't your turn, so the floor it took is open again.
       boolean freed = streaming() && takenByYou && !hasTurn();
@@ -2288,6 +2399,10 @@ final class HandsFreeSession {
       }
       // The microphone stays on: what it hears over the reply goes to the segmenter, afresh.
       segmenter.reset();
+      sounds.dropGoing();
+      synchronized (turnAudio) {
+        stretchParts.clear();
+      }
       if (freed) log("floor: open (that sound brought fewer than " + BARGE_WORDS + " words of yours)");
       dropStretch = false; // Whatever stretch was going on is gone.
       segmenter.bursts = false;
@@ -2301,11 +2416,12 @@ final class HandsFreeSession {
       overLogged = "";
       synchronized (overParts) {
         overParts.clear();
+        overGoing = 0;
       }
       token = ++reading;
       readingSince = clock.getAsLong();
       readingDeadline = readingSince + START_MS;
-    }
+    }}
     status = "reading";
     log("floor: chief, reading " + next.request);
     noteTurn();
@@ -2378,13 +2494,18 @@ final class HandsFreeSession {
    * Why the first waiting reply can't play now: it's your turn (yourTurn's why) or "voice" (its
    * audio isn't ready); null when it can.
    */
-  private String holds(Held first, long now) {
-    String yours = yourTurn(now);
+  private String holds(Held first, long now, boolean speaking) {
+    String yours = yourTurn(now, speaking);
     if (yours != null) return yours;
     return first.ready ? null : "voice";
   }
 
   String yourTurn(long now) {
+    return yourTurn(now, segmenter.speaking());
+  }
+
+  /** As above; speaking is the segmenter's answer, asked before the session's lock is taken (lock order). */
+  private String yourTurn(long now, boolean speaking) {
     if (streaming()) {
       // Your turn: 2 words of yours. Before that a sound (or one word) holds a reply only while
       // live text may still lag (below); if it plays, 2 words of yours over it stop it (barge-in).
@@ -2395,9 +2516,9 @@ final class HandsFreeSession {
       // Live text comes a second or two after the voice: a sound that just started may be your
       // first words (2.2 s measured in a call), so a reply waits up to 3 s rather than start into them. After that, still
       // fewer than 2 words: it isn't your turn (a TV, noise), and the reply plays.
-      if (segmenter.speaking() && now - stretchAt < LIVE_LAG_MS) return "speaking";
+      if (speaking && now - stretchAt < LIVE_LAG_MS) return "speaking";
     } else {
-      if (segmenter.speaking()) return "speaking";
+      if (speaking) return "speaking";
       if (transcribing.get() > 0) return "writing down";
       if (hasTurn() || !pending.isEmpty()) return "unsent words";
     }
@@ -2489,7 +2610,7 @@ final class HandsFreeSession {
    */
   private boolean endReading(int token, String note, boolean tail, boolean barge) {
     boolean wasLive;
-    synchronized (this) {
+    synchronized (segmenter) { synchronized (this) { // In that order: it's reset in one step with the turn.
       if (token != reading || state != State.READING) return false;
       if (note != null) unheard.add(new Note(note));
       // You started talking over its last words: they're kept, the microphone stays on.
@@ -2501,26 +2622,31 @@ final class HandsFreeSession {
       tailHeard = false;
       if (tail) {
         segmenter.reset();
+        sounds.dropGoing();
         dropStretch = false;
       }
       segmenter.bursts = true;
       reply = "";
       state = State.LISTENING;
-    }
+    }}
     status = "listening";
     if (!barge) {
-      int sounds;
-      synchronized (overParts) {
-        sounds = overParts.size();
+      int overs;
+      synchronized (segmenter) { synchronized (overParts) { // In that order, as the microphone takes them.
+        overs = overParts.size();
+        // You talked on over its last words for long: what was cut off that stretch is yours too.
+        if (!tail && segmenter.speaking())
+          for (int i = overParts.size() - overGoing; i < overParts.size(); i++) addPart(overParts.get(i), i > overParts.size() - overGoing, false);
         overParts.clear();
-      }
+        overGoing = 0;
+      }}
       LiveText l = live;
       if (tail) {
         // Sounds over it that had words, too few of yours: live transcription forgets them. Not
         // when none came: a discard then guesses the next stretch is theirs, and would swallow
         // what you say right after the reply.
         if (wasLive && l != null && !l.text().isEmpty()) l.discard();
-        if (wasLive || sounds > 0) log("sounds over the reply had too few words of yours: dropped");
+        if (wasLive || overs > 0) log("sounds over the reply had too few words of yours: dropped");
         if (!overLogged.isEmpty()) overNoWords();
       } else if (segmenter.speaking()) takeFloor("you were talking as the reply ended");
     }
@@ -2533,51 +2659,152 @@ final class HandsFreeSession {
 
   /**
    * The call ended with words of yours not sent yet: they go now (written down first, if they
-   * weren't), on the outbox, so before the chief hears the call ended.
+   * weren't), on the outbox, so before the chief hears the call ended. liveMore: live transcription
+   * may have words of yours that no part stands for. faint: a last sound that didn't count as speech,
+   * written down if live transcription can't say whether it was a word (null: none).
    */
-  private void sendUnsent() {
-    List<byte[]> audio;
+  private void sendUnsent(boolean liveMore, byte[] faint) {
+    List<Sound> audio;
     String prefix;
+    boolean fromLive = streaming(); // As the turn stood when you hung up.
     synchronized (turnAudio) {
-      if (turnAudio.isEmpty() && turnPrefix.isEmpty()) return;
+      endTook = true; // From here on what you said is the end's to send, no check's.
+      if (turnAudio.isEmpty() && turnPrefix.isEmpty() && taken == null && !taking && !(fromLive && liveMore) && faint == null) return;
       audio = new ArrayList<>(turnAudio);
       prefix = turnPrefix;
       turnAudio.clear();
       turnPrefix = "";
       turnVersion++;
+      endAudio = audio; // Kept until its words are known.
+      if (!prefix.isEmpty()) carried.add(prefix);
+      kept();
     }
     log("ended with words not sent yet (" + audio.size() + " part(s)): they're sent before the call's end");
     outgoing.incrementAndGet();
     long queued = clock.getAsLong();
     Runnable last =
         () -> {
-          String text = null;
-          if (streaming())
-            try {
-              text = (prefix + " " + live.take(TAKE_MS)).trim();
-            } catch (Exception ex) {
-              liveFailed(ex.getMessage());
+          String text = null, now = null;
+          // After a check that is taking the final text right now. One that hangs far past its limit
+          // isn't waited for: what you said is written down from its audio.
+          boolean mine = false;
+          try {
+            mine = takes.tryLock(4 * TAKE_MS, java.util.concurrent.TimeUnit.MILLISECONDS);
+            if (!mine) log("a check still waits for the final text: your last words are written down from their audio");
+            else if (fromLive && streaming()) now = live.take(TAKE_MS);
+          } catch (Exception ex) {
+            liveFailed(ex.getMessage());
+          } finally {
+            if (mine) takes.unlock();
+          }
+          // Words a check had taken when you hung up ("over", then End) go here, once: it didn't send them.
+          Taken t;
+          String first = prefix;
+          List<Sound> rest = audio;
+          List<Sound> missed = new ArrayList<>();
+          synchronized (turnAudio) {
+            t = taken;
+            taken = null;
+            discarded = true; // Nothing taken after this is waited for: it's in what goes now.
+            if (t != null) {
+              carried.remove(prefix);
+              if (!prefix.isEmpty()) carried.add(prefix);
+              if (!t.words().isEmpty()) carried.add(t.words());
+              rest = new ArrayList<>();
+              for (Sound p : audio) if (notLive.contains(p) || !t.all && !t.audio.contains(p)) rest.add(p);
+              endAudio = rest;
+              kept();
             }
+            else if (now == null && faint != null) {
+              log("live transcription failed at the end: your last sound is written down too");
+              rest = new ArrayList<>(audio);
+              rest.add(sounds.add(faint, false, false));
+              endAudio = rest;
+              kept();
+            }
+            // Parts live transcription had no words for come before what it heard after them.
+            if (t != null || now != null) for (Sound p : rest) if (notLive.contains(p)) missed.add(p);
+          }
+          List<Sound> lost = new ArrayList<>(); // Of those, what can't be written down this time either.
+          if (t != null || !missed.isEmpty()) {
+            if (!missed.isEmpty())
+              try {
+                writeTurn(missed, "end");
+              } catch (Exception ex) {
+                log("some of your last words couldn't be written down (" + ex.getMessage() + "): what was goes");
+              }
+            synchronized (turnAudio) {
+              for (Sound p : missed) if (!written.containsKey(p)) lost.add(p);
+              first = (prefix + " " + partsText(missed) + " " + (t == null ? "" : t.words())).replaceAll(" +", " ").trim();
+              rest = new ArrayList<>(rest);
+              rest.removeAll(missed);
+              carried.remove(prefix);
+              if (t != null) carried.remove(t.words());
+              if (!first.isEmpty()) carried.add(first);
+              endAudio = new ArrayList<>(rest);
+              endAudio.addAll(lost);
+              kept();
+            }
+          }
+          if (t != null) log("ended while your final text was coming: it goes with the call's end (\"" + tail(t.words()) + "\")");
+          // No live words for this audio: written down from it, as a pause or Send does.
+          if (now != null && (t != null || rest.isEmpty() || !now.isEmpty())) text = (first + " " + now).trim();
+          if (t != null && t.phrase != null && text != null && HandsFree.onlySendWords(text, sendWords)) text = "";
           boolean missing = false;
           if (text == null) {
-            Whole all = startWhole(audio);
+            Whole all = startWhole(rest);
             String parts;
             try {
-              Written w = writeTurn(audio, "end");
-              parts = (prefix + " " + w.text()).trim();
+              Written w = writeTurn(rest, "end");
+              parts = (first + " " + w.text()).trim();
               if (w.parts() > 0) log(String.format(java.util.Locale.ROOT, "your last words: %d new part(s), %.1f s, written down in %d ms", w.parts(), w.seconds(), w.ms()));
             } catch (Exception ex) {
               // What was written down before still goes (and all of it, if the whole pass works).
               missing = true;
-              parts = (prefix + " " + partsText(audio)).trim();
+              parts = (first + " " + partsText(rest)).trim();
               log("some of your last words couldn't be written down (" + ex.getMessage() + "): what was goes");
             }
-            text = toSend(parts, all, prefix);
+            text = toSend(parts, all, first);
+            if (missing && all != null && !text.equals(parts)) missing = false; // The whole pass has all of it.
           }
+          long unwritten = 0;
+          synchronized (turnAudio) {
+            // What couldn't be written down stays: the call's end makes it a note to retry.
+            List<Sound> left = new ArrayList<>();
+            if (missing) for (Sound p : rest) if (!written.containsKey(p)) left.add(p);
+            left.addAll(0, lost);
+            missing |= !lost.isEmpty();
+            endAudio = left;
+            unwritten = bytes(left);
+            carried.remove(first);
+            if (!text.isEmpty()) carried.add(text);
+            kept();
+          }
+          boolean note = unwritten > 0 && sounds.dir != null;
+          long unstored = 0;
+          boolean hung = false;
+          if (note) {
+            hung = !sounds.save(); // Tried once more before saying what there is.
+            unstored = sounds.unstored(endAudio);
+          }
+          if (note && unstored > 0) {
+            // Only what is true: what isn't in a file won't be in your notes.
+            unstoredSaid = unstored;
+            int gone = seconds(unstored), there = seconds(unwritten - unstored);
+            log("your last words couldn't be written down, and " + gone + " s of them not stored (" + there + " s are)");
+            if (text.isEmpty()) reason("Your last words couldn't be written down: not sent");
+            else reason("Some of your last words couldn't be written down");
+            if (unstored < unwritten && hung) reason("Storage doesn't respond: %1$d s of their recording are in your notes, to retry; %2$d s couldn't be stored", there, gone);
+            else if (unstored < unwritten) reason("Storage is full: %1$d s of their recording are in your notes, to retry; %2$d s couldn't be stored", there, gone);
+            else if (hung) reason("Storage doesn't respond: their recording (%1$d s) couldn't be stored, it isn't in your notes", gone);
+            else reason("Storage is full: their recording (%1$d s) couldn't be stored, it isn't in your notes", gone);
+          } else if (note && !text.isEmpty()) reason("Some of your last words couldn't be written down: their recording is in your notes, to retry");
           if (text.isEmpty()) {
             log(missing ? "your last words couldn't be written down: not sent" : "your last words had no words in them: nothing sent");
             // Said on screen too (e.g. kept while there was no internet): lost, never silently.
-            if (missing && offline) reason("Your last words couldn't be written down without internet: not sent");
+            if (unstored > 0) { /* Said above. */ }
+            else if (note) reason("Your last words couldn't be written down: not sent. Their recording is in your notes, to retry");
+            else if (missing && offline) reason("Your last words couldn't be written down without internet: not sent");
             else if (missing) reason("Your last words couldn't be written down: not sent");
             outgoing.decrementAndGet();
             return;
@@ -2599,13 +2826,124 @@ final class HandsFreeSession {
     }
   }
 
-  /** A part of your turn: its audio, written down at the next check. */
-  private void addPart(byte[] pcm) {
+  /**
+   * A part of your turn: its audio, written down at the next check. follows: it goes on where the
+   * one before stopped (a stretch cut in two); going: it's the stretch going on, or a piece of it.
+   */
+  private Sound addPart(byte[] pcm, boolean follows, boolean going) {
+    if (pcm.length == 0) return null; // The stretch ended with what was cut off it already.
+    Sound part;
     synchronized (turnAudio) {
-      turnAudio.add(pcm);
+      part = sounds.add(pcm, follows, going);
+      turnAudio.add(part);
       turnVersion++;
     }
     takenByYou = true;
+    return part;
+  }
+
+  private static int seconds(long bytes) {
+    return (int) Math.max(1, Math.round(bytes / (double) AudioFiles.BYTES_PER_SECOND));
+  }
+
+  private static long bytes(List<Sound> parts) {
+    long bytes = 0;
+    for (Sound p : parts) bytes += p.length;
+    return bytes;
+  }
+
+  /** Under turnAudio's lock, after your turn changed: what is kept is what hasn't reached the chief. */
+  private void kept() {
+    List<Sound> all = new ArrayList<>(turnAudio);
+    all.addAll(endAudio);
+    written.keySet().retainAll(all);
+    notLive.retainAll(all);
+    if (taken != null) all.removeAll(taken.audio); // Its words are kept instead.
+    StringBuilder words = new StringBuilder();
+    for (String t : carried) words.append(t.trim()).append(' ');
+    sounds.keep(all, (words + endWordsLeft + " " + turnPrefix + (taken == null ? "" : " " + taken.words())).trim());
+  }
+
+  /** Where what you say is kept until the chief has it (before the first frame). */
+  void keepIn(CallSounds where) {
+    where.onTrouble(
+        why -> {
+          if (why == null) {
+            log("what you say is stored again");
+            reason("What you say is stored again");
+          } else {
+            log("what you say can't be stored (" + why + "): kept in memory only");
+            cue(Cue.FAILED);
+            reason("What you say can't be stored (%1$s): until there's room it's only in memory, and lost if the app stops", why);
+          }
+        });
+    sounds = where;
+  }
+
+  /** After the end: waits (at most ms) until nothing of this call is being written down or sent any more. */
+  boolean awaitSettled(long ms) {
+    long until = System.nanoTime() + ms * 1_000_000;
+    if (!awaitDelivered(ms)) return false;
+    try {
+      while (outgoing.get() > 0 || leftoverRunning.get()) {
+        if (System.nanoTime() > until) return false;
+        Thread.sleep(200);
+      }
+      return true;
+    } catch (InterruptedException ex) {
+      return false;
+    }
+  }
+
+  /** What the end said couldn't be stored, in bytes (soundsClosed). */
+  private volatile long unstoredSaid;
+
+  /**
+   * After the end, once the call's sound is closed: it could be stored after the end said it
+   * couldn't, so what it said is put right.
+   */
+  void soundsClosed() {
+    long lost = sounds.lost();
+    if (unstoredSaid == 0 || lost >= unstoredSaid) return;
+    if (lost == 0) reason("It could be stored after all: the recording of your last words is in your notes, to retry");
+    else reason("Part of it could be stored after all: %1$d s of your recording couldn't, the rest is in your notes, to retry", seconds(lost));
+    unstoredSaid = 0;
+  }
+
+  /** The end line, with any words left for it, was told (or not: then they stay for a note). */
+  void endTold(boolean told) {
+    synchronized (turnAudio) {
+      if (told) endWordsLeft = "";
+      kept();
+    }
+  }
+
+  /**
+   * How long the call has been quiet: nobody talked, nothing was played, written down or sent, and
+   * no reply is waited for. 0 while something goes on.
+   */
+  long quietMs() {
+    if (activeAt == Long.MIN_VALUE || working() || segmenter.speaking()) return 0;
+    return Math.max(0, clock.getAsLong() - activeAt);
+  }
+
+  /** A message is being written down or sent, or a reply to it is waited for, fetched or played. */
+  boolean working() {
+    return onItsWay() || transcribing.get() > 0;
+  }
+
+  /** A message is being sent, or a reply to it is waited for, fetched or played (not sound that's only being written down). */
+  boolean onItsWay() {
+    return state == State.READING || held() > 0 || outgoing.get() > 0 || sendPressed || waitsForReply();
+  }
+
+  /** Sent, and the chief's reply hasn't come yet. */
+  private boolean waitsForReply() {
+    long now = clock.getAsLong();
+    synchronized (this) {
+      for (long[] w : working.values()) if (w[0] < 1 && now - w[1] < WORKING_MS) return true;
+    }
+    return false;
   }
 
   /**
@@ -2656,8 +2994,12 @@ final class HandsFreeSession {
    * Starts writing down these parts in one pass, in the background (or finds the pass already
    * started for them); null for a single part: its own pass is the whole.
    */
-  private Whole startWhole(List<byte[]> audio) {
-    if (audio.size() < 2) return null;
+  private Whole startWhole(List<Sound> audio) {
+    // Nor for a turn too long for one request: it's written down in batches (writeTurn), once.
+    if (bytes(audio) > LONG_TURN_S * (long) AudioFiles.BYTES_PER_SECOND) return null;
+    int stretches = 0;
+    for (Sound p : audio) if (stretches == 0 || !p.follows) stretches++;
+    if (stretches < 2) return null;
     Whole w;
     synchronized (turnAudio) {
       w = whole;
@@ -2674,7 +3016,7 @@ final class HandsFreeSession {
         new java.util.concurrent.FutureTask<>(
             () -> {
               try {
-                return writeDown(joined(pass.parts), "whole turn");
+                return writeDown(joined(pass.parts, null), "whole turn");
               } finally {
                 pass.done = clock.getAsLong();
               }
@@ -2737,36 +3079,96 @@ final class HandsFreeSession {
    * now, together in one pass (usually there's one: the part that just ended). Each part ends in
    * a pause, so no word is cut between two.
    */
-  private Written writeTurn(List<byte[]> audio, String why) throws Exception {
-    List<byte[]> fresh = new ArrayList<>();
+  private Written writeTurn(List<Sound> audio, String why) throws Exception {
+    return writeTurn(audio, why, LONG_TURN_S);
+  }
+
+  /**
+   * As above; new parts longer than most seconds in all are written down in batches of up to
+   * CATCH_UP_BATCH_S, at the parts' edges. A batch written stays written, also when a later one fails.
+   */
+  private Written writeTurn(List<Sound> audio, String why, int most) throws Exception {
+    List<Sound> fresh = new ArrayList<>();
     synchronized (turnAudio) {
-      for (byte[] p : audio) if (!written.containsKey(p)) fresh.add(p);
+      for (Sound p : audio) if (!written.containsKey(p)) fresh.add(p);
     }
     long ms = 0;
-    int bytes = 0;
-    if (!fresh.isEmpty()) {
-      long start = clock.getAsLong();
-      String t = writeDown(joined(fresh), why);
+    long all = bytes(fresh);
+    boolean whole = all <= most * (long) AudioFiles.BYTES_PER_SECOND;
+    long start = clock.getAsLong();
+    for (int end = 0; end < fresh.size(); ) {
+      int from = end;
+      long batch = 0;
+      do batch += fresh.get(end++).length;
+      while (end < fresh.size() && (whole || batch + fresh.get(end).length <= CATCH_UP_BATCH_S * (long) AudioFiles.BYTES_PER_SECOND));
+      List<Sound> now = fresh.subList(from, end);
+      List<Sound> unread = new ArrayList<>();
+      byte[] pcm = joined(now, unread);
+      if (!unread.isEmpty()) unreadable(unread);
+      String t = pcm.length == 0 ? "" : writeDown(pcm, why);
       ms = clock.getAsLong() - start;
-      for (byte[] p : fresh) bytes += p.length;
       synchronized (turnAudio) {
-        for (byte[] p : fresh) written.put(p, "");
-        written.put(fresh.get(fresh.size() - 1), t);
+        for (Sound p : now) written.put(p, "");
+        written.put(now.get(now.size() - 1), t);
       }
     }
-    return new Written(partsText(audio), fresh.size(), bytes / (double) AudioFiles.BYTES_PER_SECOND, ms);
+    return new Written(partsText(audio), fresh.size(), all / (double) AudioFiles.BYTES_PER_SECOND, ms);
+  }
+
+  /** Stored sound of your turn that can't be read back: the rest goes without it, and it's said. */
+  private void unreadable(List<Sound> parts) {
+    long kept = 0, gone = 0;
+    for (Sound p : parts)
+      if (sounds.setAside(p)) kept += p.length;
+      else if (sounds.has(p)) gone += p.length;
+    if (kept + gone == 0) return; // It went meanwhile.
+    cue(Cue.FAILED);
+    if (kept > 0) reason("%1$d s of what you said can't be read from storage: the rest goes without it. Its recording comes to your notes after the call", seconds(kept));
+    if (gone > 0) reason("%1$d s of what you said are gone from storage: the rest goes without them", seconds(gone));
   }
 
   /** What these parts said, those written down so far, joined. */
-  private String partsText(List<byte[]> audio) {
+  private String partsText(List<Sound> audio) {
     StringBuilder text = new StringBuilder();
     synchronized (turnAudio) {
-      for (byte[] p : audio) {
+      for (Sound p : audio) {
         String t = written.getOrDefault(p, "");
         if (!t.isEmpty()) text.append(text.length() == 0 ? "" : " ").append(t);
       }
     }
     return text.toString();
+  }
+
+  /** A turn longer than this (5 minutes) is written down in batches, and not once more as a whole. */
+  static final int LONG_TURN_S = 300;
+
+  /** Writing down a turn going on failed (said once, until it works again). */
+  private volatile boolean piecesFailed;
+
+  /** On the work queue, without live transcription: a very long turn, still going on, is written down so far. Nothing is decided. */
+  private void writePieces() {
+    List<Sound> audio;
+    String prefix;
+    synchronized (turnAudio) {
+      audio = new ArrayList<>(turnAudio);
+      prefix = turnPrefix;
+    }
+    if (audio.isEmpty()) return;
+    checkStep = "writing";
+    try {
+      Written w = writeTurn(audio, "a long turn going on");
+      piecesFailed = false;
+      if (state == State.ENDED) return;
+      pending = (prefix + " " + w.text()).trim();
+      log(String.format(java.util.Locale.ROOT, "a long turn going on: %.1f s written down in %d ms", w.seconds(), w.ms()));
+      listener.changed();
+    } catch (Exception ex) {
+      log("a long turn going on couldn't be written down so far (" + ex.getMessage() + "): kept; tried again as it goes on, at your pause or with Send");
+      if (piecesFailed) return;
+      piecesFailed = true;
+      cue(Cue.FAILED);
+      reason("Couldn't write down %1$.1f s of what you said: %2$s", bytes(audio) / (double) AudioFiles.BYTES_PER_SECOND, ex.getMessage());
+    }
   }
 
   private void checkNow(String why) {
@@ -2785,7 +3187,8 @@ final class HandsFreeSession {
         catchUpNow();
         return;
       }
-      if (why.equals("rest")) {
+      if (why.equals("piece") && (streaming() || catchUp || offline)) return; // Not needed any more, or not now.
+      if (why.equals("rest") || why.equals("pause") && restDue && !hasTurn()) {
         takeRest();
         why = sendAfterFlush ? "button" : "pause"; // Send pressed during the stretch: it goes.
       }
@@ -2797,7 +3200,11 @@ final class HandsFreeSession {
         listener.changed();
         return;
       }
-      List<byte[]> audio;
+      if (why.equals("piece")) {
+        writePieces();
+        return;
+      }
+      List<Sound> audio;
       String prefix;
       int version;
       synchronized (turnAudio) {
@@ -2822,9 +3229,7 @@ final class HandsFreeSession {
       quietAt = start - segmenter.silentMs();
       listener.changed();
       String text = prefix;
-      int bytes = 0;
-      for (byte[] p : audio) bytes += p.length;
-      double seconds = bytes / (double) AudioFiles.BYTES_PER_SECOND;
+      double seconds = bytes(audio) / (double) AudioFiles.BYTES_PER_SECOND;
       Written w = new Written("", 0, 0, 0);
       LiveText l = live;
       boolean streamed = streaming() && !why.equals("seed");
@@ -2864,10 +3269,13 @@ final class HandsFreeSession {
       if (streamed) {
         try {
           checkStep = "writing";
-          liveText = why.equals("pause") ? l.text() : l.take(TAKE_MS);
-          text = (prefix + " " + liveText).trim();
+          liveText = why.equals("pause") ? l.text() : takeLive(l, null, audio);
+          if (liveText != null) text = (prefix + " " + liveText).trim();
         } catch (Exception ex) {
           liveFailed(ex.getMessage());
+        }
+        if (liveText == null) {
+          if (state == State.ENDED) return; // The call's end sends it (end()).
           streamed = false;
         }
         if (streamed && liveText.isEmpty() && !audio.isEmpty()) {
@@ -2877,9 +3285,25 @@ final class HandsFreeSession {
           reason("Live transcription brought no words for %1$.1f s of your speech: written down from its audio", seconds);
           if (speechSinceWords.get() < NO_WORDS_MS) cue(Cue.FAILED); // Else it sounded already (noWords).
           streamed = false;
+          synchronized (turnAudio) {
+            notLive.addAll(audio);
+          }
           offLive = why.equals("pause");
           liveWas = l.text().length();
           text = prefix;
+        }
+      }
+      // Parts it had no words for go too: written down now, before what it heard after them.
+      if (streamed && (!why.equals("pause") || HandsFree.endsWith(text, sendHeard) != null || HandsFree.endsWith(text, endWords) != null)) {
+        int changed = missedParts();
+        if (changed < 0) return; // The call's end sends it (end()).
+        if (changed > 0) {
+          version += changed; // Its own change isn't you going on.
+          synchronized (turnAudio) {
+            audio.retainAll(turnAudio);
+            prefix = turnPrefix;
+          }
+          text = (prefix + " " + liveText).trim();
         }
       }
       // What would be sent is written down whole meanwhile (not for the screen alone). Not for
@@ -2896,6 +3320,15 @@ final class HandsFreeSession {
           log(String.format(java.util.Locale.ROOT, "check (%s): %.1f s, transcription failed after %d ms: %s", why, seconds, clock.getAsLong() - start, ex.getMessage()));
           cue(Cue.FAILED);
           reason("Couldn't write down %1$.1f s of what you said: %2$s", seconds, ex.getMessage());
+          // Its live words came after all, late: they stand for it.
+          if (streaming() && !stale(version) && !segmenter.candidate()) {
+            int sounds = segmenter.sounds();
+            synchronized (turnAudio) {
+              lateFor = audio; // Or they come later still, with no new sound before them (liveText).
+              lateAt = sounds;
+            }
+            if (l.text().length() > liveWas) lateWords();
+          }
           // Kept: the next pause or Send tries again with it.
           sendAfterFlush = false;
           sendPressed = false;
@@ -2926,10 +3359,11 @@ final class HandsFreeSession {
         if (streaming())
           // Live transcription didn't hear it: its text starts the turn.
           synchronized (turnAudio) {
+            if (endTook) return; // The call ended meanwhile: its end sends it.
             turnAudio.removeAll(audio);
-            written.keySet().retainAll(turnAudio);
             turnPrefix = text;
             turnVersion++;
+            kept();
           }
         return;
       }
@@ -2951,10 +3385,11 @@ final class HandsFreeSession {
       if (offLive && streaming()) {
         boolean wentOn = stale(version);
         synchronized (turnAudio) {
-          turnAudio.removeAll(audio); // By identity: arrays don't override equals.
-          written.keySet().retainAll(turnAudio);
+          if (endTook) return; // The call ended meanwhile: its end sends it.
+          turnAudio.removeAll(audio); // By identity: Sound doesn't override equals.
           turnPrefix = (turnPrefix + " " + w.text()).trim();
           turnVersion++;
+          kept();
           prefix = turnPrefix;
           version = turnVersion;
         }
@@ -2978,14 +3413,15 @@ final class HandsFreeSession {
       }
       boolean viaLive = streamed;
       String before = prefix;
+      List<Sound> checked = audio;
       decide(
           text,
           audio.size(),
           before,
           version,
           viaLive,
-          t -> {
-            if (viaLive) return finalLive(t, before);
+          (t, ending) -> {
+            if (viaLive) return finalLive(t, before, checked, ending);
             forgetLive();
             return toSend(t, all, before);
           });
@@ -3117,44 +3553,196 @@ final class HandsFreeSession {
     return HandsFree.endsWith(t, words) == null || said != null && !HandsFree.normalize(turnPrefix + " " + t).equals(HandsFree.normalize(said));
   }
 
+  /**
+   * Words taken from live transcription that are in no message and not in the turn yet. phrase: the
+   * send or end words that ended the turn (null: none did); audio: the parts they were said in; all:
+   * everything of the turn (the call ended while they were on their way).
+   */
+  private record Taken(String text, List<String> phrase, List<Sound> audio, boolean all) {
+    /** Without the send or end word. */
+    String words() {
+      String cut = phrase == null ? null : HandsFree.endsWith(text, phrase);
+      return (cut == null ? text : cut).trim();
+    }
+  }
+
+  /**
+   * Under turnAudio's lock. Whoever takes it from here has the words, once: the check that took them
+   * (into the message or the turn), or, once the call ended (endTook), its end (sendUnsent).
+   */
+  private Taken taken;
+  /** Under turnAudio's lock: the call's end has the turn now (discarded: and what is taken later isn't needed). */
+  private boolean endTook, discarded;
+  /** Held while live transcription is asked for its final text: one at a time. The first lock of all. */
+  private final java.util.concurrent.locks.ReentrantLock takes = new java.util.concurrent.locks.ReentrantLock();
+  private volatile boolean taking;
+  /** Under turnAudio's lock: parts live transcription brought no words for. */
+  private final List<Sound> notLive = new ArrayList<>();
+
+  /**
+   * Takes live transcription's final text for a check. Its words are kept (taken) before anything
+   * else happens to them, so a call that ends or an app that stops meanwhile doesn't lose them. Null:
+   * it failed, or the call ended (its end takes them).
+   * phrase: the send or end words the turn ends with, if it does. audio: the parts the words were
+   * said in; null: the parts so far. The stretch going on, and parts that ended while the text was
+   * on its way, went with it too, in one step: the microphone can't end that stretch in between. It
+   * would come back as a new part, and its words be sent a second time.
+   */
+  private String takeLive(LiveText l, List<String> phrase, List<Sound> audio) {
+    takes.lock();
+    taking = true; // Before the state is read: the end sees one of the two.
+    try {
+      if (state == State.ENDED) return null;
+      String text;
+      List<Sound> before;
+      synchronized (turnAudio) {
+        before = new ArrayList<>(turnAudio);
+      }
+      try {
+        text = l.take(TAKE_MS);
+      } catch (Exception ex) {
+        liveFailed(ex.getMessage());
+        return null;
+      }
+      if (text.isEmpty()) return text;
+      synchronized (segmenter) { // Before turnAudio's (lock order).
+        dropStretch = segmenter.mark();
+        if (dropStretch) sounds.goingTaken();
+        restDue = false;
+        synchronized (turnAudio) {
+          if (audio != null && !endTook && turnAudio.retainAll(before)) { // Ended meanwhile: went with it.
+            turnVersion++;
+            restDue = true;
+          }
+          took(text, phrase, audio);
+        }
+      }
+      return text;
+    } finally {
+      taking = false;
+      takes.unlock();
+    }
+  }
+
+  /** Under turnAudio's lock: these without what live transcription had no words for (missedParts). */
+  private List<Sound> heard(List<Sound> parts) {
+    List<Sound> heard = new ArrayList<>(parts);
+    heard.removeAll(notLive);
+    return heard;
+  }
+
+  /**
+   * Before a message of live words goes: parts of the turn live transcription had no words for, and
+   * that couldn't be written down when they ended, are tried once more. Their words start the turn
+   * (what live transcription heard came after them). What still can't be written down is left for the
+   * call's note, and said: the rest goes without it. Returns how often the turn changed (0 or 1), or
+   * -1 once the call ended (its end does this then).
+   */
+  private int missedParts() {
+    List<Sound> missed = new ArrayList<>();
+    synchronized (turnAudio) {
+      if (endTook) return -1;
+      for (Sound p : turnAudio) if (notLive.contains(p)) missed.add(p);
+    }
+    if (missed.isEmpty()) return 0;
+    checkStep = "writing";
+    listener.changed();
+    String failed = "";
+    try {
+      writeTurn(missed, "missed by live transcription");
+    } catch (Exception ex) {
+      failed = String.valueOf(ex.getMessage());
+    }
+    long gone = 0;
+    boolean noted = true;
+    synchronized (turnAudio) {
+      if (endTook) return -1;
+      for (Sound p : missed)
+        if (!written.containsKey(p)) {
+          gone += p.length;
+          noted &= sounds.leaveForNote(p);
+        }
+      turnPrefix = (turnPrefix + " " + partsText(missed)).trim();
+      turnAudio.removeAll(missed);
+      turnVersion++;
+      kept();
+    }
+    log(String.format(java.util.Locale.ROOT, "%.1f s live transcription had no words for: written down before your message goes%s", bytes(missed) / (double) AudioFiles.BYTES_PER_SECOND,
+        gone == 0 ? "" : ", but " + seconds(gone) + " s couldn't be (" + failed + ")"));
+    if (gone > 0) {
+      cue(Cue.FAILED);
+      if (noted) reason("%1$d s of what you said couldn't be written down: the rest goes without it. Its recording comes to your notes after the call", seconds(gone));
+      else reason("%1$d s of what you said couldn't be written down: the rest goes without it", seconds(gone));
+    }
+    return 1;
+  }
+
+  /** Under turnAudio's lock: parts without live words that couldn't be written down, and how many sounds there were then. */
+  private List<Sound> lateFor = List.of();
+  private int lateAt;
+
+  /** Live words came after a part had none and couldn't be written down. No sound since: they stand for it. */
+  private void lateWords() {
+    int sounds = segmenter.sounds();
+    synchronized (turnAudio) {
+      if (lateFor.isEmpty()) return;
+      if (sounds == lateAt && notLive.removeAll(lateFor)) log("live words came late for a part that couldn't be written down: they stand for it");
+      lateFor = List.of();
+    }
+  }
+
+  private void took(String text, List<String> phrase, List<Sound> audio) {
+    synchronized (turnAudio) {
+      if (discarded) return;
+      taken = new Taken(text, phrase, heard(audio == null ? turnAudio : audio), state == State.ENDED);
+      kept();
+    }
+  }
+
   /** The phrase ends the turn: its final text is taken and sent, or the call ends. */
   private void phraseTaken(boolean end, LiveText l, long quiet) {
     long start = clock.getAsLong();
     writingSince = start;
     checkStep = "writing";
     listener.changed();
-    String text;
-    try {
-      text = l.take(TAKE_MS);
-    } catch (Exception ex) {
-      liveFailed(ex.getMessage());
+    List<String> words = end ? endWords : sendHeard;
+    String text = takeLive(l, words, null);
+    if (text == null) return;
+    if (!text.isEmpty() && missedParts() < 0) {
+      log("the call ended before your message went: its end sends your words");
       return;
     }
     long took = clock.getAsLong() - start;
-    String cut = HandsFree.endsWith(text, end ? endWords : sendHeard);
-    List<byte[]> audio;
-    String prefix;
-    synchronized (turnAudio) {
-      audio = new ArrayList<>(turnAudio);
-      prefix = turnPrefix;
-    }
+    String cut = HandsFree.endsWith(text, words);
     String notEnding = cut == null ? String.format(java.util.Locale.ROOT, "the final text in %d ms doesn't end with the phrase (\"%s\")", took, tail(text)) : null;
     if (notEnding != null) {
       // Not an ending after all: the turn goes on. What was taken stays in it, as words: its
       // audio no longer needs writing down.
       synchronized (turnAudio) {
-        turnAudio.subList(0, Math.min(audio.size(), turnAudio.size())).clear();
-        written.keySet().retainAll(turnAudio);
-        turnPrefix = (turnPrefix + " " + text).trim();
-        turnVersion++;
+        if (endTook) return; // The call ended meanwhile: its end sends them.
+        if (taken != null) {
+          turnAudio.removeAll(taken.audio);
+          taken = null;
+          turnPrefix = (turnPrefix + " " + text).trim();
+          turnVersion++;
+          kept();
+        }
       }
-      dropStretch = segmenter.candidate(); // The stretch going on holds them too.
       log(notEnding + ": not " + (end ? "ended" : "sent") + ", the turn goes on");
       if (!end) reason("Heard %1$s, but the final words went on after it: not sent", quote(phraseWord));
       return;
     }
     // Its audio went with this message: the stretch going on now is part of it.
-    dropStretch = segmenter.candidate();
+    List<Sound> audio;
+    String prefix;
+    synchronized (turnAudio) {
+      if (endTook || taken == null) {
+        log("the call ended while the final text was coming: its end sends your words");
+        return;
+      }
+      audio = taken.audio;
+      prefix = turnPrefix;
+    }
     String rest = (prefix + " " + cut).trim();
     pending = rest;
     log(String.format(java.util.Locale.ROOT, "%s phrase: quiet %d ms after it, final text in %d ms (%d ms after the phrase was heard): \"%s\"", end ? "end" : "send", quiet, took, clock.getAsLong() - keywordAt, text));
@@ -3179,7 +3767,7 @@ final class HandsFreeSession {
       }
       return;
     }
-    reason("Sent: you said %1$s", "\"" + sendWords.get(0) + "\"");
+    reason("Heard %1$s: sending", "\"" + sendWords.get(0) + "\"");
     send(rest, "send phrase", audio.size(), prefix);
   }
 
@@ -3301,34 +3889,28 @@ final class HandsFreeSession {
   private void takeRest() {
     LiveText l = live;
     if (!streaming() || state != State.LISTENING || l.text().isEmpty()) return;
-    String text;
-    try {
-      text = l.take(TAKE_MS);
-    } catch (Exception ex) {
-      liveFailed(ex.getMessage());
-      return;
-    }
-    if (text.isEmpty()) return;
+    String text = takeLive(l, null, null);
+    if (text == null || text.isEmpty()) return;
     synchronized (turnAudio) {
+      if (endTook) return; // The call ended meanwhile: its end sends them.
+      if (taken != null) turnAudio.removeAll(taken.audio); // Said since, in the same words.
+      taken = null;
       turnPrefix = (turnPrefix + " " + text).trim();
       turnVersion++;
+      kept();
     }
     takenByYou = true;
     log("words after the phrase, in the same stretch: they're your turn's (\"" + tail(text) + "\")");
   }
 
   /** The live text's final version for sending (prefix before it), or what was checked if that fails. */
-  private String finalLive(String checked, String prefix) {
-    LiveText l = live;
+  private String finalLive(String checked, String prefix, List<Sound> audio, List<String> ending) {
     long start = clock.getAsLong();
-    try {
-      String t = (prefix + " " + l.take(TAKE_MS)).trim();
-      log(String.format(java.util.Locale.ROOT, "final live text in %d ms", clock.getAsLong() - start));
-      return t.isEmpty() ? checked : t;
-    } catch (Exception ex) {
-      liveFailed(ex.getMessage());
-      return checked;
-    }
+    String text = takeLive(live, ending, audio);
+    if (text == null) return checked;
+    String t = (prefix + " " + text).trim();
+    log(String.format(java.util.Locale.ROOT, "final live text in %d ms", clock.getAsLong() - start));
+    return t.isEmpty() ? checked : t;
   }
 
   /** A turn sent from its audio: what live transcription has of it is dropped. */
@@ -3494,18 +4076,32 @@ final class HandsFreeSession {
     return state != State.READING && segmenter.candidate();
   }
 
-  /** The parts' audio in one, 0.3 s of silence between them. */
-  private static byte[] joined(List<byte[]> parts) {
-    java.io.ByteArrayOutputStream all = new java.io.ByteArrayOutputStream();
-    byte[] gap = new byte[AudioFiles.BYTES_PER_SECOND * 3 / 10 & ~1];
-    for (byte[] p : parts) {
-      if (all.size() > 0) all.write(gap, 0, gap.length);
-      all.write(p, 0, p.length);
+  /**
+   * The parts' audio in one, 0.3 s of silence between them (none where a stretch was only cut).
+   * What can't be read is left out and added to unread (null: it fails).
+   */
+  private byte[] joined(List<Sound> parts, List<Sound> unread) throws java.io.IOException {
+    int gap = AudioFiles.BYTES_PER_SECOND * 3 / 10 & ~1, length = 0;
+    for (int i = 0; i < parts.size(); i++) length += parts.get(i).length + (i > 0 && !parts.get(i).follows ? gap : 0);
+    byte[] all = new byte[length];
+    int at = 0;
+    for (int i = 0; i < parts.size(); i++) {
+      byte[] p;
+      try {
+        p = sounds.read(parts.get(i));
+      } catch (java.io.IOException ex) {
+        if (unread == null) throw ex;
+        unread.add(parts.get(i));
+        continue;
+      }
+      if (at > 0 && !parts.get(i).follows) at += gap;
+      System.arraycopy(p, 0, all, at, p.length);
+      at += p.length;
     }
-    return all.toByteArray();
+    return at == all.length ? all : java.util.Arrays.copyOf(all, at);
   }
 
-  private void decide(String text, int parts, String prefix, int version, boolean viaLive, java.util.function.UnaryOperator<String> finalText) {
+  private void decide(String text, int parts, String prefix, int version, boolean viaLive, java.util.function.BiFunction<String, List<String>, String> finalText) {
     String ended = HandsFree.endsWith(text, endWords), over = HandsFree.endsWith(text, sendHeard);
     if (ended == null && over == null) {
       log("pause without a send word: your turn goes on");
@@ -3545,7 +4141,7 @@ final class HandsFreeSession {
       log("end of the call");
       reason("Ending the call: you said goodbye");
       endedBy = "end words";
-      String sent = finalText.apply(text), cut = HandsFree.endsWith(sent, endWords);
+      String sent = finalText.apply(text, endWords), cut = HandsFree.endsWith(sent, endWords);
       String rest = cut != null ? cut : ended != null && sent.equals(text) ? ended : sent;
       overAt = quietAt;
       if (!rest.isEmpty()) send(rest, "end phrase", parts, prefix);
@@ -3554,7 +4150,7 @@ final class HandsFreeSession {
     }
     if (done) {
       // What goes is the whole pass's text: it decides what's left once the send word is off.
-      String sent = finalText.apply(text), cut = HandsFree.endsWith(sent, sendHeard);
+      String sent = finalText.apply(text, sendHeard), cut = HandsFree.endsWith(sent, sendHeard);
       String kept = sent.equals(text) ? (over != null ? over : text) : cut != null ? cut : sent;
       String rest = HandsFree.onlySendWords(kept, sendWords) ? "" : kept; // "Over, over": never a message.
       if (stale(version)) { // You went on while it was written down whole: checked at your next pause.
@@ -3562,9 +4158,11 @@ final class HandsFreeSession {
         // from audio stays as parts (its live text was dropped: what you said since would be lost).
         if (viaLive)
           synchronized (turnAudio) { // Taken from live transcription: it starts the rest of the turn.
+            if (endTook) return; // The call ended meanwhile: its end sends it.
+            taken = null;
             turnAudio.subList(0, Math.min(parts, turnAudio.size())).clear();
-            written.keySet().retainAll(turnAudio);
             turnPrefix = sent;
+            kept();
             turnVersion++;
           }
         log("you went on talking: checked again at your next pause");
@@ -3582,7 +4180,7 @@ final class HandsFreeSession {
         giveUpTurn("only the send word", false);
         return;
       }
-      reason("Sent: you said %1$s", "\"" + sendWords.get(0) + "\"");
+      reason("Heard %1$s: sending", "\"" + sendWords.get(0) + "\"");
       overAt = quietAt;
       send(rest, "send word at a pause", parts, prefix);
       return;
@@ -3615,6 +4213,9 @@ final class HandsFreeSession {
    * taken: a drop then would catch what you say next ("Over. Build it.").
    */
   private void endTurn(boolean forget) {
+    synchronized (turnAudio) {
+      if (endTook) return; // The call ended meanwhile: the turn is its end's.
+    }
     pending = "";
     speechSinceWords.set(0); // The sound without words was this turn's.
     takenByYou = false;
@@ -3627,11 +4228,14 @@ final class HandsFreeSession {
     sendAfterFlush = false;
     sendPressed = false;
     synchronized (turnAudio) {
+      if (endTook) return;
       turnAudio.clear();
       written.clear();
+      taken = null;
       whole = null;
       turnPrefix = "";
       turnVersion++;
+      kept();
     }
     listener.changed();
   }
@@ -3651,18 +4255,16 @@ final class HandsFreeSession {
    * an earlier message are dropped with it (handOff); one for this message plays once it's there.
    */
   private void send(String text, String why, int parts, String prefix) {
+    if (state == State.ENDED) { // Ended meanwhile: nothing of the turn is changed, the end has it.
+      log("the call ended meanwhile: its end sends your words, not this check");
+      return;
+    }
     sendAfterFlush = false;
     sendPressed = false;
-    batchTurn = false;
     // Sent while live transcription is still away: what you say next is kept for it too.
     boolean away = catchUp && !cut;
     stallCleared = false;
     keptOffline = false;
-    if (state == State.ENDED) { // Ended while this was written down: the call's end sent these words.
-      resetCatchUp();
-      log("the call ended meanwhile: its end sends your words, not this check");
-      return;
-    }
     if (text.trim().isEmpty()) {
       resetCatchUp();
       reason("Nothing to send: no words were written down");
@@ -3679,9 +4281,11 @@ final class HandsFreeSession {
             () -> {
               synchronized (turnAudio) {
                 turnAudio.subList(0, Math.min(parts, turnAudio.size())).clear();
-                written.keySet().retainAll(turnAudio); // ArrayList's contains: by identity for arrays.
+                taken = null;
                 if (turnPrefix.equals(prefix)) turnPrefix = "";
                 turnVersion++;
+                carried.add(text);
+                kept();
                 more[0] = !turnAudio.isEmpty() || !turnPrefix.isEmpty();
                 if (catchUp && cut) { // Connected again while this was written down.
                   cutParts = Math.max(0, cutParts - parts);
@@ -3691,10 +4295,10 @@ final class HandsFreeSession {
               if (more[0]) newTurn = true; // You went on talking: that's your next turn already.
             });
     if (h == null) {
-      resetCatchUp();
       log("the call ended meanwhile: its end sends your words, not this check");
       return;
     }
+    batchTurn = false;
     letGo();
     pending = "";
     speechSinceWords.set(0);
@@ -3876,6 +4480,11 @@ final class HandsFreeSession {
         case "end phrase", "end of the call" -> reason("Sent ✓ before the call ended");
         default -> reason("Sent ✓ by the Send button");
       }
+      synchronized (turnAudio) {
+        carried.remove(text);
+        if (chiefMissed && why.equals("end of the call")) endWordsLeft = (endWordsLeft + " " + text).trim();
+        kept();
+      }
       return chiefMissed ? Delivery.CHIEF_MISSED : Delivery.SENT;
     } catch (Exception ex) {
       // Its notes go with the next message (or the call's end). Its request stays ours: nobody
@@ -3889,8 +4498,10 @@ final class HandsFreeSession {
       }
       // Kept, before whatever you said since, so the next check or Send tries again.
       synchronized (turnAudio) {
+        carried.remove(text);
         turnPrefix = (text + " " + turnPrefix).trim();
         turnVersion++;
+        kept();
       }
       pending = pending.isEmpty() ? text : text + " " + pending;
       takenByYou = true;

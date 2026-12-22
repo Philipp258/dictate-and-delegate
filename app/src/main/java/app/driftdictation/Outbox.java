@@ -110,6 +110,9 @@ final class Outbox {
     return first;
   }
 
+  /** Added to what goes to the chief by itself while a call with it is on. */
+  static final String IN_CALL = " I'm in a hands-free call with you right now: nothing about this in the call.";
+
   static final String LABEL = "[app failure report]";
 
   /**
@@ -118,6 +121,11 @@ final class Outbox {
    * isn't sent twice). Never keys, tokens or what was said.
    */
   static String report(String app, JSONArray failures, String log, long now, ZoneId zone, String id) {
+    return report(app, failures, log, now, zone, id, false);
+  }
+
+  /** The same; call: a hands-free call with this chief is on (it doesn't read the report out in it). */
+  static String report(String app, JSONArray failures, String log, long now, ZoneId zone, String id, boolean call) {
     DateTimeFormatter time = DateTimeFormatter.ofPattern("HH:mm:ss", Locale.ROOT).withZone(zone);
     DateTimeFormatter offset = DateTimeFormatter.ofPattern("xxx", Locale.ROOT).withZone(zone);
     StringBuilder s =
@@ -125,7 +133,7 @@ final class Outbox {
             .append(" ")
             .append(app)
             .append(failures.length() == 1 ? ": something went wrong" : ": " + failures.length() + " things went wrong")
-            .append(", and this report got through now. Find out why if you can, and fix what's on bb's side; tell me only if I need to do something.\n\nWhat failed (times ")
+            .append(", and this report got through now. Find out why if you can, and fix what's on bb's side; tell me only if I need to do something." + (call ? IN_CALL : "") + "\n\nWhat failed (times ")
             .append(zone.getId())
             .append(", UTC")
             .append(offset.format(Instant.ofEpochMilli(now)))
@@ -549,12 +557,17 @@ final class Outbox {
       if (!force && prefs(context).getLong(next, 0) > System.currentTimeMillis()) return true;
     }
     BbBridge bb = new BbBridge(context, assistant);
-    // Nobody to tell yet, or a call with this chief is on (it would read it out): kept for later.
-    boolean call = HandsFreeService.callWith() == assistant;
-    if (!bb.connected() || bb.chiefId().isEmpty() || call) {
-      prefs(context).edit().putLong(next, System.currentTimeMillis() + (call ? 5 * 60_000L : 15 * 60_000L)).apply();
+    // Nobody to tell yet, or a call with this chief is on and neither quiet nor long enough
+    // (CallWait): kept for later.
+    long first = Long.MAX_VALUE;
+    for (int i = 0; i < list.length(); i++) first = Math.min(first, list.optJSONObject(i).optLong("first"));
+    long wait = HandsFreeService.wait(assistant, first, CallWait.CHIEF_MS);
+    if (!bb.connected() || bb.chiefId().isEmpty()) wait = 15 * 60_000L;
+    if (wait > 0) {
+      prefs(context).edit().putLong(next, System.currentTimeMillis() + wait).apply();
       return true;
     }
+    boolean call = HandsFreeService.callWith() == assistant;
     String id = prefs(context).getString(idKey, "");
     if (id.isEmpty()) {
       id = ChiefText.requestId();
@@ -562,7 +575,7 @@ final class Outbox {
     }
     // Only this assistant's part of the network log: the other's bb lines (its address, threads,
     // requests) aren't this chief's business.
-    String text = report(appName(), list, ownLines(NetLog.read(), assistant, otherHosts(context, assistant)), System.currentTimeMillis(), ZoneId.systemDefault(), id);
+    String text = report(appName(), list, ownLines(NetLog.read(), assistant, otherHosts(context, assistant)), System.currentTimeMillis(), ZoneId.systemDefault(), id, call);
     try {
       bb.tell(bb.chiefId(), text, List.of(), true);
     } catch (Exception ex) {

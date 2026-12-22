@@ -277,7 +277,9 @@ function status(n, now, transcribing, audioKept, to) {
   const d = delivery(n, now);
   const failed = String(n.transcribeFailed || '');
   const forChief = meantForChief(n);
-  const prefix = forChief && d !== Delivery.SENT ? tr('For %1$s: ', to) : '';
+  // A call's: which one, as nobody remembers recording it.
+  const from = n.fromCall && !transcribed(n) ? tr('From a hands-free call (%1$s): ', when(recordedAt(n), now)) : '';
+  const prefix = from + (forChief && d !== Delivery.SENT ? tr('For %1$s: ', to) : '');
   if (transcribing) return { line: prefix + tr('being written down…'), problem: false };
   if (!transcribed(n)) {
     if (state === 'no speech' && n.silent) return { line: prefix + String(n.silent), problem: true };

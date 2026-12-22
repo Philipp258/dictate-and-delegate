@@ -23,6 +23,7 @@
     <string name="t_04577256" formatted="false">Keine Wörter erkannt: dein Zug endet</string>
     <string name="t_04a21121" formatted="false">Füge zuerst deinen AssemblyAI-Schlüssel hinzu: Einstellungen → Freisprechen → Live-Transkriptionsmodell.</string>
     <string name="t_04bb15b6" formatted="false">Gespeichertes Audio gelöscht</string>
+    <string name="t_04ed1419" formatted="false">%1$s gehört: wird gesendet</string>
     <string name="t_04fc2b5b" formatted="false">Bild</string>
     <string name="t_0516fab1" formatted="false">Das Audio dieser Aufnahme ist nicht mehr da. Der bisherige Text ist in deinen Notizen.</string>
     <string name="t_051eae42" formatted="false">Live-Transkription hing doch nicht (du hast pausiert): wieder Live-Wörter</string>
@@ -84,6 +85,7 @@
     <string name="t_112a7174" formatted="false">Nutzung</string>
     <string name="t_115acf0a" formatted="false">Erlaube zuerst das Mikrofon</string>
     <string name="t_115f8e33" formatted="false">Noch keine Wörter.</string>
+    <string name="t_116a173e" formatted="false">Die App wurde während eines Anrufs beendet, bevor diese Worte gesendet waren.</string>
     <string name="t_1275cb2b" formatted="false">Keine Internetverbindung</string>
     <string name="t_12913186" formatted="false">Transkript zeigen</string>
     <string name="t_12a53da0" formatted="false">(in einer Antwort mit HTTP %1$d)</string>
@@ -103,6 +105,7 @@
     <string name="t_1763fd97" formatted="false">sie lief viel zu lange</string>
     <string name="t_176867d3" formatted="false">ntfy-App holen</string>
     <string name="t_181bf8d8" formatted="false">Preise pro Million Tokens Eingabe / Ausgabe, von OpenRouter.</string>
+    <string name="t_183236de" formatted="false">%1$d s von dem, was du in einem Anruf gesagt hast, konnten nicht gespeichert werden, der Speicher hat nicht reagiert: Sie sind verloren.</string>
     <string name="t_18962184" formatted="false">Nur Stille vom Mikro, nicht gesendet. Mikro in Schnelleinstellungen aus oder von anderer App belegt?</string>
     <string name="t_189a9f2b" formatted="false">Die Stimmmodelle laufen über OpenRouter mit deinem API-Schlüssel; die Kosten stehen auf jeder Notiz und unter Verbrauch. Die Android-Stimme funktioniert offline und springt ein, wenn OpenRouter ausfällt. Wenn ein Stimmmodell versagt, sagt die Anrufleiste, warum.</string>
     <string name="t_18d0ca78" formatted="false">MCP-Adresse</string>
@@ -152,6 +155,7 @@
     <string name="t_215dce16" formatted="false">Die Verbindung zu AssemblyAI ist beendet (%1$s)</string>
     <string name="t_2164aaf6" formatted="false">An %1$s gesendet ↗</string>
     <string name="t_219bf282" formatted="false">Dein Chief of Staff benachrichtigt dich über ntfy; das Antippen einer Benachrichtigung öffnet den zugehörigen Thread in bb. Dictate &amp; Delegate selbst sendet keine. Installiere die ntfy-App und abonniere dein Topic.</string>
+    <string name="t_21d6c31f" formatted="false">Was du sagst, kann nicht gespeichert werden (%1$s): Bis Platz ist, ist es nur im Arbeitsspeicher und geht verloren, wenn die App beendet wird</string>
     <string name="t_221ea6b4" formatted="false">Keine Verbindung zu AssemblyAI (%1$s)</string>
     <string name="t_22747cc0" formatted="false">Nachrichten</string>
     <string name="t_22a3ef54" formatted="false">Recht</string>
@@ -266,6 +270,7 @@
     <string name="t_3b9793b3" formatted="false">%1$s hat nicht rechtzeitig geantwortet. Versuche es erneut.</string>
     <string name="t_3b9938d1" formatted="false">Diese Vorlage löschen?</string>
     <string name="t_3c3f747e" formatted="false">Dieses bb hat kein Desk, das es annimmt; einmal am Tag wird es wieder versucht.</string>
+    <string name="t_3c5a0be6" formatted="false">%1$d s von dem, was du gesagt hast, konnten nicht aufgeschrieben werden: Der Rest geht ohne sie. Ihre Aufnahme kommt nach dem Anruf in deine Notizen</string>
     <string name="t_3c847f8f" formatted="false">Schwebendes Fenster · optional</string>
     <string name="t_3cd9539d" formatted="false">Deine Worte kommen bei deiner Pause</string>
     <string name="t_3ce1b08b" formatted="false">beste Stimme</string>
@@ -300,6 +305,7 @@
     <string name="t_41b9441d" formatted="false">schnell, günstig</string>
     <string name="t_41c5ed6f" formatted="false">Mikrofon erlaubt</string>
     <string name="t_421f0793" formatted="false">Gespeichertes Audio konnte nicht gelöscht werden. Starte Dictate &amp; Delegate neu und versuche es erneut.</string>
+    <string name="t_42296ede" formatted="false">%1$d s von dem, was du in einem Anruf gesagt hast, konnten nicht gespeichert werden, der Speicher war voll: Sie sind verloren.</string>
     <string name="t_42463e69" formatted="false">Antwort konnte nicht abgespielt werden (%1$s): erneuter Versuch</string>
     <string name="t_426c07ff" formatted="false">%1$s gehört, aber danach ging der Ton weiter (Lärm?): nicht gesendet. Halte kurz inne oder tippe auf „Jetzt senden“</string>
     <string name="t_4300bc70" formatted="false">%1$d Versuche in %2$d s (%3$s), alle ausgelastet. Letzte Antwort: %4$s</string>
@@ -326,6 +332,7 @@
     <string name="t_49d66dde" formatted="false">Mikro: ein Geräusch, zählt nicht als Sprache</string>
     <string name="t_49db38fb" formatted="false">Live aus · kein %1$s-Schlüssel</string>
     <string name="t_49dec42b" formatted="false">noch keine Wörter</string>
+    <string name="t_4a3ec5f2" formatted="false">Speicher voll · Worte nur im RAM</string>
     <string name="t_4a473e6c" formatted="false">Gespeicherte Daten konnten nicht geladen werden. Deine Daten wurden nicht gelöscht.</string>
     <string name="t_4a881de5" formatted="false">Beende erst Aufnahme oder Upload</string>
     <string name="t_4aea3d2d" formatted="false">Wenn es ausgelastet ist</string>
@@ -339,6 +346,7 @@
     <string name="t_4d67a5d5" formatted="false">Angemeldet bei %1$s.getbb.app</string>
     <string name="t_4d948276" formatted="false">Das Mikrofon: der Raum oder ein Meeting über den Lautsprecher eines anderen Geräts.\n\nDer Ton des Telefons, wenn eingeschaltet: Videos, Browser-Tabs und andere Medien, die auf diesem Telefon laufen. Android fragt bei jedem Start und beendet es, wenn der Bildschirm sperrt oder über die Statusleiste; das Mikrofon läuft weiter.\n\nNicht aufgenommen: Anrufe und Meeting-Apps auf diesem Telefon (Telefonate, Zoom, Meet, Teams und ähnliche). Android hält ihren Ton von anderen Apps fern, und während eines Anrufs bekommt diese App vom Mikrofon eventuell nur Stille. Der Bildschirm sagt es, wenn das passiert.</string>
     <string name="t_4da08f61" formatted="false">Welches Modell was erledigt hat, wie lange es dauerte, was es kostete</string>
+    <string name="t_4da456c3" formatted="false">Worte, die deinen Chief of Staff noch nicht erreicht hatten, konnten auch nicht gespeichert werden.</string>
     <string name="t_4dd7bb82" formatted="false">Live-Transkription fehlgeschlagen (%1$s): Deine Worte werden stattdessen aufgeschrieben</string>
     <string name="t_4e2535bc" formatted="false">Nimmt nicht auf</string>
     <string name="t_4e3aca8c" formatted="false">Schlüssel einfügen</string>
@@ -401,6 +409,7 @@
     <string name="t_58480c1f" formatted="false">Wird abgebrochen…</string>
     <string name="t_5851ec64" formatted="false">Mikrofon und Datenschutz</string>
     <string name="t_5853ed37" formatted="false">Du kannst Dictate &amp; Delegate auch über das Stiftsymbol der Schnelleinstellungen hinzufügen.</string>
+    <string name="t_58ac449a" formatted="false">Speicher reagiert nicht: %1$d s ihrer Aufnahme sind in deinen Notizen, zum erneuten Versuchen; %2$d s konnten nicht gespeichert werden</string>
     <string name="t_592f4b0e" formatted="false">Sie geht nicht mehr von selbst.</string>
     <string name="t_5945bfc8" formatted="false">Mikrofon unterstützt kein 16-kHz-Audio.</string>
     <string name="t_597ec35a" formatted="false">✓  Hinzugefügt</string>
@@ -414,6 +423,7 @@
     <string name="t_5aea46a7" formatted="false">%1$s ist nicht eingerichtet: Einstellungen → bb. Es wurde kein Anruf gestartet.</string>
     <string name="t_5afff0dd" formatted="false">Wische nach unten, bearbeite die Schnelleinstellungen und füge Dictate &amp; Delegate hinzu.</string>
     <string name="t_5b08232c" formatted="false">Spracherkennung</string>
+    <string name="t_5b2b135d" formatted="false">Worte aus einem Anruf nicht gesendet</string>
     <string name="t_5bc4deda" formatted="false">%1$s $ pro Million Zeichen</string>
     <string name="t_5c4323d8" formatted="false">Der Anruf konnte nicht starten: %1$s. Nichts wurde gesendet.</string>
     <string name="t_5c43660e" formatted="false">Der letzte Versuch ist fehlgeschlagen: %1$s</string>
@@ -427,6 +437,7 @@
     <string name="t_5da707be" formatted="false">Nächster Monat</string>
     <string name="t_5de4f7e7" formatted="false">Konnte nicht verfeinern: %1$s</string>
     <string name="t_5df8705e" formatted="false">Einstellungen öffnen</string>
+    <string name="t_5e26e280" formatted="false">Speicher voll: %1$d s ihrer Aufnahme sind in deinen Notizen, zum erneuten Versuchen; %2$d s konnten nicht gespeichert werden</string>
     <string name="t_5e317218" formatted="false">Start fehlgeschlagen. Deine Notiz ist sicher.</string>
     <string name="t_5e84bb28" formatted="false">%1$s/Min.</string>
     <string name="t_5eb87a8b" formatted="false">Start</string>
@@ -463,6 +474,7 @@
     <string name="t_67c5a895" formatted="false">Gestern</string>
     <string name="t_67f28cc8" formatted="false">Thread verknüpfen</string>
     <string name="t_68138ed6" formatted="false">das Sprachmodell brauchte über %1$.0f s</string>
+    <string name="t_68483500" formatted="false">Was du zuletzt in einem Anruf gesagt hast, konnte nicht aufgeschrieben werden.</string>
     <string name="t_693a913d" formatted="false">Transkripte durchsuchen</string>
     <string name="t_694eaa92" formatted="false">%1$s hat nicht geantwortet.</string>
     <string name="t_69b5c31b" formatted="false">Eine Antwort wurde nicht abgespielt: Du warst mitten im Sprechen. Deine nächste Nachricht sagt es dem Chief</string>
@@ -516,6 +528,7 @@
     <string name="t_78365208" formatted="false">Android-Einstellungen öffnen</string>
     <string name="t_783d9fbc" formatted="false">Bild konnte nicht gelesen werden.</string>
     <string name="t_78e66b38" formatted="false">Lokale Daten löschen?</string>
+    <string name="t_79d13173" formatted="false">Deine letzten Worte in einem Anruf haben deinen Chief of Staff nicht erreicht. Öffne die Notiz, um sie zu lesen und zu senden.</string>
     <string name="t_7a213062" formatted="false">Das ist dein Chief of Staff. Der Talker muss ein anderer Thread sein.</string>
     <string name="t_7a328e49" formatted="false">Es hat ohne Grund aufgehört. Das Protokoll auf dem Transkript-Bildschirm (⋯ → Aufnahmeprotokoll) hat die Details.</string>
     <string name="t_7a8fe19e" formatted="false">Eine frühere Aufnahme wurde nicht aufgeschrieben: %1$s Sie ist in deinen Notizen gespeichert, zum erneuten Versuchen.</string>
@@ -532,6 +545,7 @@
     <string name="t_7ca59c81" formatted="false">ntfy.sh oder dein eigener ntfy-Server.</string>
     <string name="t_7cbef380" formatted="false">Das ist zu lang für bb (%1$d Zeichen, maximal %2$d).</string>
     <string name="t_7cce6d8f" formatted="false">Nicht als Sprache gewertet: zu kurz (%1$d ms, %2$d ms benötigt)</string>
+    <string name="t_7cd80493" formatted="false">Einige deiner letzten Worte konnten nicht aufgeschrieben werden: Ihre Aufnahme ist in deinen Notizen, zum erneuten Versuchen</string>
     <string name="t_7ce95517" formatted="false">Live-Transkription scheint zu hängen (%1$d Wörter in %2$.0f s): Deine Worte werden stattdessen aufgeschrieben</string>
     <string name="t_7d1dd2ca" formatted="false">Verfeinertes einfügen</string>
     <string name="t_7d5cd920" formatted="false">Tippe auf Start. Was das Mikrofon hört (der Raum oder ein Meeting über den Lautsprecher eines anderen Geräts), wird live aufgeschrieben und die Sprecher werden unterschieden. Nach dem Start kann ein bb-Agent es als Meeting begleiten: ein neuer Thread oder einer, den du verknüpfst.</string>
@@ -540,6 +554,7 @@
     <string name="t_7db61362" formatted="false">eine Aufnahme von %1$s</string>
     <string name="t_7e30ea7f" formatted="false">Keine App öffnet diesen Link: %1$s</string>
     <string name="t_7e3cebf7" formatted="false">Für %1$s: </string>
+    <string name="t_7e6590fe" formatted="false">Ein Teil eines Anrufs ist verloren</string>
     <string name="t_7ecae18c" formatted="false">Die Seite des Agenten erscheint hier, sobald er eine geschrieben hat, ein paar Minuten nach Beginn des Meetings. Alle 15 s wird nach ihr geschaut.</string>
     <string name="t_7f193bac" formatted="false">Zweimal versucht, dann %1$s (%2$s), dann beide noch einmal, über etwa eine Minute. Dein OpenRouter-Key zahlt wie gewohnt; die Notiz zeigt, welches Modell sie aufgeschrieben hat.</string>
     <string name="t_7f3bcbfd" formatted="false">Freisprechanruf mit deinem Chief</string>
@@ -612,10 +627,12 @@
     <string name="t_8fed86a3" formatted="false">Pausiert wird nichts aufgenommen oder berechnet.</string>
     <string name="t_900e8667" formatted="false">Diesen Monat nichts.</string>
     <string name="t_9043f94b" formatted="false">Beendet</string>
+    <string name="t_90ab6f6e" formatted="false">Deine letzten Worte konnten nicht aufgeschrieben werden: nicht gesendet. Ihre Aufnahme ist in deinen Notizen, zum erneuten Versuchen</string>
     <string name="t_9153ca96" formatted="false">%1$s bisher</string>
     <string name="t_918020d9" formatted="false">Handle</string>
     <string name="t_918ca436" formatted="false">bb konnte den Anhang nicht annehmen (HTTP %1$d).</string>
     <string name="t_918d74c3" formatted="false">Keine Worte seit %1$d s</string>
+    <string name="t_91b7277d" formatted="false">%1$d s von dem, was du gesagt hast, können nicht aus dem Speicher gelesen werden: Der Rest geht ohne sie. Ihre Aufnahme kommt nach dem Anruf in deine Notizen</string>
     <string name="t_91d100de" formatted="false">Angehängt</string>
     <string name="t_92084019" formatted="false">Mikro: deine Stimme (sie pausiert die Antwort)</string>
     <string name="t_92773fbb" formatted="false">%1$s Sie ist in deinen Notizen gespeichert; ↻ schreibt sie auf.</string>
@@ -634,6 +651,7 @@
     <string name="t_969e36cf" formatted="false">Verknüpfen</string>
     <string name="t_973910e0" formatted="false">Antwort wird abgespielt</string>
     <string name="t_9793cae3" formatted="false">neu gemacht</string>
+    <string name="t_97d90ead" formatted="false">Ein Teil konnte doch gespeichert werden: %1$d s deiner Aufnahme nicht, der Rest ist in deinen Notizen, zum erneuten Versuchen</string>
     <string name="t_97f7842f" formatted="false">Es wird nichts aufgenommen.</string>
     <string name="t_980cb9e2" formatted="false">Anthropic hat zu lange gebraucht.</string>
     <string name="t_982bfd4e" formatted="false">Benachrichtigungen für Dictate &amp; Delegate sind aus: Wenn die Aufnahme stoppt, während du in einer anderen App bist oder der Bildschirm aus ist, zeigt das nur dieser Bildschirm.</string>
@@ -766,6 +784,7 @@
     <string name="t_b36a2ca5" formatted="false">Antwort wartet</string>
     <string name="t_b3a08580" formatted="false">Nichts zu senden: es wurden keine Wörter aufgeschrieben</string>
     <string name="t_b3b9449a" formatted="false">Agenten trennen</string>
+    <string name="t_b3e75796" formatted="false">Einige deiner letzten Worte konnten nicht aufgeschrieben werden</string>
     <string name="t_b4211199" formatted="false">Preiseinheit unbestätigt · siehe Quelle</string>
     <string name="t_b438e2fd" formatted="false">Sprecher</string>
     <string name="t_b48c5f39" formatted="false">Jev · nichts startet von selbst</string>
@@ -792,10 +811,12 @@
     <string name="t_b80c02ec" formatted="false">Diese Notiz wurde gelöscht.</string>
     <string name="t_b8663ec6" formatted="false">Medizin</string>
     <string name="t_b8d84684" formatted="false">Mikrofon nicht erlaubt</string>
+    <string name="t_b8fe1634" formatted="false">%1$d s davon können nicht aus dem Speicher gelesen werden und fehlen.</string>
     <string name="t_b9162d34" formatted="false">In diesem Transkript wurde nichts gesagt.</string>
     <string name="t_b92fed8d" formatted="false">Wische vom oberen Bildschirmrand nach unten und tippe auf Dictate &amp; Delegate zum Starten, tippe erneut zum Stoppen. Android hängt neue Kacheln hinten an: Wische nach links zur letzten Seite oder tippe auf das Stiftsymbol und ziehe Dictate &amp; Delegate nach vorne.</string>
     <string name="t_b93cda2e" formatted="false">OpenRouter · %1$s</string>
     <string name="t_b942a462" formatted="false">keine Details</string>
+    <string name="t_b972ed3c" formatted="false">Speicher reagiert nicht: Ihre Aufnahme (%1$d s) konnte nicht gespeichert werden, sie ist nicht in deinen Notizen</string>
     <string name="t_b99de9e8" formatted="false">Kein Anthropic-Schlüssel festgelegt.</string>
     <string name="t_b9bde03c" formatted="false">Hört zu</string>
     <string name="t_b9d30202" formatted="false">An Chief gesendet ✓. Der Talker hat es nicht erhalten: %1$s</string>
@@ -835,7 +856,9 @@
     <string name="t_c37292d9" formatted="false">etwa %1$s</string>
     <string name="t_c38dbe97" formatted="false">Einfügen an</string>
     <string name="t_c3cd3265" formatted="false">(Anthropic-Guthaben)</string>
+    <string name="t_c43012e8" formatted="false">Sie konnte doch gespeichert werden: Die Aufnahme deiner letzten Worte ist in deinen Notizen, zum erneuten Versuchen</string>
     <string name="t_c4a727f5" formatted="false">Du musst Dictate &amp; Delegate nicht extra öffnen. Starte und stoppe direkt dort, wo du gerade bist.</string>
+    <string name="t_c50ef1e8" formatted="false">%1$d s von dem, was du gesagt hast, sind nicht mehr im Speicher: Der Rest geht ohne sie</string>
     <string name="t_c5501bfa" formatted="false">✨ Verfeinern</string>
     <string name="t_c5573507" formatted="false">Hinzufügen</string>
     <string name="t_c55b8799" formatted="false">Die lokale Adresse von bb ist http://127.0.0.1:38886/api/v1/plugins/bb--mcp/http/mcp. Erreiche sie vom Smartphone über dein Tailnet (Tailscale Serve, HTTPS) oder adb reverse.</string>
@@ -860,6 +883,7 @@
     <string name="t_c99694b4" formatted="false">Verbinde…</string>
     <string name="t_c997df74" formatted="false">bb hat die Anmeldung abgelehnt: %1$s</string>
     <string name="t_c998a38e" formatted="false">Audio ist abgelaufen oder wurde gelöscht. Text ist weiterhin gespeichert.</string>
+    <string name="t_c999fdc9" formatted="false">Was du sagst, kann nicht gespeichert werden: Es ist nur im Arbeitsspeicher und geht verloren, wenn die App beendet wird</string>
     <string name="t_c9cc4ac5" formatted="false">Wird beendet…</string>
     <string name="t_c9e34f57" formatted="false">Ein Geräusch während der Antwort hatte keine Wörter von dir: sie läuft weiter</string>
     <string name="t_c9e76ec6" formatted="false">Live-Transkription ist aus: kein %1$s-Schlüssel (Einstellungen → Freisprechen)</string>
@@ -873,6 +897,7 @@
     <string name="t_cc8c6eb8" formatted="false">Etwas Neues aufnehmen</string>
     <string name="t_cc9b594b" formatted="false">Änderungen konnten nicht gespeichert werden</string>
     <string name="t_ccd1bf1c" formatted="false">der Download ist beschädigt (Prüfsumme)</string>
+    <string name="t_cd086fe8" formatted="false">Speicher voll: Ihre Aufnahme (%1$d s) konnte nicht gespeichert werden, sie ist nicht in deinen Notizen</string>
     <string name="t_cd0cedae" formatted="false">Das Audio der nicht aufgeschriebenen Aufnahmen verwerfen?</string>
     <string name="t_cd1464c6" formatted="false">Mikro: deine Stimme · Worte kommen live</string>
     <string name="t_cd782109" formatted="false">Füge zuerst deinen Schlüssel ein</string>
@@ -888,7 +913,6 @@
     <string name="t_cf584634" formatted="false">Diktat</string>
     <string name="t_cf684db1" formatted="false">OpenRouter konnte diese Anfrage nicht ausführen (HTTP %1$d): %2$s</string>
     <string name="t_cf8ea063" formatted="false">Es wurde gerade gesendet, es kann also noch ankommen.</string>
-    <string name="t_cfb498fe" formatted="false">Gesendet: du hast %1$s gesagt</string>
     <string name="t_cfd7960b" formatted="false">Test von Dictate &amp; Delegate. Benachrichtigungen deines Chief of Staff kommen so an.</string>
     <string name="t_d024ef7f" formatted="false">Schwebendes Fenster</string>
     <string name="t_d0fac387" formatted="false">An %1$s gesendet um %2$s</string>
@@ -1036,6 +1060,7 @@
     <string name="t_edd0c3d2" formatted="false">(als Base64)</string>
     <string name="t_edd9ff2d" formatted="false">Vorlagen</string>
     <string name="t_ee5fc561" formatted="false">Skills des Chiefs in bb werden geprüft…</string>
+    <string name="t_ee797e56" formatted="false">Was du sagst, wird wieder gespeichert</string>
     <string name="t_eea7466f" formatted="false">Fügt den Text an der Cursorposition ein, wo du gerade tippst.</string>
     <string name="t_eec8ea51" formatted="false">Lokale Daten löschen</string>
     <string name="t_eef3264a" formatted="false">Dieses Meeting ist beendet: sein Agent hat alles bekommen.</string>
@@ -1069,8 +1094,10 @@
     <string name="t_f37b2ae0" formatted="false">bb konnte es nicht ausführen: %1$s</string>
     <string name="t_f37cc7be" formatted="false">Arbeit</string>
     <string name="t_f3856474" formatted="false">bb Connect hat keinen Server namens „%1$s“. Prüfe das Handle und ob bb Connect in bb aktiviert ist.</string>
+    <string name="t_f3a02ffa" formatted="false">Ein Teil davon kann nicht aus dem Speicher gelesen werden.</string>
     <string name="t_f3d1cc3c" formatted="false">Auf diesem Telefon läuft ein Anruf: Android gibt dem Anruf das Mikrofon, daher bekommt diese Aufnahme bis zum Ende des Anrufs nur Stille. Sein Ton kann auch nicht aufgenommen werden.</string>
     <string name="t_f41dc081" formatted="false">✓  Gesendet. Die Nachricht sollte gleich in der ntfy-App erscheinen.</string>
+    <string name="t_f43c716e" formatted="false">der Ton kann nicht aus dem Speicher gelesen werden</string>
     <string name="t_f443b068" formatted="false">Liest Antworten deines Chiefs im Freisprechmodus vor (derzeit nur auf Englisch).</string>
     <string name="t_f48b5876" formatted="false">Spracherkennungsmodell</string>
     <string name="t_f49e6d7a" formatted="false">Nur Stille (%1$s), nicht gesendet. Mikro in Schnelleinstellungen aus oder von anderer App belegt?</string>
@@ -1094,6 +1121,7 @@
     <string name="t_f8a28f83" formatted="false">Schnelleinstellungs-Kachel</string>
     <string name="t_f8bfec6c" formatted="false">ElevenLabs-Schlüssel</string>
     <string name="t_f927dded" formatted="false">%1$s aufgenommen</string>
+    <string name="t_f9538cf1" formatted="false">Ein Teil von dem, was du in einem Anruf gesagt hast, konnte nicht aufgeschrieben werden.</string>
     <string name="t_f9846eda" formatted="false">Du kannst schon während des Sprechens auf Verfeinern oder Chief tippen. Nichts geht von selbst irgendwohin: Du entscheidest. Nennst du im selben Atemzug eine Vorlage („nimm meine Wohnungsbewerbung“), verwendet Verfeinern sie, wenn du darauf tippst.</string>
     <string name="t_f9db5ec8" formatted="false">es ist nicht diese App</string>
     <string name="t_f9dd979f" formatted="false">✓  Gespeichert.</string>
@@ -1112,6 +1140,7 @@
     <string name="t_fd25c726" formatted="false">Vorlage gespeichert</string>
     <string name="t_fd52a233" formatted="false">kabelgebundenes Headset</string>
     <string name="t_fdbea202" formatted="false">Chat öffnen ↗</string>
+    <string name="t_fe005cb0" formatted="false">%1$d s von dem, was du gesagt hast, konnten nicht aufgeschrieben werden: Der Rest geht ohne sie</string>
     <string name="t_fe0bc00f" formatted="false">Daten auf diesem Handy</string>
     <string name="t_fe11d138" formatted="false">Name</string>
     <string name="t_fe7a0c7d" formatted="false">Ein zweiter bb-Thread, der dir schnell per Sprache antwortet, während dein Chief of Staff die Arbeit erledigt. Wenn aktiv, geht jede Freisprech-Nachricht an beide, und dein Chief sendet seine Ergebnisse an den Talker.</string>

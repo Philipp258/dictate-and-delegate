@@ -4,6 +4,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 const { tr } = require('./util');
 const netLog = require('./net-log');
+const CallWait = require('./call-wait');
 
 const KEEP = 1000;
 const BATCH = 200;
@@ -162,15 +163,31 @@ function ago(ms) {
 
 // ------------------------------------------------------------------ on the Mac
 
+/** When the oldest problem in these events happened; 0 when there's none. */
+function oldestProblem(lines) {
+  let oldest = 0;
+  for (const l of lines) {
+    if (!l.includes('"problem"')) continue;
+    try {
+      const e = JSON.parse(l);
+      if (e.kind === 'problem' && e.at > 0 && (!oldest || e.at < oldest)) oldest = e.at;
+    } catch (ex) {
+      /* A line cut off by a kill. */
+    }
+  }
+  return oldest;
+}
+
 class Telemetry {
   /**
    * file: the events; state: a small store of its own (FilePrefs), so its counters don't count as
    * changed settings; prefs: the settings (ON); bb: { connected(), telemetry(code) }; network() → the
-   * network's description; busy() → something the user waits for is going on, or a call;
+   * network's description; busy() → something the user waits for is going on; callWait(since,
+   * longest) → how long what waits since then still waits for a call (CallWait; 0: it goes);
    * counts() → { waiting, queued }; os, app: versions.
    */
-  constructor({ file, state, prefs, bb, network = () => '', busy = () => false, counts = async () => ({}), os = '', app = '', clock = () => Date.now(), timers = { setTimeout: (f, ms) => setTimeout(f, ms), clearTimeout: (t) => clearTimeout(t) }, log = () => {} }) {
-    Object.assign(this, { file, state, prefs, bb, network, busy, counts, os, app, clock, timers, log });
+  constructor({ file, state, prefs, bb, network = () => '', busy = () => false, callWait = () => 0, counts = async () => ({}), os = '', app = '', clock = () => Date.now(), timers = { setTimeout: (f, ms) => setTimeout(f, ms), clearTimeout: (t) => clearTimeout(t) }, log = () => {} }) {
+    Object.assign(this, { file, state, prefs, bb, network, busy, callWait, counts, os, app, clock, timers, log });
     this.counter = 0;
     this.appended = 0;
     /** When bb took each request, for how long the answer takes; the last ones, of this run. */
@@ -384,9 +401,22 @@ class Telemetry {
     return this.delivering;
   }
 
+  /** How long what waits here stays: something of the user's goes first, or a call (at most PROBLEM_MS once there's a problem in it). */
+  waits() {
+    if (this.busy()) return BUSY_MS;
+    let problem = 0;
+    try {
+      problem = oldestProblem(this.lines());
+    } catch (ex) {
+      /* Delivering finds out. */
+    }
+    return this.callWait(problem, problem ? CallWait.PROBLEM_MS : Infinity);
+  }
+
   async deliverNow() {
     if (!this.on()) return -1;
-    if (this.busy()) return BUSY_MS;
+    const wait = this.waits();
+    if (wait > 0) return wait;
     const { state } = this;
     const now = this.clock();
     const paused = Math.abs(now - state.get('unsupported', 0));
@@ -406,7 +436,8 @@ class Telemetry {
         this.desk.has();
         return IDLE_MS;
       }
-      if (this.busy()) return BUSY_MS;
+      const wait = this.waits();
+      if (wait > 0) return wait;
       const dropped = state.get('dropped', 0);
       state.set('lastTry', this.clock());
       const head = { v: 1, device: this.device(), label: 'Mac', platform: 'mac', os: code(this.os), app: code(this.app), sentAt: this.clock(), dropped };
@@ -558,6 +589,7 @@ const forward = (name) => (...args) => {
 };
 
 module.exports = {
+  oldestProblem,
   KEEP,
   KEEP_MS,
   BATCH,

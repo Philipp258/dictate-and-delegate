@@ -34,7 +34,7 @@ final class Everything {
   /** A recording larger than this doesn't fit bb's text channel (BbBridge.BASE64_MAX): it's named instead. */
   static final int RECORDING_MAX = 2_900_000;
 
-  private static final String PREFS = "everything", REQUEST = "request", ERROR = "error", NEXT = "next", TRIES = "tries", SENT = "sent", ABOUT = "about", MISSING = "missing", LEFT = "left";
+  private static final String PREFS = "everything", REQUEST = "request", ERROR = "error", NEXT = "next", TRIES = "tries", SENT = "sent", ABOUT = "about", MISSING = "missing", LEFT = "left", ASKED = "asked";
 
   private static SharedPreferences prefs(Context c) {
     return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
@@ -106,7 +106,7 @@ final class Everything {
           total += flac.length;
           about.add(name + " (" + length + "): couldn't be written down");
         }
-      prefs(c).edit().putString(REQUEST, ChiefText.requestId()).putString(ABOUT, String.join("\n", about)).putString(LEFT, String.join("; ", left)).remove(ERROR).remove(TRIES).remove(NEXT).commit();
+      prefs(c).edit().putString(REQUEST, ChiefText.requestId()).putLong(ASKED, System.currentTimeMillis()).putString(ABOUT, String.join("\n", about)).putString(LEFT, String.join("; ", left)).remove(ERROR).remove(TRIES).remove(NEXT).commit();
     }
   }
 
@@ -192,8 +192,10 @@ final class Everything {
         return p.getString(ERROR, "");
       }
       // A call with this chief is on: it would read it out.
-      if (!now && HandsFreeService.callWith() == 0) {
-        p.edit().putLong(NEXT, System.currentTimeMillis() + 5 * 60_000L).apply();
+      // It goes once the call is quiet, or waited long enough (CallWait).
+      long wait = now ? 0 : HandsFreeService.wait(0, p.getLong(ASKED, 0), CallWait.CHIEF_MS);
+      if (wait > 0) {
+        p.edit().putLong(NEXT, System.currentTimeMillis() + wait).apply();
         return p.getString(ERROR, "");
       }
       sending = true;
@@ -212,7 +214,7 @@ final class Everything {
             java.util.Arrays.sort(all);
             for (File f : all) files.add(new Attachments.Binary("file", f.getName(), f.getName().endsWith(".flac") ? "audio/flac" : "application/gzip", Files.readAllBytes(f.toPath())));
           }
-          said = "[app data] I tapped \"Send everything\" in Dictate & Delegate: what it knows about its problems. Look into what went wrong or was slow.\n\n" + p.getString(ABOUT, "");
+          said = "[app data] I tapped \"Send everything\" in Dictate & Delegate: what it knows about its problems. Look into what went wrong or was slow." + (HandsFreeService.callWith() == 0 ? Outbox.IN_CALL : "") + "\n\n" + p.getString(ABOUT, "");
         }
         String left = p.getString(LEFT, "");
         BbBridge.Sent sent = bb.sendRequest(bb.chiefId(), said, List.of(), files, request, tries > 1);

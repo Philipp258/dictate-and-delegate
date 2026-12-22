@@ -73,6 +73,8 @@ async function createContext({ log: baseLog } = {}) {
     audio: dir('audio'),
     attachments: dir('attachments'),
     recording: path.join(data, 'recording.pcm'),
+    callSounds: path.join(data, 'call-sounds'),
+    callRecordings: path.join(data, 'call-recordings'),
     log: path.join(data, 'app.log'),
     handsFreeLog: path.join(data, 'handsfree.log'),
     netLog: path.join(data, 'network.log'),

@@ -4231,6 +4231,7 @@ public final class MainActivity extends Activity {
                 for (DictationService.Job j : DictationService.JOBS.values()) j.control.kill();
                 File[] kept = DictationService.recordings(this).listFiles();
                 if (kept != null) for (File f : kept) f.delete();
+                CallLeftovers.deleteAll(this);
                 deleteDatabase("history.db");
                 vault.remove(OpenRouter.KEY);
                 vault.remove(Anthropic.KEY);

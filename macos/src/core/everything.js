@@ -6,7 +6,8 @@ const zlib = require('zlib');
 const { tr } = require('./util');
 const flac = require('./flac');
 const { BYTES_PER_SECOND, elapsed } = require('./audio-files');
-const { delayMs } = require('./outbox');
+const { delayMs, IN_CALL } = require('./outbox');
+const CallWait = require('./call-wait');
 const { ago, tag, error: telemetryError } = require('./telemetry');
 
 const TECHNICAL = 'dictate-and-delegate-technical.txt.gz';
@@ -17,9 +18,6 @@ const LONGEST = BYTES_PER_SECOND * 300;
 
 /** A recording larger than this doesn't fit bb's text channel (BbBridge's BASE64_MAX): it's named instead. */
 const RECORDING_MAX = 2_900_000;
-
-/** During a call an automatic try waits this long. */
-const CALL_MS = 5 * 60_000;
 
 const length = (r) => elapsed((r.bytes * 1000) / BYTES_PER_SECOND);
 
@@ -41,10 +39,11 @@ class Everything {
    * dir: the folder that holds what waits; state: a small store of its own (FilePrefs); bb: the
    * BbBridge; technical() → the technical part's text; calls() → the call log's; recording() → {
    * id, bytes, read() } of the recording that couldn't be written down (read() → its audio), or null;
-   * inCall(): a call with the chief is on; onChange(): line() changed.
+   * inCall(): a call with the chief is on; callWait(since, longest): how long what waits since
+   * then still waits for it (CallWait; 0: it goes); onChange(): line() changed.
    */
-  constructor({ dir, state, bb, technical, calls = () => '', recording = async () => null, inCall = () => false, requestId, onChange = () => {}, log = () => {}, clock = () => Date.now(), timers = { setTimeout: (f, ms) => setTimeout(f, ms), clearTimeout: (t) => clearTimeout(t) } }) {
-    Object.assign(this, { dir, state, bb, technical, calls, recording, inCall, requestId, onChange, log, clock, timers });
+  constructor({ dir, state, bb, technical, calls = () => '', recording = async () => null, inCall = () => false, callWait = () => (inCall() ? CallWait.AGAIN_MS : 0), requestId, onChange = () => {}, log = () => {}, clock = () => Date.now(), timers = { setTimeout: (f, ms) => setTimeout(f, ms), clearTimeout: (t) => clearTimeout(t) } }) {
+    Object.assign(this, { dir, state, bb, technical, calls, recording, inCall, callWait, requestId, onChange, log, clock, timers });
     this.timer = null;
     this.sending = null;
     this.preparing = false;
@@ -93,6 +92,7 @@ class Everything {
       this.state.set('about', about.join('\n'));
       this.state.set('left', left.join('; '));
       for (const k of ['error', 'tries', 'next', 'missing']) this.state.remove(k);
+      this.state.set('asked', this.clock());
       this.state.set('request', this.requestId()); // Last: from here on it's on its way.
     } catch (ex) {
       this.empty();
@@ -170,10 +170,11 @@ class Everything {
       this.schedule(due);
       return state.get('error', '');
     }
-    // A call with the chief is on: it would read it out.
-    if (!now && this.inCall()) {
-      state.set('next', this.clock() + CALL_MS);
-      this.schedule(CALL_MS);
+    // A call with the chief is on (it would read it out): once it's quiet, or this waited long enough.
+    const wait = now ? 0 : this.callWait(state.get('asked', 0), CallWait.CHIEF_MS);
+    if (wait > 0) {
+      state.set('next', this.clock() + wait);
+      this.schedule(wait);
       return state.get('error', '');
     }
     const forgotten = this.forgotten;
@@ -190,7 +191,7 @@ class Everything {
         mimeType: name.endsWith('.flac') ? 'audio/flac' : 'application/gzip',
         data: fs.readFileSync(path.join(this.dir, name)),
       }));
-      const said = '[app data] I tapped "Send everything" in Dictate & Delegate: what it knows about its problems. Look into what went wrong or was slow.\n\n' + state.get('about', '');
+      const said = '[app data] I tapped "Send everything" in Dictate & Delegate: what it knows about its problems. Look into what went wrong or was slow.' + (this.inCall() ? IN_CALL : '') + '\n\n' + state.get('about', '');
       const sent = await bb.sendRequest(bb.chiefId(), said, [], files, request, tries > 1);
       if (forgotten !== this.forgotten) return ''; // Everything was deleted meanwhile.
       this.drop(request);

@@ -23,6 +23,7 @@
     <string name="t_04577256" formatted="false">The speech model heard no words: your turn ends</string>
     <string name="t_04a21121" formatted="false">Add your AssemblyAI key first: Settings → Hands-free → Live transcription model.</string>
     <string name="t_04bb15b6" formatted="false">Saved audio deleted</string>
+    <string name="t_04ed1419" formatted="false">Heard %1$s: sending</string>
     <string name="t_04fc2b5b" formatted="false">Image</string>
     <string name="t_0516fab1" formatted="false">The audio of this recording is gone. Its text so far is in your notes.</string>
     <string name="t_051eae42" formatted="false">Live transcription wasn\'t stuck after all (you paused): back to live words</string>
@@ -84,6 +85,7 @@
     <string name="t_112a7174" formatted="false">Usage</string>
     <string name="t_115acf0a" formatted="false">Allow the microphone first</string>
     <string name="t_115f8e33" formatted="false">No words yet.</string>
+    <string name="t_116a173e" formatted="false">The app stopped during a call before these words went.</string>
     <string name="t_1275cb2b" formatted="false">No internet connection</string>
     <string name="t_12913186" formatted="false">Show the transcript</string>
     <string name="t_12a53da0" formatted="false">(inside an HTTP %1$d answer)</string>
@@ -103,6 +105,7 @@
     <string name="t_1763fd97" formatted="false">it played far too long</string>
     <string name="t_176867d3" formatted="false">Get the ntfy app</string>
     <string name="t_181bf8d8" formatted="false">Prices per million tokens in / out, from OpenRouter.</string>
+    <string name="t_183236de" formatted="false">%1$d s of what you said in a call couldn\'t be stored, storage didn\'t respond: they\'re lost.</string>
     <string name="t_18962184" formatted="false">Only silence from the mic, not sent. Mic off in Quick Settings, or used by another app?</string>
     <string name="t_189a9f2b" formatted="false">The voice models run through OpenRouter with your key; what they cost shows on each note and in Usage. Android\'s voice works offline, and takes over when OpenRouter fails. When a voice model fails, the call bar says why.</string>
     <string name="t_18d0ca78" formatted="false">MCP address</string>
@@ -152,6 +155,7 @@
     <string name="t_215dce16" formatted="false">The connection to AssemblyAI ended (%1$s)</string>
     <string name="t_2164aaf6" formatted="false">Sent to %1$s ↗</string>
     <string name="t_219bf282" formatted="false">Your chief of staff notifies you through ntfy; tapping a notification opens its thread in bb. Dictate &amp; Delegate itself sends none. Install the ntfy app and subscribe to your topic.</string>
+    <string name="t_21d6c31f" formatted="false">What you say can\'t be stored (%1$s): until there\'s room it\'s only in memory, and lost if the app stops</string>
     <string name="t_221ea6b4" formatted="false">No connection to AssemblyAI (%1$s)</string>
     <string name="t_22747cc0" formatted="false">Messages</string>
     <string name="t_22a3ef54" formatted="false">Legal</string>
@@ -266,6 +270,7 @@
     <string name="t_3b9793b3" formatted="false">%1$s didn\'t answer in time. Try again.</string>
     <string name="t_3b9938d1" formatted="false">Delete this template?</string>
     <string name="t_3c3f747e" formatted="false">This bb has no Desk that takes it; tried again once a day.</string>
+    <string name="t_3c5a0be6" formatted="false">%1$d s of what you said couldn\'t be written down: the rest goes without it. Its recording comes to your notes after the call</string>
     <string name="t_3c847f8f" formatted="false">Floating panel · optional</string>
     <string name="t_3cd9539d" formatted="false">Your words come at your pause</string>
     <string name="t_3ce1b08b" formatted="false">best voice</string>
@@ -302,6 +307,7 @@
     <string name="t_41b9441d" formatted="false">fast, cheap</string>
     <string name="t_41c5ed6f" formatted="false">Microphone allowed</string>
     <string name="t_421f0793" formatted="false">Could not delete saved audio. Try again after restarting Dictate &amp; Delegate.</string>
+    <string name="t_42296ede" formatted="false">%1$d s of what you said in a call couldn\'t be stored, storage was full: they\'re lost.</string>
     <string name="t_42463e69" formatted="false">Reply couldn\'t be played (%1$s): trying again</string>
     <string name="t_426c07ff" formatted="false">Heard %1$s, but sound went on after it (noise?): not sent. Pause a moment, or press Send</string>
     <string name="t_4300bc70" formatted="false">Tried %1$d times over %2$d s (%3$s), all busy. Last answer: %4$s</string>
@@ -328,6 +334,7 @@
     <string name="t_49d66dde" formatted="false">Mic: a sound, not counted as speech</string>
     <string name="t_49db38fb" formatted="false">Live off · no %1$s key</string>
     <string name="t_49dec42b" formatted="false">no words yet</string>
+    <string name="t_4a3ec5f2" formatted="false">Storage full · words in memory</string>
     <string name="t_4a473e6c" formatted="false">Could not load saved data. Your data has not been removed.</string>
     <string name="t_4a881de5" formatted="false">Finish recording or upload first</string>
     <string name="t_4aea3d2d" formatted="false">When it\'s busy</string>
@@ -343,6 +350,7 @@
     <string name="t_4d67a5d5" formatted="false">Signed in to %1$s.getbb.app</string>
     <string name="t_4d948276" formatted="false">The microphone: the room, or a meeting on another device\'s speaker.\n\nThe phone\'s own sound, when it\'s on: videos, browser tabs and other media playing on this phone. Android asks each time you start, and stops it when the screen locks or from the status bar; the microphone goes on.\n\nNot recorded: calls and meeting apps on this phone (phone calls, Zoom, Meet, Teams and the like). Android keeps their sound from other apps, and while a call is on it may give this app only silence from the microphone. The screen says so when that happens.</string>
     <string name="t_4da08f61" formatted="false">Which model did what, how long it took, what it cost</string>
+    <string name="t_4da456c3" formatted="false">Words that hadn\'t reached your chief of staff couldn\'t be stored either.</string>
     <string name="t_4dd7bb82" formatted="false">Live transcription failed (%1$s): your words are written down instead</string>
     <string name="t_4e2535bc" formatted="false">Not recording</string>
     <string name="t_4e3aca8c" formatted="false">Paste your key</string>
@@ -405,6 +413,7 @@
     <string name="t_58480c1f" formatted="false">Cancelling…</string>
     <string name="t_5851ec64" formatted="false">Microphone and privacy</string>
     <string name="t_5853ed37" formatted="false">You can also add Dictate &amp; Delegate using the Quick Settings edit button.</string>
+    <string name="t_58ac449a" formatted="false">Storage doesn\'t respond: %1$d s of their recording are in your notes, to retry; %2$d s couldn\'t be stored</string>
     <string name="t_592f4b0e" formatted="false">It doesn\'t go by itself any more.</string>
     <string name="t_5945bfc8" formatted="false">Microphone does not support 16 kHz audio.</string>
     <string name="t_597ec35a" formatted="false">✓  Added</string>
@@ -418,6 +427,7 @@
     <string name="t_5aea46a7" formatted="false">%1$s isn\'t set up: Settings → bb. No call was started.</string>
     <string name="t_5afff0dd" formatted="false">Swipe down, edit Quick Settings, then add Dictate &amp; Delegate.</string>
     <string name="t_5b08232c" formatted="false">Voice-to-text</string>
+    <string name="t_5b2b135d" formatted="false">Words from a call not sent</string>
     <string name="t_5bc4deda" formatted="false">$%1$s per million characters</string>
     <string name="t_5c4323d8" formatted="false">Couldn\'t start the call: %1$s. Nothing was sent.</string>
     <string name="t_5c43660e" formatted="false">The last try failed: %1$s</string>
@@ -431,6 +441,7 @@
     <string name="t_5da707be" formatted="false">Next month</string>
     <string name="t_5de4f7e7" formatted="false">Couldn\'t refine: %1$s</string>
     <string name="t_5df8705e" formatted="false">Open settings</string>
+    <string name="t_5e26e280" formatted="false">Storage is full: %1$d s of their recording are in your notes, to retry; %2$d s couldn\'t be stored</string>
     <string name="t_5e317218" formatted="false">Could not start. Your note is safe.</string>
     <string name="t_5e84bb28" formatted="false">%1$s/min</string>
     <string name="t_5eb87a8b" formatted="false">Start</string>
@@ -520,6 +531,7 @@
     <string name="t_78365208" formatted="false">Open Android settings</string>
     <string name="t_783d9fbc" formatted="false">Could not read this image.</string>
     <string name="t_78e66b38" formatted="false">Delete local data?</string>
+    <string name="t_79d13173" formatted="false">Your last words in a call didn\'t reach your chief of staff. Open the note to read and send them.</string>
     <string name="t_7a213062" formatted="false">That\'s your chief of staff. The talker must be another thread.</string>
     <string name="t_7a328e49" formatted="false">It stopped without saying why. The log on the transcript screen (⋯ → Recording log) has the details.</string>
     <string name="t_7a8fe19e" formatted="false">An earlier recording wasn\'t written down: %1$s It\'s kept in your notes to retry.</string>
@@ -536,6 +548,7 @@
     <string name="t_7ca59c81" formatted="false">ntfy.sh, or your own ntfy server.</string>
     <string name="t_7cbef380" formatted="false">This is too long for bb (%1$d characters, at most %2$d).</string>
     <string name="t_7cce6d8f" formatted="false">Didn\'t count as speech: too short (%1$d ms, %2$d ms needed)</string>
+    <string name="t_7cd80493" formatted="false">Some of your last words couldn\'t be written down: their recording is in your notes, to retry</string>
     <string name="t_7ce95517" formatted="false">Live transcription looks stuck (%1$d words for %2$.0f s): your words are written down instead</string>
     <string name="t_7d1dd2ca" formatted="false">Insert refined</string>
     <string name="t_7d5cd920" formatted="false">Press Start. What the microphone hears (the room, or a meeting on another device\'s speaker) is written down live, and the speakers told apart. After Start, a bb agent can follow it as a meeting: a new thread, or one you link.</string>
@@ -544,6 +557,7 @@
     <string name="t_7db61362" formatted="false">a recording of %1$s</string>
     <string name="t_7e30ea7f" formatted="false">No app opens this link: %1$s</string>
     <string name="t_7e3cebf7" formatted="false">For %1$s: </string>
+    <string name="t_7e6590fe" formatted="false">Part of a call is lost</string>
     <string name="t_7ecae18c" formatted="false">The agent\'s page appears here once it has written one, a few minutes into the meeting. It\'s looked for every 15 s.</string>
     <string name="t_7f193bac" formatted="false">Tried twice, then %1$s (%2$s), then both once more, over about a minute. Your OpenRouter key pays as usual; the note says which model wrote it down.</string>
     <string name="t_7f3bcbfd" formatted="false">Hands-free call with your chief</string>
@@ -618,10 +632,12 @@
     <string name="t_8fed86a3" formatted="false">Nothing is recorded or billed while paused.</string>
     <string name="t_900e8667" formatted="false">Nothing this month.</string>
     <string name="t_9043f94b" formatted="false">Ended</string>
+    <string name="t_90ab6f6e" formatted="false">Your last words couldn\'t be written down: not sent. Their recording is in your notes, to retry</string>
     <string name="t_9153ca96" formatted="false">%1$s so far</string>
     <string name="t_918020d9" formatted="false">handle</string>
     <string name="t_918ca436" formatted="false">bb couldn\'t take the attachment (HTTP %1$d).</string>
     <string name="t_918d74c3" formatted="false">No words for %1$d s</string>
+    <string name="t_91b7277d" formatted="false">%1$d s of what you said can\'t be read from storage: the rest goes without it. Its recording comes to your notes after the call</string>
     <string name="t_91d100de" formatted="false">Attached</string>
     <string name="t_92084019" formatted="false">Mic: your voice (it pauses the reply)</string>
     <string name="t_92773fbb" formatted="false">%1$s It\'s kept in your notes; ↻ writes it down.</string>
@@ -640,6 +656,7 @@
     <string name="t_969e36cf" formatted="false">Link</string>
     <string name="t_973910e0" formatted="false">Playing the reply</string>
     <string name="t_9793cae3" formatted="false">redone</string>
+    <string name="t_97d90ead" formatted="false">Part of it could be stored after all: %1$d s of your recording couldn\'t, the rest is in your notes, to retry</string>
     <string name="t_97f7842f" formatted="false">Nothing is being recorded.</string>
     <string name="t_980cb9e2" formatted="false">Anthropic took too long.</string>
     <string name="t_982bfd4e" formatted="false">Notifications are off for Dictate &amp; Delegate: if the recording stops while you\'re in another app or the screen is off, only this screen says so.</string>
@@ -774,6 +791,7 @@
     <string name="t_b36a2ca5" formatted="false">Reply waiting</string>
     <string name="t_b3a08580" formatted="false">Nothing to send: no words were written down</string>
     <string name="t_b3b9449a" formatted="false">Unlink the agent</string>
+    <string name="t_b3e75796" formatted="false">Some of your last words couldn\'t be written down</string>
     <string name="t_b4211199" formatted="false">Price unit unverified · see source</string>
     <string name="t_b438e2fd" formatted="false">Speaker</string>
     <string name="t_b48c5f39" formatted="false">Jev · nothing starts by itself</string>
@@ -802,10 +820,12 @@
     <string name="t_b80c02ec" formatted="false">This note was deleted.</string>
     <string name="t_b8663ec6" formatted="false">Medical</string>
     <string name="t_b8d84684" formatted="false">Microphone not allowed</string>
+    <string name="t_b8fe1634" formatted="false">%1$d s of it can\'t be read from storage and are missing.</string>
     <string name="t_b9162d34" formatted="false">Nothing was said in this transcript.</string>
     <string name="t_b92fed8d" formatted="false">Swipe down from the top of the screen and tap Dictate &amp; Delegate to start, tap it again to stop. Android adds new tiles at the end: swipe left to the last page, or tap the pencil and drag Dictate &amp; Delegate to the front.</string>
     <string name="t_b93cda2e" formatted="false">OpenRouter · %1$s</string>
     <string name="t_b942a462" formatted="false">no details</string>
+    <string name="t_b972ed3c" formatted="false">Storage doesn\'t respond: their recording (%1$d s) couldn\'t be stored, it isn\'t in your notes</string>
     <string name="t_b99de9e8" formatted="false">No Anthropic key is set.</string>
     <string name="t_b9bde03c" formatted="false">Listening</string>
     <string name="t_b9d30202" formatted="false">Sent ✓ to the chief. The talker didn\'t get it: %1$s</string>
@@ -847,7 +867,9 @@
     <string name="t_c37292d9" formatted="false">about %1$s</string>
     <string name="t_c38dbe97" formatted="false">Insert on</string>
     <string name="t_c3cd3265" formatted="false">(Anthropic credits)</string>
+    <string name="t_c43012e8" formatted="false">It could be stored after all: the recording of your last words is in your notes, to retry</string>
     <string name="t_c4a727f5" formatted="false">You don\'t need to open Dictate &amp; Delegate. Start and stop wherever you are.</string>
+    <string name="t_c50ef1e8" formatted="false">%1$d s of what you said are gone from storage: the rest goes without them</string>
     <string name="t_c5501bfa" formatted="false">✨ Refine</string>
     <string name="t_c5573507" formatted="false">Add</string>
     <string name="t_c55b8799" formatted="false">bb\'s local address is http://127.0.0.1:38886/api/v1/plugins/bb--mcp/http/mcp. Reach it from the phone through your tailnet (Tailscale Serve, HTTPS) or adb reverse.</string>
@@ -872,6 +894,7 @@
     <string name="t_c99694b4" formatted="false">Connecting…</string>
     <string name="t_c997df74" formatted="false">bb refused the sign-in: %1$s</string>
     <string name="t_c998a38e" formatted="false">Audio has expired or was deleted. Text is still saved.</string>
+    <string name="t_c999fdc9" formatted="false">What you say can\'t be stored: it\'s only in memory, and lost if the app stops</string>
     <string name="t_c9cc4ac5" formatted="false">Ending…</string>
     <string name="t_c9e34f57" formatted="false">A sound over the reply had no words of yours: it plays on</string>
     <string name="t_c9e76ec6" formatted="false">Live transcription is off: no %1$s key (Settings → Hands-free)</string>
@@ -885,6 +908,7 @@
     <string name="t_cc8c6eb8" formatted="false">Record something new</string>
     <string name="t_cc9b594b" formatted="false">Could not save your changes</string>
     <string name="t_ccd1bf1c" formatted="false">the download is damaged (checksum)</string>
+    <string name="t_cd086fe8" formatted="false">Storage is full: their recording (%1$d s) couldn\'t be stored, it isn\'t in your notes</string>
     <string name="t_cd0cedae" formatted="false">Discard the audio of the recordings not written down?</string>
     <string name="t_cd1464c6" formatted="false">Mic: your voice · words come live</string>
     <string name="t_cd782109" formatted="false">Paste your key first</string>
@@ -900,7 +924,6 @@
     <string name="t_cf584634" formatted="false">Dictation</string>
     <string name="t_cf684db1" formatted="false">OpenRouter couldn\'t run this request (HTTP %1$d): %2$s</string>
     <string name="t_cf8ea063" formatted="false">It was just being sent, so it may still arrive.</string>
-    <string name="t_cfb498fe" formatted="false">Sent: you said %1$s</string>
     <string name="t_cfd7960b" formatted="false">Test from Dictate &amp; Delegate. Your chief of staff\'s notifications arrive like this.</string>
     <string name="t_d024ef7f" formatted="false">Floating panel</string>
     <string name="t_d0fac387" formatted="false">Sent to %1$s at %2$s</string>
@@ -1050,6 +1073,7 @@
     <string name="t_edd0c3d2" formatted="false">(as base64)</string>
     <string name="t_edd9ff2d" formatted="false">Templates</string>
     <string name="t_ee5fc561" formatted="false">Checking the chief\'s skills in bb…</string>
+    <string name="t_ee797e56" formatted="false">What you say is stored again</string>
     <string name="t_eea7466f" formatted="false">Puts the text at the cursor, where you\'re typing.</string>
     <string name="t_eec8ea51" formatted="false">Delete local data</string>
     <string name="t_eef3264a" formatted="false">This meeting has ended: its agent got everything.</string>
@@ -1083,8 +1107,10 @@
     <string name="t_f37b2ae0" formatted="false">bb couldn\'t do it: %1$s</string>
     <string name="t_f37cc7be" formatted="false">Work</string>
     <string name="t_f3856474" formatted="false">bb Connect has no server called “%1$s”. Check the handle, and that bb Connect is on in bb.</string>
+    <string name="t_f3a02ffa" formatted="false">Some of it can\'t be read from storage.</string>
     <string name="t_f3d1cc3c" formatted="false">A call is on this phone: Android gives the call the microphone, so this recording gets only silence until the call ends. Its sound can\'t be recorded either.</string>
     <string name="t_f41dc081" formatted="false">✓  Sent. It should show up in the ntfy app.</string>
+    <string name="t_f43c716e" formatted="false">its sound can\'t be read from storage</string>
     <string name="t_f443b068" formatted="false">Reads your chief\'s replies aloud in hands-free mode, which is English only for now.</string>
     <string name="t_f48b5876" formatted="false">Voice-to-text model</string>
     <string name="t_f49e6d7a" formatted="false">Only silence (%1$s), not sent. Mic off in Quick Settings, or used by another app?</string>
@@ -1108,6 +1134,7 @@
     <string name="t_f8a28f83" formatted="false">Quick Settings tile</string>
     <string name="t_f8bfec6c" formatted="false">ElevenLabs key</string>
     <string name="t_f927dded" formatted="false">%1$s recorded</string>
+    <string name="t_f9538cf1" formatted="false">Part of what you said in a call couldn\'t be written down.</string>
     <string name="t_f9846eda" formatted="false">You can tap Refine or Chief while you\'re still talking. Nothing goes anywhere by itself: you choose. Name a template in the same breath (“use my apartment application”) and Refine uses it when you tap it.</string>
     <string name="t_f9db5ec8" formatted="false">it isn\'t this app</string>
     <string name="t_f9dd979f" formatted="false">✓  Saved.</string>
@@ -1126,6 +1153,7 @@
     <string name="t_fd25c726" formatted="false">Template saved</string>
     <string name="t_fd52a233" formatted="false">wired headset</string>
     <string name="t_fdbea202" formatted="false">Open chat ↗</string>
+    <string name="t_fe005cb0" formatted="false">%1$d s of what you said couldn\'t be written down: the rest goes without it</string>
     <string name="t_fe0bc00f" formatted="false">Data on this phone</string>
     <string name="t_fe11d138" formatted="false">Name</string>
     <string name="t_fe7a0c7d" formatted="false">A second bb thread that answers you quickly by voice while your chief of staff does the work. When it\'s on, each hands-free message goes to both, and your chief sends its results to the talker.</string>

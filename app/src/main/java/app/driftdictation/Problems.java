@@ -43,6 +43,16 @@ final class Problems {
     show(context, e, chief ? tr("Not written down, not sent to %1$s", to(context, e)) : tr("Recording not written down"), why + " " + tr("The audio is kept: open it to retry."));
   }
 
+  /** Words of a call that never reached its chief (all written down): the user reads and sends them. */
+  static void callWords(Context context, HistoryEntry e) {
+    show(context, e, tr("Words from a call not sent"), tr("Your last words in a call didn't reach your chief of staff. Open the note to read and send them."));
+  }
+
+  /** What a call couldn't store before it ended: it's in no note (note: the rest is in one). */
+  static void callLost(Context context, String call, boolean note, String why) {
+    show(context, call + ":lost", note ? call : "", tr("Part of a call is lost"), why, "");
+  }
+
   /** A recording of only silence: nothing was written down or sent (why: the input and its fix). */
   static void silent(Context context, String noteId, String why) {
     try (HistoryStore history = new HistoryStore(context)) {
@@ -74,15 +84,19 @@ final class Problems {
   }
 
   private static void show(Context context, HistoryEntry e, String title, String text) {
+    show(context, e.id(), e.recordingId(), title, text, e.text());
+  }
+
+  private static void show(Context context, String key, String note, String title, String text, String words) {
     try {
       NotificationManager m = manager(context);
       if (m == null) return;
-      String said = e.text().replaceAll("\\s+", " ").trim();
+      String said = words.replaceAll("\\s+", " ").trim();
       String body = text + (said.isEmpty() ? "" : "\n“" + (said.length() > 120 ? said.substring(0, 120) + "…" : said) + "”");
-      Intent open = new Intent(context, MainActivity.class).putExtra("open", "note").putExtra("note", e.recordingId()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-      PendingIntent tap = PendingIntent.getActivity(context, id(e.id()), open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+      Intent open = new Intent(context, MainActivity.class).putExtra("open", "note").putExtra("note", note).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+      PendingIntent tap = PendingIntent.getActivity(context, id(key), open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
       m.notify(
-          id(e.id()),
+          id(key),
           new Notification.Builder(context, CHANNEL)
               .setSmallIcon(R.drawable.ic_mic)
               .setContentTitle(title)

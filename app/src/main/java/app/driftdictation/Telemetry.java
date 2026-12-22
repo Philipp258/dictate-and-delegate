@@ -471,7 +471,9 @@ final class Telemetry {
   static long deliver(Context c) {
     synchronized (DELIVERING) {
       if (!on(c)) return -1;
-      if (DictationService.busy() || !DictationService.JOBS.isEmpty() || HandsFreeService.callWith() >= 0) return BUSY_MS;
+      if (DictationService.busy() || !DictationService.JOBS.isEmpty()) return BUSY_MS;
+      long wait = callWait(c);
+      if (wait > 0) return wait;
       alive(c);
       BbBridge bb = new BbBridge(c, 0);
       SharedPreferences p = prefs(c);
@@ -520,6 +522,36 @@ final class Telemetry {
       }
       return BUSY_MS; // A lot had piled up: on in a moment.
     }
+  }
+
+  /** Until the call going on is quiet, or a problem in what waits has waited long enough (CallWait); 0 without a call. */
+  private static long callWait(Context c) {
+    if (HandsFreeService.callWith() < 0) return 0;
+    long problem = 0;
+    synchronized (LOCK) {
+      try {
+        problem = oldestProblem(lines(file(c)));
+      } catch (IOException ex) {
+        /* Delivering finds out. */
+      }
+    }
+    return HandsFreeService.wait(-1, problem, problem > 0 ? CallWait.PROBLEM_MS : Long.MAX_VALUE);
+  }
+
+  /** When the oldest problem in these events happened; 0 when there's none. */
+  static long oldestProblem(List<String> lines) {
+    long oldest = 0;
+    for (String l : lines) {
+      if (!l.contains("\"problem\"")) continue;
+      try {
+        JSONObject e = new JSONObject(l);
+        long at = e.optLong("at");
+        if (e.optString("kind").equals("problem") && at > 0 && (oldest == 0 || at < oldest)) oldest = at;
+      } catch (org.json.JSONException ex) {
+        /* A line cut off by a kill. */
+      }
+    }
+    return oldest;
   }
 
   private static void delivered(Context c, List<String> gone, int dropped) throws IOException {

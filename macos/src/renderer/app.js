@@ -1188,7 +1188,12 @@ async function pageNote(root) {
       h(
         'div',
         { class: 'btns gap-8' },
-        st.canRetry ? btn(st.retryLabel, 'outline', () => act(() => api('retryRecording'), null).then(refresh)) : null,
+        st.canRetry ? btn(st.retryLabel, 'outline', () => act(() => api('retryRecording', id), null).then(refresh)) : null,
+        st.canDiscard
+          ? btn('Discard', 'quiet', async () => {
+              if (await confirmDialog({ title: 'Discard the saved audio?', message: 'Partial text and reported costs stay in your notes.', ok: 'Discard', cancel: 'Keep', danger: true })) act(() => api('discardRecording', id), null).then(refresh);
+            })
+          : null,
         st.canSend ? sendNow(st.sendLabel, 'outline') : null,
         st.canDontSend
           ? btn("Don't send", 'quiet', async (e) => {

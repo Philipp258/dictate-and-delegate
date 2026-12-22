@@ -28,6 +28,8 @@ const insertion = require('./insert');
 const { Notifier } = require('./notifier');
 const { RemoteDictation } = require('../core/remote-dictation');
 const { Dictation, FilePendingAudio } = require('../core/dictation');
+const { CallLeftovers } = require('../core/call-sounds');
+const { CallNotes } = require('../core/call-notes');
 const { Outbox } = require('../core/outbox');
 const netLog = require('../core/net-log');
 const telemetry = require('../core/telemetry');
@@ -185,15 +187,18 @@ function start() {
     });
     audio = new AudioBridge({ log: ctx.log });
     ctx.outbox = createOutbox();
+    ctx.callLeftovers = new CallLeftovers({ root: ctx.files.callSounds });
     dictation = createDictation();
+    ctx.callNotes = new CallNotes({ dir: ctx.files.callRecordings, leftovers: ctx.callLeftovers, dictation });
     ctx.everything = createEverything();
     ctx.telemetry.desk = { has: () => ctx.outbox.deskHas(), lost: () => ctx.outbox.deskLost(), stuck: () => ctx.outbox.deskStuck() };
     // Technical data goes only while nothing the user waits for is going on.
     ctx.telemetry.busy = () => {
       const s = dictation.session;
-      return dictation.busy() || dictation.sendingNotes.size > 0 || [s.refine, s.chief].includes('running') || !!(call && call.active());
+      return dictation.busy() || dictation.sendingNotes.size > 0 || [s.refine, s.chief].includes('running');
     };
-    ctx.telemetry.counts = async () => ({ waiting: dictation.hasSavedRecording() ? 1 : 0, queued: (await ctx.outbox.queued()).length });
+    ctx.telemetry.callWait = callWait;
+    ctx.telemetry.counts = async () => ({ waiting: (dictation.hasSavedRecording() ? 1 : 0) + ctx.callNotes.kept().length, queued: (await ctx.outbox.queued()).length });
     transcripts = require('./transcript').createTranscripts({ ctx, audio, preload: PRELOAD });
     panel = createPanel();
     notifier = new Notifier(ctx, {
@@ -290,6 +295,7 @@ function start() {
     // Notes not at the chief yet, and failures not reported: a try now, and when the Mac wakes up.
     ctx.outbox.kick();
     await dictation.settleNothing().catch((e) => ctx.log(`dictation: ${e.message}`));
+    await ctx.callNotes.adopt(); // What a call left that the app quit in.
     // A recording left from before (the app quit while recording or writing it down): say so.
     if (dictation.hasSavedRecording())
       problemNotice({ id: ctx.prefs.get('sessionId', ''), title: 'Recording not written down', text: 'A saved recording is waiting. Open Dictate & Delegate to retry or discard it.' });
@@ -316,6 +322,11 @@ function start() {
 
   // ---------------------------------------------------------------- the outbox
 
+  /** How long what waits since then still waits for a call (CallWait); 0: it goes. */
+  function callWait(since, longest) {
+    return call ? call.waits(since, longest) : 0;
+  }
+
   function createOutbox() {
     return new Outbox({
       prefs: ctx.prefs,
@@ -327,6 +338,7 @@ function start() {
       chiefId: () => ctx.bb.chiefId(),
       connected: () => ctx.bb.connected(),
       inCall: () => !!(call && call.active()),
+      callWait,
       readLog: () => netLog.read(),
       app: 'Dictate & Delegate ' + app.getVersion() + ' (macOS ' + (process.getSystemVersion ? process.getSystemVersion() : '') + ')',
       requestId: () => chiefText.requestId(),
@@ -353,12 +365,13 @@ function start() {
         return `${name()}\nSpeech model: ${ctx.profile.fixedModel()}\nTechnical data for Desk: ${ctx.telemetry.line()}\n\n== Recent notes: steps ==\n${notes}\n\n== Not sent to Desk yet ==\n${ctx.telemetry.read()}\n\n== Network log ==\n${netLog.report(name(), netLog.read())}`;
       },
       calls: () => handsFreeLog.read(ctx.files.handsFreeLog),
-      // The Mac keeps at most one recording that isn't written down.
+      // The dictation's recording that isn't written down (there's at most one), else the newest a call left.
       recording: async () => {
-        if (!dictation.hasSavedRecording() || (await dictation.nothingRecorded())) return null;
+        if (!dictation.hasSavedRecording() || (await dictation.nothingRecorded())) return ctx.callNotes.newest();
         return { id: ctx.prefs.get('recordingId', '') || ctx.prefs.get('sessionId', ''), bytes: dictation.pending.length(), read: () => fs.promises.readFile(ctx.files.recording) };
       },
       inCall: () => !!(call && call.active()),
+      callWait,
       onChange: () => ctx.emit('settings', 'everything'),
       log: ctx.log,
     });
@@ -876,6 +889,7 @@ function start() {
       notifierState: () => (notifier ? notifier.state : 'off'),
       remoteState: () => (remote ? remote.status() : null),
       dictationState: () => ({ ...dictation.snapshot(), hasSavedRecording: dictation.hasSavedRecording(), recordingId: ctx.prefs.get('recordingId', '') }),
+      callNotes: () => ctx.callNotes,
       refineNote: (id, template) => dictation.refineNote(id, template),
       sendNote: (id, mode) => dictation.sendNote(id, mode || 'USER'),
       updateNote: (id, change) => dictation.update(id, change),

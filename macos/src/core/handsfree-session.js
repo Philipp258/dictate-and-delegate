@@ -3,6 +3,7 @@
 const HandsFree = require('./handsfree');
 const { Segmenter } = HandsFree;
 const { format, tr, sleep, withTimeout, TimeoutError, SerialQueue } = require('./util');
+const { CallSounds } = require('./call-sounds');
 const crypto = require('crypto');
 
 const State = Object.freeze({ LISTENING: 'LISTENING', READING: 'READING', ENDED: 'ENDED' });
@@ -156,6 +157,32 @@ class Note {
   }
 }
 
+/**
+ * Words taken from live transcription. phrase: the send or end words that ended the turn (null: none
+ * did); audio: the parts they were said in; all: everything of the turn (the call ended while they
+ * were on their way).
+ */
+class Taken {
+  constructor(text, phrase, audio, all) {
+    this.text = text;
+    this.phrase = phrase;
+    this.audio = audio;
+    this.all = all;
+  }
+
+  /** Without the send or end word. */
+  words() {
+    const cut = this.phrase == null ? null : HandsFree.endsWith(this.text, this.phrase);
+    return (cut == null ? this.text : cut).trim();
+  }
+}
+
+/** Waits for it, at most ms: true once it's done. */
+function within(promise, ms) {
+  let timer;
+  return Promise.race([promise.then(() => true), new Promise((done) => (timer = setTimeout(() => done(false), ms)))]).finally(() => clearTimeout(timer));
+}
+
 /** A pass over a turn's parts in one, running in the background. */
 class Whole {
   constructor(parts, started) {
@@ -166,16 +193,9 @@ class Whole {
   }
 }
 
-/** The parts' audio in one, 0.3 s of silence between them. */
-function joined(parts) {
-  const gap = Buffer.alloc(((HandsFree.BYTES_PER_SECOND * 3) / 10) & ~1);
-  const all = [];
-  for (const p of parts) {
-    if (all.length) all.push(gap);
-    all.push(p);
-  }
-  return Buffer.concat(all);
-}
+const bytesOf = (parts) => parts.reduce((n, p) => n + p.length, 0);
+
+const secondsOf = (bytes) => Math.max(1, Math.round(bytes / HandsFree.BYTES_PER_SECOND));
 
 /** The last few words, for the log. */
 function tail(text) {
@@ -282,6 +302,11 @@ class HandsFreeSession {
     this.carried = null;
     /** The stretch of speech going on when a send phrase sent the turn: its audio was in that message. */
     this.dropStretch = false;
+    /** Sound went with words taken from live transcription; more of its words may still come, only there (takeRest). */
+    this.restDue = false;
+    /** Parts without live words that couldn't be written down, and how many sounds there were then. */
+    this.lateFor = [];
+    this.lateAt = 0;
     /** When you started speaking in this turn, and whether its first live words were logged. */
     this.turnSpeechAt = 0;
     /** When the stretch of speech going on started (each one). */
@@ -307,6 +332,21 @@ class HandsFreeSession {
     /** The audio of this turn's parts, in order, and what changes it counts. */
     this.turnAudio = [];
     this.turnVersion = 0;
+    /** Where it's kept: in files too in a real call (keepIn, before the first frame). */
+    this.sounds = new CallSounds(null);
+    /** The pieces of the stretch going on that are in the turn already. */
+    this.stretchParts = [];
+    /** After the end: the sound of your last words until their text is known. */
+    this.endAudio = [];
+    /** The texts of messages on their way, until bb has them. */
+    this.goingTexts = [];
+    /** Words left for the end line: kept until it was told (endTold). */
+    this.endWordsLeft = '';
+    this.sinceSaved = 0;
+    /** When something last went on in the call (quietMs); null before the first tick. */
+    this.activeAt = null;
+    /** Writing down a turn going on failed (said once, until it works again). */
+    this.piecesFailed = false;
     /**
      * What each part said, once written down (by identity): a later check only writes down the
      * parts that are new. Parts written down together have their text on the last of them ("" on
@@ -321,6 +361,21 @@ class HandsFreeSession {
     this.whole = null;
     /** Words of your turn said over a reply (written down then): they come before its audio. */
     this.turnPrefix = '';
+    /**
+     * Words taken from live transcription that are in no message and not in the turn yet (Taken).
+     * Whoever takes it from here has the words, once: the check that took them (into the message or
+     * the turn), or, once the call ended (endTook), its end (sendUnsent).
+     */
+    this.taken = null;
+    /** The call's end has the turn now (discarded: and what is taken later isn't needed). */
+    this.endTook = false;
+    this.discarded = false;
+    /** Live transcription is being asked for its final text: resolves once that's done. */
+    this.taking = null;
+    /** Parts live transcription brought no words for. */
+    this.notLive = new Set();
+    /** What the end said couldn't be stored, in bytes (soundsClosed). */
+    this.unstoredSaid = 0;
     /** What a running check is doing: "writing" (the speech model) or "asking" (Jev); "" none. */
     this._checkStep = '';
     /** A check (writing down, then Jev) started (for the live line's seconds), 0 when none runs. */
@@ -404,6 +459,8 @@ class HandsFreeSession {
     this.overProbes = 0;
     this.overProbed = 0;
     this.overParts = [];
+    /** How many of overParts, at their end, are pieces of the sound still going on. */
+    this.overGoing = 0;
     this.overLogged = '';
     /** You talked over a reply and no stretch of yours has been checked since: the next one ending is. */
     this.bargeUnchecked = false;
@@ -461,13 +518,15 @@ class HandsFreeSession {
             return;
           }
           session.bargeUnchecked = false;
+          const follows = session.segmenter.following();
+          session.stretchParts = [];
           if (session.cutting) {
             // The cut for a catch-up (cutTurn): this stretch is the last before it.
             session.cutting = false;
             session.dropStretch = false;
             // Part of it may have gone with a send word already ("Over. Build it."): kept whole all
             // the same; twice is better than lost.
-            session.addPart(pcm);
+            session.addPart(pcm, follows, true);
             session.markCut();
             if (session.sendAfterFlush) session.check('button'); // Send pressed at the same moment: it goes after.
             return;
@@ -477,13 +536,24 @@ class HandsFreeSession {
             // send word is only in this audio. Kept whole (the part before it may come twice; never lost).
             session.dropStretch = false;
             session.log('the rest of the stretch with the phrase is kept from its audio: live transcription is away');
-            session.addPart(pcm);
+            session.addPart(pcm, follows, true);
             session.check(session.sendAfterFlush ? 'button' : 'pause');
             return;
           }
           if (session.dropStretch) {
             // Its words were taken from live transcription (sent, or in the turn's words).
             session.dropStretch = false;
+            if ((!session.streaming() || session.live.text() === '') && session.segmenter.voicedSinceMark() >= HandsFreeSession.SHORT_MS) {
+              // You talked on after they were taken, and live transcription has no words for it:
+              // it's a part like any other.
+              const more = Buffer.from(pcm.subarray(session.segmenter.marked()));
+              session.log(format('%.1f s of the stretch came after its words were taken: kept from its audio', more.length / HandsFree.BYTES_PER_SECOND));
+              session.addPart(more, false, true);
+              session.check(session.sendAfterFlush ? 'button' : 'pause');
+              return;
+            }
+            session.restDue = true;
+            session.sounds.dropGoing();
             session.log(
               format('the rest of the stretch with the phrase (%.1f s) was taken from live transcription already', pcm.length / HandsFree.BYTES_PER_SECOND),
             );
@@ -492,11 +562,38 @@ class HandsFreeSession {
             if (session.streaming()) session.check('rest');
             return;
           }
-          session.addPart(pcm);
+          session.addPart(pcm, follows, true);
           // A longer pause: is the turn done? With Send pressed: it goes, no question.
           session.check(session.sendAfterFlush ? 'button' : 'pause');
         },
+        /** A long stretch was cut (you, or a TV, talk on): kept like any part, but nothing is decided. */
+        piece(pcm) {
+          let follows = session.segmenter.following();
+          if (session._state === State.READING) {
+            session.overParts.push(pcm);
+            session.overGoing++;
+            session.overProbed = 0;
+            return;
+          }
+          let mine = pcm;
+          if (session.dropStretch && !session.catchUp) {
+            // It went with a send word: what came before that is in the message; what came after is
+            // your turn's.
+            const sent = session.segmenter.marked();
+            if (sent > pcm.length) return; // All of it; the next piece has the rest.
+            mine = Buffer.from(pcm.subarray(sent));
+            follows = false;
+          }
+          session.dropStretch = false;
+          const part = session.addPart(mine, follows, true);
+          if (part) session.stretchParts.push(part);
+          const fresh = bytesOf(session.turnAudio.filter((p) => !session.written.has(p)));
+          // Without live transcription a turn this long is written down as it goes on, so Send
+          // doesn't wait for all of it.
+          if (fresh > HandsFreeSession.LONG_TURN_S * HandsFree.BYTES_PER_SECOND && !session.streaming() && !session.catchUp && !session.offline) session.check('piece');
+        },
         started(level, background) {
+          session.activeAt = session.clock();
           if (session._state === State.READING) {
             // Loud as speech; only words stop a reply.
             session.log(
@@ -557,6 +654,7 @@ class HandsFreeSession {
         },
       },
     );
+    this.segmenter.cuts = true;
   }
 
   changed() {
@@ -679,6 +777,7 @@ class HandsFreeSession {
    * has no key (the whole call), or it brought no words for NO_WORDS_MS of your speech.
    */
   trouble() {
+    if (this.sounds.failing()) return tr('What you say can\'t be stored: it\'s only in memory, and lost if the app stops');
     if (this.offline) return tr('No internet connection: what you say is kept, and goes once it\'s back');
     if (this.catchUp && this.cut && this.catchUpFailed) return tr('Couldn\'t write down what you said: kept; tried again shortly, or press Send');
     if (this.catchUp) return tr('Live transcription is connecting again: what you say is kept and written down once it\'s back, or press Send');
@@ -695,6 +794,7 @@ class HandsFreeSession {
    * call bar says that in the call's first minute (liveOffRecent).
    */
   troubleShort() {
+    if (this.sounds.failing()) return tr('Storage full · words in memory');
     if (this.offline) return tr('No internet connection');
     if (this.catchUp && this.cut && this.catchUpFailed) return tr('Writing down failed · kept');
     if (this.catchUp) return tr('Live text away · words kept');
@@ -827,6 +927,8 @@ class HandsFreeSession {
     for (let tries = 0; ; tries++) {
       const text = this.turnPrefix.trim();
       this.turnPrefix = '';
+      if (text !== '') this.goingTexts.push(text);
+      this.keepSounds();
       if (text === '') return true;
       this.log('words a message couldn\'t take before the end: sending them now' + (tries > 0 ? ' (try ' + (tries + 1) + ')' : ''));
       this.outgoing++;
@@ -843,6 +945,8 @@ class HandsFreeSession {
       if (tries + 1 >= HandsFreeSession.LEFTOVER_TRIES || this.clock() + HandsFreeSession.leftoverRetryMs > until) {
         const left = this.turnPrefix.trim();
         this.turnPrefix = '';
+        this.endWordsLeft = (this.endWordsLeft + ' ' + left).trim();
+        this.keepSounds();
         if (left !== '') this.unsentEnd += '\n\n' + HandsFreeSession.notSent(left);
         this.log('words left at the call\'s end couldn\'t be sent: they go with the end of the call');
         return false;
@@ -952,6 +1056,11 @@ class HandsFreeSession {
     // A sound of ours just played: it can't start a stretch of speech (one going on goes on).
     if (cue && !this.segmenter.candidate()) return;
     this.segmenter.frame(frame);
+    // The stretch going on goes to its file every second: the app being killed loses no more.
+    if (++this.sinceSaved >= 1000 / Segmenter.FRAME_MS) {
+      this.sinceSaved = 0;
+      if (this.segmenter.speaking()) this.sounds.going(this.segmenter.unsaved(this.dropStretch));
+    }
     // Only loud frames count: the warning rather comes late than when you're simply pausing.
     if (this.segmenter.speaking() && this.segmenter.silentMs() === 0 && this.streaming()) this.noWords(Segmenter.FRAME_MS);
     // A waiting reply plays once your turn is over: checked a few times a second.
@@ -1036,13 +1145,21 @@ class HandsFreeSession {
         this.overFed = false;
         l.audio(SILENCE);
       }
-    } else if (this.segmenter.speaking()) this.probe(token, this.segmenter.stretchAudio(), false);
+    } else if (
+      this.segmenter.speaking() &&
+      !this.overProbing &&
+      this.segmenter.stretchBytes() - this.overProbed >= (HandsFreeSession.PROBE_MS * HandsFree.BYTES_PER_SECOND) / 1000
+    ) {
+      this.overProbed = this.segmenter.stretchBytes();
+      this.probe(token, this.segmenter.stretchTail(HandsFreeSession.probeTailBytes()), false);
+    }
   }
 
   /** A sound over the reply ended before its words decided: kept, it's yours if they do. */
   overStretch(pcm) {
     const token = this.reading;
     this.overParts.push(pcm);
+    this.overGoing = 0;
     this.overProbed = 0;
     this.log(
       format(
@@ -1062,9 +1179,6 @@ class HandsFreeSession {
    */
   probe(token, pcm, ended) {
     if (pcm.length === 0 || !this.speechOpen) return;
-    const bytes = (HandsFreeSession.PROBE_MS * HandsFree.BYTES_PER_SECOND) / 1000;
-    if (!ended && (this.overProbing || pcm.length - this.overProbed < bytes)) return;
-    if (!ended) this.overProbed = pcm.length;
     if (this.overProbes >= HandsFreeSession.MAX_PROBES) {
       if (this.overProbes++ === HandsFreeSession.MAX_PROBES)
         this.log('sounds over the reply: ' + HandsFreeSession.MAX_PROBES + ' checks in this reply, no more (it plays on)');
@@ -1072,7 +1186,7 @@ class HandsFreeSession {
     }
     this.overProbes++;
     // The last PROBE_TAIL_MS of it: a long sound isn't written down again and again from its start.
-    const tailBytes = Math.floor((HandsFreeSession.PROBE_TAIL_MS * HandsFree.BYTES_PER_SECOND) / 1000);
+    const tailBytes = HandsFreeSession.probeTailBytes();
     this.overProbing = true;
     const r = this._reply;
     const at = this.heardChars();
@@ -1096,6 +1210,10 @@ class HandsFreeSession {
         this.overProbing = false;
       }
     })();
+  }
+
+  static probeTailBytes() {
+    return Math.floor((HandsFreeSession.PROBE_TAIL_MS * HandsFree.BYTES_PER_SECOND) / 1000);
   }
 
   /** Once a reading: a sound over it had too few words, so it plays on (said, so it's not a mystery). */
@@ -1177,7 +1295,9 @@ class HandsFreeSession {
     }
     this.speaker.stop();
     const parts = this.overParts;
+    const same = this.overGoing; // The last ones are pieces of the sound still going on.
     this.overParts = [];
+    this.overGoing = 0;
     const l = this.live;
     // Live transcription didn't get the sounds over the reply: it gets them now, so your turn's
     // words have them.
@@ -1186,7 +1306,7 @@ class HandsFreeSession {
     this.log(format('barge-in: %d word(s) of yours heard over the reply ("%s")', own, tail(heard)));
     this.takeFloor('you talked over the reply');
     if (rest !== '') this._unheard.push(new Note(note));
-    for (const p of parts) this.addPart(p);
+    parts.forEach((p, i) => this.addPart(p, i > parts.length - same, false));
     // What ended already is checked now; a sound going on is, once it ends.
     const going = this.segmenter.candidate();
     if (parts.length > 0 || !going) this.check('pause');
@@ -1287,6 +1407,8 @@ class HandsFreeSession {
     if (this._state === State.ENDED) return;
     const now = this.clock();
     this.liveCheck(now);
+    if (this.activeAt == null || this.isWorking() || this.segmenter.speaking()) this.activeAt = now;
+    this.sounds.tick();
     this.stuckCheck(now);
     const token = this.reading;
     let late = this._state === State.READING && now > this.readingDeadline;
@@ -1341,8 +1463,7 @@ class HandsFreeSession {
   stuckCheck(now) {
     const since = this.checkSince;
     if (since <= 0 || this.stuckSaid === since) return;
-    let bytes = 0;
-    for (const p of this.turnAudio) bytes += p.length;
+    const bytes = bytesOf(this.turnAudio);
     const limit =
       3 * (HandsFreeSession.writeTimeoutMs + Math.floor((bytes * HandsFreeSession.WRITE_MS_PER_SECOND) / HandsFree.BYTES_PER_SECOND)) +
       HandsFreeSession.STUCK_EXTRA_MS;
@@ -1372,6 +1493,7 @@ class HandsFreeSession {
    */
   liveText(text) {
     if (text !== '' && text !== this.wordsSeen) this.words(text);
+    if (text !== '') this.lateWords();
     if (this._state === State.READING && this.overLive && text !== '') {
       // Heard over the reply: BARGE_WORDS words of yours stop it; else it plays on.
       const token = this.reading;
@@ -1474,7 +1596,14 @@ class HandsFreeSession {
     if (pcm.length === 0) return;
     this.log(format('started from a dictation (%.1f s)', pcm.length / HandsFree.BYTES_PER_SECOND));
     this.takenByYou = true;
-    this.addPart(pcm);
+    // A long one in pieces, as a long stretch of the call is cut.
+    const most = Segmenter.CUT_LATEST_S * HandsFree.BYTES_PER_SECOND;
+    for (let from = 0; from < pcm.length; ) {
+      let to = pcm.length;
+      if (to - from > most) to = from + Segmenter.quietest(pcm.subarray(from, from + most), most - 2 * HandsFree.BYTES_PER_SECOND);
+      this.addPart(Buffer.from(pcm.subarray(from, to)), from > 0, false);
+      from = to;
+    }
     this.check('seed'); // Shown; you go on talking, so not judged yet.
   }
 
@@ -1507,7 +1636,7 @@ class HandsFreeSession {
       this.takenByYou = true;
       this.log(format('send pressed: writing down the last %.1f s of sounds that didn\'t count as speech', noise.length / HandsFree.BYTES_PER_SECOND));
       this.reason('Send: writing down what didn\'t count as speech, then it goes');
-      this.addPart(noise);
+      this.addPart(noise, false, false);
       this.check('button');
       return;
     }
@@ -1558,8 +1687,16 @@ class HandsFreeSession {
    */
   end(sendWords = true) {
     if (this._state === State.ENDED) return;
-    // What you're saying right now is part of your last words.
-    if (this._state === State.LISTENING && sendWords) this.segmenter.flush(true);
+    // What you're saying right now is part of your last words. A sound that didn't count as speech
+    // (a tap, a cough, a very short word) is written down too, unless live transcription works and
+    // heard nothing in it: the model may invent words for it. Words it heard in it go.
+    const sound = this._state === State.LISTENING && sendWords && this.segmenter.candidate();
+    let faint = null; // Written down only if live transcription fails at the end.
+    if (sound) {
+      const live = this.streaming();
+      if (live && !this.segmenter.speaking() && !this.dropStretch) faint = this.segmenter.stretchAudio();
+      this.segmenter.flush(!live);
+    }
     const at = this._state === State.READING ? this.heardChars() : 0;
     let note = '';
     if (this._state === State.ENDED) return; // Ended once only (End and an end phrase at once).
@@ -1578,13 +1715,16 @@ class HandsFreeSession {
     for (const h of dropped) this.speakerDrop(h.prepared); // Not played: not fetched on.
     this._endNote = note;
     if (waiting > 0) this.log('ended with ' + waiting + ' reply(ies) still waiting: the chief is told');
-    if (sendWords) this.sendUnsent();
+    if (sendWords) this.sendUnsent(sound || this.restDue, faint);
     else {
       // Let go: nothing goes after a silent end.
+      this.endTook = this.discarded = true;
+      this.taken = null;
       this.turnAudio = [];
       this.written.clear();
       this.turnPrefix = '';
       this.turnVersion++;
+      this.keepSounds();
     }
     this.log('ended');
     this.speaker.stop();
@@ -1797,6 +1937,13 @@ class HandsFreeSession {
     this._reply = next.text;
     this.current = next;
     this.playing = false;
+    // Pieces a long one was cut into go with it (the reset below).
+    if (this.streaming() && this.stretchParts.length) {
+      const n = this.turnAudio.length;
+      this.turnAudio = this.turnAudio.filter((p) => !this.stretchParts.includes(p));
+      if (this.turnAudio.length !== n) this.turnVersion++;
+      this.keepSounds();
+    }
     // With live text, a sound going on now brought fewer than 2 words of yours (else the reply
     // would wait): it wasn't your turn, so the floor it took is open again.
     const freed = this.streaming() && this.takenByYou && !this.hasTurn();
@@ -1806,6 +1953,8 @@ class HandsFreeSession {
     }
     // The microphone stays on: what it hears over the reply goes to the segmenter, afresh.
     this.segmenter.reset();
+    this.sounds.dropGoing();
+    this.stretchParts = [];
     if (freed) this.log(`floor: open (that sound brought fewer than ${HandsFreeSession.BARGE_WORDS} words of yours)`);
     this.dropStretch = false; // Whatever stretch was going on is gone.
     this.segmenter.bursts = false;
@@ -1817,6 +1966,7 @@ class HandsFreeSession {
     this.overProbed = 0;
     this.overLogged = '';
     this.overParts = [];
+    this.overGoing = 0;
     const token = ++this.reading;
     this.readingSince = this.clock();
     this.readingDeadline = this.readingSince + HandsFreeSession.START_MS;
@@ -1978,6 +2128,7 @@ class HandsFreeSession {
     this.tailHeard = false;
     if (tailMute) {
       this.segmenter.reset();
+      this.sounds.dropGoing();
       this.dropStretch = false;
     }
     this.segmenter.bursts = true;
@@ -1986,7 +2137,10 @@ class HandsFreeSession {
     this._status = 'listening';
     if (!barge) {
       const sounds = this.overParts.length;
+      // You talked on over its last words for long: what was cut off that stretch is yours too.
+      if (!tailMute && this.segmenter.speaking() && this.overGoing > 0) this.overParts.slice(-this.overGoing).forEach((p, i) => this.addPart(p, i > 0, false));
       this.overParts = [];
+      this.overGoing = 0;
       const l = this.live;
       if (tailMute) {
         // Sounds over it that never had words of yours: live transcription forgets them. Only
@@ -2008,45 +2162,124 @@ class HandsFreeSession {
    * The call ended with words of yours not sent yet: they go now (written down first, if they
    * weren't), on the outbox, so before the chief hears the call ended.
    */
-  sendUnsent() {
-    if (this.turnAudio.length === 0 && this.turnPrefix === '') return;
+  sendUnsent(liveMore, faint) {
+    this.endTook = true; // From here on what you said is the end's to send, no check's.
+    const fromLive = this.streaming(); // As the turn stood when you hung up.
+    if (this.turnAudio.length === 0 && this.turnPrefix === '' && !this.taken && !this.taking && !(fromLive && liveMore) && !faint) return;
     const audio = this.turnAudio.slice();
     const prefix = this.turnPrefix;
     this.turnAudio = [];
     this.turnPrefix = '';
     this.turnVersion++;
+    this.endAudio = audio; // Kept until its words are known.
+    if (prefix !== '') this.goingTexts.push(prefix);
+    this.keepSounds();
     this.log('ended with words not sent yet (' + audio.length + ' part(s)): they\'re sent before the call\'s end');
     this.outgoing++;
     const queued = this.clock();
     const wait = this.waiting(queued);
     const last = async () => {
       let text = null;
-      if (this.streaming())
+      let now = null;
+      // After a check that is taking the final text right now. One that hangs far past its limit
+      // isn't waited for: what you said is written down from its audio.
+      const free = this.taking == null || (await within(this.taking, 4 * HandsFreeSession.TAKE_MS));
+      if (!free) this.log('a check still waits for the final text: your last words are written down from their audio');
+      else if (fromLive && this.streaming())
         try {
-          text = (prefix + ' ' + (await this.live.take(HandsFreeSession.TAKE_MS))).trim();
+          now = await this.live.take(HandsFreeSession.TAKE_MS);
         } catch (ex) {
           this.liveFailed(message(ex));
         }
+      // Words a check had taken when you hung up ("over", then End) go here, once: it didn't send them.
+      const t = this.taken;
+      this.taken = null;
+      this.discarded = true; // Nothing taken after this is waited for: it's in what goes now.
+      let first = prefix;
+      let rest = audio;
+      if (t) {
+        if (t.words() !== '') this.goingTexts.push(t.words());
+        rest = audio.filter((p) => this.notLive.has(p) || (!t.all && !t.audio.includes(p)));
+        this.endAudio = rest;
+        this.keepSounds();
+        this.log('ended while your final text was coming: it goes with the call\'s end ("' + tail(t.words()) + '")');
+      }
+      if (!t && now == null && faint) {
+        this.log('live transcription failed at the end: your last sound is written down too');
+        rest = [...audio, this.sounds.add(faint, false, false)];
+        this.endAudio = rest;
+        this.keepSounds();
+      }
+      // Parts live transcription had no words for come before what it heard after them.
+      const missed = t || now != null ? rest.filter((p) => this.notLive.has(p)) : [];
+      let lost = []; // Of those, what can't be written down this time either.
+      if (t || missed.length) {
+        if (missed.length)
+          try {
+            await this.writeTurn(missed, 'end');
+          } catch (ex) {
+            this.log('some of your last words couldn\'t be written down (' + message(ex) + '): what was goes');
+          }
+        lost = missed.filter((p) => !this.written.has(p));
+        first = [prefix, this.partsText(missed), t ? t.words() : ''].filter(Boolean).join(' ').trim();
+        rest = rest.filter((p) => !missed.includes(p));
+        this.notGoing(prefix);
+        if (t) this.notGoing(t.words());
+        if (first !== '') this.goingTexts.push(first);
+        this.endAudio = [...lost, ...rest];
+        this.keepSounds();
+      }
+      // No live words for this audio: written down from it, as a pause or Send does.
+      if (now != null && (t || rest.length === 0 || now !== '')) text = (first + ' ' + now).trim();
+      if (t && t.phrase && text != null && HandsFree.onlySendWords(text, this.sendWords)) text = '';
       let missing = false;
       if (text == null) {
-        const all = this.startWhole(audio);
+        const all = this.startWhole(rest);
         let parts;
         try {
-          const w = await this.writeTurn(audio, 'end');
-          parts = (prefix + ' ' + w.text).trim();
+          const w = await this.writeTurn(rest, 'end');
+          parts = (first + ' ' + w.text).trim();
           if (w.parts > 0) this.log(format('your last words: %d new part(s), %.1f s, written down in %d ms', w.parts, w.seconds, w.ms));
         } catch (ex) {
           // What was written down before still goes (and all of it, if the whole pass works).
           missing = true;
-          parts = (prefix + ' ' + this.partsText(audio)).trim();
+          parts = (first + ' ' + this.partsText(rest)).trim();
           this.log('some of your last words couldn\'t be written down (' + message(ex) + '): what was goes');
         }
-        text = await this.toSend(parts, all, prefix);
+        text = await this.toSend(parts, all, first);
+        if (missing && all != null && text !== parts) missing = false; // The whole pass has all of it.
       }
+      // What couldn't be written down stays: the call's end makes it a note to retry.
+      this.endAudio = [...lost, ...(missing ? rest.filter((p) => !this.written.has(p)) : [])];
+      missing = missing || lost.length > 0;
+      const unwritten = bytesOf(this.endAudio);
+      const note = unwritten > 0 && this.sounds.dir != null;
+      this.notGoing(first);
+      if (text !== '') this.goingTexts.push(text);
+      this.keepSounds();
+      let unstored = 0;
+      let hung = false;
+      if (note) {
+        hung = !(await this.sounds.save()); // Tried once more before saying what there is.
+        unstored = this.sounds.unstored(this.endAudio);
+      }
+      if (note && unstored > 0) {
+        // Only what is true: what isn't in a file won't be in your notes.
+        this.unstoredSaid = unstored;
+        const gone = secondsOf(unstored);
+        const there = secondsOf(unwritten - unstored);
+        this.log('your last words couldn\'t be written down, and ' + gone + ' s of them not stored (' + there + ' s are)');
+        this.reason(text === '' ? 'Your last words couldn\'t be written down: not sent' : 'Some of your last words couldn\'t be written down');
+        const why = hung ? 'Storage doesn\'t respond' : 'Storage is full';
+        if (unstored < unwritten) this.reason(why + ': %1$d s of their recording are in your notes, to retry; %2$d s couldn\'t be stored', there, gone);
+        else this.reason(why + ': their recording (%1$d s) couldn\'t be stored, it isn\'t in your notes', gone);
+      } else if (note && text !== '') this.reason('Some of your last words couldn\'t be written down: their recording is in your notes, to retry');
       if (text === '') {
         this.log(missing ? 'your last words couldn\'t be written down: not sent' : 'your last words had no words in them: nothing sent');
         // Said on screen too (e.g. kept while there was no internet): lost, never silently.
-        if (missing && this.offline) this.reason('Your last words couldn\'t be written down without internet: not sent');
+        if (unstored > 0) { /* Said above. */ }
+        else if (note) this.reason('Your last words couldn\'t be written down: not sent. Their recording is in your notes, to retry');
+        else if (missing && this.offline) this.reason('Your last words couldn\'t be written down without internet: not sent');
         else if (missing) this.reason('Your last words couldn\'t be written down: not sent');
         this.outgoing--;
         return;
@@ -2062,11 +2295,103 @@ class HandsFreeSession {
     return this.turnAudio.length !== 0 || this.turnPrefix !== '';
   }
 
-  /** A part of your turn: its audio, written down at the next check. */
-  addPart(pcm) {
-    this.turnAudio.push(pcm);
+  /**
+   * A part of your turn: its audio, written down at the next check. follows: it goes on where the
+   * one before stopped (a stretch cut in two); going: it's the stretch going on, or a piece of it.
+   */
+  addPart(pcm, follows, going) {
+    if (pcm.length === 0) return null; // The stretch ended with what was cut off it already.
+    const part = this.sounds.add(pcm, follows, going);
+    this.turnAudio.push(part);
     this.turnVersion++;
     this.takenByYou = true;
+    return part;
+  }
+
+  /** After your turn changed: what is kept is what hasn't reached the chief. */
+  keepSounds() {
+    const all = [...this.turnAudio, ...this.endAudio];
+    const stay = new Set(all);
+    for (const p of [...this.written.keys()]) if (!stay.has(p)) this.written.delete(p);
+    for (const p of [...this.notLive]) if (!stay.has(p)) this.notLive.delete(p);
+    const t = this.taken; // Its words are kept instead of its sound.
+    this.sounds.keep(t ? all.filter((p) => !t.audio.includes(p)) : all, [...this.goingTexts.map((x) => x.trim()), this.endWordsLeft, this.turnPrefix, t ? t.words() : ''].filter(Boolean).join(' ').trim());
+  }
+
+  /** A message's text is no longer on its way. */
+  notGoing(text) {
+    const i = this.goingTexts.indexOf(text);
+    if (i >= 0) this.goingTexts.splice(i, 1);
+  }
+
+  /** Where what you say is kept until the chief has it (before the first frame). */
+  keepIn(where) {
+    where.onTrouble((why) => {
+      if (why == null) {
+        this.log('what you say is stored again');
+        this.reason('What you say is stored again');
+      } else {
+        this.log('what you say can\'t be stored (' + why + '): kept in memory only');
+        this.cue(Cue.FAILED);
+        this.reason('What you say can\'t be stored (%1$s): until there\'s room it\'s only in memory, and lost if the app stops', why);
+      }
+    });
+    this.sounds = where;
+  }
+
+  /** After the end: waits (at most ms) until nothing of this call is being written down or sent any more. */
+  async awaitSettled(ms) {
+    const until = Date.now() + ms;
+    if (!(await this.awaitDelivered(ms))) return false;
+    while (this.outgoing > 0 || this.leftoverRunning) {
+      if (Date.now() > until) return false;
+      await sleep(200);
+    }
+    return true;
+  }
+
+  /**
+   * After the end, once the call's sound is closed: it could be stored after the end said it
+   * couldn't, so what it said is put right.
+   */
+  soundsClosed() {
+    const lost = this.sounds.lost();
+    if (this.unstoredSaid === 0 || lost >= this.unstoredSaid) return;
+    if (lost === 0) this.reason('It could be stored after all: the recording of your last words is in your notes, to retry');
+    else this.reason('Part of it could be stored after all: %1$d s of your recording couldn\'t, the rest is in your notes, to retry', secondsOf(lost));
+    this.unstoredSaid = 0;
+  }
+
+  /** The end line, with any words left for it, was told (or not: then they stay for a note). */
+  endTold(told) {
+    if (told) this.endWordsLeft = '';
+    this.keepSounds();
+  }
+
+  /**
+   * How long the call has been quiet: nobody talked, nothing was played, written down or sent, and
+   * no reply is waited for. 0 while something goes on.
+   */
+  quietMs() {
+    if (this.activeAt == null || this.isWorking() || this.segmenter.speaking()) return 0;
+    return Math.max(0, this.clock() - this.activeAt);
+  }
+
+  /** A message is being written down or sent, or a reply to it is waited for, fetched or played. */
+  isWorking() {
+    return this.onItsWay() || this.transcribing > 0;
+  }
+
+  /** A message is being sent, or a reply to it is waited for, fetched or played (not sound that's only being written down). */
+  onItsWay() {
+    return this._state === State.READING || this.held() > 0 || this.outgoing > 0 || this.sendPressed || this.waitsForReply();
+  }
+
+  /** Sent, and the chief's reply hasn't come yet. */
+  waitsForReply() {
+    const now = this.clock();
+    for (const w of this.working.values()) if (w[0] < 1 && now - w[1] < HandsFreeSession.WORKING_MS) return true;
+    return false;
   }
 
   /**
@@ -2117,7 +2442,9 @@ class HandsFreeSession {
    * started for them); null for a single part: its own pass is the whole.
    */
   startWhole(audio) {
-    if (audio.length < 2) return null;
+    // Nor for a turn too long for one request: it's written down in batches (writeTurn), once.
+    if (bytesOf(audio) > HandsFreeSession.LONG_TURN_S * HandsFree.BYTES_PER_SECOND) return null;
+    if (audio.filter((p, i) => i === 0 || !p.follows).length < 2) return null;
     let w = this.whole;
     if (w != null && w.parts.length === audio.length) {
       let same = true;
@@ -2129,7 +2456,7 @@ class HandsFreeSession {
     const pass = w;
     pass.text = (async () => {
       try {
-        return await this.writeDown(joined(pass.parts), 'whole turn');
+        return await this.writeDown(this.joined(pass.parts, null), 'whole turn');
       } finally {
         pass.done = this.clock();
       }
@@ -2189,22 +2516,45 @@ class HandsFreeSession {
    * The text of a turn's parts: those written down before as they were, the new ones written down
    * now, together in one pass (usually there's one: the part that just ended). Each part ends in
    * a pause, so no word is cut between two. Resolves { text, parts, seconds, ms }: the parts that
-   * were new, their seconds, and how long.
+   * were new, their seconds, and how long. New parts longer than most seconds in all are written
+   * down in batches of up to CATCH_UP_BATCH_S, at the parts' edges; a batch written stays written,
+   * also when a later one fails.
    */
-  async writeTurn(audio, why) {
+  async writeTurn(audio, why, most = HandsFreeSession.LONG_TURN_S) {
     this.checkAt = 'writeTurn (' + why + ', the speech model)';
     const fresh = audio.filter((p) => !this.written.has(p));
     let ms = 0;
-    let bytes = 0;
-    if (fresh.length) {
-      const start = this.clock();
-      const t = await this.writeDown(joined(fresh), why);
+    const bytes = bytesOf(fresh);
+    const whole = bytes <= most * HandsFree.BYTES_PER_SECOND;
+    const start = this.clock();
+    for (let end = 0; end < fresh.length; ) {
+      const from = end;
+      let batch = 0;
+      do batch += fresh[end++].length;
+      while (end < fresh.length && (whole || batch + fresh[end].length <= HandsFreeSession.CATCH_UP_BATCH_S * HandsFree.BYTES_PER_SECOND));
+      const now = fresh.slice(from, end);
+      const unread = [];
+      const pcm = this.joined(now, unread);
+      if (unread.length) this.unreadable(unread);
+      const t = pcm.length === 0 ? '' : await this.writeDown(pcm, why);
       ms = this.clock() - start;
-      for (const p of fresh) bytes += p.length;
-      for (const p of fresh) this.written.set(p, '');
-      this.written.set(fresh[fresh.length - 1], t);
+      for (const p of now) this.written.set(p, '');
+      this.written.set(now[now.length - 1], t);
     }
     return { text: this.partsText(audio), parts: fresh.length, seconds: bytes / HandsFree.BYTES_PER_SECOND, ms };
+  }
+
+  /** Stored sound of your turn that can't be read back: the rest goes without it, and it's said. */
+  unreadable(parts) {
+    let kept = 0;
+    let gone = 0;
+    for (const p of parts)
+      if (this.sounds.setAside(p)) kept += p.length;
+      else if (this.sounds.has(p)) gone += p.length;
+    if (kept + gone === 0) return; // It went meanwhile.
+    this.cue(Cue.FAILED);
+    if (kept > 0) this.reason('%1$d s of what you said can\'t be read from storage: the rest goes without it. Its recording comes to your notes after the call', secondsOf(kept));
+    if (gone > 0) this.reason('%1$d s of what you said are gone from storage: the rest goes without them', secondsOf(gone));
   }
 
   /** What these parts said, those written down so far, joined. */
@@ -2217,9 +2567,48 @@ class HandsFreeSession {
     return text;
   }
 
-  /** Keeps only the written-down texts of parts still in the turn (Java's written.keySet().retainAll). */
-  retainWritten() {
-    for (const p of [...this.written.keys()]) if (!this.turnAudio.includes(p)) this.written.delete(p);
+  /**
+   * The parts' audio in one, 0.3 s of silence between them (none where a stretch was only cut).
+   * What can't be read is left out and added to unread (null: it fails).
+   */
+  joined(parts, unread) {
+    const gap = Buffer.alloc(((HandsFree.BYTES_PER_SECOND * 3) / 10) & ~1);
+    const all = [];
+    for (const p of parts) {
+      let pcm;
+      try {
+        pcm = this.sounds.read(p);
+      } catch (ex) {
+        if (!unread) throw ex;
+        unread.push(p);
+        continue;
+      }
+      if (all.length && !p.follows) all.push(gap);
+      all.push(pcm);
+    }
+    return Buffer.concat(all);
+  }
+
+  /** On the work queue, without live transcription: a very long turn, still going on, is written down so far. Nothing is decided. */
+  async writePieces() {
+    const audio = this.turnAudio.slice();
+    const prefix = this.turnPrefix;
+    if (audio.length === 0) return;
+    this._checkStep = 'writing';
+    try {
+      const w = await this.writeTurn(audio, 'a long turn going on');
+      this.piecesFailed = false;
+      if (this._state === State.ENDED) return;
+      this._pending = (prefix + ' ' + w.text).trim();
+      this.log(format('a long turn going on: %.1f s written down in %d ms', w.seconds, w.ms));
+      this.changed();
+    } catch (ex) {
+      this.log('a long turn going on couldn\'t be written down so far (' + message(ex) + '): kept; tried again as it goes on, at your pause or with Send');
+      if (this.piecesFailed) return;
+      this.piecesFailed = true;
+      this.cue(Cue.FAILED);
+      this.reason('Couldn\'t write down %1$.1f s of what you said: %2$s', bytesOf(audio) / HandsFree.BYTES_PER_SECOND, message(ex));
+    }
   }
 
   async checkNow(why) {
@@ -2239,7 +2628,8 @@ class HandsFreeSession {
         await this.catchUpNow();
         return;
       }
-      if (why === 'rest') {
+      if (why === 'piece' && (this.streaming() || this.catchUp || this.offline)) return; // Not needed any more, or not now.
+      if (why === 'rest' || (why === 'pause' && this.restDue && !this.hasTurn())) {
         await this.takeRest();
         why = this.sendAfterFlush ? 'button' : 'pause'; // Send pressed during the stretch: it goes.
       }
@@ -2249,6 +2639,10 @@ class HandsFreeSession {
         if (this.cut && !this.offline) await this.catchUpNow();
         else this.log('check (' + why + '): kept, not written down yet: ' + (this.offline ? 'no internet connection' : 'live transcription is connecting again'));
         this.changed();
+        return;
+      }
+      if (why === 'piece') {
+        await this.writePieces();
         return;
       }
       let audio = this.turnAudio.slice();
@@ -2317,19 +2711,34 @@ class HandsFreeSession {
         try {
           this._checkStep = 'writing';
           if (why !== 'pause') this.checkAt = 'take (live transcription\'s final text)';
-          liveText = why === 'pause' ? l.text() : await l.take(HandsFreeSession.TAKE_MS);
-          text = (prefix + ' ' + liveText).trim();
+          liveText = why === 'pause' ? l.text() : await this.takeLive(l, null, audio);
+          if (liveText != null) text = (prefix + ' ' + liveText).trim();
         } catch (ex) {
           this.liveFailed(message(ex));
+        }
+        if (liveText == null) {
+          if (this._state === State.ENDED) return; // The call's end sends it (end()).
           streamed = false;
         }
         if (streamed && liveText === '' && audio.length) {
           // Audio but no live words (yet): written down from the audio rather than dropped.
           this.log(format('no live text for %.1f s of your speech: written down from its audio', seconds));
           streamed = false;
+          for (const p of audio) this.notLive.add(p);
           offLive = why === 'pause';
           liveWas = l.text().length;
           text = prefix;
+        }
+      }
+      // Parts it had no words for go too: written down now, before what it heard after them.
+      if (streamed && (why !== 'pause' || HandsFree.endsWith(text, this.sendHeard) != null || HandsFree.endsWith(text, this.endWords) != null)) {
+        const changed = await this.missedParts();
+        if (changed < 0) return; // The call's end sends it (end()).
+        if (changed > 0) {
+          version += changed; // Its own change isn't you going on.
+          audio = audio.filter((p) => this.turnAudio.includes(p));
+          prefix = this.turnPrefix;
+          text = (prefix + ' ' + liveText).trim();
         }
       }
       // What would be sent is written down whole meanwhile (not for the screen alone). Not for
@@ -2347,6 +2756,12 @@ class HandsFreeSession {
           this.log(format('check (%s): %.1f s, transcription failed after %d ms: %s', why, seconds, this.clock() - start, m));
           this.cue(Cue.FAILED);
           this.reason('Couldn\'t write down %1$.1f s of what you said: %2$s', seconds, m);
+          // Its live words came after all, late: they stand for it.
+          if (this.streaming() && !this.stale(version) && !this.segmenter.candidate()) {
+            this.lateFor = audio; // Or they come later still, with no new sound before them (liveText).
+            this.lateAt = this.segmenter.sounds;
+            if (l.text().length > liveWas) this.lateWords();
+          }
           // Kept: the next pause or Send tries again with it.
           this.sendAfterFlush = false;
           this.sendPressed = false;
@@ -2390,13 +2805,14 @@ class HandsFreeSession {
         if (this.streaming()) {
           // Live transcription didn't hear it: its text starts the turn.
           this.turnAudio = this.turnAudio.filter((p) => !audio.includes(p));
-          this.retainWritten();
           this.turnPrefix = text;
           this.turnVersion++;
+          this.keepSounds();
         }
         return;
       }
       if (text === '' && all != null) text = await this.toSend(text, all, prefix); // The parts had no words; the whole pass may.
+      if (this.endTook) return; // The call ended meanwhile: its end sends it.
       if (text === '') {
         if (this.stale(version) && !button) return;
         this.reason('The speech model heard no words: your turn ends');
@@ -2414,9 +2830,9 @@ class HandsFreeSession {
       if (offLive && this.streaming()) {
         const wentOn = this.stale(version);
         this.turnAudio = this.turnAudio.filter((p) => !audio.includes(p)); // By identity.
-        this.retainWritten();
         this.turnPrefix = (this.turnPrefix + ' ' + w.text).trim();
         this.turnVersion++;
+        this.keepSounds();
         prefix = this.turnPrefix;
         version = this.turnVersion;
         // Its words that came late while they were written down would be there twice: dropped
@@ -2440,8 +2856,9 @@ class HandsFreeSession {
       }
       const viaLive = streamed;
       const before = prefix;
-      await this.decide(text, audio.length, before, version, viaLive, async (t) => {
-        if (viaLive) return this.finalLive(t, before);
+      const checked = audio;
+      await this.decide(text, audio.length, before, version, viaLive, async (t, ending) => {
+        if (viaLive) return this.finalLive(t, before, checked, ending);
         this.forgetLive();
         return this.toSend(t, all, before);
       });
@@ -2587,38 +3004,115 @@ class HandsFreeSession {
     return this._state === State.LISTENING;
   }
 
+  /**
+   * Takes live transcription's final text for a check. Its words are kept (taken) before anything
+   * else happens to them, so a call that ends or an app that stops meanwhile doesn't lose them. Null:
+   * it failed, or the call ended (its end takes them).
+   * phrase: the send or end words the turn ends with, if it does. audio: the parts the words were
+   * said in; null: the parts so far. The stretch going on, and parts that ended while the text was
+   * on its way, went with it too: their words would be sent a second time.
+   */
+  async takeLive(l, phrase, audio) {
+    if (this._state === State.ENDED) return null;
+    const take = async () => {
+      let text;
+      const before = this.turnAudio.slice();
+      try {
+        text = await l.take(HandsFreeSession.TAKE_MS);
+      } catch (ex) {
+        this.liveFailed(message(ex));
+        return null;
+      }
+      if (text === '' || this.discarded) return text;
+      this.dropStretch = this.segmenter.mark();
+      if (this.dropStretch) this.sounds.goingTaken();
+      this.restDue = false;
+      if (audio != null && !this.endTook && this.turnAudio.some((p) => !before.includes(p))) {
+        this.turnAudio = this.turnAudio.filter((p) => before.includes(p)); // Ended meanwhile: went with it.
+        this.turnVersion++;
+        this.restDue = true;
+      }
+      // Without what live transcription had no words for (missedParts).
+      this.taken = new Taken(text, phrase, (audio || this.turnAudio).filter((p) => !this.notLive.has(p)), this._state === State.ENDED);
+      this.keepSounds();
+      return text;
+    };
+    const taking = take();
+    this.taking = taking;
+    try {
+      return await taking;
+    } finally {
+      if (this.taking === taking) this.taking = null;
+    }
+  }
+
+  /**
+   * Before a message of live words goes: parts of the turn live transcription had no words for, and
+   * that couldn't be written down when they ended, are tried once more. Their words start the turn
+   * (what live transcription heard came after them). What still can't be written down is left for the
+   * call's note, and said: the rest goes without it. Returns how often the turn changed (0 or 1), or
+   * -1 once the call ended (its end does this then).
+   */
+  async missedParts() {
+    if (this.endTook) return -1;
+    const missed = this.turnAudio.filter((p) => this.notLive.has(p));
+    if (missed.length === 0) return 0;
+    this._checkStep = 'writing';
+    this.changed();
+    let failed = '';
+    try {
+      await this.writeTurn(missed, 'missed by live transcription');
+    } catch (ex) {
+      failed = message(ex);
+    }
+    if (this.endTook) return -1;
+    const lost = missed.filter((p) => !this.written.has(p));
+    const noted = lost.map((p) => this.sounds.leaveForNote(p)).every(Boolean);
+    this.turnPrefix = (this.turnPrefix + ' ' + this.partsText(missed)).trim();
+    this.turnAudio = this.turnAudio.filter((p) => !missed.includes(p));
+    this.turnVersion++;
+    this.keepSounds();
+    const gone = lost.length ? secondsOf(bytesOf(lost)) : 0;
+    this.log(format('%.1f s live transcription had no words for: written down before your message goes', bytesOf(missed) / HandsFree.BYTES_PER_SECOND) + (gone ? ', but ' + gone + ' s couldn\'t be (' + failed + ')' : ''));
+    if (gone) {
+      this.cue(Cue.FAILED);
+      if (noted) this.reason('%1$d s of what you said couldn\'t be written down: the rest goes without it. Its recording comes to your notes after the call', gone);
+      else this.reason('%1$d s of what you said couldn\'t be written down: the rest goes without it', gone);
+    }
+    return 1;
+  }
+
   /** The phrase ends the turn: its final text is taken and sent, or the call ends. */
   async phraseTaken(end, l, quiet) {
     const start = this.clock();
     this.writingSince = start;
     this._checkStep = 'writing';
     this.changed();
-    let text;
-    try {
-      text = await l.take(HandsFreeSession.TAKE_MS);
-    } catch (ex) {
-      this.liveFailed(message(ex));
+    const words = end ? this.endWords : this.sendHeard;
+    const text = await this.takeLive(l, words, null);
+    if (text == null) return;
+    if (this.endTook || (text !== '' && (await this.missedParts()) < 0)) {
+      this.log('the call ended while the final text was coming: its end sends your words');
       return;
     }
     const took = this.clock() - start;
-    const cut = HandsFree.endsWith(text, end ? this.endWords : this.sendHeard);
-    const audio = this.turnAudio.slice();
+    const cut = HandsFree.endsWith(text, words);
+    const audio = this.taken ? this.taken.audio : [];
     const prefix = this.turnPrefix;
     const notEnding = cut == null ? format('the final text in %d ms doesn\'t end with the phrase ("%s")', took, tail(text)) : null;
     if (notEnding != null) {
       // Not an ending after all: the turn goes on. What was taken stays in it, as words: its
-      // audio no longer needs writing down.
-      this.turnAudio.splice(0, Math.min(audio.length, this.turnAudio.length));
-      this.retainWritten();
+      // audio no longer needs writing down, nor does the stretch going on, which holds them too.
+      this.taken = null;
+      this.turnAudio = this.turnAudio.filter((p) => !audio.includes(p));
       this.turnPrefix = (this.turnPrefix + ' ' + text).trim();
       this.turnVersion++;
-      this.dropStretch = this.segmenter.candidate(); // The stretch going on holds them too.
+      this.keepSounds();
       this.log(notEnding + ': not ' + (end ? 'ended' : 'sent') + ', the turn goes on');
       if (!end) this.reason('Heard %1$s, but the final words went on after it: not sent', quote(this.phraseWord));
       return;
     }
     // Its audio went with this message: the stretch going on now is part of it.
-    this.dropStretch = this.segmenter.candidate();
     const rest = (prefix + ' ' + cut).trim();
     this._pending = rest;
     this.log(
@@ -2652,7 +3146,7 @@ class HandsFreeSession {
       }
       return;
     }
-    this.reason('Sent: you said %1$s', '"' + this.sendWords[0] + '"');
+    this.reason('Heard %1$s: sending', '"' + this.sendWords[0] + '"');
     this.send(rest, 'send phrase', audio.length, prefix, this.keywordAt);
   }
 
@@ -2776,32 +3270,34 @@ class HandsFreeSession {
   async takeRest() {
     const l = this.live;
     if (!this.streaming() || this._state !== State.LISTENING || l.text() === '') return;
-    let text;
-    try {
-      text = await l.take(HandsFreeSession.TAKE_MS);
-    } catch (ex) {
-      this.liveFailed(message(ex));
-      return;
-    }
-    if (text === '') return;
+    const text = await this.takeLive(l, null, null);
+    if (text == null || text === '' || this.endTook) return; // The call ended meanwhile: its end sends them.
+    if (this.taken) this.turnAudio = this.turnAudio.filter((p) => !this.taken.audio.includes(p)); // Said since, in the same words.
+    this.taken = null;
     this.turnPrefix = (this.turnPrefix + ' ' + text).trim();
     this.turnVersion++;
+    this.keepSounds();
     this.takenByYou = true;
     this.log('words after the phrase, in the same stretch: they\'re your turn\'s ("' + tail(text) + '")');
   }
 
+  /** Live words came after a part had none and couldn't be written down. No sound since: they stand for it. */
+  lateWords() {
+    const late = this.lateFor.filter((p) => this.notLive.has(p));
+    this.lateFor = [];
+    if (late.length === 0 || this.segmenter.sounds !== this.lateAt) return;
+    for (const p of late) this.notLive.delete(p);
+    this.log('live words came late for a part that couldn\'t be written down: they stand for it');
+  }
+
   /** The live text's final version for sending (prefix before it), or what was checked if that fails. */
-  async finalLive(checked, prefix) {
-    const l = this.live;
+  async finalLive(checked, prefix, audio, ending) {
     const start = this.clock();
-    try {
-      const t = (prefix + ' ' + (await l.take(HandsFreeSession.TAKE_MS))).trim();
-      this.log(format('final live text in %d ms', this.clock() - start));
-      return t === '' ? checked : t;
-    } catch (ex) {
-      this.liveFailed(message(ex));
-      return checked;
-    }
+    const text = await this.takeLive(this.live, ending, audio);
+    if (text == null) return checked;
+    const t = (prefix + ' ' + text).trim();
+    this.log(format('final live text in %d ms', this.clock() - start));
+    return t === '' ? checked : t;
   }
 
   /** A turn sent from its audio: what live transcription has of it is dropped. */
@@ -2965,9 +3461,7 @@ class HandsFreeSession {
     }
     const gen = this.catchUpGen;
     const audio = this.turnAudio.slice(0, Math.min(this.cutParts, this.turnAudio.length));
-    let bytes = 0;
-    for (const p of audio) bytes += p.length;
-    const seconds = bytes / HandsFree.BYTES_PER_SECOND;
+    const seconds = bytesOf(audio) / HandsFree.BYTES_PER_SECOND;
     const start = this.clock();
     this.catchUpTriedAt = start;
     let text = '';
@@ -2977,14 +3471,8 @@ class HandsFreeSession {
       this.changed();
       try {
         // In batches of up to CATCH_UP_BATCH_S at the parts' edges (after a long outage one request
-        // would be huge): each batch written stays written (writeTurn), also when a later one fails.
-        let end = 0;
-        while (end < audio.length) {
-          let batch = 0;
-          do batch += audio[end++].length;
-          while (end < audio.length && batch + audio[end].length <= HandsFreeSession.CATCH_UP_BATCH_S * HandsFree.BYTES_PER_SECOND);
-          text = (await this.writeTurn(audio.slice(0, end), 'catch-up')).text;
-        }
+        // would be huge): each batch written stays written, also when a later one fails.
+        text = (await this.writeTurn(audio, 'catch-up', HandsFreeSession.CATCH_UP_BATCH_S)).text;
       } catch (ex) {
         this.log(format('catch-up: %.1f s of your turn couldn\'t be written down (%s): kept; tried again at your next pause or in %d s, Send sends it', seconds, message(ex), HandsFreeSession.CATCH_UP_RETRY_MS / 1000));
         this.catchUpFailed = true;
@@ -3006,11 +3494,10 @@ class HandsFreeSession {
       this.log('catch-up: your turn changed meanwhile (it went or ended): nothing more to do');
       return;
     }
-    const kept = this.turnAudio.slice(n);
-    this.turnAudio = kept;
-    for (const k of [...this.written.keys()]) if (!kept.includes(k)) this.written.delete(k);
+    this.turnAudio = this.turnAudio.slice(n);
     this.turnPrefix = (this.turnPrefix + ' ' + text).trim();
     this.turnVersion++;
+    this.keepSounds();
     const lostAgain = gen !== this.catchUpGen;
     // A newer cut counted these parts too: they're written down now.
     this.cutParts = Math.max(0, this.cutParts - n);
@@ -3197,7 +3684,7 @@ class HandsFreeSession {
       this.log('end of the call');
       this.reason('Ending the call: you said goodbye');
       this.endedBy = 'end words';
-      const sent = await finalText(text);
+      const sent = await finalText(text, this.endWords);
       const cut = HandsFree.endsWith(sent, this.endWords);
       const rest = cut != null ? cut : ended != null && sent === text ? ended : sent;
       if (rest !== '') this.send(rest, 'end phrase', parts, prefix, this.quietAt);
@@ -3206,7 +3693,8 @@ class HandsFreeSession {
     }
     if (done) {
       // What goes is the whole pass's text: it decides what's left once the send word is off.
-      const sent = await finalText(text);
+      const sent = await finalText(text, this.sendHeard);
+      if (this.endTook) return; // The call ended meanwhile: its end sends it.
       const cut = HandsFree.endsWith(sent, this.sendHeard);
       const kept = sent === text ? (over != null ? over : text) : cut != null ? cut : sent;
       const rest = HandsFree.onlySendWords(kept, this.sendWords) ? '' : kept; // "Over, over": never a message.
@@ -3217,9 +3705,10 @@ class HandsFreeSession {
         if (viaLive) {
           // Taken from live transcription: it starts the rest of the turn.
           this.turnAudio.splice(0, Math.min(parts, this.turnAudio.length));
-          this.retainWritten();
+          this.taken = null;
           this.turnPrefix = sent;
           this.turnVersion++;
+          this.keepSounds();
         }
         this.log('you went on talking: checked again at your next pause');
         return;
@@ -3238,7 +3727,7 @@ class HandsFreeSession {
         this.giveUpTurn('only the send word', false);
         return;
       }
-      this.reason('Sent: you said %1$s', '"' + this.sendWords[0] + '"');
+      this.reason('Heard %1$s: sending', '"' + this.sendWords[0] + '"');
       this.send(rest, 'send word at a pause', parts, prefix, this.quietAt);
       return;
     }
@@ -3261,6 +3750,8 @@ class HandsFreeSession {
    * you say next ("Over. Build it.").
    */
   endTurn(forget = true) {
+    if (this.endTook) return; // The call ended meanwhile: the turn is its end's.
+    this.taken = null;
     this._pending = '';
     this.speechSinceWords = 0; // The sound without words was this turn's.
     this.takenByYou = false;
@@ -3279,6 +3770,7 @@ class HandsFreeSession {
     this.turnPrefix = '';
     this.carried = null;
     this.turnVersion++;
+    this.keepSounds();
     this.changed();
   }
 
@@ -3294,6 +3786,11 @@ class HandsFreeSession {
    * ended: when your turn ended (Send, the send word, or your voice before the pause).
    */
   send(text, why, parts, prefix, ended = 0) {
+    if (this._state === State.ENDED) {
+      // Ended meanwhile: nothing of the turn is changed, the end has it.
+      this.log('the call ended meanwhile: its end sends your words, not this check');
+      return;
+    }
     this.sendAfterFlush = false;
     this.sendPressed = false;
     this.batchTurn = false;
@@ -3301,12 +3798,6 @@ class HandsFreeSession {
     const away = this.catchUp && !this.cut;
     this.stallCleared = false;
     this.keptOffline = false;
-    if (this._state === State.ENDED) {
-      // Ended while this was written down: the call's end sent these words.
-      this.resetCatchUp();
-      this.log('the call ended meanwhile: its end sends your words, not this check');
-      return;
-    }
     if (text.trim() === '') {
       this.resetCatchUp();
       this.reason('Nothing to send: no words were written down');
@@ -3321,9 +3812,11 @@ class HandsFreeSession {
     const h = this.handOff(false, () => {
       wait = this.waiting(ended, this.turnPrefix === prefix);
       this.turnAudio.splice(0, Math.min(parts, this.turnAudio.length));
-      this.retainWritten();
+      this.taken = null;
       if (this.turnPrefix === prefix) this.turnPrefix = '';
       this.turnVersion++;
+      this.goingTexts.push(text);
+      this.keepSounds();
       more = this.turnAudio.length !== 0 || this.turnPrefix !== '';
       if (this.catchUp && this.cut) {
         // Connected again while this was written down.
@@ -3332,11 +3825,7 @@ class HandsFreeSession {
       }
       if (more) this.newTurn = true; // You went on talking: that's your next turn already.
     });
-    if (h == null) {
-      this.resetCatchUp();
-      this.log('the call ended meanwhile: its end sends your words, not this check');
-      return;
-    }
+    if (h == null) return;
     this.letGo();
     this._pending = '';
     this.speechSinceWords = 0;
@@ -3522,6 +4011,9 @@ class HandsFreeSession {
           default:
             this.reason('Sent ✓ by the Send button');
         }
+      this.notGoing(text);
+      if (chiefMissed && why === 'end of the call') this.endWordsLeft = (this.endWordsLeft + ' ' + text).trim();
+      this.keepSounds();
       return chiefMissed ? Delivery.CHIEF_MISSED : Delivery.SENT;
     } catch (ex) {
       const m = message(ex);
@@ -3530,7 +4022,9 @@ class HandsFreeSession {
       this.onTheWay.delete(number);
       this.unclaim(number);
       // Kept, before whatever you said since, so the next check or Send tries again.
+      this.notGoing(text);
       this.turnPrefix = (text + ' ' + this.turnPrefix).trim();
+      this.keepSounds();
       const c = this.carried;
       this.carried = c == null ? wait : { from: Math.min(c.from, wait.from), tries: c.tries + wait.tries };
       this.turnVersion++;
@@ -3653,6 +4147,8 @@ Object.assign(HandsFreeSession, {
   CATCH_UP_RETRY_MS: 10_000,
   /** The longest stretch of kept audio written down in one request at a catch-up. */
   CATCH_UP_BATCH_S: 120,
+  /** A turn longer than this (5 minutes) is written down in batches, and not once more as a whole. */
+  LONG_TURN_S: 300,
   /** At most this long the cut waits for a gap between your words (below StreamingSpeech.HOLD_MS). */
   CUT_WAIT_MS: 2000,
   /** Quiet frames in a row that make a gap between words for the cut (60 ms). */

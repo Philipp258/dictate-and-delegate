@@ -244,6 +244,8 @@ function createCall({ ctx, audio, shell }) {
         r.start();
         return { close: () => r.finish() };
       },
+      openSounds: (id) => ctx.callLeftovers.open(id),
+      closeSounds: (sounds) => ctx.callLeftovers.close(sounds),
       logFile: ctx.files.handsFreeLog,
       saveNote: async (entry) => {
         history.save(entry);
@@ -332,6 +334,9 @@ function createCall({ ctx, audio, shell }) {
 
   const api = {
     active: () => !!(controller && controller.current()),
+
+    /** How long what has waited since then still waits for the call going on (0: it goes). */
+    waits: (since, longest) => (controller ? controller.waits(since, longest) : 0),
 
     start({ seed = null } = {}) {
       if (api.active()) return;

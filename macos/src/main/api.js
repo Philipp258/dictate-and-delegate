@@ -441,13 +441,16 @@ function createMethods(ctx, shell = {}, push = () => {}) {
   let skillsTimer = null;
 
   const call = (name, ...args) => (typeof shell[name] === 'function' ? shell[name](...args) : undefined);
+  /** The notes calls left, with their own sound (CallNotes); null where the shell has none. */
+  const callNotes = () => call('callNotes') || null;
   /** The dictation's live state for a note (live), and the note's journey in words (flowStatus). */
   const live = () => {
     const s = call('dictationState') || {};
     const id = prefs.get('sessionId', '');
+    const calls = callNotes();
     return {
-      transcribing: (noteId) => !!s.busy && s.state === 'uploading' && noteId === id,
-      kept: (noteId) => !!s.hasSavedRecording && noteId === id,
+      transcribing: (noteId) => (!!s.busy && s.state === 'uploading' && noteId === id) || (!!calls && calls.busy(noteId)),
+      kept: (noteId) => (!!s.hasSavedRecording && noteId === id) || (!!calls && calls.has(noteId)),
     };
   };
   /** When the chosen speech model is busy: the fallback (pref fallbackModel; "" default, "none" off) and the choices. */
@@ -889,6 +892,7 @@ function createMethods(ctx, shell = {}, push = () => {}) {
         sent: d === flow.Delivery.SENT,
         link: str(fj.chiefLink),
         canRetry: !transcribing && kept && !flow.transcribed(fj) && status !== 'no speech',
+        canDiscard: !transcribing && !!callNotes() && callNotes().has(fe.id()),
         retryLabel: flow.meantForChief(fj) && flow.fresh(fj, Date.now()) ? tr('Retry, then send') : tr('Retry'),
         canSend: flow.transcribed(fj) && [flow.Delivery.NEEDS_OK, flow.Delivery.WAITING, flow.Delivery.DUE].includes(d),
         sendLabel: d === flow.Delivery.NEEDS_OK ? tr('Send to your chief of staff') : tr('Send now'),
@@ -916,7 +920,7 @@ function createMethods(ctx, shell = {}, push = () => {}) {
       return {
         id: n.id(),
         created: n.created(),
-        recorded: tr('%1$s recorded', elapsed(Math.round(e.duration() * 1000))),
+        recorded: (j.fromCall ? tr('From a hands-free call') + ' · ' : '') + tr('%1$s recorded', elapsed(Math.round(e.duration() * 1000))),
         status,
         warning,
         state,
@@ -998,8 +1002,16 @@ function createMethods(ctx, shell = {}, push = () => {}) {
 
     deleteNote(id) {
       const s = call('dictationState');
-      if (s && s.busy && s.recordingId === id) throw new Error(tr('Wait until this note finishes'));
+      const calls = callNotes();
+      if ((s && s.busy && s.recordingId === id) || (calls && calls.busy(String(id)))) throw new Error(tr('Wait until this note finishes'));
       let failed = false;
+      if (calls && calls.has(String(id)))
+        try {
+          calls.remove(String(id));
+          if (ctx.outbox) ctx.outbox.letGo('recording:' + id, 'recording');
+        } catch {
+          failed = true;
+        }
       for (const v of history.versions(String(id))) {
         if (ctx.outbox) ctx.outbox.letGo('chief:' + v.json.chiefRequest, 'message');
         try {
@@ -1587,10 +1599,18 @@ function createMethods(ctx, shell = {}, push = () => {}) {
       if (!openrouter.hasKey(vault)) throw new Error(tr('Add your OpenRouter key to start dictating'));
       return call('toggleDictation') ?? true;
     },
-    retryRecording() {
+    /** The saved recording's, or (id) that of a note a call left, whose sound is its own. */
+    retryRecording(id = '') {
+      const calls = callNotes();
+      if (id && calls && calls.has(id)) {
+        calls.retry(id).catch((e) => ctx.log('call note: ' + e.message));
+        return true;
+      }
       return call('retryRecording') ?? false;
     },
-    discardRecording() {
+    async discardRecording(id = '') {
+      const calls = callNotes();
+      if (id && calls && calls.has(id)) return calls.discard(id).then(() => true);
       return call('discardRecording') ?? false;
     },
     dictationState() {
@@ -1691,7 +1711,7 @@ function createMethods(ctx, shell = {}, push = () => {}) {
 
     /** Everything Dictate & Delegate keeps lives on this Mac; this removes all of it. */
     async deleteLocalData() {
-      if (dictationBusy()) throw new Error(tr('Finish recording or upload first'));
+      if (dictationBusy() || (callNotes() && callNotes().busy())) throw new Error(tr('Finish recording or upload first'));
       const tryTo = (fn) => {
         try {
           fn();
@@ -1708,6 +1728,7 @@ function createMethods(ctx, shell = {}, push = () => {}) {
       }
       tryTo(() => archive.deleteAll());
       tryTo(() => fs.rmSync(ctx.files.recording, { force: true }));
+      if (callNotes()) tryTo(() => callNotes().deleteAll());
       tryTo(() => {
         for (const name of fs.readdirSync(ctx.files.notes)) fs.rmSync(path.join(ctx.files.notes, name), { force: true, recursive: true });
       });

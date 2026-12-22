@@ -23,6 +23,7 @@
     <string name="t_04577256" formatted="false">Spraakmodel hoorde geen woorden: je beurt eindigt</string>
     <string name="t_04a21121" formatted="false">Voeg eerst je AssemblyAI-sleutel toe: Instellingen → Handsfree → Model voor live transcriptie.</string>
     <string name="t_04bb15b6" formatted="false">Opgeslagen audio verwijderd</string>
+    <string name="t_04ed1419" formatted="false">%1$s gehoord: wordt verstuurd</string>
     <string name="t_04fc2b5b" formatted="false">Afbeelding</string>
     <string name="t_0516fab1" formatted="false">De audio van deze opname is weg. De tekst tot nu toe staat in je notities.</string>
     <string name="t_051eae42" formatted="false">Live transcriptie liep toch niet vast (je pauzeerde): weer live woorden</string>
@@ -84,6 +85,7 @@
     <string name="t_112a7174" formatted="false">Verbruik</string>
     <string name="t_115acf0a" formatted="false">Geef eerst toegang tot de microfoon</string>
     <string name="t_115f8e33" formatted="false">Nog geen woorden.</string>
+    <string name="t_116a173e" formatted="false">De app stopte tijdens een gesprek voordat deze woorden verstuurd waren.</string>
     <string name="t_1275cb2b" formatted="false">Geen internetverbinding</string>
     <string name="t_12913186" formatted="false">Toon de transcriptie</string>
     <string name="t_12a53da0" formatted="false">(in een HTTP %1$d-antwoord)</string>
@@ -103,6 +105,7 @@
     <string name="t_1763fd97" formatted="false">het speelde veel te lang af</string>
     <string name="t_176867d3" formatted="false">ntfy-app downloaden</string>
     <string name="t_181bf8d8" formatted="false">Prijzen per miljoen tokens in / uit, van OpenRouter.</string>
+    <string name="t_183236de" formatted="false">%1$d s van wat je in een gesprek zei konden niet worden opgeslagen, de opslag reageerde niet: ze zijn verloren.</string>
     <string name="t_18962184" formatted="false">Alleen stilte van de microfoon, niet verstuurd. Microfoon uit in Snelle instellingen of in gebruik door een andere app?</string>
     <string name="t_189a9f2b" formatted="false">De spraakmodellen werken via OpenRouter met jouw sleutel; de kosten zie je bij elke notitie en in Verbruik. De spraakfunctie van Android werkt offline en neemt het over als OpenRouter niet werkt. Als een spraakmodel mislukt, zie je in de oproepbalk waarom.</string>
     <string name="t_18d0ca78" formatted="false">MCP-adres</string>
@@ -152,6 +155,7 @@
     <string name="t_215dce16" formatted="false">De verbinding met AssemblyAI is gesloten (%1$s)</string>
     <string name="t_2164aaf6" formatted="false">Verzonden naar %1$s ↗</string>
     <string name="t_219bf282" formatted="false">Je stafchef stuurt je meldingen via ntfy; als je op een melding tikt, opent de bijbehorende thread in bb. Dictate &amp; Delegate zelf verstuurt er geen. Installeer de ntfy-app en abonneer je op je onderwerp.</string>
+    <string name="t_21d6c31f" formatted="false">Wat je zegt kan niet worden opgeslagen (%1$s): tot er ruimte is staat het alleen in het geheugen, en is het weg als de app stopt</string>
     <string name="t_221ea6b4" formatted="false">Geen verbinding met AssemblyAI (%1$s)</string>
     <string name="t_22747cc0" formatted="false">Berichten</string>
     <string name="t_22a3ef54" formatted="false">Juridisch</string>
@@ -266,6 +270,7 @@
     <string name="t_3b9793b3" formatted="false">%1$s antwoordde niet op tijd. Probeer het opnieuw.</string>
     <string name="t_3b9938d1" formatted="false">Dit sjabloon verwijderen?</string>
     <string name="t_3c3f747e" formatted="false">Deze bb heeft geen Desk die het aanneemt; eens per dag opnieuw geprobeerd.</string>
+    <string name="t_3c5a0be6" formatted="false">%1$d s van wat je zei konden niet worden uitgeschreven: de rest gaat zonder. De opname komt na het gesprek in je notities</string>
     <string name="t_3c847f8f" formatted="false">Zwevend paneel · optioneel</string>
     <string name="t_3cd9539d" formatted="false">Je woorden komen bij je pauze</string>
     <string name="t_3ce1b08b" formatted="false">beste stem</string>
@@ -300,6 +305,7 @@
     <string name="t_41b9441d" formatted="false">snel, goedkoop</string>
     <string name="t_41c5ed6f" formatted="false">Microfoon toegestaan</string>
     <string name="t_421f0793" formatted="false">Kon opgeslagen audio niet verwijderen. Probeer het opnieuw na het herstarten van Dictate &amp; Delegate.</string>
+    <string name="t_42296ede" formatted="false">%1$d s van wat je in een gesprek zei kon niet worden opgeslagen, de opslag was vol: dat is verloren.</string>
     <string name="t_42463e69" formatted="false">Antwoord kon niet worden afgespeeld (%1$s): opnieuw proberen</string>
     <string name="t_426c07ff" formatted="false">%1$s gehoord, maar daarna ging het geluid door (lawaai?): niet verstuurd. Pauzeer even of tik op ‘Nu verzenden’</string>
     <string name="t_4300bc70" formatted="false">%1$d keer geprobeerd in %2$d s (%3$s), steeds overbelast. Laatste antwoord: %4$s</string>
@@ -326,6 +332,7 @@
     <string name="t_49d66dde" formatted="false">Microfoon: een geluid, telt niet als spraak</string>
     <string name="t_49db38fb" formatted="false">Live uit · geen %1$s-sleutel</string>
     <string name="t_49dec42b" formatted="false">nog geen woorden</string>
+    <string name="t_4a3ec5f2" formatted="false">Opslag vol · woorden in geheugen</string>
     <string name="t_4a473e6c" formatted="false">Kon opgeslagen gegevens niet laden. Je gegevens zijn niet verwijderd.</string>
     <string name="t_4a881de5" formatted="false">Rond eerst opname of upload af</string>
     <string name="t_4aea3d2d" formatted="false">Als het overbelast is</string>
@@ -339,6 +346,7 @@
     <string name="t_4d67a5d5" formatted="false">Aangemeld bij %1$s.getbb.app</string>
     <string name="t_4d948276" formatted="false">De microfoon: de ruimte, of een vergadering op de luidspreker van een ander apparaat.\n\nTelefoongeluid, als het aan staat: video\'s, browsertabbladen en ander geluid dat op deze telefoon speelt. Android vraagt het bij elke start en stopt het als het scherm vergrendelt of via de statusbalk; de microfoon gaat door.\n\nNiet opgenomen: gesprekken en vergaderapps op deze telefoon (telefoongesprekken, Zoom, Meet, Teams en dergelijke). Android houdt hun geluid weg van andere apps, en tijdens een gesprek kan het deze app alleen stilte van de microfoon geven. Het scherm meldt het als dat gebeurt.</string>
     <string name="t_4da08f61" formatted="false">Welk model wat deed, hoe lang het duurde, wat het kostte</string>
+    <string name="t_4da456c3" formatted="false">Woorden die je chief of staff nog niet hadden bereikt, konden ook niet worden opgeslagen.</string>
     <string name="t_4dd7bb82" formatted="false">Live transcriptie mislukt (%1$s): je woorden worden in plaats daarvan opgeschreven</string>
     <string name="t_4e2535bc" formatted="false">Neemt niet op</string>
     <string name="t_4e3aca8c" formatted="false">Plak je sleutel</string>
@@ -401,6 +409,7 @@
     <string name="t_58480c1f" formatted="false">Annuleren…</string>
     <string name="t_5851ec64" formatted="false">Microfoon en privacy</string>
     <string name="t_5853ed37" formatted="false">Je kunt Dictate &amp; Delegate ook toevoegen via de bewerkknop van Snelle instellingen.</string>
+    <string name="t_58ac449a" formatted="false">Opslag reageert niet: %1$d s van de opname staan in je notities, om opnieuw te proberen; %2$d s konden niet worden opgeslagen</string>
     <string name="t_592f4b0e" formatted="false">Hij gaat niet meer vanzelf.</string>
     <string name="t_5945bfc8" formatted="false">Microfoon ondersteunt geen 16kHz-audio.</string>
     <string name="t_597ec35a" formatted="false">✓  Toegevoegd</string>
@@ -414,6 +423,7 @@
     <string name="t_5aea46a7" formatted="false">%1$s is niet ingesteld: Instellingen → bb. Er is geen gesprek gestart.</string>
     <string name="t_5afff0dd" formatted="false">Veeg omlaag, bewerk Snelle instellingen en voeg Dictate &amp; Delegate toe.</string>
     <string name="t_5b08232c" formatted="false">Spraak-naar-tekst</string>
+    <string name="t_5b2b135d" formatted="false">Woorden uit een gesprek niet verstuurd</string>
     <string name="t_5bc4deda" formatted="false">$%1$s per miljoen tekens</string>
     <string name="t_5c4323d8" formatted="false">Het gesprek kon niet starten: %1$s. Er is niets verstuurd.</string>
     <string name="t_5c43660e" formatted="false">De laatste poging mislukte: %1$s</string>
@@ -427,6 +437,7 @@
     <string name="t_5da707be" formatted="false">Volgende maand</string>
     <string name="t_5de4f7e7" formatted="false">Kon niet verfijnen: %1$s</string>
     <string name="t_5df8705e" formatted="false">Instellingen openen</string>
+    <string name="t_5e26e280" formatted="false">Opslag vol: %1$d s van de opname staan in je notities, om opnieuw te proberen; %2$d s konden niet worden opgeslagen</string>
     <string name="t_5e317218" formatted="false">Kon niet starten. Je notitie is veilig.</string>
     <string name="t_5e84bb28" formatted="false">%1$s/min</string>
     <string name="t_5eb87a8b" formatted="false">Start</string>
@@ -463,6 +474,7 @@
     <string name="t_67c5a895" formatted="false">Gisteren</string>
     <string name="t_67f28cc8" formatted="false">Een thread koppelen</string>
     <string name="t_68138ed6" formatted="false">het spraakmodel deed er meer dan %1$.0f s over</string>
+    <string name="t_68483500" formatted="false">Wat je als laatste in een gesprek zei, kon niet worden uitgeschreven.</string>
     <string name="t_693a913d" formatted="false">Transcripties doorzoeken</string>
     <string name="t_694eaa92" formatted="false">%1$s antwoordde niet.</string>
     <string name="t_69b5c31b" formatted="false">Een antwoord is niet afgespeeld: je was iets aan het zeggen. Je volgende bericht meldt het aan de chef</string>
@@ -516,6 +528,7 @@
     <string name="t_78365208" formatted="false">Android-instellingen openen</string>
     <string name="t_783d9fbc" formatted="false">Kon deze afbeelding niet lezen.</string>
     <string name="t_78e66b38" formatted="false">Lokale gegevens verwijderen?</string>
+    <string name="t_79d13173" formatted="false">Je laatste woorden in een gesprek hebben je chief of staff niet bereikt. Open de notitie om ze te lezen en te versturen.</string>
     <string name="t_7a213062" formatted="false">Dat is je stafchef. De talker moet een andere thread zijn.</string>
     <string name="t_7a328e49" formatted="false">Het stopte zonder te zeggen waarom. Het log op het transcriptiescherm (⋯ → Opnamelog) heeft de details.</string>
     <string name="t_7a8fe19e" formatted="false">Een eerdere opname is niet uitgeschreven: %1$s Hij staat bewaard in je notities om opnieuw te proberen.</string>
@@ -532,6 +545,7 @@
     <string name="t_7ca59c81" formatted="false">ntfy.sh of je eigen ntfy-server.</string>
     <string name="t_7cbef380" formatted="false">Dit is te lang voor bb (%1$d tekens, maximaal %2$d).</string>
     <string name="t_7cce6d8f" formatted="false">Niet geteld als spraak: te kort (%1$d ms, %2$d ms nodig)</string>
+    <string name="t_7cd80493" formatted="false">Een deel van je laatste woorden kon niet worden uitgeschreven: de opname staat in je notities, om opnieuw te proberen</string>
     <string name="t_7ce95517" formatted="false">Live transcriptie lijkt vast te lopen (%1$d woorden in %2$.0f s): je woorden worden in plaats daarvan opgeschreven</string>
     <string name="t_7d1dd2ca" formatted="false">Verfijnd invoegen</string>
     <string name="t_7d5cd920" formatted="false">Tik op Start. Wat de microfoon hoort (de ruimte, of een vergadering op de luidspreker van een ander apparaat) wordt live opgeschreven, met de sprekers uit elkaar gehouden. Na de start kan een bb-agent het als vergadering volgen: een nieuwe thread of een die je koppelt.</string>
@@ -540,6 +554,7 @@
     <string name="t_7db61362" formatted="false">een opname van %1$s</string>
     <string name="t_7e30ea7f" formatted="false">Geen app opent deze link: %1$s</string>
     <string name="t_7e3cebf7" formatted="false">Voor %1$s: </string>
+    <string name="t_7e6590fe" formatted="false">Een deel van een gesprek is verloren</string>
     <string name="t_7ecae18c" formatted="false">De pagina van de agent verschijnt hier zodra hij er een geschreven heeft, een paar minuten na de start van de vergadering. Er wordt elke 15 s naar gezocht.</string>
     <string name="t_7f193bac" formatted="false">Twee keer geprobeerd, dan %1$s (%2$s), dan allebei nog een keer, in ongeveer een minuut. Je OpenRouter-sleutel betaalt zoals altijd; de notitie toont welk model hem heeft uitgeschreven.</string>
     <string name="t_7f3bcbfd" formatted="false">Handsfree bellen met je chef</string>
@@ -612,10 +627,12 @@
     <string name="t_8fed86a3" formatted="false">Gepauzeerd wordt er niets opgenomen of betaald.</string>
     <string name="t_900e8667" formatted="false">Niets deze maand.</string>
     <string name="t_9043f94b" formatted="false">Beëindigd</string>
+    <string name="t_90ab6f6e" formatted="false">Je laatste woorden konden niet worden uitgeschreven: niet verstuurd. De opname staat in je notities, om opnieuw te proberen</string>
     <string name="t_9153ca96" formatted="false">%1$s tot nu toe</string>
     <string name="t_918020d9" formatted="false">gebruikersnaam</string>
     <string name="t_918ca436" formatted="false">bb kon de bijlage niet aannemen (HTTP %1$d).</string>
     <string name="t_918d74c3" formatted="false">Geen woorden sinds %1$d s</string>
+    <string name="t_91b7277d" formatted="false">%1$d s van wat je zei kan niet uit de opslag worden gelezen: de rest gaat zonder. De opname komt na het gesprek in je notities</string>
     <string name="t_91d100de" formatted="false">Bijgevoegd</string>
     <string name="t_92084019" formatted="false">Microfoon: je stem (pauzeert het antwoord)</string>
     <string name="t_92773fbb" formatted="false">%1$s Hij staat bewaard in je notities; ↻ schrijft hem uit.</string>
@@ -634,6 +651,7 @@
     <string name="t_969e36cf" formatted="false">Koppelen</string>
     <string name="t_973910e0" formatted="false">Antwoord afspelen</string>
     <string name="t_9793cae3" formatted="false">opnieuw gedaan</string>
+    <string name="t_97d90ead" formatted="false">Een deel kon toch worden opgeslagen: %1$d s van je opname niet, de rest staat in je notities, om opnieuw te proberen</string>
     <string name="t_97f7842f" formatted="false">Er wordt niets opgenomen.</string>
     <string name="t_980cb9e2" formatted="false">Anthropic deed er te lang over.</string>
     <string name="t_982bfd4e" formatted="false">Meldingen van Dictate &amp; Delegate staan uit: als de opname stopt terwijl je in een andere app bent of het scherm uit is, zegt alleen dit scherm het.</string>
@@ -766,6 +784,7 @@
     <string name="t_b36a2ca5" formatted="false">Antwoord wacht</string>
     <string name="t_b3a08580" formatted="false">Niets om te verzenden: er zijn geen woorden uitgeschreven</string>
     <string name="t_b3b9449a" formatted="false">Agent ontkoppelen</string>
+    <string name="t_b3e75796" formatted="false">Een deel van je laatste woorden kon niet worden uitgeschreven</string>
     <string name="t_b4211199" formatted="false">Prijseenheid niet geverifieerd · zie bron</string>
     <string name="t_b438e2fd" formatted="false">Spreker</string>
     <string name="t_b48c5f39" formatted="false">Jev · niets start vanzelf</string>
@@ -792,10 +811,12 @@
     <string name="t_b80c02ec" formatted="false">Deze notitie is verwijderd.</string>
     <string name="t_b8663ec6" formatted="false">Medisch</string>
     <string name="t_b8d84684" formatted="false">Microfoon niet toegestaan</string>
+    <string name="t_b8fe1634" formatted="false">%1$d s ervan kunnen niet uit de opslag worden gelezen en ontbreken.</string>
     <string name="t_b9162d34" formatted="false">In deze transcriptie is niets gezegd.</string>
     <string name="t_b92fed8d" formatted="false">Veeg omlaag vanaf de bovenkant van het scherm en tik op Dictate &amp; Delegate om te starten, tik nogmaals om te stoppen. Android plaatst nieuwe tegels achteraan: veeg naar links naar de laatste pagina, of tik op het potlood en sleep Dictate &amp; Delegate naar voren.</string>
     <string name="t_b93cda2e" formatted="false">OpenRouter · %1$s</string>
     <string name="t_b942a462" formatted="false">geen details</string>
+    <string name="t_b972ed3c" formatted="false">Opslag reageert niet: de opname (%1$d s) kon niet worden opgeslagen, die staat niet in je notities</string>
     <string name="t_b99de9e8" formatted="false">Geen Anthropic-sleutel ingesteld.</string>
     <string name="t_b9bde03c" formatted="false">Luisteren</string>
     <string name="t_b9d30202" formatted="false">Verzonden ✓ naar de chief. De talker heeft het niet ontvangen: %1$s</string>
@@ -835,7 +856,9 @@
     <string name="t_c37292d9" formatted="false">ongeveer %1$s</string>
     <string name="t_c38dbe97" formatted="false">Invoegen aan</string>
     <string name="t_c3cd3265" formatted="false">(Anthropic-tegoed)</string>
+    <string name="t_c43012e8" formatted="false">De opname kon toch worden opgeslagen: je laatste woorden staan in je notities, om opnieuw te proberen</string>
     <string name="t_c4a727f5" formatted="false">Je hoeft Dictate &amp; Delegate niet te openen. Start en stop waar je ook bent.</string>
+    <string name="t_c50ef1e8" formatted="false">%1$d s van wat je zei is niet meer in de opslag: de rest gaat zonder</string>
     <string name="t_c5501bfa" formatted="false">✨ Verfijn</string>
     <string name="t_c5573507" formatted="false">Toevoegen</string>
     <string name="t_c55b8799" formatted="false">bb\'s lokale adres is http://127.0.0.1:38886/api/v1/plugins/bb--mcp/http/mcp. Bereik het vanaf je telefoon via je tailnet (Tailscale Serve, HTTPS) of adb reverse.</string>
@@ -860,6 +883,7 @@
     <string name="t_c99694b4" formatted="false">Verbinden…</string>
     <string name="t_c997df74" formatted="false">bb weigerde de aanmelding: %1$s</string>
     <string name="t_c998a38e" formatted="false">Audio is verlopen of verwijderd. Tekst is nog bewaard.</string>
+    <string name="t_c999fdc9" formatted="false">Wat je zegt kan niet worden opgeslagen: het staat alleen in het geheugen, en is weg als de app stopt</string>
     <string name="t_c9cc4ac5" formatted="false">Beëindigen…</string>
     <string name="t_c9e34f57" formatted="false">Een geluid tijdens het antwoord bevatte geen woorden van jou: het speelt door</string>
     <string name="t_c9e76ec6" formatted="false">Live transcriptie staat uit: geen %1$s-sleutel (Instellingen → Handsfree)</string>
@@ -873,6 +897,7 @@
     <string name="t_cc8c6eb8" formatted="false">Iets nieuws opnemen</string>
     <string name="t_cc9b594b" formatted="false">Kon wijzigingen niet opslaan</string>
     <string name="t_ccd1bf1c" formatted="false">de download is beschadigd (controlesom)</string>
+    <string name="t_cd086fe8" formatted="false">Opslag vol: de opname (%1$d s) kon niet worden opgeslagen, die staat niet in je notities</string>
     <string name="t_cd0cedae" formatted="false">De audio van de niet-uitgeschreven opnames verwijderen?</string>
     <string name="t_cd1464c6" formatted="false">Microfoon: je stem · woorden komen live</string>
     <string name="t_cd782109" formatted="false">Plak eerst je sleutel</string>
@@ -888,7 +913,6 @@
     <string name="t_cf584634" formatted="false">Dicteren</string>
     <string name="t_cf684db1" formatted="false">OpenRouter kon dit verzoek niet uitvoeren (HTTP %1$d): %2$s</string>
     <string name="t_cf8ea063" formatted="false">Het werd net verstuurd, dus het kan nog aankomen.</string>
-    <string name="t_cfb498fe" formatted="false">Verzonden: je zei %1$s</string>
     <string name="t_cfd7960b" formatted="false">Test van Dictate &amp; Delegate. Meldingen van je stafchef zien er zo uit.</string>
     <string name="t_d024ef7f" formatted="false">Zwevend paneel</string>
     <string name="t_d0fac387" formatted="false">Verzonden naar %1$s om %2$s</string>
@@ -1036,6 +1060,7 @@
     <string name="t_edd0c3d2" formatted="false">(als base64)</string>
     <string name="t_edd9ff2d" formatted="false">Sjablonen</string>
     <string name="t_ee5fc561" formatted="false">Skills van stafchef controleren in bb…</string>
+    <string name="t_ee797e56" formatted="false">Wat je zegt wordt weer opgeslagen</string>
     <string name="t_eea7466f" formatted="false">Plaatst de tekst bij de cursor, waar je typt.</string>
     <string name="t_eec8ea51" formatted="false">Lokale gegevens verwijderen</string>
     <string name="t_eef3264a" formatted="false">Deze vergadering is beëindigd: de agent heeft alles gekregen.</string>
@@ -1069,8 +1094,10 @@
     <string name="t_f37b2ae0" formatted="false">bb kon het niet uitvoeren: %1$s</string>
     <string name="t_f37cc7be" formatted="false">Werk</string>
     <string name="t_f3856474" formatted="false">bb Connect heeft geen server genaamd “%1$s”. Controleer de gebruikersnaam en of bb Connect aanstaat in bb.</string>
+    <string name="t_f3a02ffa" formatted="false">Een deel ervan kan niet uit de opslag worden gelezen.</string>
     <string name="t_f3d1cc3c" formatted="false">Er is een gesprek op deze telefoon: Android geeft de microfoon aan het gesprek, dus deze opname krijgt alleen stilte tot het gesprek voorbij is. Het geluid ervan kan ook niet opgenomen worden.</string>
     <string name="t_f41dc081" formatted="false">✓  Verzonden. Het zou in de ntfy-app moeten verschijnen.</string>
+    <string name="t_f43c716e" formatted="false">het geluid kan niet uit de opslag worden gelezen</string>
     <string name="t_f443b068" formatted="false">Leest antwoorden van je chef voor in de handsfree-modus (voorlopig alleen in het Engels).</string>
     <string name="t_f48b5876" formatted="false">Spraak-naar-tekst-model</string>
     <string name="t_f49e6d7a" formatted="false">Alleen stilte (%1$s), niet verstuurd. Microfoon uit in Snelle instellingen of in gebruik door een andere app?</string>
@@ -1094,6 +1121,7 @@
     <string name="t_f8a28f83" formatted="false">Snelle instellingen-tegel</string>
     <string name="t_f8bfec6c" formatted="false">ElevenLabs-sleutel</string>
     <string name="t_f927dded" formatted="false">%1$s opgenomen</string>
+    <string name="t_f9538cf1" formatted="false">Een deel van wat je in een gesprek zei, kon niet worden uitgeschreven.</string>
     <string name="t_f9846eda" formatted="false">Je kunt al op Verfijnen of Stafchef tikken terwijl je nog praat. Niets gaat vanzelf ergens heen: jij kiest. Noem in dezelfde adem een sjabloon (‘gebruik mijn woningaanvraag’) en Verfijnen gebruikt het als je erop tikt.</string>
     <string name="t_f9db5ec8" formatted="false">het is niet deze app</string>
     <string name="t_f9dd979f" formatted="false">✓  Opgeslagen.</string>
@@ -1112,6 +1140,7 @@
     <string name="t_fd25c726" formatted="false">Sjabloon opgeslagen</string>
     <string name="t_fd52a233" formatted="false">bedrade headset</string>
     <string name="t_fdbea202" formatted="false">Chat openen ↗</string>
+    <string name="t_fe005cb0" formatted="false">%1$d s van wat je zei konden niet worden uitgeschreven: de rest gaat zonder</string>
     <string name="t_fe0bc00f" formatted="false">Gegevens op deze telefoon</string>
     <string name="t_fe11d138" formatted="false">Naam</string>
     <string name="t_fe7a0c7d" formatted="false">Een tweede bb-thread die je snel met spraak antwoordt terwijl je stafchef het werk doet. Als dit aanstaat, gaat elk handsfree-bericht naar beide, en stuurt je stafchef de resultaten door naar de talker.</string>

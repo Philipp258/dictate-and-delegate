@@ -67,6 +67,7 @@
 // shortLabel, canSend, liveOffShown, liveOffText, voiceFailure, brief; bothTo(chief, talker, …).
 
 const crypto = require('crypto');
+const CallWait = require('./call-wait');
 const HandsFree = require('./handsfree');
 const HandsFreeLog = require('./handsfree-log');
 const netLog = require('./net-log');
@@ -88,6 +89,12 @@ const CHIEF_TARGET = 'chief of staff';
 const SETTLE_MS = 20_000;
 const LEFTOVER_MS = 30_000;
 const END_BUDGET_MS = 45_000;
+
+/** At most this long what still goes after the end is waited for, before what is left becomes a note. */
+const LEFT_MS = 2 * 3600_000;
+
+/** A message's note carries at most about this many lines of what happened before it (the log has all). */
+const NOTE_LINES = 1000;
 
 const FRAME_BYTES = (HandsFree.RATE * 2 * HandsFree.Segmenter.FRAME_MS) / 1000;
 
@@ -370,6 +377,7 @@ class HandsFreeCall {
     });
     this.session = session;
     session.clock = this.clock;
+    if (opts.openSounds) session.keepIn(opts.openSounds(callId));
     session.onEvent((e) => call.event(e));
     // At each longer pause Jev says whether the turn is done (sent) or you want to end the call.
     if (opts.judge)
@@ -726,6 +734,7 @@ class HandsFreeCall {
         if (Object.prototype.hasOwnProperty.call(failed, id)) call.event('couldn\'t tell ' + who + ' ' + text + ': ' + failed[id]);
         else call.event('told ' + who + ': ' + text);
       }
+      if (after != null) after.endTold(!Object.prototype.hasOwnProperty.call(failed, chief));
     })().catch((ex) => call.event('couldn\'t tell the chief: ' + (ex && ex.message)));
   }
 
@@ -733,6 +742,8 @@ class HandsFreeCall {
   event(e) {
     const line = hhmmss(new Date()) + ' ' + e;
     this.sinceLastNote.push(line);
+    // A call can go on for hours without a message: the note gets the last of it.
+    if (this.sinceLastNote.length > 2 * NOTE_LINES) this.sinceLastNote.splice(0, NOTE_LINES);
     if (this.opts.logFile) HandsFreeLog.append(this.opts.logFile, line);
     if (this.opts.log) {
       try {
@@ -819,6 +830,25 @@ class HandsFreeCall {
   }
 
   /**
+   * How long what has waited since then still waits for this call (CallWait): 0 without one, or
+   * once it's quiet or it waited its longest.
+   */
+  waits(since, longest) {
+    const s = this.session;
+    if (s == null) return this.telling ? CallWait.AGAIN_MS : 0; // It ends right now: its last words first.
+    return CallWait.ms(s.quietMs(), s.isWorking(), s.onItsWay(), Date.now() - Math.max(since, this.startedAt), longest);
+  }
+
+  /** Once nothing of the ended call is on its way any more: what is left of it becomes a note to retry. */
+  async leftovers(s, told) {
+    await s.awaitSettled(LEFT_MS);
+    await told;
+    if (!this.opts.closeSounds) return;
+    await this.opts.closeSounds(s.sounds);
+    s.soundsClosed();
+  }
+
+  /**
    * Ends the call (End, or the session ended itself): once per call. Resolves once the chief was
    * told the call ended (after your last words), or after END_BUDGET_MS.
    */
@@ -852,6 +882,8 @@ class HandsFreeCall {
     // With the end, once: the replies that never reached you. After the messages on their way:
     // words a failed one left go first, then the notes left.
     const told = s == null ? null : this.signal(HandsFree.CALL_ENDED, s);
+    if (s != null) this.left = this.leftovers(s, told).catch((ex) => this.event('what the call left couldn\'t be kept as a note: ' + (ex && ex.message)));
+    this.telling = told != null;
     if (this.repliesHandle) {
       try {
         if (typeof this.repliesHandle.close === 'function') this.repliesHandle.close();
@@ -874,6 +906,7 @@ class HandsFreeCall {
     this.notify();
     // Done once the chief knows the call ended (at most END_BUDGET_MS, messages still on their way first).
     this.ended = (told ? withTimeout(told, END_BUDGET_MS).catch(() => {}) : Promise.resolve()).then(() => {
+      this.telling = false;
       if (this.session == null && this.opts.onEnded) this.opts.onEnded(); // Unless a new call started meanwhile.
     });
     return this.ended;

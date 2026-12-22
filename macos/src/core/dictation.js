@@ -1085,6 +1085,85 @@ class Dictation extends EventEmitter {
     });
   }
 
+  /**
+   * Writes a note's sound down from where it stopped (entry.offset), part by part; each part's text,
+   * cost and offset are saved together. shown: it's the panel's dictation, which says what is going
+   * on. False: the app is quitting. A failure throws; what was written down before it stays.
+   */
+  async writeAll(entry, sound, model, took, shown = false) {
+    // No language: the speech models detect it, also when you switch mid-note.
+    const words = this.hintWords();
+    // Busy answers (429, 5xx) are tried again here, switching to the fallback model.
+    const plan = busyPlan(model, this.fallbackModel(model));
+    let part = 0;
+    for (;;) {
+      const length = sound.length();
+      if ((entry.offset || 0) >= length - (length % 2)) break;
+      if (this.destroyed) return false;
+      const chunk = readChunk(sound, entry.offset || 0);
+      part++;
+      const firstTry = this.clock();
+      let result = null;
+      for (let round = 0; !result; round++) {
+        const use = plan[round][0];
+        entry.unconfirmed = (entry.unconfirmed || 0) + 1;
+        await this.saveMerged(entry); // A lost response leaves an explicit unknown charge.
+        const asked = this.clock();
+        Object.assign(took, { parts: part, tries: took.tries + 1, model: use });
+        const target = use + ' · part ' + part + ' · ' + elapsed(Math.round(((chunk.nextOffset - (entry.offset || 0)) * 1000) / BYTES_PER_SECOND)) + ' · try ' + (round + 1);
+        try {
+          result = (await this.transcribeChunk(chunk.wav, words, use, { busyTries: 0 })) || { text: '', cost: null };
+        } catch (failed) {
+          took.format = (failed && failed.audioFormat) || took.format;
+          const ms = this.clock() - asked;
+          const why = friendly(failed);
+          if (failed && failed.formatNote) flow.event(entry, asked, failed.formatNote);
+          addStep(entry, 'speech', use, ms, null, why);
+          flow.log(entry, asked, 'speech', target, ms, why);
+          if (!(failed && failed.busy === true)) {
+            await this.saveMerged(entry);
+            throw failed;
+          }
+          // Nothing was written down; a 429 or 503 wasn't run, so it wasn't charged either.
+          if (notRun(failed.status)) entry.unconfirmed = Math.max(0, (entry.unconfirmed || 0) - 1);
+          await this.saveMerged(entry);
+          if (round + 1 >= plan.length)
+            throw Object.assign(new DictationError(
+              tr('Tried %1$d times over %2$d s (%3$s), all busy. Last answer: %4$s', round + 1, Math.ceil((this.clock() - firstTry) / 1000), [...new Set(plan.map((p) => p[0].split('/').pop()))].join(' ' + tr('and') + ' '), failed.message),
+            ), { cause: failed });
+          const next = plan[round + 1][0];
+          const pause = Math.max(plan[round + 1][1], next === use ? Math.min(failed.retryAfterMs || 0, 60_000) : 0);
+          plan[round + 1] = [next, pause];
+          if (shown && this.state === UPLOADING) {
+            this.detail =
+              pause > 0
+                ? tr('Transcribing… %1$s, trying again in %2$d s (try %3$d).', failed.shortWhy() + (next === use ? '' : ', ' + tr('now with %1$s', next.split('/').pop())), Math.ceil(pause / 1000), round + 2)
+                : tr('Transcribing… %1$s, trying again now (try %2$d).', failed.shortWhy() + (next === use ? '' : ', ' + tr('now with %1$s', next.split('/').pop())), round + 2);
+            this.changed();
+          }
+          if (pause > 0) await new Promise((r) => this.timers.setTimeout(r, pause));
+          if (this.destroyed) return false;
+          continue;
+        }
+        const ms = this.clock() - asked;
+        const cost = plain(result.cost);
+        took.format = result.format || took.format;
+        if (result.formatNote) flow.event(entry, asked, result.formatNote);
+        entry.text = appendText(entry.text || '', result.text || '');
+        entry.offset = chunk.nextOffset;
+        entry.requests = (entry.requests || 0) + 1;
+        entry.unconfirmed = Math.max(0, (entry.unconfirmed || 0) - 1);
+        charge(entry, cost);
+        addStep(entry, 'speech', use, ms, cost, null);
+        flow.log(entry, asked, 'speech', target, ms, null);
+        if (use !== model) entry.fallbackUsed = use;
+        await this.saveMerged(entry); // Text, cost and resume offset commit together.
+      }
+      if (this.destroyed) return false;
+    }
+    return true;
+  }
+
   async uploadNow() {
     const pending = this.pending;
     if (!pending.exists() || pending.length() < 2) {
@@ -1157,76 +1236,7 @@ class Dictation extends EventEmitter {
       }
       if (entry.status === 'needs attention') entry.status = 'pending';
       delete entry.transcribeFailed;
-      // No language: the speech models detect it, also when you switch mid-note.
-      const words = this.hintWords();
-      // Busy answers (429, 5xx) are tried again here, switching to the fallback model.
-      const plan = busyPlan(model, this.fallbackModel(model));
-      let part = 0;
-      for (;;) {
-        const length = pending.length();
-        if ((entry.offset || 0) >= length - (length % 2)) break;
-        if (this.destroyed) return;
-        const chunk = readChunk(pending, entry.offset || 0);
-        part++;
-        const firstTry = this.clock();
-        let result = null;
-        for (let round = 0; !result; round++) {
-          const use = plan[round][0];
-          entry.unconfirmed = (entry.unconfirmed || 0) + 1;
-          await this.saveMerged(entry); // A lost response leaves an explicit unknown charge.
-          const asked = this.clock();
-          Object.assign(took, { parts: part, tries: took.tries + 1, model: use });
-          const target = use + ' · part ' + part + ' · ' + elapsed(Math.round(((chunk.nextOffset - (entry.offset || 0)) * 1000) / BYTES_PER_SECOND)) + ' · try ' + (round + 1);
-          try {
-            result = (await this.transcribeChunk(chunk.wav, words, use, { busyTries: 0 })) || { text: '', cost: null };
-          } catch (failed) {
-            took.format = (failed && failed.audioFormat) || took.format;
-            const ms = this.clock() - asked;
-            const why = friendly(failed);
-            if (failed && failed.formatNote) flow.event(entry, asked, failed.formatNote);
-            addStep(entry, 'speech', use, ms, null, why);
-            flow.log(entry, asked, 'speech', target, ms, why);
-            if (!(failed && failed.busy === true)) {
-              await this.saveMerged(entry);
-              throw failed;
-            }
-            // Nothing was written down; a 429 or 503 wasn't run, so it wasn't charged either.
-            if (notRun(failed.status)) entry.unconfirmed = Math.max(0, (entry.unconfirmed || 0) - 1);
-            await this.saveMerged(entry);
-            if (round + 1 >= plan.length)
-              throw Object.assign(new DictationError(
-                tr('Tried %1$d times over %2$d s (%3$s), all busy. Last answer: %4$s', round + 1, Math.ceil((this.clock() - firstTry) / 1000), [...new Set(plan.map((p) => p[0].split('/').pop()))].join(' ' + tr('and') + ' '), failed.message),
-              ), { cause: failed });
-            const next = plan[round + 1][0];
-            const pause = Math.max(plan[round + 1][1], next === use ? Math.min(failed.retryAfterMs || 0, 60_000) : 0);
-            plan[round + 1] = [next, pause];
-            if (this.state === UPLOADING) {
-              this.detail =
-                pause > 0
-                  ? tr('Transcribing… %1$s, trying again in %2$d s (try %3$d).', failed.shortWhy() + (next === use ? '' : ', ' + tr('now with %1$s', next.split('/').pop())), Math.ceil(pause / 1000), round + 2)
-                  : tr('Transcribing… %1$s, trying again now (try %2$d).', failed.shortWhy() + (next === use ? '' : ', ' + tr('now with %1$s', next.split('/').pop())), round + 2);
-              this.changed();
-            }
-            if (pause > 0) await new Promise((r) => this.timers.setTimeout(r, pause));
-            if (this.destroyed) return;
-            continue;
-          }
-          const ms = this.clock() - asked;
-          const cost = plain(result.cost);
-          took.format = result.format || took.format;
-          if (result.formatNote) flow.event(entry, asked, result.formatNote);
-          entry.text = appendText(entry.text || '', result.text || '');
-          entry.offset = chunk.nextOffset;
-          entry.requests = (entry.requests || 0) + 1;
-          entry.unconfirmed = Math.max(0, (entry.unconfirmed || 0) - 1);
-          charge(entry, cost);
-          addStep(entry, 'speech', use, ms, cost, null);
-          flow.log(entry, asked, 'speech', target, ms, null);
-          if (use !== model) entry.fallbackUsed = use;
-          await this.saveMerged(entry); // Text, cost and resume offset commit together.
-        }
-        if (this.destroyed) return;
-      }
+      if (!(await this.writeAll(entry, pending, model, took, true))) return;
       const empty = !(entry.text || '').trim();
       if (!empty && !('raw' in entry)) {
         // "raw" stays what the speech model wrote; "original" and "processed" are the two versions.
@@ -1907,6 +1917,7 @@ module.exports = {
   SILENT_PEAK,
   wav,
   appendText,
+  createEntry,
   elapsed,
   jevDetail,
   readAnswers,

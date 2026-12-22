@@ -16,6 +16,7 @@
 const netLog = require('./net-log');
 const flow = require('./note-flow');
 const telemetry = require('./telemetry');
+const CallWait = require('./call-wait');
 
 /** The failures kept for the next report, at most. */
 const FAILURES_MAX = 20;
@@ -25,6 +26,9 @@ const LOG_LINES = 80;
 const LOG_BEFORE_MS = 2 * 60_000;
 
 const LABEL = '[app failure report]';
+
+/** Added to what goes to the chief by itself while a call with it is on. */
+const IN_CALL = " I'm in a hands-free call with you right now: nothing about this in the call.";
 
 /** The wait before try number tries + 1: 15 s, 30 s, 1, 2, 5, 10 min, then every 15 min. */
 function delayMs(tries) {
@@ -75,14 +79,16 @@ function hms(ms) {
  * the first failure until now, and the report's ID (so a try that may have arrived isn't sent
  * twice). Never keys, tokens or what was said.
  */
-function report(app, failures, log, now, zone, id) {
+function report(app, failures, log, now, zone, id, call = false) {
   const offset = netLog.stamp(now).slice(-6);
   let s =
     LABEL +
     ' ' +
     app +
     (failures.length === 1 ? ': something went wrong' : ': ' + failures.length + ' things went wrong') +
-    ", and this report got through now. Find out why if you can, and fix what's on bb's side; tell me only if I need to do something.\n\nWhat failed (times " +
+    ", and this report got through now. Find out why if you can, and fix what's on bb's side; tell me only if I need to do something." +
+    (call ? IN_CALL : '') +
+    '\n\nWhat failed (times ' +
     zone +
     ', UTC' +
     offset +
@@ -147,7 +153,8 @@ function duration(line) {
  * sendNote(id, mode) → null or why (mode 'AUTO' or 'NOW', see Dictation.sendNote), update(id,
  * change) (one note changed and saved), notify({ id, title, text }) (a notification until it's
  * resolved), tell(chiefId, text) (checks first, never twice), chiefId(),
- * connected(), inCall(), readLog() → the network log, app (its name and version), zone, clock,
+ * connected(), inCall(), callWait(since, longest) → how long what waits since then still waits for
+ * the call (CallWait; 0: it goes), readLog() → the network log, app (its name and version), zone, clock,
  * timers, requestId(), log(line).
  */
 class Outbox {
@@ -161,6 +168,7 @@ class Outbox {
     this.chiefId = o.chiefId || (() => '');
     this.connected = o.connected || (() => false);
     this.inCall = o.inCall || (() => false);
+    this.callWait = o.callWait || (() => (this.inCall() ? CallWait.AGAIN_MS : 0));
     this.readLog = o.readLog || (() => '');
     this.app = o.app || 'Dictate & Delegate';
     this.zone = o.zone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'local';
@@ -361,10 +369,11 @@ class Outbox {
     if (!list.length || this.held(list)) return true;
     const now = this.clock();
     if (!force && this.reportNext(now) > now) return true;
-    // Nobody to tell yet, or a call is on (the chief would read it out): kept for later.
-    const call = this.inCall();
-    if (!this.connected() || !this.chiefId() || call) {
-      this.prefs.set('outboxReportNext', now + (call ? 5 : 15) * 60_000);
+    // Nobody to tell yet, or a call is on and neither quiet nor long enough (CallWait): kept for later.
+    let wait = this.callWait(Math.min(...list.map((f) => Number(f.first) || now)), CallWait.CHIEF_MS);
+    if (!this.connected() || !this.chiefId()) wait = 15 * 60_000;
+    if (wait > 0) {
+      this.prefs.set('outboxReportNext', now + wait);
       return true;
     }
     let id = this.prefs.get('outboxReportId', '');
@@ -372,7 +381,7 @@ class Outbox {
       id = this.newId();
       this.prefs.set('outboxReportId', id);
     }
-    const text = report(this.app, list, this.readLog(), now, this.zone, id);
+    const text = report(this.app, list, this.readLog(), now, this.zone, id, this.inCall());
     try {
       await this.tell(this.chiefId(), text);
     } catch (ex) {
@@ -425,6 +434,7 @@ class Outbox {
 }
 
 module.exports = {
+  IN_CALL,
   FAILURES_MAX,
   LOG_LINES,
   LABEL,

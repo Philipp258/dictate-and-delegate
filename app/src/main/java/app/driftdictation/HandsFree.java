@@ -215,6 +215,12 @@ final class HandsFree {
       /** A stretch of speech ended: its 16 kHz 16-bit mono PCM. */
       void segment(byte[] pcm);
 
+      /**
+       * A long stretch goes on (cutLong): this is its sound so far; what follows comes as the next
+       * piece, or with segment() at its end. Not a pause: nobody stopped talking.
+       */
+      default void piece(byte[] pcm) {}
+
       /** It just became speech (minSpeechMs reached): level and background, for the log. */
       default void started(double level, double background) {}
 
@@ -234,7 +240,7 @@ final class HandsFree {
     private final Detector detector;
     private final Listener listener;
     private final java.util.ArrayDeque<byte[]> before = new java.util.ArrayDeque<>();
-    private java.io.ByteArrayOutputStream current;
+    private Stretch current;
     private int silentFrames, speechFrames, streak;
     private boolean confirmed;
     private double background = 300, peak;
@@ -249,6 +255,19 @@ final class HandsFree {
     /** The audio of sounds that didn't count, since the last stretch that did: Send writes it down. */
     private java.io.ByteArrayOutputStream noiseAudio;
     private long noiseAt;
+
+    /**
+     * Long stretches are cut (a TV talks for hours without a pause of ours): from CUT_AFTER_S on at
+     * the next gap between words (CUT_GAP_MS), at CUT_LATEST_S also without one, at its quietest
+     * moment. No sample is lost or doubled. Off: segment() gets every stretch whole.
+     */
+    volatile boolean cuts;
+    static final int CUT_AFTER_S = 60, CUT_LATEST_S = 120, CUT_GAP_MS = 300;
+    /** Pieces the stretch going on was cut into so far, how much of it unsaved() gave, and where mark() was. */
+    private int pieces, saved, marked;
+    /** Loud frames since mark(). */
+    private int sinceMark;
+    private volatile int started;
 
     Segmenter(int pauseMs, Listener listener) {
       this(pauseMs, () -> 200, DEFAULT_GATE, LEVEL, listener);
@@ -292,9 +311,61 @@ final class HandsFree {
       return current == null ? quietMs : (long) silentFrames * FRAME_MS;
     }
 
-    /** The audio of the stretch going on, from its start (with the little before it); empty if none. */
+    /** The audio of the stretch going on, from its start or its last cut (with the little before it); empty if none. */
     synchronized byte[] stretchAudio() {
       return current == null ? new byte[0] : current.toByteArray();
+    }
+
+    /** How much of it there is, in bytes. */
+    synchronized int stretchBytes() {
+      return current == null ? 0 : current.size();
+    }
+
+    /** Its last bytes, at most this many. */
+    synchronized byte[] stretchTail(int bytes) {
+      return current == null ? new byte[0] : current.from(Math.max(0, current.size() - bytes));
+    }
+
+    /** The stretch going on was cut before: what comes now follows without a pause. */
+    synchronized boolean following() {
+      return pieces > 0;
+    }
+
+    /** What the stretch has so far is someone's already (a message took it): true if one goes on. */
+    synchronized boolean mark() {
+      sinceMark = 0;
+      marked = current == null ? 0 : current.size();
+      return current != null;
+    }
+
+    /** Where mark() was in the piece or stretch now ending. */
+    synchronized int marked() {
+      return marked;
+    }
+
+    /** Milliseconds of voice in the stretch since mark(). */
+    synchronized int voicedSinceMark() {
+      return sinceMark * FRAME_MS;
+    }
+
+    /** How many sounds there were so far, counted as speech or not: the same number, no new sound. */
+    int sounds() {
+      return started;
+    }
+
+    /** What the stretch has more since the last time (sinceMark: only from mark() on), for its file. */
+    synchronized byte[] unsaved(boolean sinceMark) {
+      if (current == null) return new byte[0];
+      byte[] more = current.from(Math.min(current.size(), sinceMark ? Math.max(saved, marked) : saved));
+      saved = current.size();
+      return more;
+    }
+
+    /** A ByteArrayOutputStream whose end can be read without copying all of it. */
+    private static final class Stretch extends java.io.ByteArrayOutputStream {
+      byte[] from(int at) {
+        return java.util.Arrays.copyOfRange(buf, at, count);
+      }
     }
 
     /** Milliseconds of voice within the window: how much it took to count. */
@@ -335,9 +406,10 @@ final class HandsFree {
         while (before.size() > padFrames) before.removeFirst();
         quietMs += FRAME_MS;
         if (streak >= 2) {
-          current = new java.io.ByteArrayOutputStream();
+          current = new Stretch();
           for (byte[] b : before) current.write(b, 0, b.length);
           before.clear();
+          started++;
           speechFrames = streak;
           silentFrames = 0;
           confirmed = false;
@@ -349,6 +421,7 @@ final class HandsFree {
       current.write(frame, 0, frame.length);
       if (loud) {
         speechFrames++;
+        sinceMark++;
         silentFrames = 0;
         peak = Math.max(peak, level);
         confirm(level);
@@ -358,6 +431,42 @@ final class HandsFree {
       }
       // Both end after the pause: a candidate's little gaps (between words) don't end it.
       if (silentFrames >= pauseFrames) finish();
+      else if (cuts && current.size() >= CUT_AFTER_S * AudioFiles.BYTES_PER_SECOND) cutLong();
+    }
+
+    /** The stretch is long: cut at a gap, or once it's too long for waiting on one. */
+    private void cutLong() {
+      boolean late = current.size() >= CUT_LATEST_S * AudioFiles.BYTES_PER_SECOND;
+      if (!confirmed) {
+        // Sounds for a minute that never counted as speech: noise, as it would be at a pause.
+        if (silentFrames > 0 || late) finish();
+        return;
+      }
+      if (silentFrames < CUT_GAP_MS / FRAME_MS && !late) return;
+      byte[] all = current.toByteArray();
+      int at = late ? quietest(all, all.length - 2 * AudioFiles.BYTES_PER_SECOND) : all.length;
+      current = new Stretch();
+      current.write(all, at, all.length - at);
+      listener.piece(java.util.Arrays.copyOf(all, at));
+      pieces++;
+      saved = 0;
+      marked = Math.max(0, marked - at);
+    }
+
+    /** The middle of the quietest frame from a byte on: where a cut hurts least. */
+    static int quietest(byte[] pcm, int from) {
+      double best = Double.MAX_VALUE;
+      int at = pcm.length;
+      byte[] frame = new byte[AudioFiles.BYTES_PER_SECOND * FRAME_MS / 1000];
+      for (int i = Math.max(0, from) & ~1; i + frame.length <= pcm.length; i += frame.length) {
+        System.arraycopy(pcm, i, frame, 0, frame.length);
+        double level = level(frame, frame.length);
+        if (level < best) {
+          best = level;
+          at = i + frame.length / 2 & ~1;
+        }
+      }
+      return at;
     }
 
     /**
@@ -430,6 +539,7 @@ final class HandsFree {
     /** Forgets everything in progress (a reply was read meanwhile). */
     synchronized void reset() {
       current = null;
+      pieces = saved = marked = 0;
       before.clear();
       silentFrames = 0;
       speechFrames = 0;
@@ -457,11 +567,13 @@ final class HandsFree {
       if (real) {
         noiseAudio = null;
         listener.segment(java.util.Arrays.copyOf(all, keep));
+        pieces = saved = marked = 0;
       } else {
         if (noiseAudio == null || frameNo - noiseAt > 10_000 / FRAME_MS) noiseAudio = new java.io.ByteArrayOutputStream();
         if (noiseAudio.size() < 15 * AudioFiles.BYTES_PER_SECOND) noiseAudio.write(all, 0, keep);
         noiseAt = frameNo;
         listener.noise(ms, peak, background);
+        pieces = saved = marked = 0;
       }
     }
   }
