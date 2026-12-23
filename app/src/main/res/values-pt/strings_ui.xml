@@ -1048,6 +1048,7 @@
     <string name="t_f1f73113" formatted="false">%1$s não aceita reuniões.</string>
     <string name="t_f2132045" formatted="false">A ligação guardada neste telemóvel não pode ser lida: %1$s. Cola-a de novo em Definições → Assistente.</string>
     <string name="t_f23a5730" formatted="false">Adiciona primeiro a tua chave OpenRouter nas Definições do Dictate &amp; Delegate.</string>
+    <string name="t_f242aa09" formatted="false">Esta página tem scripts, que não são executados aqui: pode faltar uma parte.</string>
     <string name="t_f2744bc8" formatted="false">A transcrição ao vivo está a religar: o que dizes fica guardado e é transcrito quando ela voltar, ou carrega em Enviar</string>
     <string name="t_f2784936" formatted="false">As tuas palavras são escritas enquanto falas e a palavra de envio envia logo. Desativado ou sem chave: transcrito a cada pausa.</string>
     <string name="t_f3a02ffa" formatted="false">Uma parte não pode ser lida do armazenamento.</string>

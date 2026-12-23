@@ -1057,6 +1057,7 @@
     <string name="t_f1f73113" formatted="false">%1$s nie przyjmuje spotkań.</string>
     <string name="t_f2132045" formatted="false">Nie można odczytać linku z pamięci tego telefonu: %1$s. Wklej go ponownie w Ustawienia → Asystent.</string>
     <string name="t_f23a5730" formatted="false">Najpierw dodaj swój klucz OpenRouter w Ustawieniach Dictate &amp; Delegate.</string>
+    <string name="t_f242aa09" formatted="false">Ta strona zawiera skrypty, które tu nie działają: części może brakować.</string>
     <string name="t_f2744bc8" formatted="false">Transkrypcja na żywo ponownie się łączy: to, co mówisz, jest zachowane i zostanie zapisane, gdy wróci, albo naciśnij Wyślij</string>
     <string name="t_f2784936" formatted="false">Twoje słowa są zapisywane na bieżąco, a słowo wysyłające wysyła od razu. Gdy wyłączone lub bez klucza: zapisywane po każdej pauzie.</string>
     <string name="t_f3a02ffa" formatted="false">Części nie da się odczytać z pamięci.</string>

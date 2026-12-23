@@ -113,15 +113,30 @@ final class Meeting {
     }
   }
 
-  /** The page with what keeps it to itself, besides the view's own settings: it loads nothing and connects to nothing.
-   * It comes before anything of the page, so nothing there can run first (the page's own doctype is then passed over).
-   * Known limit: a script can get at WebRTC again through a frame it makes; Android has no switch for that.
+  /** What can look a name up or open a connection without being loaded, or hide such a thing in a page of its own. */
+  private static final Pattern REACHES = Pattern.compile("(?i)<(link|iframe|frame)(?=[\\s/>])");
+
+  /**
+   * The page with what keeps it to itself, besides the view's own settings (no scripts, no network): it
+   * loads nothing and connects to nothing. That comes before anything of the page, whose own doctype is
+   * then passed over.
    */
   static String alone(String html) {
     return "<!DOCTYPE html>"
-        + "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; form-action 'none'; base-uri 'none'\">"
-        + "<meta http-equiv=\"x-dns-prefetch-control\" content=\"off\"><script>for (const n of ['RTCPeerConnection', 'webkitRTCPeerConnection']) try { Object.defineProperty(window, n, { value: undefined }); } catch (e) {}</script>"
-        + html;
+        + "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; media-src data:; form-action 'none'; base-uri 'none'\">"
+        + "<meta http-equiv=\"x-dns-prefetch-control\" content=\"off\">"
+        + REACHES.matcher(html).replaceAll("<x-$1");
+  }
+
+  // Each repeat has a limit: Android's patterns take very long over some pages otherwise.
+  private static final Pattern SCRIPTS = Pattern.compile("(?i)<script[\\s/>]|=\\s{0,9}[\"']?\\s{0,9}javascript:"), HANDLER = Pattern.compile("(?i)[\\s\"'/]on[a-z]{2,30}\\s{0,9}=");
+
+  /** Whether the page has scripts: they don't run here, so part of it may be missing. */
+  static boolean scripted(String html) {
+    if (SCRIPTS.matcher(html).find()) return true;
+    Matcher m = HANDLER.matcher(html); // Counts only within a tag.
+    for (int n = 0; n < 1_000 && m.find(); n++) if (html.lastIndexOf('<', m.start()) > html.lastIndexOf('>', m.start())) return true;
+    return false;
   }
 
   static boolean followed(LiveTranscript.Transcript t) {

@@ -1048,6 +1048,7 @@
     <string name="t_f1f73113" formatted="false">%1$s no acepta reuniones.</string>
     <string name="t_f2132045" formatted="false">No se puede leer el enlace en este teléfono: %1$s. Pégalo de nuevo en Ajustes → Asistente.</string>
     <string name="t_f23a5730" formatted="false">Añade primero tu clave de OpenRouter en los ajustes de Dictate &amp; Delegate.</string>
+    <string name="t_f242aa09" formatted="false">Esta página tiene scripts que aquí no se ejecutan: puede faltar una parte.</string>
     <string name="t_f2744bc8" formatted="false">La transcripción en vivo se está reconectando: lo que dices se guarda y se transcribe cuando vuelva, o pulsa Enviar</string>
     <string name="t_f2784936" formatted="false">Tus palabras se transcriben mientras hablas, y la palabra de envío lo manda de inmediato. Desactivado o sin clave: se transcribe en cada pausa.</string>
     <string name="t_f3a02ffa" formatted="false">Una parte no se puede leer del almacenamiento.</string>

@@ -1039,6 +1039,7 @@
     <string name="t_f1f73113" formatted="false">%1$s nimmt keine Meetings an.</string>
     <string name="t_f2132045" formatted="false">Der Link kann aus dem Speicher dieses Telefons nicht gelesen werden: %1$s. Füge ihn unter Einstellungen → Assistent erneut ein.</string>
     <string name="t_f23a5730" formatted="false">Hinterlege zuerst deinen OpenRouter-Key in den Einstellungen von Dictate &amp; Delegate.</string>
+    <string name="t_f242aa09" formatted="false">Diese Seite enthält Skripte, die hier nicht laufen: Ein Teil davon kann fehlen.</string>
     <string name="t_f2744bc8" formatted="false">Live-Transkription verbindet sich neu: Was du sagst, wird aufbewahrt und aufgeschrieben, sobald sie wieder da ist, oder tippe auf Senden</string>
     <string name="t_f2784936" formatted="false">Deine Worte werden beim Sprechen direkt aufgeschrieben, und ein Sendewort sendet sofort. Deaktiviert oder ohne Schlüssel: erst bei jeder Sprechpause.</string>
     <string name="t_f3a02ffa" formatted="false">Ein Teil davon kann nicht aus dem Speicher gelesen werden.</string>

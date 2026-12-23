@@ -351,7 +351,7 @@ final class Transcripts {
       }
   }
 
-  private Meeting.Kept meetingOf(String id) {
+  Meeting.Kept meetingOf(String id) {
     try {
       return load(id).meeting;
     } catch (IOException unreadable) {

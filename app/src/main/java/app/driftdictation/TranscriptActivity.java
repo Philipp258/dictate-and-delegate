@@ -71,7 +71,8 @@ public final class TranscriptActivity extends Activity {
   private String savingId = "";
 
   // Views
-  private LinearLayout root, top, controls, alerts, meetingBar, tabs, listPane, listBox, sourceRow, pagePane, fullBar;
+  private LinearLayout root, top, controls, alerts, meetingBar, tabs, listPane, listBox, sourceRow, pagePane, scriptRow, fullBar;
+  private Button scriptOpen;
   private TextView titleView, statusView, timerView, subView, noteView, footer, nopage, emptyView, fullText;
   private Button startButton, pauseButton, endButton, latest, fullSend;
   private ScrollView scroller;
@@ -290,6 +291,14 @@ public final class TranscriptActivity extends Activity {
     body.addView(scroller, new FrameLayout.LayoutParams(-1, -1));
 
     pagePane = ui.vertical();
+    scriptRow = ui.horizontal();
+    scriptRow.setGravity(Gravity.CENTER_VERTICAL);
+    scriptRow.setPadding(pad, 0, pad, 0);
+    scriptRow.addView(ui.text(tr("This page has scripts, which don't run here: part of it may be missing."), 13, Ui.MUTED), new LinearLayout.LayoutParams(0, -2, 1));
+    scriptOpen = small(tr("Open"), Ui.Kind.QUIET, null);
+    scriptRow.addView(scriptOpen);
+    scriptRow.setVisibility(View.GONE);
+    pagePane.addView(scriptRow, new LinearLayout.LayoutParams(-1, -2));
     body.addView(pagePane, new FrameLayout.LayoutParams(-1, -1));
     nopage = ui.text(tr("The meeting page appears here once there is one, a few minutes into the meeting."), 15, Ui.MUTED);
     nopage.setPadding(pad, ui.dp(24), pad, pad);
@@ -677,9 +686,10 @@ public final class TranscriptActivity extends Activity {
     if (web != null) return;
     web = new WebView(this);
     WebSettings s = web.getSettings();
-    // The page of the meeting: its own scripts run, but it reads nothing on the phone and loads nothing
-    // from outside (it is one self-contained file).
-    s.setJavaScriptEnabled(true);
+    // The page of the meeting reads nothing on the phone and loads nothing from outside (it is one
+    // self-contained file). No scripts: one could send what was said out over WebRTC, which nothing
+    // else in a WebView stops.
+    s.setJavaScriptEnabled(false);
     s.setAllowFileAccess(false);
     s.setAllowContentAccess(false);
     s.setBlockNetworkLoads(true);
@@ -690,8 +700,7 @@ public final class TranscriptActivity extends Activity {
           @Override
           public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
             // A link on the page opens in the browser, not in place of the page, and only when he
-            // has seen where it leads: a tap anywhere lets the page's scripts ask for one, and an
-            // address can carry what was said.
+            // has seen where it leads: an address can carry what was said.
             Uri u = request.getUrl();
             if (request.hasGesture() && ("https".equals(u.getScheme()) || "http".equals(u.getScheme()))) askToOpen(u);
             return true;
@@ -736,7 +745,10 @@ public final class TranscriptActivity extends Activity {
       if (hub.hasPage(id) && !io.isShutdown())
         io.execute(() -> {
           String html = hub.page(id);
-          main.post(() -> load(id, html, same));
+          boolean scripts = Meeting.scripted(html);
+          Meeting.Kept m = hub.meetingOf(id);
+          String open = m == null ? "" : m.open;
+          main.post(() -> load(id, html, same, scripts, open));
         });
     }
     boolean there = hub.hasPage(id) && pageBroken.isEmpty();
@@ -745,11 +757,14 @@ public final class TranscriptActivity extends Activity {
     nopage.setText(pageBroken.isEmpty() ? tr("The meeting page appears here once there is one, a few minutes into the meeting.") : pageBroken);
   }
 
-  private void load(String id, String html, boolean same) {
+  private void load(String id, String html, boolean same, boolean scripts, String open) {
     if (isDestroyed() || !id.equals(shownPageFor)) return;
     try {
       if (html.isEmpty()) throw new IllegalStateException(tr("it can't be read"));
       makeWeb();
+      scriptRow.setVisibility(scripts ? View.VISIBLE : View.GONE);
+      scriptOpen.setVisibility(open.startsWith("https://") ? View.VISIBLE : View.GONE);
+      scriptOpen.setOnClickListener(v -> open(open));
       keepScroll = same ? web.getScrollY() : -1;
       web.loadDataWithBaseURL(null, Meeting.alone(html), "text/html", "utf-8", null);
     } catch (RuntimeException ex) { // No WebView on this phone, or it is switched off.

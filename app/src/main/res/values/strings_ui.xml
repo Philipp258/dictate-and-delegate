@@ -1057,6 +1057,7 @@
     <string name="t_f1f73113" formatted="false">%1$s doesn\'t take meetings.</string>
     <string name="t_f2132045" formatted="false">The link couldn\'t be read from this phone\'s storage: %1$s. Paste it again in Settings → Assistant.</string>
     <string name="t_f23a5730" formatted="false">Add your OpenRouter key in Dictate &amp; Delegate\'s Settings first.</string>
+    <string name="t_f242aa09" formatted="false">This page has scripts, which don\'t run here: part of it may be missing.</string>
     <string name="t_f2744bc8" formatted="false">Live transcription is connecting again: what you say is kept and written down once it\'s back, or press Send</string>
     <string name="t_f2784936" formatted="false">Your words are written down as you speak, and a send word sends at once. Off, or without a key: written down at each pause.</string>
     <string name="t_f3a02ffa" formatted="false">Some of it can\'t be read from storage.</string>

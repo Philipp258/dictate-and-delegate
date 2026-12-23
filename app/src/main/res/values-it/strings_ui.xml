@@ -1048,6 +1048,7 @@
     <string name="t_f1f73113" formatted="false">%1$s non accetta riunioni.</string>
     <string name="t_f2132045" formatted="false">Il link non si può leggere dalla memoria di questo telefono: %1$s. Incollalo di nuovo in Impostazioni → Assistente.</string>
     <string name="t_f23a5730" formatted="false">Prima aggiungi la tua chiave OpenRouter nelle Impostazioni di Dictate &amp; Delegate.</string>
+    <string name="t_f242aa09" formatted="false">Questa pagina contiene script, che qui non vengono eseguiti: una parte potrebbe mancare.</string>
     <string name="t_f2744bc8" formatted="false">La trascrizione dal vivo si sta riconnettendo: quello che dici viene conservato e trascritto appena torna, oppure premi Invia</string>
     <string name="t_f2784936" formatted="false">Le tue parole vengono trascritte mentre parli e la parola d\'invio invia subito. Se disattivata o senza chiave: trascritte a ogni pausa.</string>
     <string name="t_f3a02ffa" formatted="false">Una parte non si può leggere dalla memoria.</string>

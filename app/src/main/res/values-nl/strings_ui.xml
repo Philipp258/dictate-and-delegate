@@ -1039,6 +1039,7 @@
     <string name="t_f1f73113" formatted="false">%1$s neemt geen vergaderingen aan.</string>
     <string name="t_f2132045" formatted="false">De link kan niet uit de opslag van deze telefoon gelezen worden: %1$s. Plak hem opnieuw in Instellingen → Assistent.</string>
     <string name="t_f23a5730" formatted="false">Voeg eerst je OpenRouter-sleutel toe in de instellingen van Dictate &amp; Delegate.</string>
+    <string name="t_f242aa09" formatted="false">Deze pagina bevat scripts, die hier niet werken: een deel kan ontbreken.</string>
     <string name="t_f2744bc8" formatted="false">Live-transcriptie maakt opnieuw verbinding: wat je zegt wordt bewaard en uitgeschreven zodra die terug is, of druk op Versturen</string>
     <string name="t_f2784936" formatted="false">Je woorden worden opgeschreven terwijl je praat, en een verzendwoord verzendt direct. Uit, of zonder sleutel: opgeschreven bij elke pauze.</string>
     <string name="t_f3a02ffa" formatted="false">Een deel ervan kan niet uit de opslag worden gelezen.</string>

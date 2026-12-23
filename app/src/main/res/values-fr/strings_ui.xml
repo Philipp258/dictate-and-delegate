@@ -1048,6 +1048,7 @@
     <string name="t_f1f73113" formatted="false">%1$s ne prend pas en charge les réunions.</string>
     <string name="t_f2132045" formatted="false">Le lien est illisible dans la mémoire de ce téléphone : %1$s. Colle-le à nouveau dans Réglages → Assistant.</string>
     <string name="t_f23a5730" formatted="false">Ajoute d\'abord ta clé OpenRouter dans les paramètres de Dictate &amp; Delegate.</string>
+    <string name="t_f242aa09" formatted="false">Cette page contient des scripts, qui ne s\'exécutent pas ici : une partie peut manquer.</string>
     <string name="t_f2744bc8" formatted="false">La transcription en direct se reconnecte : ce que tu dis est conservé et transcrit dès qu\'elle revient, ou appuie sur Envoyer</string>
     <string name="t_f2784936" formatted="false">Tes paroles sont transcrites en direct, et le mot d\'envoi envoie aussitôt. Désactivé ou sans clé : transcrit à chaque pause.</string>
     <string name="t_f3a02ffa" formatted="false">Une partie ne peut pas être relue depuis le stockage.</string>
