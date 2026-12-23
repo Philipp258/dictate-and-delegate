@@ -64,8 +64,10 @@ Team ID). The first start of 0.5.9 moves them out of the Keychain once: macOS as
   end; if the app was killed, that goes at its next start. Parts are kept on disk until they arrived;
   one that didn't reach the assistant is shown and goes again with the next. The page is fetched beside
   the connection, so it holds up no answer; what can't be fetched is tried again, and said if it stays
-  so. Past transcripts keep
-  their page (`meeting-pages/` in the app's data folder), which reaches nothing of the app. Only with
+  so; one that comes late is looked for every 15 minutes for two hours. Past transcripts keep their
+  page (`meeting-pages/` in the app's data folder). It reaches nothing of the app and nothing on the
+  network: the window has a session of its own without any. A link in it opens in the browser only
+  after a click and a question that shows the whole address. Only with
   a service that takes meetings: otherwise the window says that nobody follows. Code:
   `src/core/meeting.js`; `scripts/e2e.sh meeting`.
 - **Copy network log** (Settings → Data, Hands-free → Recent events) copies a line

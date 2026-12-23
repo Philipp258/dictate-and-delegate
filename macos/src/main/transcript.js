@@ -7,11 +7,12 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { BrowserWindow, clipboard, dialog, ipcMain, shell } = require('electron');
+const { BrowserWindow, clipboard, dialog, ipcMain, session, shell } = require('electron');
 const { pathToFileURL } = require('url');
 const { LiveTranscript, TranscriptStore, toMarkdown, PER_HOUR } = require('../core/live-transcript');
 const streaming = require('../core/streaming-speech');
 const { MeetingFeed, followed } = require('../core/meeting');
+const { closedOff } = require('../core/meeting-page');
 const { sleep } = require('../core/util');
 
 const PAGE = path.join(__dirname, '..', 'renderer', 'transcript.html');
@@ -27,13 +28,15 @@ function createTranscripts({ ctx, audio, preload, problem = () => {} }) {
   let pushTimer = null;
   /** The meeting that is over while its last words still come. */
   let closing = null;
+  let shut = null;
+  let asking = false;
   const feed = new MeetingFeed({
     link: ctx.link,
     load: (id) => load(id),
     save: (t) => store.save(t),
     page(id, html) {
       const f = pageFile(id);
-      fs.writeFileSync(f + '.tmp', html);
+      fs.writeFileSync(f + '.tmp', closedOff(html));
       fs.renameSync(f + '.tmp', f);
     },
     log: ctx.log,
@@ -98,8 +101,7 @@ function createTranscripts({ ctx, audio, preload, problem = () => {} }) {
     for (const id of store.ids()) {
       try {
         const t = store.load(id);
-        if (t.meeting && t.meeting.page) feed.fetchPage(id); // Named before the app stopped, not fetched yet.
-        if (followed(t)) feed.end(t);
+        feed.recall(t);
       } catch (e) {
         ctx.log('meeting: ' + id + ' not finished: ' + e.message);
       }
@@ -218,6 +220,7 @@ function createTranscripts({ ctx, audio, preload, problem = () => {} }) {
       if (live && live.transcript && live.transcript.id === id) throw new Error('This transcript is still being recorded: press Pause, then New, before deleting it.');
       const r = await dialog.showMessageBox(win, { type: 'warning', message: 'Delete this transcript?', detail: 'It is removed from this Mac.', buttons: ['Delete', 'Cancel'], defaultId: 1, cancelId: 1 });
       if (r.response !== 0) return false;
+      feed.forget(id);
       store.remove(id);
       fs.rmSync(pageFile(id), { force: true });
       return true;
@@ -237,11 +240,28 @@ function createTranscripts({ ctx, audio, preload, problem = () => {} }) {
     }
   });
 
+  /**
+   * The window's own session: nothing in it reaches the network, whatever the meeting page tries.
+   * Requests are refused; what isn't one (WebRTC) finds only a proxy that isn't there.
+   */
+  async function shutSession() {
+    const s = session.fromPartition('transcript');
+    s.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (_d, done) => done({ cancel: true }));
+    s.setPermissionRequestHandler((_wc, _what, done) => done(false));
+    s.setPermissionCheckHandler(() => false);
+    await s.setProxy({ mode: 'fixed_servers', proxyRules: 'http://127.0.0.1:1', proxyBypassRules: '<-loopback>' });
+    return s;
+  }
+
   function open() {
     if (win && !win.isDestroyed()) {
       win.show();
       win.focus();
       return win;
+    }
+    if (!shut) {
+      shut = session.fromPartition('transcript');
+      shutSession().catch((e) => ctx.log('live transcript: its session: ' + e.message));
     }
     win = new BrowserWindow({
       width: 960,
@@ -251,17 +271,43 @@ function createTranscripts({ ctx, audio, preload, problem = () => {} }) {
       title: 'Live transcript',
       titleBarStyle: 'hiddenInset',
       show: false,
-      webPreferences: { preload, contextIsolation: true, sandbox: true },
+      webPreferences: { preload, contextIsolation: true, sandbox: true, session: shut },
     });
     win.loadFile(PAGE);
     win.once('ready-to-show', () => win.show());
-    win.webContents.on('will-navigate', (e) => e.preventDefault());
+    const wc = win.webContents;
+    wc.setWebRTCIPHandlingPolicy('disable_non_proxied_udp'); // WebRTC only through the proxy, which isn't there.
+    // A link clicked in the page asks to go here (closedOff); the browser lets it only after a real click.
+    wc.on('will-navigate', (e) => {
+      e.preventDefault();
+      askToOpen(e.url);
+    });
+    // The page itself stays where it is.
+    wc.on('will-frame-navigate', (e) => {
+      if (!e.isMainFrame && !String(e.url).startsWith(pathToFileURL(ctx.files.meetingPages).href + '/')) e.preventDefault();
+    });
+    wc.setWindowOpenHandler(() => ({ action: 'deny' }));
     // Closing the window pauses: nothing records without the window that shows it.
     win.on('closed', () => {
       win = null;
       if (live && live.state === 'recording') pause();
     });
     return win;
+  }
+
+  /** A link in a meeting page: its address can carry what was said, so he sees all of it first. */
+  async function askToOpen(url) {
+    if (asking || !win || win.isDestroyed() || !/^https?:\/\//.test(url)) return;
+    asking = true;
+    try {
+      const r = await dialog.showMessageBox(win, { type: 'question', message: 'Open this link in the browser?', detail: url, buttons: ['Open', 'Cancel'], defaultId: 1, cancelId: 1 });
+      if (r.response === 0) await shell.openExternal(url);
+    } catch (e) {
+      ctx.log('meeting: link not opened: ' + e.message);
+      if (win && !win.isDestroyed()) dialog.showErrorBox("The link couldn't be opened", e.message);
+    } finally {
+      asking = false;
+    }
   }
 
   /** Quitting: the recording is saved as it is, and a meeting's end goes, or waits for the next start. */

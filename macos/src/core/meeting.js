@@ -4,7 +4,7 @@
 // beside the words. Where a meeting goes on the other side is the service's to decide.
 //
 // How it stands is in the transcript itself (t.meeting), so it survives Pause, Resume and a restart:
-// { id: the meeting's on the link, host: whose link it is, at: since when, part: the number of the
+// { id: the meeting's on the link, link: which link it is, ends: the ids of its start and end frames, at: since when, part: the number of the
 // last part, sent: turns handed to the link so far, sentAt: when, parts: [{ id, turns: the numbers
 // of its turns, now, again }] (again: why it
 // didn't get there, or the assistant stopped at it: its turns go with the next part), open: where the page can be read
@@ -22,6 +22,8 @@ const { tr } = require('./util');
 const EVERY_MS = 3 * 60_000;
 /** The connection stays this long after the last thing sent: the page follows it. */
 const AFTER_MS = 10 * 60_000;
+/** The last page can take longer: for this long after that, it connects this often for this moment. */
+const LATE = { ms: 2 * 3600_000, every: 15 * 60_000, look: 30_000 };
 /** A page that couldn't be fetched is tried again after these, then at the last. */
 const PAGE_AGAIN = [2_000, 5_000, 15_000, 60_000, 5 * 60_000];
 /** The largest page taken. */
@@ -75,6 +77,9 @@ class MeetingFeed {
     this.going = new Map();
     this.release = null;
     this.wantedTill = 0;
+    /** The next look for a late page, and until when the present one lasts. */
+    this.nextLook = 0;
+    this.lookTill = 0;
     link.on('page', (m) => this.came(m));
     link.on('failed', (m) => this.lost(m.to, m.why));
     link.on('progress', (m) => m.what === 'delivered' && this.goesOn(m.to));
@@ -101,8 +106,11 @@ class MeetingFeed {
     const why = this.whyNot();
     if (why) throw new Error(why);
     const at = this.clock();
-    t.meeting = { id: t.id + '-' + newId(), host: this.link.host(), at, part: 0, sent: t.turns.length, sentAt: at, parts: [], open: '', endedAt: 0 };
+    // Followed before: what didn't get there then, or turns out not to have, still goes.
+    const parts = t.meeting && t.meeting.link === this.link.which() ? t.meeting.parts : [];
+    t.meeting = { id: t.id + '-' + newId(), link: this.link.which(), ends: [], at, part: 0, sent: t.turns.length, sentAt: at, parts, open: '', endedAt: 0 };
     this.errors.delete(t.id);
+    this.pageErrors.delete(t.id);
     this.log('meeting: ' + t.id + ' is followed (' + t.meeting.id + ')');
     this.save(t);
     this.frame(t, { t: 'meeting', state: 'started', at, title: title(t.startedAt), user: null });
@@ -118,7 +126,7 @@ class MeetingFeed {
   send(t, { now = false, partial = null } = {}) {
     if (!followed(t)) throw new Error(tr('Nobody follows this transcript.'));
     const m = t.meeting;
-    if (m.host !== this.link.host()) {
+    if (m.link !== this.link.which()) {
       this.gone(t);
       throw new Error(this.errors.get(t.id));
     }
@@ -140,7 +148,7 @@ class MeetingFeed {
   end(t) {
     if (!followed(t)) return Promise.resolve();
     const m = t.meeting;
-    if (m.host !== this.link.host()) {
+    if (m.link !== this.link.which()) {
       this.gone(t);
       return Promise.resolve();
     }
@@ -157,10 +165,36 @@ class MeetingFeed {
   }
 
   again(t) {
+    const before = structuredClone(t.meeting);
     t.meeting.endedAt = 0;
     t.meeting.again = '';
     this.errors.delete(t.id);
-    return this.end(t);
+    try {
+      return this.end(t);
+    } catch (ex) {
+      // It couldn't be kept (a full disk): as unfinished as it was, so it can be sent again.
+      t.meeting = { ...before, again: ex.message };
+      this.fault(t, this.unfinished(ex.message.replace(/\.$/, '')));
+      throw ex;
+    }
+  }
+
+  /** The transcript is deleted: its words that haven't gone yet don't go any more. */
+  forget(id) {
+    this.link.takeBack((f) => f.t === 'transcript' && transcriptOf(f.id) === id);
+    this.errors.delete(id);
+    this.pageErrors.delete(id);
+    clearTimeout(this.timers.get(id));
+    this.timers.delete(id);
+  }
+
+  /** At the start of the app, for each transcript: what its meeting still waits for. */
+  recall(t) {
+    const m = t.meeting;
+    if (!m || !m.id) return;
+    if (m.page) this.fetchPage(t.id); // Named before the app stopped, not fetched yet.
+    if (followed(t)) return this.end(t);
+    if (m.link === this.link.which()) this.wantedTill = Math.max(this.wantedTill, m.endedAt + AFTER_MS);
   }
 
   /** The link was changed: whoever followed is gone. */
@@ -174,6 +208,7 @@ class MeetingFeed {
   frame(t, f) {
     const id = t.id;
     const frame = { id: id + '-' + newId(), ...f, meeting: t.meeting.id };
+    if (f.t === 'meeting') t.meeting.ends.push(frame.id);
     this.going.set(id, (this.going.get(id) || 0) + 1);
     this.wantedTill = this.clock() + AFTER_MS;
     this.keepConnected();
@@ -195,7 +230,17 @@ class MeetingFeed {
   /** recording: a followed transcript is being recorded. The connection stays while it lasts, and a while after. */
   keepConnected(recording = this.recording) {
     this.recording = recording;
-    const wanted = recording || this.clock() < this.wantedTill;
+    const now = this.clock();
+    let wanted = recording || now < this.wantedTill;
+    if (wanted) this.nextLook = 0;
+    else if (now < this.wantedTill + LATE.ms) {
+      if (!this.nextLook) this.nextLook = this.wantedTill + LATE.every;
+      if (now >= this.nextLook) {
+        this.nextLook = now + LATE.every;
+        this.lookTill = now + LATE.look;
+      }
+      wanted = now < this.lookTill;
+    }
     if (wanted && !this.release) this.release = this.link.hold();
     if (!wanted && this.release) {
       this.release();
@@ -203,12 +248,13 @@ class MeetingFeed {
     }
   }
 
-  /** The transcript one of our frames is of, null for none or a deleted one. */
+  /** The transcript one of our frames is of, null for none, a deleted one, or a frame of an earlier meeting of it. */
   of(frameId) {
     const id = transcriptOf(frameId);
     try {
       const t = id && this.load(id);
-      return t && t.meeting && t.meeting.id ? t : null;
+      const m = t && t.meeting;
+      return m && m.id && (m.ends.includes(frameId) || m.parts.some((p) => p.id === frameId)) ? t : null;
     } catch {
       return null;
     }
@@ -217,7 +263,7 @@ class MeetingFeed {
   /** One of our frames didn't get to the assistant, or it stopped before it was through with it: a part's turns go with the next one. */
   lost(frameId, reason) {
     const t = this.of(frameId);
-    if (!t) return transcriptOf(frameId) && this.log('meeting: ' + frameId + ' failed (' + reason + '), and its transcript is gone');
+    if (!t) return transcriptOf(frameId) && this.log('meeting: ' + frameId + ' failed (' + reason + '), and its transcript or that meeting is gone');
     const m = t.meeting;
     const why = String(reason || tr('no reason given')).replace(/\.$/, '');
     const part = m.parts.find((p) => p.id === frameId);
@@ -324,7 +370,7 @@ class MeetingFeed {
     }
     const m = t.meeting;
     if (!m || !m.page) return null;
-    if (m.host === this.link.host()) return m.page;
+    if (m.link === this.link.which()) return m.page;
     this.log('meeting: the page of ' + id + " isn't fetched: the link was changed");
     delete m.page;
     this.save(t);

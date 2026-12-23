@@ -253,6 +253,11 @@ class Link extends EventEmitter {
     return hostOf(this.s.address);
   }
 
+  /** Which link it is: another one from the same address is another device there. */
+  which() {
+    return this.host() + ' ' + (this.s.mark || '');
+  }
+
   /** What is behind it, as the service calls it; "" before it said so. */
   name() {
     return clip(this.s.name);
@@ -316,6 +321,7 @@ class Link extends EventEmitter {
   use({ address }, welcome = null) {
     if (address !== this.s.address) this.leave();
     this.s.address = address;
+    this.s.mark = newId();
     if (welcome) this.take(welcome, true);
     this.save();
     this.replaced = false;
@@ -414,6 +420,16 @@ class Link extends EventEmitter {
     if (this.ready) this.push(e);
     else this.wanted();
     return e.promise;
+  }
+
+  /** What waits and matches(frame) doesn't go any more. */
+  takeBack(matches) {
+    const out = this.queue.filter((e) => matches(e.frame));
+    if (!out.length) return;
+    this.queue = this.queue.filter((e) => !out.includes(e));
+    for (const e of out) this.withdraw(e, tr('taken back'));
+    this.save();
+    this.tend();
   }
 
   giveUp(e, ex) {
