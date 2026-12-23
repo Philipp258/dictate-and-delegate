@@ -749,7 +749,7 @@ class HandsFreeCall {
       // An end never goes once a newer call has started: it would read as that one's.
       const go = (messages) => (after != null && ends ? ends.tell(forCall, () => tell(messages)) : tell(messages).then(() => true));
       if (!(await go(to))) {
-        call.event('the call\'s end isn\'t told any more: the next call has started');
+        call.event('the next call has started: this one\'s end waits until that is over');
         after.endTold(false);
         return;
       }
@@ -781,7 +781,7 @@ class HandsFreeCall {
       .catch((ex) => call.event('couldn\'t tell the chief: ' + (ex && ex.message)))
       .then(() => {
         if (after == null || !ends) return;
-        if (!told && !ends.over(forCall)) call.event('the call\'s end is told as soon as bb can be reached');
+        if (!told) call.event('the call\'s end is told as soon as bb can be reached');
         ends.settled(forCall, told, chiefSaid || '');
       });
   }
