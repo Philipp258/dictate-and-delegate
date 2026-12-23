@@ -129,8 +129,10 @@ function explain(address, ex) {
   if (ex && ex.status === 401) return new NotConnected(tr("%1$s doesn't accept this link. It may have been taken back: ask for a new one.", host), 'key', ex);
   if (ex instanceof Refused) return new NotConnected(tr('%1$s needs another version of the app: %2$s', host, ex.message), 'version', ex);
   if (ex && ex.status === 404) return new NotConnected(tr("Something answers at %1$s, but it isn't a service for this app.", host), 'gone', ex);
-  return new NotConnected(tr("%1$s can't be reached: %2$s", host, why(ex)), 'gone', ex);
+  return unreachable(host, why(ex), ex);
 }
+
+const unreachable = (host, reason, ex) => Object.assign(new NotConnected(tr("%1$s can't be reached: %2$s", host, reason), 'gone', ex), { reason });
 
 /**
  * One connection: resolves { ws, welcome, early } once the service welcomed the app, else rejects
@@ -242,6 +244,11 @@ class Link extends EventEmitter {
     return clip(this.s.name);
   }
 
+  /** The same in a sentence; start: at its beginning. */
+  who(start = false) {
+    return this.name() || (start ? tr('Your assistant') : tr('your assistant'));
+  }
+
   /** Where the conversation can be read, "" for nowhere. */
   open() {
     return this.s.open;
@@ -251,10 +258,13 @@ class Link extends EventEmitter {
     return this.configured() && this.s.accepts.includes(what);
   }
 
-  /** { configured, ready, why, kind }: why there's no connection right now although one is wanted ("" there is, or none is wanted). */
+  /**
+   * { configured, ready, why, kind, reason }: why there's no connection right now although one is
+   * wanted ("" there is, or none is wanted); reason: the same in a few words.
+   */
   status() {
     const t = this.ready || !this.trouble ? null : this.trouble;
-    return { configured: this.configured(), ready: this.ready, why: t ? t.message : '', kind: t ? t.kind : '' };
+    return { configured: this.configured(), ready: this.ready, why: t ? t.message : '', kind: t ? t.kind : '', reason: t ? t.reason || t.message : '' };
   }
 
   /** The app started: what a killed app left goes on its way. */
@@ -355,7 +365,7 @@ class Link extends EventEmitter {
     e.promise.catch(() => {}); // Whoever cares has it too.
     this.queue.push(e);
     if (keep && this.save()) kept();
-    if (!keep) e.timer = setTimeout(() => this.giveUp(e, this.trouble || new NotConnected(tr("%1$s can't be reached: %2$s", this.host(), tr('no answer in time')), 'gone', Object.assign(new Error('no answer in time'), { name: 'TimeoutError' }))), within);
+    if (!keep) e.timer = setTimeout(() => this.giveUp(e, this.trouble || unreachable(this.host(), tr('no answer in time'), Object.assign(new Error('no answer in time'), { name: 'TimeoutError' }))), within);
     if (this.ready) this.push(e);
     else this.wanted();
     return e.promise;
@@ -514,7 +524,7 @@ class Link extends EventEmitter {
       if (this.ws !== ws) return;
       this.ws = null;
       const replaced = code === 4409;
-      this.gone(replaced ? new NotConnected(tr('Another device or app uses this link now.'), 'replaced') : code === 4400 ? explain(this.s.address, new Refused(tr('it closed the connection'))) : new NotConnected(tr("%1$s can't be reached: %2$s", this.host(), tr('the connection was cut')), 'gone'));
+      this.gone(replaced ? new NotConnected(tr('Another device or app uses this link now.'), 'replaced') : code === 4400 ? explain(this.s.address, new Refused(tr('it closed the connection'))) : unreachable(this.host(), tr('the connection was cut')));
     });
     this.take(welcome);
     this.save();
@@ -684,8 +694,9 @@ class Link extends EventEmitter {
       const { call, missed } = e.frame;
       if (e.frame.t === 'said' && missed && this.s.calls[call]) this.s.calls[call].says.push(...missed.map((x) => x.n)); // Not told of after all.
       const ex = new Refused(m.why, m.again);
-      if (e.reject) e.reject(ex);
-      else this.withdraw(e, ex.message);
+      // Nobody is in that call any more to say it again: it becomes a note.
+      if (!e.reject || (e.keep && e.frame.t === 'said' && !this.live.has(call))) this.withdraw(e, ex.message);
+      else e.reject(ex);
     }
     this.save();
     this.tend();
