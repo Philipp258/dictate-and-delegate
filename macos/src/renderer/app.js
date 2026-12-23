@@ -832,7 +832,7 @@ function pageAssistant(root, onboarding) {
   const other = resultLine('other-link');
   field.addEventListener('keydown', (e) => e.key === 'Enter' && connect.click());
   add(root, [
-    p('Paste the link you were given for this device. Calls, dictations for your assistant, files, text to insert and failure reports then go over one connection to that address.', 'muted small ' + (l.configured ? 'gap-4' : 'gap-16')),
+    p('Paste the link you were given for this device; it works once. Calls, dictations for your assistant, files, text to insert and failure reports then go over one connection to that address.', 'muted small ' + (l.configured ? 'gap-4' : 'gap-16')),
     h('div', { class: 'gap-8' }, field),
     l.configured ? other : result,
     h('div', { class: 'btns gap-12' }, connect),
