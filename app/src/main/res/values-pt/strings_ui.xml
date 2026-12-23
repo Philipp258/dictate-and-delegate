@@ -54,7 +54,6 @@
     <string name="t_0a12cd86" formatted="false">Problemas e velocidade</string>
     <string name="t_0a3cb13f" formatted="false">mais rápido, mais barato, menos preciso</string>
     <string name="t_0a7ebfef" formatted="false">Adicionado</string>
-    <string name="t_0a9a29a3" formatted="false">%1$s não está acessível agora: %2$s</string>
     <string name="t_0ae539d0" formatted="false">As tuas palavras</string>
     <string name="t_0ae65fda" formatted="false">Iniciar ditado</string>
     <string name="t_0b61da7d" formatted="false">Palavras de envio e tempos</string>
@@ -108,6 +107,7 @@
     <string name="t_19d7e4c3" formatted="false">As definições de notificações do Android não abriram: %1$s</string>
     <string name="t_1a0dd3f6" formatted="false">Verificação de pedidos · %1$s</string>
     <string name="t_1a703323" formatted="false">Não é um link completo: começa por https:// e tem no fim um # e uma chave.</string>
+    <string name="t_1a7bf24c" formatted="false">À espera de %1$s</string>
     <string name="t_1af62ee3" formatted="false">Sem ligação à internet: %1$.0f s do que disseste ficam guardados</string>
     <string name="t_1af68597" formatted="false">Enviada</string>
     <string name="t_1b0932d1" formatted="false">Texto para voz</string>
@@ -208,6 +208,7 @@
     <string name="t_322dcd94" formatted="false">As tuas palavras vêm sempre primeiro. Depois, ✨ Refinar transforma-as no texto de que precisas: percebe para que é (uma mensagem, um email, uma nota), segue o que pediste e preenche os teus modelos.</string>
     <string name="t_324be3eb" formatted="false">Não foi possível eliminar o modelo</string>
     <string name="t_326dac32" formatted="false">A transcrição está travada (%1$d s, mais do que os seus limites permitem): as tuas palavras ficam guardadas; ao desligar são transcritas e enviadas</string>
+    <string name="t_327b5f6c" formatted="false">à espera de %1$s: %2$s</string>
     <string name="t_32a5138e" formatted="false">como dito</string>
     <string name="t_339c2181" formatted="false">O Dictate &amp; Delegate redige a tua candidatura com estes detalhes, pronta a colar.</string>
     <string name="t_33b89e9d" formatted="false">Ainda não enviado: %1$s Vai sozinho assim que der.</string>
@@ -284,7 +285,6 @@
     <string name="t_44ecafff" formatted="false">um texto não pôde ser guardado neste telemóvel</string>
     <string name="t_4594c3ea" formatted="false">Sempre: o registro de rede e as etapas das notas recentes, sem texto</string>
     <string name="t_45a0c8fa" formatted="false">Refinado via OpenRouter em vez da Anthropic: %1$s</string>
-    <string name="t_45ca292e" formatted="false">%1$s não está acessível</string>
     <string name="t_45d08313" formatted="false">O OpenRouter não conseguiu processar o pedido (HTTP %1$d).</string>
     <string name="t_46202182" formatted="false">Nenhuma fala reconhecida. Pronto para tentar de novo.</string>
     <string name="t_46713b89" formatted="false">Inserir · Permissão de Acessibilidade</string>
@@ -730,6 +730,7 @@
     <string name="t_b9bde03c" formatted="false">Ouvindo</string>
     <string name="t_b9e8ea84" formatted="false">Eventos recentes</string>
     <string name="t_ba909677" formatted="false">O Dictate &amp; Delegate não tem servidor, por isso tudo é guardado neste telemóvel. Esta ação apaga as tuas notas, áudios, transcrições ao vivo, modelos, palavras, Quem és, as chaves OpenRouter, Anthropic e de transcrição ao vivo, o link do teu assistente e as definições. Não pode ser anulada. As tuas contas OpenRouter e Anthropic não mudam.</string>
+    <string name="t_bae4cdaf" formatted="false">À espera de %1$s: %2$s</string>
     <string name="t_bb72c083" formatted="false">Ligar</string>
     <string name="t_bbb4c248" formatted="false">Mais alguma coisa que o Dictate &amp; Delegate deva saber?</string>
     <string name="t_bc920590" formatted="false">o endereço não foi encontrado</string>

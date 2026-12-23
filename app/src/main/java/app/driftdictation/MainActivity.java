@@ -1591,8 +1591,10 @@ public final class MainActivity extends Activity {
   /** The note's state in words, as NoteFlow says it, with the assistant's name. */
   private NoteFlow.Status noteStatus(HistoryEntry e) {
     String id = e.id();
-    return NoteFlow.status(
-        e.json, System.currentTimeMillis(), DictationService.JOBS.containsKey(id), DictationService.recording(this, id).exists(), Assistants.name(this, NoteFlow.assistant(e.json)), java.time.ZoneId.systemDefault());
+    String to = Assistants.name(this, NoteFlow.assistant(e.json));
+    NoteFlow.Status st = NoteFlow.status(e.json, System.currentTimeMillis(), DictationService.JOBS.containsKey(id), DictationService.recording(this, id).exists(), to, java.time.ZoneId.systemDefault());
+    String waits = NoteFlow.sent(e.json) ? Link.waits(this, NoteFlow.assistant(e.json), e.json.optString("chiefRequest")) : "";
+    return waits.isEmpty() ? st : new NoteFlow.Status(st.line() + " · " + tr("waiting for %1$s: %2$s", to, waits), st.problem());
   }
 
   private void showRecent(List<NoteList.Note> grouped) {

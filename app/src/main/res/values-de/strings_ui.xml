@@ -54,7 +54,6 @@
     <string name="t_0a12cd86" formatted="false">Probleme und Tempo</string>
     <string name="t_0a3cb13f" formatted="false">am schnellsten, günstigsten, weniger genau</string>
     <string name="t_0a7ebfef" formatted="false">Hinzugefügt</string>
-    <string name="t_0a9a29a3" formatted="false">%1$s ist gerade nicht erreichbar: %2$s</string>
     <string name="t_0ae539d0" formatted="false">Deine Wörter</string>
     <string name="t_0ae65fda" formatted="false">Diktat starten</string>
     <string name="t_0b61da7d" formatted="false">Sendewörter und Timing</string>
@@ -108,6 +107,7 @@
     <string name="t_19d7e4c3" formatted="false">Androids Benachrichtigungseinstellungen haben sich nicht geöffnet: %1$s</string>
     <string name="t_1a0dd3f6" formatted="false">Anweisungsprüfung · %1$s</string>
     <string name="t_1a703323" formatted="false">Das ist kein vollständiger Link: Er beginnt mit https:// und hat am Ende ein # und einen Schlüssel.</string>
+    <string name="t_1a7bf24c" formatted="false">Wartet auf %1$s</string>
     <string name="t_1af62ee3" formatted="false">Keine Internetverbindung: %1$.0f s von dem, was du gesagt hast, werden aufbewahrt</string>
     <string name="t_1af68597" formatted="false">Gesendet</string>
     <string name="t_1b0932d1" formatted="false">Sprachausgabe</string>
@@ -208,6 +208,7 @@
     <string name="t_322dcd94" formatted="false">Deine Worte kommen immer zuerst. Dann macht ✨ Verfeinern daraus den Text, den du brauchst: Es erkennt, wofür er ist (eine Nachricht, eine E-Mail, eine Notiz), folgt dem, was du dir gewünscht hast, und füllt deine Vorlagen aus.</string>
     <string name="t_324be3eb" formatted="false">Vorlage konnte nicht gelöscht werden</string>
     <string name="t_326dac32" formatted="false">Das Aufschreiben hängt (%1$d s, länger als seine Grenzen erlauben): deine Worte bleiben erhalten; Auflegen schreibt sie auf und sendet sie</string>
+    <string name="t_327b5f6c" formatted="false">wartet auf %1$s: %2$s</string>
     <string name="t_32a5138e" formatted="false">wie gesprochen</string>
     <string name="t_339c2181" formatted="false">Dictate &amp; Delegate verfasst deine Bewerbung mit diesen Angaben – bereit zum Einfügen.</string>
     <string name="t_33b89e9d" formatted="false">Noch nicht gesendet: %1$s Es geht von selbst raus, sobald es geht.</string>
@@ -283,7 +284,6 @@
     <string name="t_44ecafff" formatted="false">ein Text konnte auf diesem Telefon nicht gespeichert werden</string>
     <string name="t_4594c3ea" formatted="false">Immer: das Netzwerkprotokoll und die Schritte der letzten Notizen, ohne Text</string>
     <string name="t_45a0c8fa" formatted="false">Über OpenRouter statt Anthropic verfeinert: %1$s</string>
-    <string name="t_45ca292e" formatted="false">%1$s ist nicht erreichbar</string>
     <string name="t_45d08313" formatted="false">OpenRouter konnte diese Anfrage nicht ausführen (HTTP %1$d).</string>
     <string name="t_46202182" formatted="false">Keine Sprache erkannt. Bereit für neuen Versuch.</string>
     <string name="t_46713b89" formatted="false">Einfügen · Bedienungshilfen-Berechtigung</string>
@@ -725,6 +725,7 @@
     <string name="t_b9bde03c" formatted="false">Hört zu</string>
     <string name="t_b9e8ea84" formatted="false">Letzte Ereignisse</string>
     <string name="t_ba909677" formatted="false">Dictate &amp; Delegate hat keinen Server; alles bleibt auf diesem Telefon gespeichert. Dadurch werden Notizen, Audio, Live-Transkripte, Vorlagen, Wörter, „Über dich“, deine Schlüssel für OpenRouter, Anthropic und Live-Transkription, der Link deines Assistenten sowie alle Einstellungen gelöscht. Kann nicht rückgängig gemacht werden. Deine Konten bei OpenRouter und Anthropic bleiben unberührt.</string>
+    <string name="t_bae4cdaf" formatted="false">Wartet auf %1$s: %2$s</string>
     <string name="t_bb72c083" formatted="false">Verbinden</string>
     <string name="t_bbb4c248" formatted="false">Gibt es noch etwas, das Dictate &amp; Delegate wissen sollte?</string>
     <string name="t_bc920590" formatted="false">die Adresse wurde nicht gefunden</string>

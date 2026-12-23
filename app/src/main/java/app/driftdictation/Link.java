@@ -340,6 +340,13 @@ final class Link implements LinkClient.Listener {
     for (Link l : all) l.client.networkChanged();
   }
 
+  /** Why the answer to a sent message waits (the assistant can't be reached, or pauses at a usage limit); "" when it doesn't. */
+  static String waits(Context c, int assistant, String request) {
+    Link l = request.isEmpty() ? null : quietly(c, assistant);
+    String why = l == null ? null : l.client.waits(request);
+    return why == null ? "" : why.isEmpty() ? tr("no answer") : why;
+  }
+
   /** Something kept by a link hasn't arrived yet. Outbox's job looks after it. */
   static boolean pending(Context c) {
     for (int a = 0; a < Assistants.COUNT; a++) {
@@ -567,6 +574,7 @@ final class Link implements LinkClient.Listener {
 
   @Override
   public void state(String to, String what, String why) {
+    settings(context).edit().putLong("historyRevision", System.nanoTime()).apply(); // Its note says that it waits.
     String away = what.equals("waiting") ? (why.isEmpty() ? tr("no answer") : why) : "";
     HandsFreeSession s = call;
     if (s != null && s.ours(to)) s.assistantAway(away);

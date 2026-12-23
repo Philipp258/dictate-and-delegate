@@ -54,7 +54,6 @@
     <string name="t_0a12cd86" formatted="false">Problemi e velocità</string>
     <string name="t_0a3cb13f" formatted="false">più veloce, più economico, meno accurato</string>
     <string name="t_0a7ebfef" formatted="false">Aggiunto</string>
-    <string name="t_0a9a29a3" formatted="false">%1$s non è raggiungibile ora: %2$s</string>
     <string name="t_0ae539d0" formatted="false">Le tue parole</string>
     <string name="t_0ae65fda" formatted="false">Avvia dettatura</string>
     <string name="t_0b61da7d" formatted="false">Parole di invio e tempi</string>
@@ -108,6 +107,7 @@
     <string name="t_19d7e4c3" formatted="false">Le impostazioni di notifica di Android non si sono aperte: %1$s</string>
     <string name="t_1a0dd3f6" formatted="false">Verifica richiesta · %1$s</string>
     <string name="t_1a703323" formatted="false">Non è un link completo: inizia con https:// e alla fine ha un # e una chiave.</string>
+    <string name="t_1a7bf24c" formatted="false">In attesa di %1$s</string>
     <string name="t_1af62ee3" formatted="false">Nessuna connessione a Internet: %1$.0f s di quello che hai detto vengono conservati</string>
     <string name="t_1af68597" formatted="false">Inviata</string>
     <string name="t_1b0932d1" formatted="false">Sintesi vocale</string>
@@ -208,6 +208,7 @@
     <string name="t_322dcd94" formatted="false">Le tue parole vengono sempre prima. Poi ✨ Perfeziona ne fa il testo che ti serve: capisce a cosa serve (un messaggio, un\'email, una nota), segue quello che hai chiesto e compila i tuoi modelli.</string>
     <string name="t_324be3eb" formatted="false">Impossibile eliminare il modello</string>
     <string name="t_326dac32" formatted="false">La trascrizione è bloccata (%1$d s, più di quanto consentano i suoi limiti): le tue parole sono conservate; riagganciando vengono trascritte e inviate</string>
+    <string name="t_327b5f6c" formatted="false">in attesa di %1$s: %2$s</string>
     <string name="t_32a5138e" formatted="false">come detto</string>
     <string name="t_339c2181" formatted="false">Dictate &amp; Delegate scrive la tua candidatura con questi dettagli, pronta da incollare.</string>
     <string name="t_33b89e9d" formatted="false">Non ancora inviato: %1$s Partirà da solo appena possibile.</string>
@@ -284,7 +285,6 @@
     <string name="t_44ecafff" formatted="false">un testo non è stato salvato su questo telefono</string>
     <string name="t_4594c3ea" formatted="false">Sempre: il registro di rete e i passaggi delle note recenti, senza testo</string>
     <string name="t_45a0c8fa" formatted="false">Perfezionato tramite OpenRouter invece di Anthropic: %1$s</string>
-    <string name="t_45ca292e" formatted="false">%1$s non è raggiungibile</string>
     <string name="t_45d08313" formatted="false">OpenRouter non ha potuto eseguire questa richiesta (HTTP %1$d).</string>
     <string name="t_46202182" formatted="false">Nessun parlato riconosciuto. Pronto a riprovare.</string>
     <string name="t_46713b89" formatted="false">Inserisci · Permesso di Accessibilità</string>
@@ -730,6 +730,7 @@
     <string name="t_b9bde03c" formatted="false">In ascolto</string>
     <string name="t_b9e8ea84" formatted="false">Eventi recenti</string>
     <string name="t_ba909677" formatted="false">Dictate &amp; Delegate non ha server, quindi tutto viene salvato su questo telefono. Questa azione elimina note, audio, trascrizioni live, modelli, parole, Chi sei, le chiavi OpenRouter, Anthropic e di trascrizione live, il link del tuo assistente e le impostazioni. Non si può annullare. I tuoi account OpenRouter e Anthropic non subiranno modifiche.</string>
+    <string name="t_bae4cdaf" formatted="false">In attesa di %1$s: %2$s</string>
     <string name="t_bb72c083" formatted="false">Connetti</string>
     <string name="t_bbb4c248" formatted="false">C\'è altro che Dictate &amp; Delegate dovrebbe sapere?</string>
     <string name="t_bc920590" formatted="false">il suo indirizzo non è stato trovato</string>

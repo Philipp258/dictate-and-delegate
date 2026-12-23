@@ -54,7 +54,6 @@
     <string name="t_0a12cd86" formatted="false">Problèmes et vitesse</string>
     <string name="t_0a3cb13f" formatted="false">le plus rapide, économique, moins précis</string>
     <string name="t_0a7ebfef" formatted="false">Ajouté</string>
-    <string name="t_0a9a29a3" formatted="false">%1$s est injoignable pour le moment : %2$s</string>
     <string name="t_0ae539d0" formatted="false">Tes mots</string>
     <string name="t_0ae65fda" formatted="false">Démarrer la dictée</string>
     <string name="t_0b61da7d" formatted="false">Mots d’envoi et minutage</string>
@@ -108,6 +107,7 @@
     <string name="t_19d7e4c3" formatted="false">Les paramètres de notification d\'Android ne se sont pas ouverts : %1$s</string>
     <string name="t_1a0dd3f6" formatted="false">Vérification de requête · %1$s</string>
     <string name="t_1a703323" formatted="false">Ce n\'est pas un lien complet : il commence par https:// et se termine par un # et une clé.</string>
+    <string name="t_1a7bf24c" formatted="false">En attente de %1$s</string>
     <string name="t_1af62ee3" formatted="false">Pas de connexion Internet : %1$.0f s de ce que tu as dit sont conservées</string>
     <string name="t_1af68597" formatted="false">Envoyé</string>
     <string name="t_1b0932d1" formatted="false">Texte-vers-voix</string>
@@ -208,6 +208,7 @@
     <string name="t_322dcd94" formatted="false">Tes mots d\'abord, toujours. Ensuite ✨ Peaufiner en fait le texte dont tu as besoin : il comprend à quoi il sert (un message, un e-mail, une note), suit ce que tu as demandé et remplit tes modèles.</string>
     <string name="t_324be3eb" formatted="false">Impossible de supprimer le modèle</string>
     <string name="t_326dac32" formatted="false">La transcription est bloquée (%1$d s, plus que ses limites ne le permettent) : tes mots sont gardés ; raccrocher les transcrit et les envoie</string>
+    <string name="t_327b5f6c" formatted="false">en attente de %1$s : %2$s</string>
     <string name="t_32a5138e" formatted="false">brut</string>
     <string name="t_339c2181" formatted="false">Dictate &amp; Delegate rédige ta candidature avec ces détails, prête à être collée.</string>
     <string name="t_33b89e9d" formatted="false">Pas encore envoyé : %1$s L\'envoi se fera tout seul dès que possible.</string>
@@ -284,7 +285,6 @@
     <string name="t_44ecafff" formatted="false">un texte n\'a pas pu être enregistré sur ce téléphone</string>
     <string name="t_4594c3ea" formatted="false">Toujours : le journal réseau et les étapes des notes récentes, sans texte</string>
     <string name="t_45a0c8fa" formatted="false">Affiné via OpenRouter au lieu d\'Anthropic : %1$s</string>
-    <string name="t_45ca292e" formatted="false">%1$s est injoignable</string>
     <string name="t_45d08313" formatted="false">OpenRouter n\'a pas pu traiter cette requête (HTTP %1$d).</string>
     <string name="t_46202182" formatted="false">Aucune parole reconnue. Prêt à réessayer.</string>
     <string name="t_46713b89" formatted="false">Insérer · Autorisation d\'accessibilité</string>
@@ -730,6 +730,7 @@
     <string name="t_b9bde03c" formatted="false">Écoute en cours</string>
     <string name="t_b9e8ea84" formatted="false">Événements récents</string>
     <string name="t_ba909677" formatted="false">Dictate &amp; Delegate n\'a pas de serveur, tout est donc conservé sur ce téléphone. Cela supprime tes notes, audios, transcriptions en direct, modèles, mots, « À propos de toi », tes clés OpenRouter, Anthropic et de transcription en direct, le lien de ton assistant et tes paramètres. C\'est irréversible. Tes comptes OpenRouter et Anthropic restent inchangés.</string>
+    <string name="t_bae4cdaf" formatted="false">En attente de %1$s : %2$s</string>
     <string name="t_bb72c083" formatted="false">Connecter</string>
     <string name="t_bbb4c248" formatted="false">Autre chose que Dictate &amp; Delegate devrait savoir ?</string>
     <string name="t_bc920590" formatted="false">son adresse est introuvable</string>

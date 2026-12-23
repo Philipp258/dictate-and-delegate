@@ -54,7 +54,6 @@
     <string name="t_0a12cd86" formatted="false">Problemy i szybkość</string>
     <string name="t_0a3cb13f" formatted="false">najszybszy, najtańszy, mniej dokładny</string>
     <string name="t_0a7ebfef" formatted="false">Dodano</string>
-    <string name="t_0a9a29a3" formatted="false">%1$s jest teraz nieosiągalny: %2$s</string>
     <string name="t_0ae539d0" formatted="false">Twoje słowa</string>
     <string name="t_0ae65fda" formatted="false">Rozpocznij dyktowanie</string>
     <string name="t_0b61da7d" formatted="false">Słowa wysyłania i czas</string>
@@ -108,6 +107,7 @@
     <string name="t_19d7e4c3" formatted="false">Ustawienia powiadomień Androida się nie otworzyły: %1$s</string>
     <string name="t_1a0dd3f6" formatted="false">Sprawdzanie poleceń · %1$s</string>
     <string name="t_1a703323" formatted="false">To nie jest pełny link: zaczyna się od https://, a na końcu ma # i klucz.</string>
+    <string name="t_1a7bf24c" formatted="false">Czeka na: %1$s</string>
     <string name="t_1af62ee3" formatted="false">Brak połączenia z internetem: %1$.0f s tego, co powiedziałeś, jest zachowane</string>
     <string name="t_1af68597" formatted="false">Wysłano</string>
     <string name="t_1b0932d1" formatted="false">Tekst na mowę</string>
@@ -208,6 +208,7 @@
     <string name="t_322dcd94" formatted="false">Twoje słowa są zawsze na pierwszym miejscu. Potem ✨ Dopracuj robi z nich potrzebny tekst: rozpoznaje, do czego służy (wiadomość, e-mail, notatka), robi to, o co prosisz, i wypełnia Twoje szablony.</string>
     <string name="t_324be3eb" formatted="false">Nie udało się usunąć szablonu</string>
     <string name="t_326dac32" formatted="false">Zapisywanie utknęło (%1$d s, dłużej niż pozwalają jego limity): twoje słowa są zachowane; rozłączenie zapisze je i wyśle</string>
+    <string name="t_327b5f6c" formatted="false">czeka na: %1$s – %2$s</string>
     <string name="t_32a5138e" formatted="false">jak powiedziano</string>
     <string name="t_339c2181" formatted="false">Dictate &amp; Delegate sporządzi Twoją aplikację z tymi danymi, gotową do wklejenia.</string>
     <string name="t_33b89e9d" formatted="false">Jeszcze nie wysłano: %1$s Wyśle się samo, gdy będzie to możliwe.</string>
@@ -285,7 +286,6 @@
     <string name="t_44ecafff" formatted="false">nie udało się zapisać tekstu na tym telefonie</string>
     <string name="t_4594c3ea" formatted="false">Zawsze: dziennik sieci i kroki ostatnich notatek, bez tekstu</string>
     <string name="t_45a0c8fa" formatted="false">Dopracowano przez OpenRouter zamiast Anthropic: %1$s</string>
-    <string name="t_45ca292e" formatted="false">%1$s jest nieosiągalny</string>
     <string name="t_45d08313" formatted="false">OpenRouter nie mógł przetworzyć tego żądania (HTTP %1$d).</string>
     <string name="t_46202182" formatted="false">Nie rozpoznano mowy. Można spróbować ponownie.</string>
     <string name="t_46713b89" formatted="false">Wstawianie · uprawnienie Dostępność</string>
@@ -735,6 +735,7 @@
     <string name="t_b9bde03c" formatted="false">Słucham</string>
     <string name="t_b9e8ea84" formatted="false">Ostatnie zdarzenia</string>
     <string name="t_ba909677" formatted="false">Dictate &amp; Delegate nie ma serwera, więc wszystko jest przechowywane na tym telefonie. Spowoduje to usunięcie twoich notatek, nagrań, transkrypcji na żywo, szablonów, słów, sekcji O Tobie, kluczy OpenRouter, Anthropic i transkrypcji na żywo, linku asystenta oraz ustawień. Tej operacji nie można cofnąć. Twoje konta w OpenRouter i Anthropic pozostaną bez zmian.</string>
+    <string name="t_bae4cdaf" formatted="false">Czeka na: %1$s – %2$s</string>
     <string name="t_bb72c083" formatted="false">Połącz</string>
     <string name="t_bbb4c248" formatted="false">Czy jest coś jeszcze, o czym Dictate &amp; Delegate powinno wiedzieć?</string>
     <string name="t_bc920590" formatted="false">nie znaleziono adresu</string>

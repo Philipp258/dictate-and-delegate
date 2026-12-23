@@ -54,7 +54,6 @@
     <string name="t_0a12cd86" formatted="false">Problemen en snelheid</string>
     <string name="t_0a3cb13f" formatted="false">snelst, goedkoopst, minder nauwkeurig</string>
     <string name="t_0a7ebfef" formatted="false">Toegevoegd</string>
-    <string name="t_0a9a29a3" formatted="false">%1$s is nu niet bereikbaar: %2$s</string>
     <string name="t_0ae539d0" formatted="false">Jouw woorden</string>
     <string name="t_0ae65fda" formatted="false">Dicteren starten</string>
     <string name="t_0b61da7d" formatted="false">Verzendwoorden en timing</string>
@@ -108,6 +107,7 @@
     <string name="t_19d7e4c3" formatted="false">De meldingsinstellingen van Android gingen niet open: %1$s</string>
     <string name="t_1a0dd3f6" formatted="false">Verzoekcontrole · %1$s</string>
     <string name="t_1a703323" formatted="false">Dat is geen volledige link: die begint met https:// en heeft aan het eind een # en een sleutel.</string>
+    <string name="t_1a7bf24c" formatted="false">Wacht op %1$s</string>
     <string name="t_1af62ee3" formatted="false">Geen internetverbinding: %1$.0f s van wat je zei wordt bewaard</string>
     <string name="t_1af68597" formatted="false">Verzonden</string>
     <string name="t_1b0932d1" formatted="false">Tekst-naar-spraak</string>
@@ -208,6 +208,7 @@
     <string name="t_322dcd94" formatted="false">Je eigen woorden komen altijd eerst. Daarna maakt ✨ Verfijnen er de tekst van die je nodig hebt: het bepaalt waarvoor hij is (een bericht, een e-mail, een notitie), volgt wat je vroeg en vult je sjablonen in.</string>
     <string name="t_324be3eb" formatted="false">Kon het sjabloon niet verwijderen</string>
     <string name="t_326dac32" formatted="false">Het uitschrijven loopt vast (%1$d s, langer dan de grenzen toestaan): je woorden blijven bewaard; ophangen schrijft ze uit en verstuurt ze</string>
+    <string name="t_327b5f6c" formatted="false">wacht op %1$s: %2$s</string>
     <string name="t_32a5138e" formatted="false">zoals gezegd</string>
     <string name="t_339c2181" formatted="false">Dictate &amp; Delegate schrijft je sollicitatie met deze gegevens, klaar om te plakken.</string>
     <string name="t_33b89e9d" formatted="false">Nog niet verstuurd: %1$s Het gaat vanzelf zodra het kan.</string>
@@ -283,7 +284,6 @@
     <string name="t_44ecafff" formatted="false">een tekst kon niet op deze telefoon worden opgeslagen</string>
     <string name="t_4594c3ea" formatted="false">Altijd: het netwerklogboek en de stappen van recente notities, zonder tekst</string>
     <string name="t_45a0c8fa" formatted="false">Verfijnd via OpenRouter in plaats van Anthropic: %1$s</string>
-    <string name="t_45ca292e" formatted="false">%1$s is niet bereikbaar</string>
     <string name="t_45d08313" formatted="false">OpenRouter kon dit verzoek niet uitvoeren (HTTP %1$d).</string>
     <string name="t_46202182" formatted="false">Geen spraak herkend. Klaar om opnieuw te proberen.</string>
     <string name="t_46713b89" formatted="false">Invoegen · Toegankelijkheidstoestemming</string>
@@ -725,6 +725,7 @@
     <string name="t_b9bde03c" formatted="false">Luisteren</string>
     <string name="t_b9e8ea84" formatted="false">Recente gebeurtenissen</string>
     <string name="t_ba909677" formatted="false">Dictate &amp; Delegate heeft geen server, dus alles wordt op deze telefoon bewaard. Dit verwijdert je notities, audio, live transcripties, sjablonen, woorden, Wie je bent, de OpenRouter-, Anthropic- en live-transcriptiesleutels, de link van je assistent en instellingen. Dit kan niet ongedaan worden gemaakt. Je OpenRouter- en Anthropic-accounts veranderen niet.</string>
+    <string name="t_bae4cdaf" formatted="false">Wacht op %1$s: %2$s</string>
     <string name="t_bb72c083" formatted="false">Verbinden</string>
     <string name="t_bbb4c248" formatted="false">Is er nog iets dat Dictate &amp; Delegate moet weten?</string>
     <string name="t_bc920590" formatted="false">het adres is niet gevonden</string>

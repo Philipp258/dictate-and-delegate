@@ -200,6 +200,8 @@ final class LinkClient {
       };
   /** Messages the other side has, whose answer isn't complete: ID → when (wall clock). */
   private final Map<String, Long> open = new LinkedHashMap<>();
+  /** Those of them whose answer waits, as the other side last said: why. */
+  private final Map<String, String> waits = new java.util.HashMap<>();
   /** The call going on ("" none), and its items that weren't heard to the end nor reported: n → the words heard. */
   private String call = "";
   private final java.util.TreeMap<Long, String> says = new java.util.TreeMap<>();
@@ -242,6 +244,11 @@ final class LinkClient {
         String id = i.next();
         open.put(id, a.optLong(id));
       }
+      JSONObject w = o.optJSONObject("waits");
+      if (w != null) for (java.util.Iterator<String> i = w.keys(); i.hasNext(); ) {
+        String id = i.next();
+        waits.put(id, w.optString(id));
+      }
       JSONArray s = o.optJSONArray("says");
       for (int i = 0; s != null && i < s.length(); i++) says.put(s.getJSONObject(i).getLong("n"), s.getJSONObject(i).isNull("upTo") ? null : s.getJSONObject(i).getString("upTo"));
     } catch (JSONException ex) {
@@ -257,7 +264,7 @@ final class LinkClient {
       for (Frame x : frames.values())
         if (x.keep) f.put(new JSONObject().put("f", x.json).put("made", x.made).put("went", x.went).putOpt("refused", x.refused == null ? null : String.valueOf(x.refused.getMessage())));
       for (Map.Entry<Long, String> x : says.entrySet()) s.put(new JSONObject().put("n", x.getKey()).put("upTo", x.getValue() == null ? JSONObject.NULL : x.getValue()));
-      disk.save(new JSONObject().put("box", box).put("after", after).put("call", call).put("frames", f).put("open", new JSONObject(open)).put("says", s).toString(), hard);
+      disk.save(new JSONObject().put("box", box).put("after", after).put("call", call).put("frames", f).put("open", new JSONObject(open)).put("waits", new JSONObject(waits)).put("says", s).toString(), hard);
     } catch (JSONException impossible) {
       throw new IllegalStateException(impossible);
     }
@@ -405,7 +412,7 @@ final class LinkClient {
           } else {
             long quiet = wall - c.socket.lastFrameAt;
             long answer = ANSWER_MS[Math.min(dead, ANSWER_MS.length - 1)];
-            if (quiet >= SILENT_MS || c.asked > 0 && c.socket.lastFrameAt < c.asked && wall - c.asked >= answer) {
+            if (quiet >= SILENT_MS || c.unanswered() && wall - c.silentSince() >= answer) {
               dead++;
               drop("no answer", true);
             } else {
@@ -414,7 +421,7 @@ final class LinkClient {
                 c.ping = true;
               }
               next = Math.min(c.pinged + PING_MS, now + Math.max(1, SILENT_MS - quiet));
-              if (c.asked > 0 && c.socket.lastFrameAt < c.asked) next = Math.min(next, now + Math.max(1, answer - (wall - c.asked)));
+              if (c.unanswered()) next = Math.min(next, now + Math.max(1, answer - (wall - c.silentSince())));
             }
           }
         }
@@ -489,8 +496,21 @@ final class LinkClient {
     boolean ready, ping, over;
     long readyAt, pinged;
 
-    /** When something went out that wants an answer, and none came yet (wall clock); 0: none. */
+    /** When the first thing still unanswered went out (wall clock). */
     long asked;
+
+    /** The number of the last ping: one goes with everything that wants an answer. */
+    long pings;
+
+    /** The last ping isn't answered: the other side hasn't read what went before it. */
+    boolean unanswered() {
+      return ready && socket.ponged < pings;
+    }
+
+    /** Since when nothing at all came though something is unanswered (wall clock). */
+    long silentSince() {
+      return Math.max(asked, socket.lastFrameAt);
+    }
 
     final java.util.Set<String> out = new java.util.HashSet<>();
     long past;
@@ -530,6 +550,7 @@ final class LinkClient {
         while (true) {
           String text = null;
           boolean ask = false;
+          long number = 0;
           synchronized (LinkClient.this) {
             while (text == null && !ask) {
               if (over) return;
@@ -553,13 +574,16 @@ final class LinkClient {
                 if (ping) ask = true;
                 ping = false;
               }
-              if (ask && (asked == 0 || socket.lastFrameAt >= asked)) asked = now();
+              if (ask) {
+                if (!unanswered()) asked = now();
+                number = ++pings;
+              }
               if (text == null && !ask) LinkClient.this.wait();
             }
             if (ask) LinkClient.this.notifyAll(); // The keeper watches for an answer.
           }
           if (text != null) s.send(text);
-          if (ask) s.ping(); // Answered at once, also while the other side is busy with it.
+          if (ask) s.ping(number); // Answered at once, also while the other side is busy with it.
         }
       } catch (InterruptedException | JSONException ex) {
         ended(1006, String.valueOf(ex.getMessage()));
@@ -602,14 +626,13 @@ final class LinkClient {
       }
       synchronized (LinkClient.this) {
         if (conn != this) return;
-        asked = 0;
         dead = 0;
       }
       switch (m.optString("t")) {
         case "welcome" -> welcomed(this, m);
         case "got" -> got(m.optString("id"));
         case "refused" -> refused(this, m);
-        case "state" -> listener.state(str(m, "to"), m.optString("what"), str(m, "why"));
+        case "state" -> state(str(m, "to"), m.optString("what"), str(m, "why"));
         case "say", "insert", "done", "failed" -> item(this, m);
         default -> NetLog.event("link: unknown", "", Telemetry.code(m.optString("t")), "", "");
       }
@@ -662,10 +685,31 @@ final class LinkClient {
     }
   }
 
+  /** How far a message is: one that waits may get its answer hours from now. */
+  private void state(String to, String what, String why) {
+    synchronized (this) {
+      if (open.containsKey(to)) {
+        if (what.equals("waiting")) {
+          if (!why.equals(waits.put(to, why))) saveSoon();
+        } else if (waits.remove(to) != null) {
+          open.put(to, wallNow()); // It goes on: from now on an answer can come.
+          saveSoon();
+        }
+      }
+    }
+    listener.state(to, what, why);
+  }
+
+  /** Why the answer to this message waits, as last heard ("" without a reason); null when it doesn't. */
+  synchronized String waits(String id) {
+    return waits.get(id);
+  }
+
   private void failed(String id, String reason, boolean again) {
     listener.failed(id, reason, again);
     synchronized (this) {
       open.remove(id);
+      waits.remove(id);
       saveNow();
       notifyAll();
     }
@@ -750,7 +794,10 @@ final class LinkClient {
       default -> listener.failed(to, str(m, "why"), m.optBoolean("again"));
     }
     synchronized (this) {
-      if (t.equals("done") || t.equals("failed")) open.remove(to);
+      if (t.equals("done") || t.equals("failed")) {
+        open.remove(to);
+        waits.remove(to);
+      }
       after = Math.max(after, n); // After it was taken: rather twice than never (those who take it know it by n).
       saveNow();
       notifyAll();

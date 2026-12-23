@@ -861,10 +861,10 @@ public final class DictationService extends Service {
     touch();
   }
 
-  /** The assistant can't be reached just now (why), "" when it can again. */
+  /** The assistant can't be reached just now or pauses (why), "" when it goes on. */
   private void away(Session s, String why) {
     if (session != s || !s.send.equals(DONE) || !s.reply.isEmpty()) return;
-    s.message = why.isEmpty() ? tr("Sent to %1$s", Assistants.name(prefs, s.assistant)) : tr("%1$s can't be reached right now: %2$s", Assistants.name(prefs, s.assistant), why);
+    s.message = why.isEmpty() ? tr("Sent to %1$s", Assistants.name(prefs, s.assistant)) : tr("Waiting for %1$s: %2$s", Assistants.name(prefs, s.assistant), why);
     renderBubble();
   }
 

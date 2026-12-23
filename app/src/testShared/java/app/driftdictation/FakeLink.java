@@ -44,7 +44,8 @@ final class FakeLink implements Closeable {
   Predicate<JSONObject> cutBefore = f -> false, cutAfter = f -> false;
   /** The reason a frame is refused with, null when it isn't; again: trying later helps. */
   java.util.function.Function<JSONObject, String> refuse = f -> null;
-  boolean refuseAgain, mute, refuseVersion, down;
+  boolean refuseAgain, refuseVersion;
+  volatile boolean mute, down;
   /** Called with each frame taken. */
   java.util.function.Consumer<JSONObject> onTaken = f -> {};
 

@@ -54,7 +54,6 @@
     <string name="t_0a12cd86" formatted="false">Problems and speed</string>
     <string name="t_0a3cb13f" formatted="false">fastest, cheapest, less accurate</string>
     <string name="t_0a7ebfef" formatted="false">Added</string>
-    <string name="t_0a9a29a3" formatted="false">%1$s can\'t be reached right now: %2$s</string>
     <string name="t_0ae539d0" formatted="false">Your words</string>
     <string name="t_0ae65fda" formatted="false">Start dictation</string>
     <string name="t_0b61da7d" formatted="false">Send words and timing</string>
@@ -108,6 +107,7 @@
     <string name="t_19d7e4c3" formatted="false">Android\'s notification settings didn\'t open: %1$s</string>
     <string name="t_1a0dd3f6" formatted="false">Request check · %1$s</string>
     <string name="t_1a703323" formatted="false">That isn\'t a complete link: it starts with https:// and has a # and a key at the end.</string>
+    <string name="t_1a7bf24c" formatted="false">Waiting for %1$s</string>
     <string name="t_1af62ee3" formatted="false">No internet connection: %1$.0f s of what you said is kept</string>
     <string name="t_1af68597" formatted="false">Sent</string>
     <string name="t_1b0932d1" formatted="false">Text-to-speech</string>
@@ -208,6 +208,7 @@
     <string name="t_322dcd94" formatted="false">Your words come first, always. Then ✨ Refine turns them into the text you need: it works out what it\'s for (a message, an email, a note), follows what you asked for and fills in your templates.</string>
     <string name="t_324be3eb" formatted="false">Could not delete the template</string>
     <string name="t_326dac32" formatted="false">Writing down is stuck (%1$d s, longer than its limits allow): your words are kept; hanging up writes them down and sends them</string>
+    <string name="t_327b5f6c" formatted="false">waiting for %1$s: %2$s</string>
     <string name="t_32a5138e" formatted="false">as said</string>
     <string name="t_339c2181" formatted="false">Dictate &amp; Delegate writes your application with these details, ready to paste.</string>
     <string name="t_33b89e9d" formatted="false">Not sent yet: %1$s It goes by itself when it can.</string>
@@ -285,7 +286,6 @@
     <string name="t_44ecafff" formatted="false">a text couldn\'t be stored on this phone</string>
     <string name="t_4594c3ea" formatted="false">Always: the network log and the recent notes\' steps, without text</string>
     <string name="t_45a0c8fa" formatted="false">Refined through OpenRouter instead of Anthropic: %1$s</string>
-    <string name="t_45ca292e" formatted="false">%1$s can\'t be reached</string>
     <string name="t_45d08313" formatted="false">OpenRouter couldn\'t run this request (HTTP %1$d).</string>
     <string name="t_46202182" formatted="false">No speech recognized. Ready to try again.</string>
     <string name="t_46713b89" formatted="false">Insert · Accessibility permission</string>
@@ -735,6 +735,7 @@
     <string name="t_b9bde03c" formatted="false">Listening</string>
     <string name="t_b9e8ea84" formatted="false">Recent events</string>
     <string name="t_ba909677" formatted="false">Dictate &amp; Delegate has no server, so everything it keeps is on this phone. This deletes your notes, audio, live transcripts, templates, words, About you, your OpenRouter, Anthropic and live transcription keys, your assistant\'s link and settings. It can\'t be undone. Your accounts at OpenRouter and Anthropic stay as they are.</string>
+    <string name="t_bae4cdaf" formatted="false">Waiting for %1$s: %2$s</string>
     <string name="t_bb72c083" formatted="false">Connect</string>
     <string name="t_bbb4c248" formatted="false">Anything else Dictate &amp; Delegate should know?</string>
     <string name="t_bc920590" formatted="false">its address wasn\'t found</string>

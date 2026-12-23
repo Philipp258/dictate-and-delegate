@@ -54,7 +54,6 @@
     <string name="t_0a12cd86" formatted="false">Problemas y velocidad</string>
     <string name="t_0a3cb13f" formatted="false">más rápido, más barato, menos preciso</string>
     <string name="t_0a7ebfef" formatted="false">Añadido</string>
-    <string name="t_0a9a29a3" formatted="false">%1$s no está disponible ahora: %2$s</string>
     <string name="t_0ae539d0" formatted="false">Tus palabras</string>
     <string name="t_0ae65fda" formatted="false">Iniciar dictado</string>
     <string name="t_0b61da7d" formatted="false">Palabras de envío y tiempos</string>
@@ -108,6 +107,7 @@
     <string name="t_19d7e4c3" formatted="false">No se abrieron los ajustes de notificaciones de Android: %1$s</string>
     <string name="t_1a0dd3f6" formatted="false">Comprobación de peticiones · %1$s</string>
     <string name="t_1a703323" formatted="false">No es un enlace completo: empieza por https:// y termina con un # y una clave.</string>
+    <string name="t_1a7bf24c" formatted="false">Esperando a %1$s</string>
     <string name="t_1af62ee3" formatted="false">Sin conexión a internet: se guardan %1$.0f s de lo que dijiste</string>
     <string name="t_1af68597" formatted="false">Enviada</string>
     <string name="t_1b0932d1" formatted="false">Texto a voz</string>
@@ -208,6 +208,7 @@
     <string name="t_322dcd94" formatted="false">Tus palabras siempre van primero. Luego ✨ Pulir las convierte en el texto que necesitas: entiende para qué es (un mensaje, un correo, una nota), sigue lo que pediste y rellena tus plantillas.</string>
     <string name="t_324be3eb" formatted="false">No se pudo eliminar la plantilla</string>
     <string name="t_326dac32" formatted="false">La transcripción está atascada (%1$d s, más de lo que permiten sus límites): tus palabras se guardan; al colgar se transcriben y se envían</string>
+    <string name="t_327b5f6c" formatted="false">esperando a %1$s: %2$s</string>
     <string name="t_32a5138e" formatted="false">original</string>
     <string name="t_339c2181" formatted="false">Dictate &amp; Delegate redacta tu solicitud con estos detalles, lista para pegar.</string>
     <string name="t_33b89e9d" formatted="false">Aún no enviado: %1$s Se enviará solo cuando se pueda.</string>
@@ -284,7 +285,6 @@
     <string name="t_44ecafff" formatted="false">no se pudo guardar un texto en este teléfono</string>
     <string name="t_4594c3ea" formatted="false">Siempre: el registro de red y los pasos de las notas recientes, sin texto</string>
     <string name="t_45a0c8fa" formatted="false">Mejorado a través de OpenRouter en vez de Anthropic: %1$s</string>
-    <string name="t_45ca292e" formatted="false">%1$s no está disponible</string>
     <string name="t_45d08313" formatted="false">OpenRouter no pudo procesar esta petición (HTTP %1$d).</string>
     <string name="t_46202182" formatted="false">No se reconoció voz. Listo para volver a intentarlo.</string>
     <string name="t_46713b89" formatted="false">Insertar · Permiso de accesibilidad</string>
@@ -730,6 +730,7 @@
     <string name="t_b9bde03c" formatted="false">Escuchando</string>
     <string name="t_b9e8ea84" formatted="false">Eventos recientes</string>
     <string name="t_ba909677" formatted="false">Dictate &amp; Delegate no tiene servidor, así que todo lo que guarda está en este teléfono. Esto eliminará tus notas, audios, transcripciones en vivo, plantillas, palabras, Sobre ti, tus claves de OpenRouter, Anthropic y de transcripción en vivo, el enlace de tu asistente y tus ajustes. No se puede deshacer. Tus cuentas en OpenRouter y Anthropic se mantendrán intactas.</string>
+    <string name="t_bae4cdaf" formatted="false">Esperando a %1$s: %2$s</string>
     <string name="t_bb72c083" formatted="false">Conectar</string>
     <string name="t_bbb4c248" formatted="false">¿Algo más que Dictate &amp; Delegate deba saber?</string>
     <string name="t_bc920590" formatted="false">no se encontró su dirección</string>
