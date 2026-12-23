@@ -71,6 +71,8 @@ class MeetingFeed {
     this.pageErrors = new Map();
     /** By transcript: a page being fetched, how often it failed, and when it's tried again. */
     this.fetching = new Set();
+    /** The pages named but not kept with their transcripts yet: the disk can be full just then. */
+    this.named = new Map();
     this.tries = new Map();
     this.timers = new Map();
     /** Frames on their way, by transcript. */
@@ -181,6 +183,7 @@ class MeetingFeed {
 
   /** The transcript is deleted: its words that haven't gone yet don't go any more. */
   forget(id) {
+    this.named.delete(id);
     this.link.takeBack((f) => f.t === 'transcript' && transcriptOf(f.id) === id);
     this.errors.delete(id);
     this.pageErrors.delete(id);
@@ -318,7 +321,13 @@ class MeetingFeed {
     if (!/^[\w-]{8,64}$/.test(file || '')) return this.log('meeting: a page came for ' + meeting + ' without its file');
     t.meeting.open = /^https:\/\//.test(open || '') ? open : '';
     t.meeting.page = { file, size: Number(size) || 0 };
-    this.save(t); // The link won't name it again, also after a restart.
+    this.named.set(id, t.meeting.page);
+    try {
+      this.save(t); // The link won't name it again, also after a restart.
+      this.named.delete(id);
+    } catch (ex) {
+      this.log('meeting: the news of a page of ' + id + ' is only in memory: ' + ex.message);
+    }
     this.tries.delete(id); // A new one is tried at once.
     this.fetchPage(id);
   }
@@ -369,10 +378,12 @@ class MeetingFeed {
       return null;
     }
     const m = t.meeting;
-    if (!m || !m.page) return null;
-    if (m.link === this.link.which()) return m.page;
+    const page = this.named.get(id) || (m && m.page);
+    if (!m || !page) return null;
+    if (m.link === this.link.which()) return page;
     this.log('meeting: the page of ' + id + " isn't fetched: the link was changed");
     delete m.page;
+    this.named.delete(id);
     this.save(t);
     return null;
   }
@@ -397,6 +408,7 @@ class MeetingFeed {
       }
     const t = this.load(id);
     delete t.meeting.page;
+    this.named.delete(id);
     this.save(t);
     this.tries.delete(id);
     if (text) this.pageFault(id, text);
