@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.function.Predicate;
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
@@ -102,18 +103,33 @@ final class FakeLink implements Closeable {
   }
 
   synchronized long item(String t, String to, String call, String text) {
-    return item(new JSONObject().put("t", t).put("to", nul(to)).put("call", nul(call)).put("text", text));
+    return item(json("t", t, "to", nul(to), "call", nul(call), "text", text));
   }
 
   synchronized long item(JSONObject o) {
-    o.put("n", ++n).put("at", System.currentTimeMillis());
+    try {
+      o.put("n", ++n).put("at", System.currentTimeMillis());
+    } catch (JSONException impossible) {
+      throw new IllegalStateException(impossible);
+    }
     items.put(n, o);
     if (peer != null) peer.send(o);
     return n;
   }
 
   synchronized void state(String to, String what, String why) {
-    if (peer != null) peer.send(new JSONObject().put("t", "state").put("to", to).put("what", what).put("why", nul(why)));
+    if (peer != null) peer.send(json("t", "state", "to", to, "what", what, "why", nul(why)));
+  }
+
+  /** An object of names and values, in pairs. */
+  static JSONObject json(Object... pairs) {
+    try {
+      JSONObject o = new JSONObject();
+      for (int i = 0; i < pairs.length; i += 2) o.put((String) pairs[i], pairs[i + 1]);
+      return o;
+    } catch (JSONException impossible) {
+      throw new IllegalStateException(impossible);
+    }
   }
 
   private static Object nul(String s) {
@@ -277,7 +293,13 @@ final class FakeLink implements Closeable {
         if (op > 2) continue;
         text.writeBytes(data);
         if ((a & 128) == 0) continue;
-        JSONObject f = new JSONObject(text.toString(StandardCharsets.UTF_8));
+        JSONObject f;
+        try {
+          f = new JSONObject(text.toString(StandardCharsets.UTF_8));
+        } catch (JSONException ex) {
+          wrong.add("not JSON: " + text);
+          return;
+        }
         text.reset();
         if (!mute && !frame(f)) return;
       }
@@ -296,14 +318,14 @@ final class FakeLink implements Closeable {
           if (!t.equals("hello")) wrong.add("first frame: " + f);
           hello = true;
           if (refuseVersion) {
-            send(new JSONObject().put("t", "refused").put("why", "it speaks version 2").put("again", false));
+            send(json("t", "refused", "why", "it speaks version 2", "again", false));
             close(4400, "version");
             return false;
           }
           if (peer != null && peer != this) peer.close(4409, "replaced");
           peer = this;
           connections++;
-          send(new JSONObject().put("t", "welcome").put("v", 1).put("box", box).put("n", n).put("name", name).put("open", nul(open)).put("accepts", accepts));
+          send(json("t", "welcome", "v", 1, "box", box, "n", n, "name", name, "open", nul(open), "accepts", accepts));
           if (box.equals(f.optString("box"))) for (JSONObject o : items.tailMap(f.optLong("after"), false).values()) send(o);
           if (cutAfter.test(f)) {
             cut();
@@ -318,14 +340,14 @@ final class FakeLink implements Closeable {
         if (!id.matches("[A-Za-z0-9_-]{8,64}")) wrong.add("id: " + f);
         String why = refuse.apply(f);
         if (why != null) {
-          send(new JSONObject().put("t", "refused").put("id", id).put("why", why).put("again", refuseAgain));
+          send(json("t", "refused", "id", id, "why", why, "again", refuseAgain));
           return true;
         }
         boolean known = false;
         for (JSONObject x : taken)
           if (x.optString("id").equals(id)) {
             known = true;
-            if (!x.similar(f)) wrong.add("another text with the same id: " + x + " / " + f);
+            if (!x.toString().equals(f.toString())) wrong.add("another text with the same id: " + x + " / " + f);
           }
         if (!known) {
           taken.add(f);
@@ -335,7 +357,7 @@ final class FakeLink implements Closeable {
           cut();
           return false;
         }
-        send(new JSONObject().put("t", "got").put("id", id));
+        send(json("t", "got", "id", id));
         return true;
       }
     }
