@@ -369,7 +369,8 @@ final class Meeting {
     synchronized void arrived(String frame) {
       String id = transcriptOf(frame);
       LiveTranscript.Transcript t = of(id);
-      if (t != null && t.meeting != null && t.meeting.again.isEmpty() && !missing(t.meeting)) errors.remove(id);
+      // Not when the link was changed meanwhile: that stays shown.
+      if (t != null && t.meeting != null && t.meeting.host.equals(ends.host(t.meeting.assistant)) && t.meeting.again.isEmpty() && !missing(t.meeting)) errors.remove(id);
       onChange.run();
     }
 
