@@ -244,7 +244,9 @@ const LONG_PREFS = new Set(['templates']);
 /** The exported file: the app's settings and, confirmed by the user, its keys. */
 function buildExport(prefsAll, vault, version = '') {
   const prefs = {};
-  for (const [k, v] of Object.entries(prefsAll || {})) if (!RUNTIME_PREFS.has(k) && v !== undefined && v !== null) prefs[k] = v;
+  // Only what an import takes: settings of older versions stay behind.
+  const known = validators();
+  for (const [k, v] of Object.entries(prefsAll || {})) if (!RUNTIME_PREFS.has(k) && (has(known, k) || STRING_PREFS.has(k)) && v !== undefined && v !== null) prefs[k] = v;
   const keys = {};
   for (const name of EXPORT_KEYS) {
     let v = null;
