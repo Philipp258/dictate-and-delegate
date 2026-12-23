@@ -127,7 +127,7 @@ function why(ex) {
 function explain(address, ex) {
   if (ex instanceof NotConnected) return ex;
   const host = hostOf(address);
-  if (ex && ex.status === 401) return new NotConnected(tr("%1$s doesn't accept this Mac any more. Its access may have been taken back: a new link is needed.", host), 'key', ex);
+  if (ex && ex.status === 401) return new NotConnected(tr("%1$s doesn't accept this link. It may have been taken back: ask for a new one.", host), 'key', ex);
   if (ex instanceof Refused) return new NotConnected(tr('%1$s needs another version of the app: %2$s', host, ex.message), 'version', ex);
   if (ex && ex.status === 404) return new NotConnected(tr("Something answers at %1$s, but it isn't a service for this app.", host), 'gone', ex);
   return unreachable(host, why(ex), ex);
@@ -195,7 +195,7 @@ function connect({ address, key }, hello, { WebSocket = require('ws'), times = T
 async function probe(link, hello, opts) {
   const { ws, welcome } = await connect(link, { ...hello, box: null, after: 0 }, opts).catch((ex) => {
     if (ex.kind !== 'key') throw ex;
-    throw new NotConnected(tr("%1$s doesn't accept this link. A link works only once, and only for a while: a new one is needed.", hostOf(link.address)), 'key', ex.cause);
+    throw new NotConnected(tr("%1$s doesn't accept this link. A link works only once, and only for a day: ask for a new one.", hostOf(link.address)), 'key', ex.cause);
   });
   ws.close(1000);
   return { ...welcome, key: welcome.key || link.key };
