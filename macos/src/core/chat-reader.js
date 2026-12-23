@@ -127,6 +127,7 @@ class ChatReader {
     const older = this.outstanding() > 0; // From before the call: its place stays where it is.
     const ear = {
       since: this.clock(),
+      explainedTo: '', // The chat that got the call's explanation (BbBridge.tell).
       say: (request, text, at) => {
         const to = request || untagged();
         if (!to || !ours(to)) return false;

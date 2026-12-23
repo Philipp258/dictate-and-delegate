@@ -28,6 +28,9 @@ final class Answers {
   /** bb's read tool stops after 25 s, starting its commands included. */
   private static final int HOLD_MS = 17_000;
 
+  /** A look that takes longer than this (it holds at most HOLD_MS): the call says that bb doesn't answer. */
+  private static final int SLOW_MS = 35_000;
+  private static final android.os.Handler MAIN = new android.os.Handler(android.os.Looper.getMainLooper());
   private static final long[] AGAIN_MS = {2_000, 5_000, 10_000};
 
   /** A call's ear. */
@@ -36,6 +39,9 @@ final class Answers {
 
     /** Answers can't be read right now, and why; "" once they can again. */
     void trouble(String why);
+
+    /** Is it a message of this call? */
+    boolean ours(String request);
   }
 
   /** The open panel, waiting for text to insert. */
@@ -88,6 +94,14 @@ final class Answers {
     return ids(awaited(c, assistant));
   }
 
+  /** Of those, the ones sent since then (unix ms). */
+  static List<String> openSince(Context c, int assistant, long since) {
+    JSONObject all = awaited(c, assistant);
+    List<String> out = ids(all);
+    out.removeIf(id -> all.optLong(id) < since);
+    return out;
+  }
+
   /** A message is about to go to the chat (asked before it goes: its answer can be quicker than bb's reply to the sending). */
   static synchronized void sending(Context c, int assistant, String request) {
     JSONObject all = awaited(c, assistant);
@@ -132,6 +146,12 @@ final class Answers {
 
   static boolean inCall(int assistant) {
     return ears[assistant] != null;
+  }
+
+  /** Is it a message of the call going on? One left from an earlier call isn't read aloud any more. */
+  static boolean inCall(int assistant, String request) {
+    Ear e = ears[assistant];
+    return e != null && e.ours(request);
   }
 
   static void wanting(Context c, Wanting w) {
@@ -205,32 +225,50 @@ final class Answers {
           for (String id : ids(open)) newest = Math.max(newest, open.optLong(id));
           boolean call = ears[assistant] != null, closely = System.currentTimeMillis() - newest < CLOSELY_MS;
           Wanting w = panel;
+          if (call && signedOut()) {
+            problem = I18n.tr("bb no longer accepts this sign-in. Sign in again in Settings → bb.");
+            trouble(problem);
+            pause(5_000);
+            continue;
+          }
           if (!on(c, assistant) || !call && (open.length() == 0 || !visible && (w == null || w.assistant != assistant))) {
             problem = "";
             failures = 0;
             pause(0);
             continue;
           }
+          Runnable slow = () -> {
+            problem = I18n.tr("no answer in %1$d s", SLOW_MS / 1000);
+            trouble(problem);
+          };
+          if (call) MAIN.postDelayed(slow, SLOW_MS);
           try {
             // In a call an awaited answer is looked for all the time, else every few seconds.
             boolean more = read(new BbBridge(c, assistant), call && closely);
-            if (failures > 1) trouble("");
+            trouble("");
             failures = 0;
             problem = "";
+            MAIN.removeCallbacks(slow);
             if (!more && !(call && closely)) pause(call ? 4_000 : closely ? 5_000 : 30_000);
           } catch (Exception ex) {
+            MAIN.removeCallbacks(slow);
             if (ex instanceof InterruptedException stop) throw stop;
             problem = DictationService.friendly(ex);
-            if (++failures == 2) {
-              NetLog.event("answers: can't be read", "", problem, "", "");
-              trouble(problem);
-            }
+            // Each time, not only once: a call may have started meanwhile. One failed look alone says nothing.
+            if (++failures == 2) NetLog.event("answers: can't be read", "", problem, "", "");
+            if (failures >= 2) trouble(problem);
             pause(AGAIN_MS[Math.min(failures, AGAIN_MS.length) - 1]);
           }
         }
       } catch (InterruptedException stop) {
         /* The process ends. */
       }
+    }
+
+    /** The sign-in is gone (bb refused to renew it): nothing can be read till there's a new one. */
+    private boolean signedOut() {
+      BbBridge bb = new BbBridge(c, assistant);
+      return bb.fromChat() && !bb.chiefId().isEmpty() && !bb.connected();
     }
 
     private void trouble(String why) {
@@ -293,8 +331,10 @@ final class Answers {
     }
 
     @Override
-    public void insert(String request, String text) {
+    public void insert(String request, String text, boolean alone) {
       DictationService.keepReply(c, request, text);
+      Ear e = ears[assistant];
+      if (alone && e != null) e.say(request, I18n.tr("The text is ready, in your notes."), 0);
       Wanting w = panel;
       if (w != null && w.request.equals(request)) w.found.accept(text);
     }

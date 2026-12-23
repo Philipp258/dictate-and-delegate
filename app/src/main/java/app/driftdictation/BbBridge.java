@@ -455,7 +455,7 @@ final class BbBridge {
     if (!fromChat() || !id.equals(chiefId())) return tellPlain(id, message, attachments, checkFirst);
     String dressed = ChatAnswers.dress(message, Answers.noteDue(prefs, k(Answers.NOTED), id));
     // A call's message that goes once the call is over: nobody reads its answer aloud, so it isn't promised.
-    if (dressed.endsWith(ChatAnswers.MARK) && !Answers.inCall(assistant)) dressed = message;
+    if (dressed.endsWith(ChatAnswers.MARK) && !Answers.inCall(assistant, NetLog.requestIn(message))) dressed = message;
     // What only goes with a call's end isn't looked for: nobody listens any more.
     String request = message.startsWith("[hands-free call") ? "" : NetLog.requestIn(dressed);
     if (request != null && !request.isEmpty()) Answers.sending(context, assistant, request);

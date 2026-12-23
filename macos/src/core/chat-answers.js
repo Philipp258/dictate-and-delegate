@@ -3,7 +3,7 @@
 // as ChatAnswers.java on Android. This file is the whole of what the app knows about how an answer comes back through bb;
 // another agent system gets its own file with the same small surface:
 //
-//   dress(message, withNote)      how a message goes out, so its answer can be found again
+//   dress(message, withNote, …)    how a message goes out, so its answer can be found again
 //   locate(...) / read(...)       snippets for bb's MCP `read` tool: where to begin, what is new
 //   new Answers(state, listener)  takes what was read; the listener gets say / insert / answered / broke
 //
@@ -31,17 +31,20 @@ const NOTE_EVERY_MS = 2 * 3600_000;
 
 const REQUEST = /\[request: ([\w-]+)\]\s*$/;
 
-/** The message as it goes to the chat. Anything without a request (a failure report) stays as it is. */
-function dress(message, withNote) {
+/**
+ * The message as it goes to the chat. Anything without a request (a failure report) stays as it is. withCallNote: the
+ * chat didn't get this call's start, so the call's message explains itself (Android ends such a call instead).
+ */
+function dress(message, withNote, withCallNote = false) {
   if (message.startsWith('[hands-free call started]')) return '[hands-free call started]\n\n' + CALL_NOTE;
   // Words of the user that only go with the end are a message like any other: it gets an ID, the same one when tried again.
-  // Nobody reads aloud any more then, so it has no mark.
+  // Nobody reads aloud any more then, so it has no mark. The app gives the ID itself (two calls can end with the same words).
   if (message.startsWith('[hands-free call ended]'))
-    return message.includes('[my last words, not sent before the end:') ? `${message}\n\n[request: end${(crc32(message) >>> 0).toString(16)}]` : message;
+    return !REQUEST.test(message) && message.includes('[my last words, not sent before the end:') ? `${message}\n\n[request: end${(crc32(message) >>> 0).toString(16)}]` : message;
   const m = REQUEST.exec(message);
   if (!m) return message;
   const body = message.slice(0, m.index).trimEnd();
-  if (/^\[hands-free\]$/m.test(body)) return `${body}\n\n[request: ${m[1]}] ${MARK}`;
+  if (/^\[hands-free\]$/m.test(body)) return `${body}\n\n${withCallNote ? CALL_NOTE + '\n\n' : ''}[request: ${m[1]}] ${MARK}`;
   return withNote ? `${body}\n\n${NOTE}\n\n[request: ${m[1]}]` : message;
 }
 
@@ -58,7 +61,12 @@ const js = JSON.stringify;
 const locate = (chat, since, lo = 0, hi = 0) => `
 const until = Date.now() + 14000;
 let lo = ${lo}, hi = ${hi};
-const old = async (n) => { const e = (await bb.json(["thread","log",${js(chat)},"--format","json","--limit","1","--after-seq",String(n)]))[0]; return !!e && e.createdAt < ${since}; };
+const old = async (n) => {
+  const r = await bb.cli(["thread","log",${js(chat)},"--format","json","--limit","1","--after-seq",String(n),"--json"]);
+  if (r.exitCode !== 0 && !r.truncated) throw new Error(String((r.json && r.json.error && r.json.error.message) || r.stderr || r.stdout || "bb exited with " + r.exitCode).slice(0, 300));
+  const at = /"createdAt": ?(\\d+)/.exec(r.stdout); // It stands before the data, so also in one that was cut off.
+  return !!at && +at[1] < ${since};
+};
 while ((!hi || hi - lo > 150) && Date.now() < until) {
   const at = hi ? [...new Set([1,2,3,4].map(i => lo + Math.floor((hi - lo) * i / 5)))].filter(n => n > lo && n < hi) : [1000,10000,100000,1000000].map(n => lo + n);
   const is = await Promise.all(at.map(old));
@@ -84,15 +92,13 @@ ${eager || !wait ? '' : `await bb.sleep(${wait});\n`}const add = (o) => {
   return out.push(o);
 };
 for (;;) {
-  let all;
-  try {
-    all = await bb.json(["thread","log",${js(chat)},"--format","json","--limit",String(limit),"--after-seq",String(last)]);
-  } catch (e) {
-    if (!/JSON/.test(String(e && e.message))) throw e;
+  const r = await bb.cli(["thread","log",${js(chat)},"--format","json","--limit",String(limit),"--after-seq",String(last),"--json"]), all = r.json;
+  if (r.truncated) {
     if (limit === 1) last++; else limit = Math.max(1, Math.floor(limit / 5));
     if (Date.now() - start - ${eager ? 0 : wait} > 12000) { more = true; break; }
     continue;
   }
+  if (!Array.isArray(all)) throw new Error(String((all && all.error && all.error.message) || r.stderr || r.stdout || "bb exited with " + r.exitCode).slice(0, 300));
   let stop = false;
   for (const e of all) {
     const d = e.data || {}, turn = (e.scope || {}).turnId, o = { seq: e.seq, at: e.createdAt, turn };
@@ -130,8 +136,8 @@ function parse(text) {
  * state: { chat, seq, asked, turns, carry }, plain JSON, kept by the app across restarts. listener:
  *   mine(request)              was it sent by this app? (left out: every one is)
  *   say(request, text, at)     a text just written ("" for one nobody asked for): a call speaks it, else it's let go
- *   insert(request, text)      text to insert
- *   broke(request, why)        the turn broke off; the answer may still come when it goes on
+ *   insert(request, text, alone)  text to insert (several in one text come as one); alone: nothing to say came with it
+ *   broke(request, why)        the turn broke off; the answer may still come when it goes on (said once per message)
  *   done(requests)             nothing is awaited for these any more
  */
 class Answers {
@@ -158,7 +164,7 @@ class Answers {
     const to = ids[ids.length - 1] || '';
     if (e.t === 'text') {
       const p = parse(e.text);
-      if (to) for (const i of p.inserts) this.on.insert(to, i);
+      if (to && p.inserts.length) this.on.insert(to, p.inserts.join('\n\n'), !p.text);
       for (const text of to ? [p.text] : p.tells) if (text) this.on.say(to, text, e.at);
       return;
     }
@@ -167,7 +173,10 @@ class Answers {
     if (!ids.length) return;
     if (e.status === 'failed') {
       s.carry = ids; // bb goes on with it in a new turn, which takes no message of its own
-      this.on.broke(to, e.why || '');
+      if (s.broke !== to) {
+        s.broke = to;
+        this.on.broke(to, e.why || '');
+      }
     } else this.on.done(ids);
   }
   turn(id) {

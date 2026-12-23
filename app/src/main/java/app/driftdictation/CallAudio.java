@@ -1,7 +1,5 @@
 package app.driftdictation;
 
-import static app.driftdictation.I18n.tr;
-
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.media.AudioDeviceCallback;
@@ -72,7 +70,7 @@ final class CallAudio {
   private int mode = AudioManager.MODE_NORMAL;
   private boolean on;
   private String routed = "", heard = "";
-  private final Context context;
+  private final java.util.function.Consumer<Boolean> wrong;
   private final SharedPreferences prefs;
   private AudioRecord microphone;
   private boolean wantPhone, told;
@@ -98,8 +96,9 @@ final class CallAudio {
         }
       };
 
-  CallAudio(Context context, java.util.function.Consumer<String> log) {
-    this.context = context;
+  /** wrong: told whether the microphone isn't the chosen one, each time that is looked at. */
+  CallAudio(Context context, java.util.function.Consumer<String> log, java.util.function.Consumer<Boolean> wrong) {
+    this.wrong = wrong;
     prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE);
     audio = context.getSystemService(AudioManager.class);
     this.log = log;
@@ -119,6 +118,8 @@ final class CallAudio {
   /** The call's recorder, before it starts: it gets the microphone the setting asks for. */
   synchronized void microphone(AudioRecord recorder) {
     microphone = recorder;
+    // Android may also move it later, by itself.
+    recorder.addOnRoutingChangedListener((android.media.AudioRouting.OnRoutingChangedListener) r -> checkMicrophone(), main);
     route();
   }
 
@@ -151,12 +152,11 @@ final class CallAudio {
     String now = d == null ? "unknown" : name(d.getType());
     if (!now.equals(heard)) log.accept("audio: microphone: " + now);
     heard = now;
-    boolean wrong = wantPhone && d != null && d.getType() != AudioDeviceInfo.TYPE_BUILTIN_MIC;
-    if (wrong && !told) {
-      log.accept("audio: the phone's microphone was asked for, but Android uses the " + now);
-      android.widget.Toast.makeText(context, tr("Your phone doesn't use its own microphone while the sound is on Bluetooth. The Bluetooth microphone is on."), android.widget.Toast.LENGTH_LONG).show();
-    }
-    told = wrong;
+    if (d == null) return; // Not known yet: the routing listener comes again.
+    boolean other = wantPhone && isBluetooth(d.getType());
+    if (other && !told) log.accept("audio: the phone's microphone was asked for, but Android uses the " + now);
+    if (other != told) main.post(() -> wrong.accept(other)); // Not under this lock.
+    told = other;
   }
 
   /** Picks the device again (one connected or went away). */

@@ -450,9 +450,13 @@ public final class HandsFreeService extends Service {
               @Override
               public void trouble(String why) {
                 HandsFreeSession s = session;
-                if (s == null) return;
-                if (why.isEmpty()) s.reason("Answers can be read again");
-                else s.reason("Answers can't be read right now: %1$s", why);
+                if (s != null) s.answersOff(why);
+              }
+
+              @Override
+              public boolean ours(String request) {
+                HandsFreeSession s = session;
+                return s != null && s.ours(request);
               }
             });
       // Only this assistant's topic: another assistant's replies never reach this call.
@@ -477,7 +481,10 @@ public final class HandsFreeService extends Service {
     }
     startMedia();
     // A call: replies on the communication path, so echo cancellation takes them out of the mic.
-    callAudio = new CallAudio(this, this::event);
+    callAudio = new CallAudio(this, this::event, wrong -> {
+      HandsFreeSession s = session;
+      if (s != null) s.microphoneNotAsAsked(wrong);
+    });
     try {
       callAudio.start();
     } catch (RuntimeException ex) {
@@ -797,11 +804,13 @@ public final class HandsFreeService extends Service {
    * talker, with one. In the background; returns the thread doing it, or null without a chief.
    */
   private Thread signal(BbBridge bb, String line) {
-    return signal(bb, line, null);
+    return signal(bb, line, null, java.util.List.of());
   }
 
   /** As above, after the messages still on their way in that session are delivered (in order). */
-  private Thread signal(BbBridge bb, String line, HandsFreeSession after) {
+  private Thread signal(BbBridge bb, String line, HandsFreeSession after, java.util.List<String> openThen) {
+    String thisCall = callId;
+    long hungUp = System.currentTimeMillis();
     String chief = bb.chiefId(), talker = this.talker;
     int callAssistant = bb.assistant;
     if (chief.isEmpty()) return null;
@@ -820,9 +829,12 @@ public final class HandsFreeService extends Service {
                 chiefSaid = line + after.endNoteForChief(); // With last words only the talker got.
                 if (bb.fromChat()) {
                   // Answers still to come, or written in the moment of hanging up: the agent then sees to it that they aren't lost.
-                  java.util.List<String> open = Answers.open(this, callAssistant);
+                  java.util.Set<String> open = new java.util.LinkedHashSet<>(openThen);
+                  open.addAll(Answers.open(this, callAssistant));
                   open.removeIf(r -> !after.ours(r));
                   chiefSaid += ChatAnswers.unanswered(open);
+                  // Words of yours are a message like any other. Its ID is new each time: two calls can end with the same words.
+                  if (chiefSaid.contains("[my last words, not sent before the end:")) chiefSaid += "\n\n[request: end" + ChatAnswers.fresh() + "]";
                 }
               }
               // The call start names the talker for the chief; the talker learns it's the talker
@@ -860,6 +872,8 @@ public final class HandsFreeService extends Service {
                 else event("told " + who + ": " + to.get(id));
               }
               if (after != null) after.endTold(!failed.containsKey(chief));
+              if (failed.containsKey(chief)) CallEnds.owed(this, callAssistant, thisCall, to.get(chief), hungUp);
+              else CallEnds.settled(this, callAssistant, thisCall);
             },
             "call-signal");
     t.start();
@@ -1180,6 +1194,7 @@ public final class HandsFreeService extends Service {
               java.util.Map<String, String> to = bothTo(chief, callTalker, HandsFree.callStarted(callTalker), HandsFree.TALKER_CALL_STARTED);
               try {
                 if (!callTalker.isEmpty()) ChiefSkills.safelyTellTalker(this, callAssistant);
+                CallEnds.starting(this, callAssistant, chief, call);
                 failed = bb.tellEach(to);
               } catch (RuntimeException ex) {
                 failed = java.util.Map.of(chief, String.valueOf(ex.getMessage()));
@@ -1190,6 +1205,7 @@ public final class HandsFreeService extends Service {
                 else event("told " + who + ": " + to.get(id));
               }
               String why = failed.get(chief);
+              if (why != null) CallEnds.settled(this, callAssistant, call);
               boolean endNow;
               synchronized (HandsFreeService.this) {
                 if (why == null) startToldFor = call;
@@ -1349,6 +1365,8 @@ public final class HandsFreeService extends Service {
     callEnded = true;
     running = false;
     HandsFreeSession s = session;
+    // Now, not when the end goes: what is read from here on reaches nobody.
+    java.util.List<String> open = s == null ? java.util.List.of() : Answers.open(this, assistant);
     session = null;
     if (s != null) s.end(!discard);
     if (s != null && !discard)
@@ -1374,7 +1392,7 @@ public final class HandsFreeService extends Service {
     // After the messages on their way: words a failed one left go first, then the notes left.
     boolean noEnd = s == null || discard && !reached && !callId.equals(startToldFor);
     if (s != null && noEnd) endSkippedFor = callId; // Its start still on its way: the end follows it (reach).
-    Thread ended = noEnd ? null : signal(new BbBridge(this, assistant), HandsFree.CALL_ENDED, discard ? null : s);
+    Thread ended = noEnd ? null : signal(new BbBridge(this, assistant), HandsFree.CALL_ENDED, discard ? null : s, open);
     if (s != null) keepLeftovers(s, ended);
     if (replies != null) replies.finish();
     Answers.ear(this, assistant, null);

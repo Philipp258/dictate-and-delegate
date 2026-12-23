@@ -1359,18 +1359,20 @@ public final class MainActivity extends Activity {
             13,
             Ui.MUTED),
         4);
-    ui.add(content, ui.strong(tr("Your name"), 15), 14);
-    EditText name =
-        ui.input(prefs.getString(ChiefSkills.USER_NAME, ""), tr("Optional: what your chief calls you"), false);
-    name.setFilters(new InputFilter[] {new InputFilter.LengthFilter(40)});
-    ui.add(content, name, 6);
-    autosave(
-        name,
-        t -> {
-          prefs.edit().putString(ChiefSkills.USER_NAME, t.trim()).apply();
-          main.removeCallbacks(skillsAfterName);
-          main.postDelayed(skillsAfterName, 1500);
-        });
+    if (!bb.fromChat()) { // It only goes into the skill.
+      ui.add(content, ui.strong(tr("Your name"), 15), 14);
+      EditText name =
+          ui.input(prefs.getString(ChiefSkills.USER_NAME, ""), tr("Optional: what your chief calls you"), false);
+      name.setFilters(new InputFilter[] {new InputFilter.LengthFilter(40)});
+      ui.add(content, name, 6);
+      autosave(
+          name,
+          t -> {
+            prefs.edit().putString(ChiefSkills.USER_NAME, t.trim()).apply();
+            main.removeCallbacks(skillsAfterName);
+            main.postDelayed(skillsAfterName, 1500);
+          });
+    }
     int assistant = bbShown;
     if (!bb.fromChat()) skillsLine = ui.add(content, ui.text("", 14, Ui.MUTED), 12);
     if (!bb.fromChat()) ui.add(content, ui.button(tr("Check the skills in bb"), Ui.Kind.QUIET, v -> ChiefSkills.sync(this, assistant, true)), 4);
@@ -1811,6 +1813,7 @@ public final class MainActivity extends Activity {
       return;
     }
     bb.setFromChat(chat);
+    prefs.edit().putBoolean(ANSWERS_SEEN, true).apply(); // Switched by hand: Home needn't tell.
     if (!chat) ChiefSkills.sync(this, bb.assistant, true); // Going back: that way needs its skills.
     bbShown = bb.assistant;
     if (page.equals("ntfy")) show(page);
@@ -1825,12 +1828,36 @@ public final class MainActivity extends Activity {
     if (!problem.isEmpty()) ui.add(content, ui.text(tr("Answers can't be read right now: %1$s", problem), 14, Ui.WARN), 12);
     ui.add(content, ui.text(tr("The app sends no notifications about answers. Your agent or bb can: bb has its own under its settings."), 14, Ui.MUTED), 14);
     if (bb.hadNtfy())
-      ui.add(content, ui.button(tr("Go back to ntfy"), Ui.Kind.QUIET, v -> new AlertDialog.Builder(this)
-          .setTitle(tr("Go back to ntfy?"))
-          .setMessage(tr("Answers then come through the ntfy app again, and this app installs its skills in bb if they're missing."))
-          .setPositiveButton(tr("Go back to ntfy"), (d, w) -> answersFromChat(bb, false))
-          .setNegativeButton(tr("Cancel"), null)
-          .show()), 20);
+      ui.add(content, ui.button(tr("Go back to ntfy"), Ui.Kind.QUIET, v -> askBackToNtfy(bb)), 20);
+  }
+
+  private void askBackToNtfy(BbBridge bb) {
+    new AlertDialog.Builder(this)
+        .setTitle(tr("Go back to ntfy?"))
+        .setMessage(tr("Answers then come through the ntfy app again, and this app installs its skills in bb if they're missing."))
+        .setPositiveButton(tr("Go back to ntfy"), (d, w) -> answersFromChat(bb, false))
+        .setNegativeButton(tr("Cancel"), null)
+        .show();
+  }
+
+  private static final String ANSWERS_SEEN = "answersSeen";
+
+  /** Home, once, where answers came through ntfy before: what is different now. */
+  private void answersCard() {
+    if (prefs.getBoolean(ANSWERS_SEEN, false)) return;
+    for (int a = 0; a < Assistants.COUNT; a++) {
+      BbBridge bb = new BbBridge(this, a);
+      if (bb.chiefId().isEmpty() || !bb.hadNtfy() || !bb.fromChat()) continue;
+      LinearLayout card = ui.add(content, ui.card(Ui.TEAL_TINT, Ui.BAR), 12);
+      card.addView(ui.strong(tr("Answers now come straight from the chat in bb"), 15));
+      ui.add(card, ui.text(tr("The app reads your assistant's answers there, during a hands-free call and for text to insert. It no longer needs ntfy. What it installed in bb stays there, so your assistant may still notify you through ntfy."), 13, Ui.MUTED), 4);
+      ui.add(card, ui.button(tr("OK"), Ui.Kind.PRIMARY, v -> {
+        prefs.edit().putBoolean(ANSWERS_SEEN, true).apply();
+        show(page);
+      }), 10);
+      ui.add(card, ui.button(tr("Go back to ntfy"), Ui.Kind.QUIET, v -> askBackToNtfy(bb)), 4);
+      return;
+    }
   }
 
   /** Subscribes in the ntfy app; without it, where to get it. */
@@ -1875,6 +1902,7 @@ public final class MainActivity extends Activity {
       prefs.edit().putBoolean("askedNotifications", true).apply();
       requestPermissions(new String[] {android.Manifest.permission.POST_NOTIFICATIONS}, 8);
     }
+    answersCard();
     record =
         ui.add(content, ui.button(tr("Start dictating"), Ui.Kind.PRIMARY, v -> toggleRecording()), 16);
     record.setMinHeight(ui.dp(62));

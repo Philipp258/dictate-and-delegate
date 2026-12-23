@@ -165,6 +165,7 @@
     <string name="t_233065a4" formatted="false">Odpowiedź nadchodzi…</string>
     <string name="t_236a5def" formatted="false">To, co powiedziano</string>
     <string name="t_23ac253e" formatted="false">Wysyłanie „[meeting ended]”…</string>
+    <string name="t_23b62d04" formatted="false">Mikrofon Bluetooth jest włączony.</string>
     <string name="t_23d71aec" formatted="false">Bluetooth podczas rozmowy</string>
     <string name="t_2427c428" formatted="false">Wszystkie notatki</string>
     <string name="t_244d0dc6" formatted="false">„Użyj mojego zgłoszenia o mieszkanie dla lokalu przy ul. Głównej 5, oglądanie w sobotę, dodaj, że pracuję z domu”.</string>
@@ -195,6 +196,7 @@
     <string name="t_289c316d" formatted="false">Przetranskrybowano. Nie wyśle się samo do: %1$s (%2$s). Przeczytaj je w notatce i dotknij Wyślij.</string>
     <string name="t_289e6c64" formatted="false">Mikrofon wstrzymany po odpowiedzi</string>
     <string name="t_28b3b2a4" formatted="false">Zapisywanie zajęło %1$.1f s (model mowy działał wolno)</string>
+    <string name="t_28fa69bc" formatted="false">Nie można teraz odczytać odpowiedzi</string>
     <string name="t_296a5e55" formatted="false">Opcjonalnie · Dopracuj z Twoich środków w Anthropic</string>
     <string name="t_296a6921" formatted="false">Model odpowiadał zbyt długo. Nagranie zostało zachowane; spróbuj ponownie.</string>
     <string name="t_2994b473" formatted="false">‹ Wcześniej</string>
@@ -509,6 +511,7 @@
     <string name="t_6f2c1806" formatted="false">Usuń</string>
     <string name="t_707aa7bf" formatted="false">Usłyszano %1$s · czekam na pauzę</string>
     <string name="t_70c25729" formatted="false">Sprawdzanie wątku w bb…</string>
+    <string name="t_70d6def2" formatted="false">Tekst jest gotowy, w twoich notatkach.</string>
     <string name="t_7143d377" formatted="false">Dodaj drugiego asystenta</string>
     <string name="t_716005d9" formatted="false">Na tym telefonie trwa rozmowa: Android nie pozwala innym aplikacjom nagrywać dźwięku rozmowy. Zapisywane jest tylko to, co słyszy mikrofon.</string>
     <string name="t_71cc04b4" formatted="false">bb nie przesłało kodu logowania. Rozpocznij ponownie.</string>
@@ -654,6 +657,7 @@
     <string name="t_91d100de" formatted="false">Załączono</string>
     <string name="t_92084019" formatted="false">Mikrofon: twój głos (wstrzymuje odpowiedź)</string>
     <string name="t_92773fbb" formatted="false">%1$s Jest zapisane w notatkach; ↻ je transkrybuje.</string>
+    <string name="t_92811c0a" formatted="false">Aplikacja odczytuje tam odpowiedzi asystenta, podczas rozmowy głośnomówiącej i gdy jest tekst do wstawienia. Nie potrzebuje już ntfy. To, co zainstalowała w bb, zostaje, więc asystent nadal może wysyłać ci powiadomienia przez ntfy.</string>
     <string name="t_92824f24" formatted="false">błąd głosu (%1$s)</string>
     <string name="t_92ba6376" formatted="false">Android nie dał dźwięku telefonu. Nagrywany jest tylko mikrofon.</string>
     <string name="t_9336bc3b" formatted="false">Zakończ spotkanie</string>
@@ -743,6 +747,7 @@
     <string name="t_a6448af5" formatted="false">Wysłano ✓ przyciskiem Wyślij</string>
     <string name="t_a64714a0" formatted="false">Dictate &amp; Delegate używa tego modelu do każdej notatki.</string>
     <string name="t_a6715524" formatted="false">📝 Transkrypcja na żywo zatrzymana: otwórz ją, aby zobaczyć dlaczego</string>
+    <string name="t_a673a097" formatted="false">Odpowiedzi pochodzą teraz bezpośrednio z czatu w bb</string>
     <string name="t_a6a5d215" formatted="false">Otwórz Ustawienia Androida → Ułatwienia dostępu → Dictate &amp; Delegate.</string>
     <string name="t_a6ab7640" formatted="false">Wylogowano z bb. Zaloguj się ponownie w Ustawienia → bb.</string>
     <string name="t_a6dc173d" formatted="false">Wysłano do %1$s</string>

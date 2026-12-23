@@ -165,6 +165,7 @@
     <string name="t_233065a4" formatted="false">Resposta a caminho…</string>
     <string name="t_236a5def" formatted="false">O que disseste</string>
     <string name="t_23ac253e" formatted="false">A enviar «[meeting ended]»…</string>
+    <string name="t_23b62d04" formatted="false">O microfone Bluetooth está ligado.</string>
     <string name="t_23d71aec" formatted="false">Bluetooth numa chamada</string>
     <string name="t_2427c428" formatted="false">Todas as notas</string>
     <string name="t_244d0dc6" formatted="false">“Usa a candidatura ao apartamento para o T2 na Hauptstraße 5, a visita é no sábado e menciona que trabalho a partir de casa.”</string>
@@ -195,6 +196,7 @@
     <string name="t_289c316d" formatted="false">Transcrita. Não vai sozinha para %1$s (%2$s): lê-a na nota e depois toca em Enviar.</string>
     <string name="t_289e6c64" formatted="false">Microfone em pausa após a resposta</string>
     <string name="t_28b3b2a4" formatted="false">A transcrição demorou %1$.1f s (o modelo de voz esteve lento)</string>
+    <string name="t_28fa69bc" formatted="false">Não é possível ler as respostas agora</string>
     <string name="t_296a5e55" formatted="false">Opcional · Refinar com teus créditos Anthropic</string>
     <string name="t_296a6921" formatted="false">O modelo demorou muito tempo. A gravação foi guardada; tenta novamente.</string>
     <string name="t_2994b473" formatted="false">‹ Anteriores</string>
@@ -507,6 +509,7 @@
     <string name="t_6f2c1806" formatted="false">Remover</string>
     <string name="t_707aa7bf" formatted="false">Ouvi %1$s · à espera de uma pausa</string>
     <string name="t_70c25729" formatted="false">A verificar o thread no bb…</string>
+    <string name="t_70d6def2" formatted="false">O texto está pronto, nas tuas notas.</string>
     <string name="t_7143d377" formatted="false">Adicionar um segundo assistente</string>
     <string name="t_716005d9" formatted="false">Há uma chamada neste telemóvel: o Android não deixa outras apps gravar o som de uma chamada. Só o que o microfone ouve é escrito.</string>
     <string name="t_71cc04b4" formatted="false">O bb não enviou nenhum código de início de sessão. Começa novamente.</string>
@@ -651,6 +654,7 @@
     <string name="t_91d100de" formatted="false">Anexado</string>
     <string name="t_92084019" formatted="false">Microfone: a tua voz (pausa a resposta)</string>
     <string name="t_92773fbb" formatted="false">%1$s Está guardada nas tuas notas; ↻ transcreve-a.</string>
+    <string name="t_92811c0a" formatted="false">A app lê aí as respostas do teu assistente, durante uma chamada mãos-livres e para texto a inserir. Já não precisa do ntfy. O que instalou no bb fica lá, por isso o teu assistente ainda te pode notificar através do ntfy.</string>
     <string name="t_92824f24" formatted="false">a voz falhou (%1$s)</string>
     <string name="t_92ba6376" formatted="false">O Android não deu o som do telemóvel. Só o microfone é gravado.</string>
     <string name="t_9336bc3b" formatted="false">Terminar reunião</string>
@@ -739,6 +743,7 @@
     <string name="t_a6448af5" formatted="false">Enviado ✓ pelo botão Enviar</string>
     <string name="t_a64714a0" formatted="false">O Dictate &amp; Delegate usa este modelo para todas as notas.</string>
     <string name="t_a6715524" formatted="false">📝 Transcrição ao vivo parada: abre-a para ver porquê</string>
+    <string name="t_a673a097" formatted="false">As respostas agora vêm diretamente do chat no bb</string>
     <string name="t_a6a5d215" formatted="false">Abre Definições do Android → Acessibilidade → Dictate &amp; Delegate.</string>
     <string name="t_a6ab7640" formatted="false">A tua sessão no bb terminou. Inicia sessão novamente em Definições → bb.</string>
     <string name="t_a6dc173d" formatted="false">Enviado até às %1$s</string>

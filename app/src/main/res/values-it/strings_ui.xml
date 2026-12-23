@@ -165,6 +165,7 @@
     <string name="t_233065a4" formatted="false">Risposta in arrivo…</string>
     <string name="t_236a5def" formatted="false">Quanto detto</string>
     <string name="t_23ac253e" formatted="false">Invio di «[meeting ended]»…</string>
+    <string name="t_23b62d04" formatted="false">Il microfono Bluetooth è attivo.</string>
     <string name="t_23d71aec" formatted="false">Bluetooth in chiamata</string>
     <string name="t_2427c428" formatted="false">Tutte le note</string>
     <string name="t_244d0dc6" formatted="false">“Usa la mia richiesta di appartamento per il bilocale in Hauptstraße 5, la visita è sabato e aggiungi che lavoro da casa.”</string>
@@ -195,6 +196,7 @@
     <string name="t_289c316d" formatted="false">Trascritta. Non parte da sola per %1$s (%2$s): leggila nella nota, poi Invia.</string>
     <string name="t_289e6c64" formatted="false">Microfono in pausa dopo la risposta</string>
     <string name="t_28b3b2a4" formatted="false">La trascrizione ha richiesto %1$.1f s (il modello vocale era lento)</string>
+    <string name="t_28fa69bc" formatted="false">Risposte non leggibili al momento</string>
     <string name="t_296a5e55" formatted="false">Facoltativo · Perfeziona con i tuoi crediti Anthropic</string>
     <string name="t_296a6921" formatted="false">Il modello ha impiegato troppo tempo. Registrazione salvata; riprova.</string>
     <string name="t_2994b473" formatted="false">‹ Precedenti</string>
@@ -507,6 +509,7 @@
     <string name="t_6f2c1806" formatted="false">Rimuovi</string>
     <string name="t_707aa7bf" formatted="false">Sentito %1$s · attendo una pausa</string>
     <string name="t_70c25729" formatted="false">Verifica del thread in bb…</string>
+    <string name="t_70d6def2" formatted="false">Il testo è pronto, nelle tue note.</string>
     <string name="t_7143d377" formatted="false">Aggiungi un secondo assistente</string>
     <string name="t_716005d9" formatted="false">C\'è una chiamata su questo telefono: Android non lascia che altre app registrino l\'audio di una chiamata. Viene trascritto solo ciò che sente il microfono.</string>
     <string name="t_71cc04b4" formatted="false">bb non ha inviato alcun codice di accesso. Riavvia la procedura.</string>
@@ -651,6 +654,7 @@
     <string name="t_91d100de" formatted="false">Allegato</string>
     <string name="t_92084019" formatted="false">Microfono: la tua voce (mette in pausa la risposta)</string>
     <string name="t_92773fbb" formatted="false">%1$s È salvata nelle tue note; ↻ la trascrive.</string>
+    <string name="t_92811c0a" formatted="false">L\'app legge lì le risposte del tuo assistente, durante una chiamata a mani libere e per il testo da inserire. Non ha più bisogno di ntfy. Ciò che ha installato in bb resta lì, quindi il tuo assistente può ancora avvisarti tramite ntfy.</string>
     <string name="t_92824f24" formatted="false">errore della voce (%1$s)</string>
     <string name="t_92ba6376" formatted="false">Android non ha fornito l\'audio del telefono. Viene registrato solo il microfono.</string>
     <string name="t_9336bc3b" formatted="false">Termina riunione</string>
@@ -739,6 +743,7 @@
     <string name="t_a6448af5" formatted="false">Inviato ✓ tramite pulsante Invia</string>
     <string name="t_a64714a0" formatted="false">Dictate &amp; Delegate usa questo modello per ogni nota.</string>
     <string name="t_a6715524" formatted="false">📝 Trascrizione live fermata: aprila per vedere perché</string>
+    <string name="t_a673a097" formatted="false">Le risposte ora arrivano direttamente dalla chat in bb</string>
     <string name="t_a6a5d215" formatted="false">Apri Impostazioni Android → Accessibilità → Dictate &amp; Delegate.</string>
     <string name="t_a6ab7640" formatted="false">Disconnesso da bb. Accedi di nuovo in Impostazioni → bb.</string>
     <string name="t_a6dc173d" formatted="false">Inviato fino alle %1$s</string>

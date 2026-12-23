@@ -24,6 +24,11 @@ final class CallLeftovers {
     return new File(c.getNoBackupFilesDir(), "call-sounds");
   }
 
+  /** Is this call going on, or its end still on its way? */
+  static boolean live(String call) {
+    return LIVE.contains(call);
+  }
+
   /** Where a call that starts keeps what you say. */
   static CallSounds open(Context c, String call) {
     LIVE.add(call);

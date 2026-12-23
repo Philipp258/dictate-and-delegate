@@ -165,6 +165,7 @@
     <string name="t_233065a4" formatted="false">Antwoord komt eraan…</string>
     <string name="t_236a5def" formatted="false">Wat je zei</string>
     <string name="t_23ac253e" formatted="false">„[meeting ended]” versturen…</string>
+    <string name="t_23b62d04" formatted="false">De bluetoothmicrofoon staat aan.</string>
     <string name="t_23d71aec" formatted="false">Bluetooth tijdens een gesprek</string>
     <string name="t_2427c428" formatted="false">Alle notities</string>
     <string name="t_244d0dc6" formatted="false">“Gebruik mijn woningreactie voor het tweekamerappartement aan de Hoofdstraat 5, de bezichtiging is zaterdag, en vermeld dat ik vanuit huis werk.”</string>
@@ -195,6 +196,7 @@
     <string name="t_289c316d" formatted="false">Uitgeschreven. Hij gaat niet vanzelf naar %1$s (%2$s): lees hem in de notitie en tik dan op Verzenden.</string>
     <string name="t_289e6c64" formatted="false">Microfoon gepauzeerd na antwoord</string>
     <string name="t_28b3b2a4" formatted="false">Uitschrijven duurde %1$.1f s (spraakmodel was traag)</string>
+    <string name="t_28fa69bc" formatted="false">Antwoorden nu niet leesbaar</string>
     <string name="t_296a5e55" formatted="false">Optioneel · Verfijnen via je Anthropic-tegoed</string>
     <string name="t_296a6921" formatted="false">Het model deed er te lang over. De opname is bewaard; probeer het opnieuw.</string>
     <string name="t_2994b473" formatted="false">‹ Eerder</string>
@@ -505,6 +507,7 @@
     <string name="t_6f2c1806" formatted="false">Verwijderen</string>
     <string name="t_707aa7bf" formatted="false">%1$s gehoord · wacht op een pauze</string>
     <string name="t_70c25729" formatted="false">Thread in bb controleren…</string>
+    <string name="t_70d6def2" formatted="false">De tekst is klaar, in je notities.</string>
     <string name="t_7143d377" formatted="false">Tweede assistent toevoegen</string>
     <string name="t_716005d9" formatted="false">Er is een gesprek op deze telefoon: Android laat andere apps het geluid van een gesprek niet opnemen. Alleen wat de microfoon hoort wordt opgeschreven.</string>
     <string name="t_71cc04b4" formatted="false">bb stuurde geen aanmeldcode. Start opnieuw.</string>
@@ -648,6 +651,7 @@
     <string name="t_91d100de" formatted="false">Bijgevoegd</string>
     <string name="t_92084019" formatted="false">Microfoon: je stem (pauzeert het antwoord)</string>
     <string name="t_92773fbb" formatted="false">%1$s Hij staat bewaard in je notities; ↻ schrijft hem uit.</string>
+    <string name="t_92811c0a" formatted="false">De app leest daar de antwoorden van je assistent, tijdens een handsfree gesprek en voor tekst om in te voegen. Ntfy is niet meer nodig. Wat de app in bb heeft geïnstalleerd blijft daar, dus je assistent kan je nog steeds via ntfy een melding sturen.</string>
     <string name="t_92824f24" formatted="false">de stem mislukte (%1$s)</string>
     <string name="t_92ba6376" formatted="false">Android gaf het telefoongeluid niet. Alleen de microfoon wordt opgenomen.</string>
     <string name="t_9336bc3b" formatted="false">Vergadering beëindigen</string>
@@ -735,6 +739,7 @@
     <string name="t_a6448af5" formatted="false">Verzonden ✓ via knop Verzenden</string>
     <string name="t_a64714a0" formatted="false">Dictate &amp; Delegate gebruikt dit model voor elke notitie.</string>
     <string name="t_a6715524" formatted="false">📝 Live transcriptie gestopt: open haar om te zien waarom</string>
+    <string name="t_a673a097" formatted="false">Antwoorden komen nu rechtstreeks uit de chat in bb</string>
     <string name="t_a6a5d215" formatted="false">Open Android-instellingen → Toegankelijkheid → Dictate &amp; Delegate.</string>
     <string name="t_a6ab7640" formatted="false">Je bent uitgelogd bij bb. Log opnieuw in via Instellingen → bb.</string>
     <string name="t_a6dc173d" formatted="false">Verstuurd tot %1$s</string>

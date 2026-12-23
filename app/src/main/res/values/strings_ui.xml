@@ -165,6 +165,7 @@
     <string name="t_233065a4" formatted="false">Reply coming…</string>
     <string name="t_236a5def" formatted="false">What you said</string>
     <string name="t_23ac253e" formatted="false">Sending “[meeting ended]”…</string>
+    <string name="t_23b62d04" formatted="false">The Bluetooth microphone is on.</string>
     <string name="t_23d71aec" formatted="false">Bluetooth in a call</string>
     <string name="t_2427c428" formatted="false">All notes</string>
     <string name="t_244d0dc6" formatted="false">“Use my apartment application for the two-room flat on Hauptstraße 5, the viewing is on Saturday, and mention that I work from home.”</string>
@@ -195,6 +196,7 @@
     <string name="t_289c316d" formatted="false">Written down. It doesn\'t go to %1$s by itself (%2$s): read it in the note, then Send.</string>
     <string name="t_289e6c64" formatted="false">Mic paused after the reply</string>
     <string name="t_28b3b2a4" formatted="false">Writing down took %1$.1f s (the speech model was slow)</string>
+    <string name="t_28fa69bc" formatted="false">Answers can\'t be read right now</string>
     <string name="t_296a5e55" formatted="false">Optional · Refine on your Anthropic credits</string>
     <string name="t_296a6921" formatted="false">The model took too long. The recording is kept; try again.</string>
     <string name="t_2994b473" formatted="false">‹ Earlier</string>
@@ -509,6 +511,7 @@
     <string name="t_6f2c1806" formatted="false">Remove</string>
     <string name="t_707aa7bf" formatted="false">Heard %1$s · waiting for a pause</string>
     <string name="t_70c25729" formatted="false">Checking the thread in bb…</string>
+    <string name="t_70d6def2" formatted="false">The text is ready, in your notes.</string>
     <string name="t_7143d377" formatted="false">Add a second assistant</string>
     <string name="t_716005d9" formatted="false">A call is on this phone: Android doesn\'t let other apps record a call\'s sound. Only what the microphone hears is written down.</string>
     <string name="t_71cc04b4" formatted="false">bb sent no sign-in code. Start it again.</string>
@@ -654,6 +657,7 @@
     <string name="t_91d100de" formatted="false">Attached</string>
     <string name="t_92084019" formatted="false">Mic: your voice (it pauses the reply)</string>
     <string name="t_92773fbb" formatted="false">%1$s It\'s kept in your notes; ↻ writes it down.</string>
+    <string name="t_92811c0a" formatted="false">The app reads your assistant\'s answers there, during a hands-free call and for text to insert. It no longer needs ntfy. What it installed in bb stays there, so your assistant may still notify you through ntfy.</string>
     <string name="t_92824f24" formatted="false">the voice failed (%1$s)</string>
     <string name="t_92ba6376" formatted="false">Android didn\'t hand over the phone\'s sound. Only the microphone is recorded.</string>
     <string name="t_9336bc3b" formatted="false">End meeting</string>
@@ -743,6 +747,7 @@
     <string name="t_a6448af5" formatted="false">Sent ✓ by the Send button</string>
     <string name="t_a64714a0" formatted="false">Dictate &amp; Delegate uses this model for every note.</string>
     <string name="t_a6715524" formatted="false">📝 Live transcript stopped: open it to see why</string>
+    <string name="t_a673a097" formatted="false">Answers now come straight from the chat in bb</string>
     <string name="t_a6a5d215" formatted="false">Open Android settings → Accessibility → Dictate &amp; Delegate.</string>
     <string name="t_a6ab7640" formatted="false">You\'re signed out of bb. Sign in again in Settings → bb.</string>
     <string name="t_a6dc173d" formatted="false">Sent up to %1$s</string>

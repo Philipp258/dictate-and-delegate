@@ -46,9 +46,9 @@ final class ChatAnswers {
   static String dress(String message, boolean withNote) {
     if (message.startsWith(HandsFree.CALL_STARTED)) return HandsFree.CALL_STARTED + "\n\n" + CALL_NOTE;
     // Words of the user that only go with the end are a message like any other: it gets an ID, the same one when tried again.
-    // Nobody reads aloud any more then, so it has no mark.
+    // Nobody reads aloud any more then, so it has no mark. The app gives the ID itself (two calls can end with the same words).
     if (message.startsWith(HandsFree.CALL_ENDED))
-      return message.contains("[my last words, not sent before the end:")
+      return !REQUEST.matcher(message).find() && message.contains("[my last words, not sent before the end:")
           ? message + "\n\n[request: end" + Integer.toHexString(message.hashCode()) + "]"
           : message;
     Matcher m = REQUEST.matcher(message);
@@ -56,6 +56,11 @@ final class ChatAnswers {
     String body = message.substring(0, m.start()).stripTrailing();
     if (body.lines().anyMatch(HandsFree.TAG::equals)) return body + "\n\n[request: " + m.group(1) + "] " + MARK;
     return withNote ? body + "\n\n" + NOTE + "\n\n[request: " + m.group(1) + "]" : message;
+  }
+
+  /** The end of an ID for a call's last words. */
+  static String fresh() {
+    return Long.toHexString(System.nanoTime() ^ new java.util.Random().nextLong()).substring(0, 8);
   }
 
   /** For the line that ends a call: the messages of the call whose answers the app hasn't read to their end. */
@@ -72,7 +77,12 @@ final class ChatAnswers {
   static String locate(String chat, long since, long lo, long hi) {
     return "const until = Date.now() + 14000;\n"
         + "let lo = " + lo + ", hi = " + hi + ";\n"
-        + "const old = async (n) => { const e = (await bb.json([\"thread\",\"log\"," + BbBridge.js(chat) + ",\"--format\",\"json\",\"--limit\",\"1\",\"--after-seq\",String(n)]))[0]; return !!e && e.createdAt < " + since + "; };\n"
+        + "const old = async (n) => {\n"
+        + "  const r = await bb.cli([\"thread\",\"log\"," + BbBridge.js(chat) + ",\"--format\",\"json\",\"--limit\",\"1\",\"--after-seq\",String(n),\"--json\"]);\n"
+        + "  if (r.exitCode !== 0 && !r.truncated) throw new Error(String((r.json && r.json.error && r.json.error.message) || r.stderr || r.stdout || \"bb exited with \" + r.exitCode).slice(0, 300));\n"
+        + "  const at = /\"createdAt\": ?(\\d+)/.exec(r.stdout); // It stands before the data, so also in one that was cut off.\n"
+        + "  return !!at && +at[1] < " + since + ";\n"
+        + "};\n"
         + "while ((!hi || hi - lo > 150) && Date.now() < until) {\n"
         + "  const at = hi ? [...new Set([1,2,3,4].map(i => lo + Math.floor((hi - lo) * i / 5)))].filter(n => n > lo && n < hi) : [1000,10000,100000,1000000].map(n => lo + n);\n"
         + "  const is = await Promise.all(at.map(old));\n"
@@ -100,15 +110,13 @@ final class ChatAnswers {
         + "  return out.push(o);\n"
         + "};\n"
         + "for (;;) {\n"
-        + "  let all;\n"
-        + "  try {\n"
-        + "    all = await bb.json([\"thread\",\"log\"," + BbBridge.js(chat) + ",\"--format\",\"json\",\"--limit\",String(limit),\"--after-seq\",String(last)]);\n"
-        + "  } catch (e) {\n"
-        + "    if (!/JSON/.test(String(e && e.message))) throw e;\n"
+        + "  const r = await bb.cli([\"thread\",\"log\"," + BbBridge.js(chat) + ",\"--format\",\"json\",\"--limit\",String(limit),\"--after-seq\",String(last),\"--json\"]), all = r.json;\n"
+        + "  if (r.truncated) {\n"
         + "    if (limit === 1) last++; else limit = Math.max(1, Math.floor(limit / 5));\n"
         + "    if (Date.now() - start - " + (eager ? 0 : waitMs) + " > 12000) { more = true; break; }\n"
         + "    continue;\n"
         + "  }\n"
+        + "  if (!Array.isArray(all)) throw new Error(String((all && all.error && all.error.message) || r.stderr || r.stdout || \"bb exited with \" + r.exitCode).slice(0, 300));\n"
         + "  let stop = false;\n"
         + "  for (const e of all) {\n"
         + "    const d = e.data || {}, turn = (e.scope || {}).turnId, o = { seq: e.seq, at: e.createdAt, turn };\n"
@@ -170,10 +178,10 @@ final class ChatAnswers {
     /** A text just written, "" for one nobody asked for: a call speaks it, else it's let go. */
     void say(String request, String text, long at);
 
-    /** Text to insert. */
-    void insert(String request, String text);
+    /** Text to insert (several in one text come as one). alone: nothing to say came with it. */
+    void insert(String request, String text, boolean alone);
 
-    /** The turn broke off; the answer may still come when it goes on. */
+    /** The turn broke off; the answer may still come when it goes on. Said once per message. */
     void broke(String request, String why);
 
     /** Nothing is awaited for these any more. */
@@ -210,7 +218,7 @@ final class ChatAnswers {
       case "text" -> {
         String to = last(turn(turn).getJSONArray("ids"));
         Parts p = parse(e.getString("text"));
-        if (!to.isEmpty()) for (String i : p.inserts) on.insert(to, i);
+        if (!to.isEmpty() && !p.inserts.isEmpty()) on.insert(to, String.join("\n\n", p.inserts), p.text.isEmpty());
         for (String text : to.isEmpty() ? p.tells : List.of(p.text))
           if (!text.isEmpty()) on.say(to, text, e.optLong("at"));
       }
@@ -220,7 +228,10 @@ final class ChatAnswers {
         if (ids.length() == 0) return;
         if (e.optString("status").equals("failed")) {
           state.put("carry", ids); // bb goes on with it in a new turn, which takes no message of its own.
-          on.broke(last(ids), e.optString("why"));
+          if (!state.optString("broke").equals(last(ids))) {
+            state.put("broke", last(ids));
+            on.broke(last(ids), e.optString("why"));
+          }
         } else on.done(list(ids));
       }
       default -> {}
