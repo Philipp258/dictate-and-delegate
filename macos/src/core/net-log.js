@@ -93,10 +93,12 @@ function file() {
 
 /**
  * Runs one request, logging it: its status (call.status) or the failure it threw. fn(call) is
- * async; opts: { retry, request, secrets }.
+ * async; opts: { retry, request, secrets, onlyFailures (one that worked, or that the app took back,
+ * isn't logged: looking for answers all day would push everything else out) }.
  */
-async function request(what, method, url, fn, { retry = 0, request: id = '', secrets = [] } = {}) {
+async function request(what, method, url, fn, { retry = 0, request: id = '', secrets = [], onlyFailures = false } = {}) {
   const net = begin(what, method, url, ...secrets).retry(retry).request(id);
+  net.onlyFailures = onlyFailures;
   try {
     return await fn(net);
   } catch (ex) {
@@ -187,6 +189,7 @@ class Call {
   end() {
     if (this.ended) return;
     this.ended = true;
+    if (this.onlyFailures && (this.failure == null ? this._status < 400 : classify(this.failure) === 'cancelled')) return;
     const ms = Number((process.hrtime.bigint() - this.startHr) / 1_000_000n);
     if (this.failure != null) state.stale();
     const netAfter = net();

@@ -20,6 +20,7 @@ const { AudioArchive } = require('../core/audio-archive');
 const { BbOAuth } = require('../core/bb-oauth');
 const { BbBridge } = require('../core/bb-bridge');
 const { ChiefSkills } = require('../core/chief-skills');
+const { ChatReader } = require('../core/chat-reader');
 const handsFreeLog = require('../core/handsfree-log');
 const netLog = require('../core/net-log');
 const telemetryLib = require('../core/telemetry');
@@ -81,6 +82,7 @@ async function createContext({ log: baseLog } = {}) {
     windowLog: path.join(data, 'window.log'),
     telemetry: path.join(data, 'telemetry.jsonl'),
     everything: path.join(data, 'everything'),
+    answers: path.join(data, 'answers.json'),
     transcripts: dir('transcripts'),
     meetingPages: dir('meeting-pages'),
   };
@@ -115,6 +117,22 @@ async function createContext({ log: baseLog } = {}) {
   const bb = new BbBridge({ prefs, vault, oauth, log });
   const skills = new ChiefSkills({ bridge: bb, prefs, log, onChange: () => ctx.emit('skills') });
   bb.skills = skills;
+  bb.settleWay();
+  const answers = new ChatReader({
+    bb,
+    state: new FilePrefs(files.answers),
+    log,
+    there: () => ctx.windowOpen(),
+    keep: (request, text) => {
+      const e = history.all().find((n) => n.json.chiefRequest === request);
+      if (!e || e.json.chiefReply === text) return;
+      Object.assign(e.json, { chiefReply: text, chiefReplyAt: Date.now() });
+      history.save(e);
+      ctx.emit('notes', e.json.id);
+    },
+    onStatus: () => ctx.emit('settings', 'answersStatus'),
+  });
+  bb.answers = answers;
   // Times, sizes and failures for the user's own bb (Desk). main says later what counts as busy.
   const telemetry = telemetryLib.install(
     new telemetryLib.Telemetry({
@@ -146,6 +164,9 @@ async function createContext({ log: baseLog } = {}) {
     oauth,
     bb,
     skills,
+    /** Reads the chief's answers from its chat (ChatReader); main says whether the window is open. */
+    answers,
+    windowOpen: () => false,
     telemetry,
     version: app.getVersion(),
     /** The opt-in window log (Settings → Data): what opened windows and took the focus. */

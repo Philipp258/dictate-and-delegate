@@ -819,7 +819,7 @@ function pageBb(root, onboarding) {
   })));
   if (ui.bbModeShown === 'connect') connectCard(root, connected);
   else customCard(root, connected);
-  if (bb.connected) skillsCard(root);
+  if (bb.connected && bb.answers === 'ntfy') skillsCard(root);
   if (onboarding) {
     add(root, h('div', { class: 'grow' }));
     if (bb.connected) add(root, btn('Continue', 'primary', nextSetupPage, { block: true, tall: true }));
@@ -900,7 +900,7 @@ function skillsCard(root) {
   const adopt = btn('Take the topic and name from bb', 'quiet', () => bbAction(adopt, result, 'Reading the skills in bb…', () => api('adoptSkills')));
   add(root, [
     strong("Your chief's skills", 'gap-24'),
-    p("Your chief of staff follows two skills in bb, chief-of-staff and dictate-and-delegate: how to work for you, and how to notify you and send text back. Dictate & Delegate installs and updates them in bb through a short thread.", 'muted small gap-4'),
+    p("Your chief of staff follows a skill in bb, dictate-and-delegate: how to notify you and send text back. Dictate & Delegate installs and updates it in bb through a short thread.", 'muted small gap-4'),
     strong('Your name', 'gap-16'),
     h('div', { class: 'gap-8' }, autosave(name, (v) => api('setUserName', v))),
     line,
@@ -928,7 +928,10 @@ const toneClass = (tone) => (tone === 'ok' ? 'ok' : tone === 'warn' ? 'warn' : '
 function pageChief(root, onboarding) {
   const bb = S.bb;
   if (onboarding) steps(root, false);
-  heading(root, 'Chief of staff', "One bb thread gets every task you hand over by voice. It does small things itself, starts child threads for bigger work, and notifies you through ntfy when it's done or needs you.");
+  const chat = bb.answers === 'chat';
+  heading(root, 'Chief of staff', chat
+    ? 'One bb thread gets every task you hand over by voice. In a hands-free call its answers are read aloud; text it writes for you to use comes with Insert.'
+    : "One bb thread gets every task you hand over by voice. It notifies you through ntfy when it's done or needs you.");
   if (!bb.connected) {
     add(root, [p('Connect bb first.', 'warn gap-16'), h('div', { class: 'btns gap-12' }, btn('Connect bb', 'outline', () => open(onboarding ? 'bb1' : 'bb')))]);
     if (onboarding) {
@@ -953,25 +956,18 @@ function pageChief(root, onboarding) {
   const result = resultLine('chief');
   root.append(result);
   if (!id || ui.changingChief) {
-    const create = btn('Create chief of staff', id ? 'outline' : 'primary', () =>
-      bbAction(create, result, 'Installing the skills and creating the thread in bb…', async () => {
-        const r = await api('createChief');
-        if (r.ok) ui.changingChief = false;
-        return r;
-      }));
     const existing = input({ placeholder: 'Thread link or id (thr_…)' });
     const use = btn('Use this thread', 'outline', () =>
-      bbAction(use, result, 'Checking the thread and the skills in bb…', async () => {
+      bbAction(use, result, chat ? 'Checking the thread in bb…' : 'Checking the thread and the skill in bb…', async () => {
         const r = await api('useChief', existing.value);
         if (r.ok) ui.changingChief = false;
         return r;
       }));
     add(root, [
-      h('div', { class: 'btns gap-16' }, create),
-      p('Installs the chief\'s skills in bb if needed, then creates a thread called “Chief of staff” in Personal (no project) that uses them.', 'muted small gap-4'),
-      strong('Or use a thread you have', 'gap-24'),
+      strong('Use a thread you have', 'gap-24'),
       h('div', { class: 'gap-8' }, existing),
       h('div', { class: 'btns gap-8' }, use),
+      p(chat ? 'Nothing is installed in bb, and the thread gets nothing until your first message.' : "Installs the app's skill in bb if needed and tells the thread to use it.", 'muted small gap-4'),
     ]);
   }
   if (onboarding) {
@@ -981,9 +977,44 @@ function pageChief(root, onboarding) {
   }
 }
 
+async function switchAnswers(way) {
+  if (!(await confirmDialog(way === 'chat'
+    ? { title: 'Read answers from the chat?', message: "In a hands-free call, Dictate & Delegate reads what your chief of staff writes in its chat in bb. It no longer uses ntfy, and shows no notifications of answers. What it installed in bb stays there. Messages you sent before are still answered through ntfy for a day.", ok: 'Switch', cancel: 'Keep ntfy' }
+    : { title: 'Go back to ntfy?', message: "Dictate & Delegate installs or updates its skill in bb and tells your chief of staff to use it. From then on answers come through ntfy, also as notifications.", ok: 'Go back to ntfy', cancel: 'Cancel' }))) return;
+  const r = await attempt(null, () => api('setAnswers', way));
+  if (r) toast(r);
+  render();
+}
+
+/** Home, once, where answers came through ntfy before: what is different now. */
+function answersCard() {
+  if (!S.bb.answersChanged) return null;
+  return card('tint gap-12',
+    strong('Answers now come straight from the chat in bb'),
+    p("Dictate & Delegate reads your chief's answers in its chat, during a hands-free call and for text to insert. It no longer uses ntfy, so it shows no notifications of answers. What it installed in bb stays there.", 'muted small gap-4'),
+    h('div', { class: 'btns gap-8' }, btn('OK', 'primary', () => act(() => api('answersSeen'))), btn('Go back to ntfy', 'quiet', () => switchAnswers('ntfy'))));
+}
+
+/** Answers read from the chat: what the app does with them, and what it doesn't. */
+function pageAnswers(root, onboarding) {
+  heading(root, 'Answers', 'What your chief of staff answers stands in its chat in bb. Dictate & Delegate reads it there while you are with the app; nothing is installed for that.');
+  const status = S.bb.answersStatus || {};
+  add(root, [
+    card('gap-16',
+      strong('In a hands-free call'), p('Each answer is read aloud as soon as it is written.', 'muted small gap-4'),
+      strong('Text to insert', 'gap-12'), p('A text your chief wrote for you to use comes with Insert in the panel, and is kept in the note you sent. It is looked for while the panel or this window is open.', 'muted small gap-4'),
+      strong('Outside a call', 'gap-12'), p('Dictate & Delegate shows no notifications of answers. You get what your chief of staff, or bb, sends you.', 'muted small gap-4')),
+    status.text ? p(status.text, 'warn small gap-12') : null,
+    S.bb.ntfyOffered ? h('div', { class: 'btns gap-12' }, btn('Go back to ntfy', 'quiet', () => switchAnswers('ntfy'))) : null,
+  ]);
+  if (onboarding) add(root, [h('div', { class: 'grow' }), btn('Done', 'primary', finishSetup, { block: true, tall: true })]);
+}
+
 async function pageNtfy(root, onboarding) {
   if (onboarding) steps(root, false);
-  heading(root, 'Notifications', 'Your chief of staff notifies you through ntfy when a task is done or needs you; clicking a notification opens its thread in bb. On this Mac, Dictate & Delegate shows them as notifications. On your phone, install the ntfy app and subscribe to your topic.');
+  if (S.bb.answers === 'chat') return pageAnswers(root, onboarding);
+  heading(root, 'Answers', 'Your chief of staff notifies you through ntfy when a task is done or needs you; clicking a notification opens its thread in bb. On this Mac, Dictate & Delegate shows them as notifications. On your phone, install the ntfy app and subscribe to your topic.');
+  add(root, h('div', { class: 'btns gap-12' }, btn('Read answers from the chat', 'outline', () => switchAnswers('chat'))));
   const n = await api('ntfy').catch(() => ({ topic: '', server: S.bb.ntfyServer, web: '' }));
   const states = { open: '✓  Listening for your chief', retrying: 'Connection lost, trying again', off: 'Off' };
   add(root, [
@@ -1046,6 +1077,7 @@ function updateLine() {
 async function pageHome(root) {
   add(root, h('h1', { class: 'title' }, 'Dictate & Delegate'));
   add(root, updateBanner());
+  add(root, answersCard());
   if (!S.keys.openrouter) add(root, h('button', { class: 'card warncard clickable gap-12 btn block', style: 'height:auto;padding:14px 16px;justify-content:flex-start', onclick: () => open('key') }, strong('Add your OpenRouter key to start dictating')));
   else if (S.permissions.microphone === 'denied' || S.permissions.microphone === 'restricted')
     add(root, h('button', { class: 'card warncard clickable gap-12 btn block', style: 'height:auto;padding:14px 16px;justify-content:flex-start', onclick: () => open('start') }, strong('Finish setup to start dictating')));
@@ -1391,9 +1423,9 @@ function pageSettings(root) {
     card('list',
       row({ title: 'Connection', sub: L.connection, onclick: () => open('bb') }),
       row({ title: 'Chief of staff', sub: L.chief, onclick: () => open('chief') }),
-      S.bb.connected ? row({ title: 'Your name', sub: S.bb.userName || 'Optional: what your chief calls you', onclick: () => open('bb') }) : null,
-      row({ title: 'Notifications', sub: L.ntfy, onclick: () => open('ntfy') }),
-      S.bb.connected ? row({ title: "Your chief's skills", sub: S.skills.line.text || 'chief-of-staff, dictate-and-delegate', onclick: () => open('bb') }) : null),
+      S.bb.connected && S.bb.answers === 'ntfy' ? row({ title: 'Your name', sub: S.bb.userName || 'Optional: what your chief calls you', onclick: () => open('bb') }) : null,
+      row({ title: 'Answers', sub: S.bb.answersStatus && !S.bb.answersStatus.ok ? S.bb.answersStatus.text : L.ntfy, onclick: () => open('ntfy') }),
+      S.bb.connected && S.bb.answers === 'ntfy' ? row({ title: "Your chief's skills", sub: S.skills.line.text || 'dictate-and-delegate', onclick: () => open('bb') }) : null),
     label('Using Dictate & Delegate'),
     card('list',
       row({ title: 'Start and insert', sub: fmt('Shortcut %1$s · %2$s', accelLabel(S.hotkey), S.permissions.accessibility ? (S.mac.insertMethod === 'direct' ? 'Insert types directly' : 'Insert pastes with ⌘V') : 'Insert copies'), onclick: () => open('start') }),
@@ -1742,6 +1774,12 @@ async function pageAboutYou(root) {
 
 // ------------------------------------------------------------------ start (Mac)
 
+async function remoteTopic() {
+  const { topic } = await api('ntfy', { make: false }).catch(() => ({ topic: '' }));
+  if (topic) return p('Its ntfy topic: ' + topic + '-remote', 'mono small gap-4');
+  return h('div', { class: 'btns gap-8' }, btn('Make an ntfy topic for it', 'quiet', () => act(() => api('ntfy'))));
+}
+
 async function pageStart(root) {
   heading(root, 'Start and insert', 'Start with your shortcut in any app; Insert puts the text where you type.');
   add(root, card('gap-16',
@@ -1752,7 +1790,7 @@ async function pageStart(root) {
     p('Starts a hands-free call with your chief; pressed during a call, it ends it.', 'muted small gap-4'),
     h('div', { class: 'gap-8' }, recorder('call'))));
   const remote = S.remote || {};
-  const connection = { open: 'Listening for requests', retrying: 'Connection lost, trying again', off: 'Not listening: no ntfy topic yet (Settings → Notifications)' }[remote.connection] || remote.connection || '';
+  const connection = { open: 'Listening for requests', retrying: 'Connection lost, trying again', off: 'Not listening: no ntfy topic yet' }[remote.connection] || remote.connection || '';
   add(root, [
     label('Started from another app'),
     card('list',
@@ -1760,6 +1798,8 @@ async function pageStart(root) {
         'Something outside, such as a gesture in another app, can ask your assistant to start a dictation here. It records as with your shortcut and goes to your chief of staff when it says stop, with that app\'s context added. Requests come through your ntfy topic with “-remote” added, and that app is told each step. When this is off, it is told so.',
         'remoteDictation', S.mac.remoteDictation)),
     connection ? p(connection + (remote.last ? ' · Last: ' + remote.last : ''), 'muted small gap-8') : null,
+    // With answers from the chat only this uses ntfy: its topic is shown, or made, here.
+    S.bb.answers === 'chat' && S.mac.remoteDictation ? await remoteTopic() : null,
   ]);
   const method = S.mac.insertMethod;
   const pick = (v) => async () => {
@@ -1989,7 +2029,8 @@ async function pageHfSettings(root) {
       prefRow('Live transcription', 'Your words are written down as you speak, and a send word sends at once. Off, or without a key: written down at each pause.', 'hfLive', hf.live),
       row({ title: 'Live transcription model', sub: S.labels.live, onclick: () => open('live') })),
   ]);
-  talkerSetting(root);
+  if (S.bb.answers === 'ntfy') talkerSetting(root);
+  else if (S.bb.talkerOn) add(root, [strong('Talker thread', 'gap-24'), p('Off: it works only when answers come through ntfy (Settings → Answers).', 'muted small gap-4')]);
   await recentEvents(root);
 }
 

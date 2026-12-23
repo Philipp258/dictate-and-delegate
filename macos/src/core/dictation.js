@@ -480,10 +480,12 @@ class Dictation extends EventEmitter {
    * chiefReady()               → bb connected and a chief set (BbBridge.ready).
    * warmChief()                a recording started: bb's sign-in is made ready for a send.
    * chiefThread()              → { id, link } of the chief (link: its bb web link), or null.
-   * sendToChief(text, { request, recordingId, chiefId }) → { files, how, refused, failed: [] }
+   * sendToChief(text, { request, recordingId, chiefId, again, way }) → { files, how, refused, failed: [] }
    *                            BbBridge.sendRequest with the note's pasted texts and files.
-   * waitForChiefText(request, sinceSeconds, onText(text)) → { stop() } | stop function
-   *                            the ntfy listener for the chief's text for this request.
+   * waitForChiefText(request, sinceSeconds, onText(text), way) → { stop() } | stop function
+   *                            waits for the chief's text for this request (from its chat, or ntfy).
+   * answersWay()               → how answers come back now: 'chat' or 'ntfy' (BbBridge.way). A note
+   *                            keeps the way of its first try (chiefWay; none: ntfy).
    * openLink(url)              opens Open chat ↗ in the browser; throws when it can't.
    * insert(text)               → { how: 'inserted' | 'pasted' | 'copied', clipboard?, reason? }
    *                            at the cursor of the focused field. 'pasted': the app only took a paste
@@ -523,6 +525,7 @@ class Dictation extends EventEmitter {
     this.chiefThread = o.chiefThread || (() => null);
     this.sendToChief = o.sendToChief;
     this.waitForChiefText = o.waitForChiefText || null;
+    this.answersWay = o.answersWay || (() => 'ntfy');
     this.openLink = o.openLink || null;
     this.insertAt = o.insert || null;
     this.replaceInPlace = o.replaceInPlace || null;
@@ -1581,6 +1584,10 @@ class Dictation extends EventEmitter {
         }
         again = !!e.chiefRequest;
         request = e.chiefRequest || this.newRequestId();
+        if (!again) {
+          if (this.answersWay() === 'chat') e.chiefWay = 'chat';
+          else delete e.chiefWay;
+        }
         flow.beginSend(e, request, now);
       });
     } catch (ex) {
@@ -1603,7 +1610,7 @@ class Dictation extends EventEmitter {
       files = null;
     try {
       if (!chief || !chief.id) throw new DictationError(tr('No chief of staff is set up. Set one up in Settings → bb.'));
-      files = await this.sendToChief(said, { request, recordingId: recordingIdOf(entry), chiefId: chief.id, again });
+      files = await this.sendToChief(said, { request, recordingId: recordingIdOf(entry), chiefId: chief.id, again, way: entry.chiefWay || 'ntfy' });
     } catch (ex) {
       cause = ex;
       const words = plainMessage(ex) ? ex.message : tr("bb couldn't be reached. Try again.");
@@ -1659,6 +1666,7 @@ class Dictation extends EventEmitter {
       s.chief = DONE;
       s.chiefLink = e.chiefLink || '';
       s.request = e.chiefRequest || '';
+      s.way = e.chiefWay || 'ntfy';
       s.message = tr('Sent to your chief of staff');
       if (current && this.hidden) this.emit('notice', tr('Sent to chief of staff'));
       if (current && !this.hidden && !s.remote) this.listen(s, e.chiefSent || this.clock());
@@ -1670,7 +1678,7 @@ class Dictation extends EventEmitter {
     }
   }
 
-  /** While the panel is open: the chief's text for this request, from the ntfy topic. */
+  /** While the panel is open: the chief's text for this request, from its chat or the ntfy topic. */
   listen(s, sentAt) {
     this.stopListening();
     if (!this.waitForChiefText || !s.request) return;
@@ -1689,7 +1697,7 @@ class Dictation extends EventEmitter {
       this.touch();
     };
     try {
-      handle = this.waitForChiefText(s.request, Math.max(0, Math.floor(sentAt / 1000) - 5), onText) || null;
+      handle = this.waitForChiefText(s.request, Math.max(0, Math.floor(sentAt / 1000) - 5), onText, s.way) || null;
     } catch {
       return;
     }

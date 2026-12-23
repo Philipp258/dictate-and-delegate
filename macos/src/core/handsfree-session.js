@@ -405,6 +405,8 @@ class HandsFreeSession {
     this.lastReason = '';
     /** What the call's end tells the chief: replies still waiting, or cut off by the end (see endNote()). */
     this._endNote = '';
+    /** Replies are read from the chief's chat in bb, not from ntfy (for the log). */
+    this.fromChat = false;
     this.requests = [];
     /** Request → [replies so far, sent at]: for "Chief is working". */
     this.working = new Map();
@@ -438,6 +440,8 @@ class HandsFreeSession {
     this.say = () => {};
     /** No internet connection (connection()): what you say waits for it. */
     this.offline = false;
+    /** Why the chief's answers can't be read right now, for as long as it lasts (HandsFreeCall); "" they can. */
+    this.answersOff = '';
     /** Send was pressed while offline: it goes once the connection is back. */
     this.sendWhenOnline = false;
     /** The turn has audio kept while offline: live transcription never heard it. */
@@ -779,6 +783,7 @@ class HandsFreeSession {
   trouble() {
     if (this.sounds.failing()) return tr('What you say can\'t be stored: it\'s only in memory, and lost if the app stops');
     if (this.offline) return tr('No internet connection: what you say is kept, and goes once it\'s back');
+    if (this.answersOff) return tr("Your chief's answers can't be read right now, it keeps trying: %1$s", this.answersOff);
     if (this.catchUp && this.cut && this.catchUpFailed) return tr('Couldn\'t write down what you said: kept; tried again shortly, or press Send');
     if (this.catchUp) return tr('Live transcription is connecting again: what you say is kept and written down once it\'s back, or press Send');
     const l = this.live;
@@ -796,6 +801,7 @@ class HandsFreeSession {
   troubleShort() {
     if (this.sounds.failing()) return tr('Storage full · words in memory');
     if (this.offline) return tr('No internet connection');
+    if (this.answersOff) return tr("Answers can't be read right now");
     if (this.catchUp && this.cut && this.catchUpFailed) return tr('Writing down failed · kept');
     if (this.catchUp) return tr('Live text away · words kept');
     const l = this.live;
@@ -1780,7 +1786,7 @@ class HandsFreeSession {
         text.length +
         ' characters' +
         (since < 0 ? '' : ', ' + since + ' ms after your message went') +
-        (ntfy < 0 ? '' : ', ntfy delivered it ~' + Math.trunc(ntfy / 1000) + ' s after it was posted') +
+        (ntfy < 0 ? '' : ', ' + (this.fromChat ? 'read from the chat' : 'ntfy delivered it') + ' ~' + Math.trunc(ntfy / 1000) + ' s after it was ' + (this.fromChat ? 'written' : 'posted')) +
         ')',
     );
     this.prepare(h);
@@ -2817,7 +2823,7 @@ class HandsFreeSession {
       if (text === '') {
         if (this.stale(version) && !button) return;
         this.reason('The speech model heard no words: your turn ends');
-        this.giveUpTurn('nothing was said');
+        this.giveUpTurn('nothing was said', true, audio);
         return;
       }
       if (why !== 'pause') {
@@ -3140,10 +3146,10 @@ class HandsFreeSession {
       if (this.clock() - this.sentAt < 10_000) {
         this.log('the send word came after your message went: nothing more to send');
         this.reason('Send word heard: your message had already gone');
-        this.endTurn(false);
+        this.endTurn(false, audio);
       } else {
         this.reason('Only the send word was heard: nothing to send');
-        this.giveUpTurn('only the send word', false);
+        this.giveUpTurn('only the send word', false, audio);
       }
       return;
     }
@@ -3719,13 +3725,13 @@ class HandsFreeSession {
         // "Over" just after Send.
         this.log('the send word came after your message went: nothing more to send');
         this.reason('Send word heard: your message had already gone');
-        this.endTurn(false);
+        this.endTurn(false, this.turnAudio.slice(0, parts));
         return;
       }
       if (rest === '') {
         // Only "over".
         this.reason('Only the send word was heard: nothing to send');
-        this.giveUpTurn('only the send word', false);
+        this.giveUpTurn('only the send word', false, this.turnAudio.slice(0, parts));
         return;
       }
       this.reason('Heard %1$s: sending', '"' + this.sendWords[0] + '"');
@@ -3746,39 +3752,49 @@ class HandsFreeSession {
   }
 
   /**
-   * Your turn is over without a message, quietly (nothing was lost); forget drops what live
+   * Your turn is over without a message, quietly (nothing was lost). checked: its parts that come to
+   * nothing; one that was added meanwhile starts your next turn. forget drops what live
    * transcription has of the turn. Not when its text was just taken: a drop then would catch what
    * you say next ("Over. Build it.").
    */
-  endTurn(forget = true) {
+  endTurn(forget, checked) {
     if (this.endTook) return; // The call ended meanwhile: the turn is its end's.
     this.taken = null;
     this._pending = '';
     this.speechSinceWords = 0; // The sound without words was this turn's.
-    this.takenByYou = false;
-    this.newTurn = false; // Came to nothing: the next words start a new turn.
     this.batchTurn = false;
-    this.resetCatchUp();
     this.stallCleared = false;
     this.keptOffline = false;
     this.heldPhrase = '';
     if (forget) this.forgetLive();
     this.sendAfterFlush = false;
     this.sendPressed = false;
-    this.turnAudio = [];
-    this.written.clear();
+    const were = this.turnAudio.length;
+    this.turnAudio = this.turnAudio.filter((s) => !checked.includes(s)); // By identity.
+    const more = this.turnAudio.length > 0; // More of yours came meanwhile.
+    let missed = false; // Live transcription was away for it.
+    if (more && this.catchUp) {
+      if (this.cut) this.cutParts = Math.max(0, this.cutParts - (were - this.turnAudio.length));
+      missed = !this.cut || this.cutParts > 0;
+    }
+    for (const s of checked) this.written.delete(s);
     this.whole = null;
     this.turnPrefix = '';
     this.carried = null;
     this.turnVersion++;
+    this.takenByYou = more;
+    this.newTurn = more; // Came to nothing: the next words start a new turn, or have already.
     this.keepSounds();
+    if (more) this.log('a part came meanwhile: it starts your next turn');
+    if (!missed) this.resetCatchUp();
+    else if (this.cut) this.check('catch-up');
     this.changed();
   }
 
   /** Your turn came to nothing: the floor opens for the chief's next reply. */
-  giveUpTurn(why, forget = true) {
+  giveUpTurn(why, forget, checked) {
     this.log('your turn ended without a message (' + why + ')');
-    this.endTurn(forget);
+    this.endTurn(forget, checked);
   }
 
   /**
@@ -3802,7 +3818,7 @@ class HandsFreeSession {
     if (text.trim() === '') {
       this.resetCatchUp();
       this.reason('Nothing to send: no words were written down');
-      this.giveUpTurn('empty');
+      this.giveUpTurn('empty', true, this.turnAudio.slice(0, parts));
       return;
     }
     // The turn is over: the parts written down go; what you said since starts your next turn.

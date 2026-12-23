@@ -48,7 +48,8 @@
 //   microphone: { start(onFrame(pcm)) , stop() } — 16 kHz mono PCM16LE (any chunk size; cut into
 //     20 ms = 640-byte frames here); null: frames come through frame() (tests).
 //   replies: ({ sinceSeconds, ours(request), untagged() → request, onReply(request, text,
-//     published, untagged) }) → { close() } (ChiefText.Replies, started); throws without a topic.
+//     published, untagged), onTrouble(why | null) }) → { close(), unanswered(requests)? } (ChiefText.Replies, started, or ChatReader.replies);
+//     throws without a topic.
 //   logFile: the hands-free log's path (HandsFreeLog), or null; log: (line) → void as well.
 //   saveNote: async (HistoryEntry) → void — each message kept as a note (HistoryStore.save, and
 //     bump historyRevision).
@@ -68,6 +69,7 @@
 
 const crypto = require('crypto');
 const CallWait = require('./call-wait');
+const chat = require('./chat-answers');
 const HandsFree = require('./handsfree');
 const HandsFreeLog = require('./handsfree-log');
 const netLog = require('./net-log');
@@ -320,6 +322,11 @@ class HandsFreeCall {
     this.broke = false;
     this.talker = bb.talkerId() || '';
     this.chief = bb.chiefId() || '';
+    // Its replies come from the chief's chat, or through ntfy: fixed for the call.
+    this.fromChat = typeof bb.fromChat === 'function' && bb.fromChat();
+    // The messages of this call that went, and which of them have no answer yet (from the chat only).
+    this.requests = [];
+    this.unanswered = null;
     // Its notes carry it; a voice cost looked up late counts for its own call only.
     this.callId = crypto.randomUUID();
     const callId = this.callId;
@@ -376,6 +383,7 @@ class HandsFreeCall {
       changed: () => call.changed(),
     });
     this.session = session;
+    session.fromChat = this.fromChat;
     session.clock = this.clock;
     if (opts.openSounds) session.keepIn(opts.openSounds(callId));
     session.onEvent((e) => call.event(e));
@@ -434,7 +442,7 @@ class HandsFreeCall {
     }
     if (opts.replies) {
       try {
-        this.repliesHandle = opts.replies({
+        const handle = (this.repliesHandle = opts.replies({
           sinceSeconds: Math.trunc(Date.now() / 1000) - 5,
           ours: (request) => call.session != null && call.session.ours(request),
           // Spoken updates without a request ID (from the talker, or from the chief in a call without one) answer the latest request.
@@ -443,7 +451,18 @@ class HandsFreeCall {
             const s = call.session;
             if (s != null) s.reply(request, text, published, untagged);
           },
-        });
+          // They can't be read for now (null: they can again): messages still go, and what is
+          // written meanwhile is read once it works. On screen for as long as it lasts.
+          onTrouble: (why) => {
+            const s = call.session;
+            if (s == null || (why || '') === s.answersOff) return;
+            if (why && !s.answersOff) s.reason('Your chief\'s answers can\'t be read right now: %1$s', why);
+            if (!why) s.reason('Your chief\'s answers can be read again');
+            s.answersOff = why || '';
+            call.changed();
+          },
+        }));
+        if (handle && handle.unanswered) this.unanswered = handle.unanswered;
       } catch {
         /* No topic: replies can't be read aloud; messages still go. */
       }
@@ -572,6 +591,7 @@ class HandsFreeCall {
       telemetry.message({ request, ms, waitedFrom: from, tries, handsFree: true, why });
       // The words of a message that failed go with the next: with this one they arrived.
       if (why == null && typeof this.opts.sent === 'function') this.opts.sent(request);
+      if (why == null) this.requests.push(request);
     };
     if (!this.talker) {
       try {
@@ -685,11 +705,13 @@ class HandsFreeCall {
         await after.sendLeftover(after.clock() + LEFTOVER_MS - (Date.now() - start));
         said = line + after.endNote();
         chiefSaid = line + after.endNoteForChief(); // With last words only the talker got.
+        // Answers nobody will hear in this call: the chief knows which, and tells them its own way.
+        if (call.unanswered) chiefSaid += chat.unanswered(call.unanswered(call.requests));
       }
       // The call start names the talker for the chief; the talker learns it's the talker (told to
       // use its skill first, if it wasn't told yet).
       const starting = said === HandsFree.CALL_STARTED;
-      const chiefLine = starting ? HandsFree.callStarted(talker) : chiefSaid != null ? chiefSaid : said;
+      const chiefLine = starting ? (call.fromChat ? said : HandsFree.callStarted(talker)) : chiefSaid != null ? chiefSaid : said;
       const talkerLine = starting ? HandsFree.TALKER_CALL_STARTED : said;
       if (starting && talker && call.opts.tellTalkerSkill) {
         try {

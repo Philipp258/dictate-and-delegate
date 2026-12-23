@@ -30,6 +30,11 @@ const LABEL = '[app failure report]';
 /** Added to what goes to the chief by itself while a call with it is on. */
 const IN_CALL = " I'm in a hands-free call with you right now: nothing about this in the call.";
 
+/** With answers from the chat the chief may never have heard of the app (it has no skills): the report says what it is. */
+const FROM_CHAT =
+  '\n\n(Dictate & Delegate is the voice app I talk to you with; it reaches this chat through bb\'s MCP server and sent this report by itself. ' +
+  'The log below is what the app did on the network.)';
+
 /** The wait before try number tries + 1: 15 s, 30 s, 1, 2, 5, 10 min, then every 15 min. */
 function delayMs(tries) {
   const steps = [15_000, 30_000, 60_000, 120_000, 300_000, 600_000];
@@ -79,7 +84,7 @@ function hms(ms) {
  * the first failure until now, and the report's ID (so a try that may have arrived isn't sent
  * twice). Never keys, tokens or what was said.
  */
-function report(app, failures, log, now, zone, id, call = false) {
+function report(app, failures, log, now, zone, id, call = false, fromChat = false) {
   const offset = netLog.stamp(now).slice(-6);
   let s =
     LABEL +
@@ -88,6 +93,7 @@ function report(app, failures, log, now, zone, id, call = false) {
     (failures.length === 1 ? ': something went wrong' : ': ' + failures.length + ' things went wrong') +
     ", and this report got through now. Find out why if you can, and fix what's on bb's side; tell me only if I need to do something." +
     (call ? IN_CALL : '') +
+    (fromChat ? FROM_CHAT : '') +
     '\n\nWhat failed (times ' +
     zone +
     ', UTC' +
@@ -153,7 +159,7 @@ function duration(line) {
  * sendNote(id, mode) → null or why (mode 'AUTO' or 'NOW', see Dictation.sendNote), update(id,
  * change) (one note changed and saved), notify({ id, title, text }) (a notification until it's
  * resolved), tell(chiefId, text) (checks first, never twice), chiefId(),
- * connected(), inCall(), callWait(since, longest) → how long what waits since then still waits for
+ * connected(), inCall(), fromChat() (answers are read from the chat, BbBridge.fromChat), callWait(since, longest) → how long what waits since then still waits for
  * the call (CallWait; 0: it goes), readLog() → the network log, app (its name and version), zone, clock,
  * timers, requestId(), log(line).
  */
@@ -168,6 +174,7 @@ class Outbox {
     this.chiefId = o.chiefId || (() => '');
     this.connected = o.connected || (() => false);
     this.inCall = o.inCall || (() => false);
+    this.fromChat = o.fromChat || (() => false);
     this.callWait = o.callWait || (() => (this.inCall() ? CallWait.AGAIN_MS : 0));
     this.readLog = o.readLog || (() => '');
     this.app = o.app || 'Dictate & Delegate';
@@ -381,7 +388,7 @@ class Outbox {
       id = this.newId();
       this.prefs.set('outboxReportId', id);
     }
-    const text = report(this.app, list, this.readLog(), now, this.zone, id, this.inCall());
+    const text = report(this.app, list, this.readLog(), now, this.zone, id, this.inCall(), this.fromChat());
     try {
       await this.tell(this.chiefId(), text);
     } catch (ex) {

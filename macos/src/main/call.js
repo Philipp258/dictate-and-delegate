@@ -239,7 +239,8 @@ function createCall({ ctx, audio, shell }) {
           }),
         stop: () => audio.micStop(),
       },
-      replies: ({ sinceSeconds, ours, untagged, onReply }) => {
+      replies: ({ sinceSeconds, ours, untagged, onReply, onTrouble }) => {
+        if (bb.fromChat()) return ctx.answers.replies({ ours, untagged, onReply, onTrouble });
         const r = new chiefText.Replies({ server: bb.ntfyServer(), topic: bb.ntfyTopic(), sinceSeconds, ours, untagged, onReply });
         r.start();
         return { close: () => r.finish() };
@@ -262,6 +263,7 @@ function createCall({ ctx, audio, shell }) {
       tellTalkerSkill: () => ctx.skills.safelyTellTalker(),
       onChange: changed,
       onEnded: () => {
+        bb.callWay = '';
         if (!api.active()) audio.mediaButtons(null);
         release(ownBlocker); // This call's own: a new call may hold another by now.
         changed();
@@ -342,6 +344,7 @@ function createCall({ ctx, audio, shell }) {
       if (api.active()) return;
       const at = shell.panelPosition ? shell.panelPosition() : null;
       blocker = powerSaveBlocker.start('prevent-app-suspension'); // Android's wake lock.
+      ctx.bb.callWay = ctx.bb.way(); // It ends the way it begins.
       controller = newController(blocker);
       controller.start({ seed });
       audio.mediaButtons(() => api.sendNow()); // The headset button sends, as on Android.

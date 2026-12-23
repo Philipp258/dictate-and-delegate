@@ -71,12 +71,17 @@ function wantsHandshake(ex) {
 
 /** One session with one server: { name, url, token }. */
 class Connection {
-  /** fetch: for tests; it then also stands in for the fresh connections (freshFetch). */
-  constructor(server, { fetch: fetchImpl, timeoutMs = 60_000 } = {}) {
+  /**
+   * fetch: for tests; it then also stands in for the fresh connections (freshFetch). signal takes a
+   * request back; quiet: only what fails is in the network log.
+   */
+  constructor(server, { fetch: fetchImpl, timeoutMs = 60_000, signal = null, quiet = false } = {}) {
     this.server = { name: server.name, url: server.url, token: server.token || '' };
     this.fetch = fetchImpl || globalThis.fetch;
     this.freshFetch = fetchImpl || freshFetch;
     this.timeoutMs = timeoutMs;
+    this.signal = signal;
+    this.quiet = quiet;
     this.session = null;
     this.nextId = 1;
     this.opened = false;
@@ -205,7 +210,7 @@ class Connection {
   /** One POST, in the network log as what this session is for, with the JSON-RPC method (and tool). */
   send(message, retry = 0) {
     const tool = message.method === 'tools/call' && message.params ? ' ' + (message.params.name || '') : '';
-    return netLog.request(this.what, 'POST', this.server.url, (net) => this.sendLogged(message, net.note(message.method + tool)), { retry });
+    return netLog.request(this.what, 'POST', this.server.url, (net) => this.sendLogged(message, net.note(message.method + tool)), { retry, onlyFailures: this.quiet });
   }
 
   async sendLogged(message, net) {
@@ -224,7 +229,7 @@ class Connection {
       headers,
       body,
       redirect: 'manual',
-      signal: AbortSignal.timeout(this.timeoutMs),
+      signal: this.signal ? AbortSignal.any([this.signal, AbortSignal.timeout(this.timeoutMs)]) : AbortSignal.timeout(this.timeoutMs),
     });
     const status = res.status;
     net.status(status);

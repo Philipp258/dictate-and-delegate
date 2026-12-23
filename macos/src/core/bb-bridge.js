@@ -7,13 +7,15 @@
 // bb-oauth.js), or a custom address with an optional bearer token. bb doesn't run on the Mac: the
 // Mac reaches the same bb as the phone, the same way.
 //
-// The chief of staff is one bb thread in Personal that receives every agent request. It notifies
-// the user through ntfy itself. Each request carries a short ID; text meant for pasting comes back
-// as an ntfy message tagged with it (chief-text.js).
+// The chief of staff is one bb thread in Personal that receives every agent request. Each request
+// carries a short ID. Its answers come back one of two ways (the setting "answers"): read from the
+// chat itself (chat-answers.js, chat-reader.js), with nothing to install; or through ntfy, which the
+// chief posts to itself as the app's skills tell it (chief-text.js, chief-skills.js).
 
 const { tr, format } = require('./util');
 const mcp = require('./mcp');
 const oauthLib = require('./bb-oauth');
+const chat = require('./chat-answers');
 const netLog = require('./net-log');
 
 const CONNECT = 'connect';
@@ -21,7 +23,6 @@ const CUSTOM = 'custom';
 
 /** bb's project for threads outside any repository ("no project"). */
 const PROJECT = 'proj_personal';
-const CHIEF_TITLE = 'Chief of staff';
 
 /** Settings (not secret), under the Android preference keys; tokens and the topic in the vault. */
 const MODE = 'bbMode';
@@ -34,6 +35,15 @@ const TALKER_ID = 'talkerId';
 // A new key: calls go straight to the chief again (0.2.4), so a talker switched on before is off.
 const TALKER_ON = 'talkerOn2';
 const NTFY_SERVER = 'ntfyServer';
+/** How answers come back: read from the chat in bb (CHAT), or through ntfy with the skills that takes (NTFY). */
+const ANSWERS = 'answers';
+const CHAT = 'chat';
+const NTFY = 'ntfy';
+/** This setup worked through ntfy before there was a choice: Settings offers the way back. */
+const NTFY_BEFORE = 'ntfyBefore';
+/** After a switch to the chat, ntfy is still listened to until then: messages from before are answered there. */
+const NTFY_UNTIL = 'ntfyUntil';
+const NTFY_LINGER_MS = 24 * 3600_000;
 const TOKEN = 'bbToken';
 const NTFY_TOPIC = 'ntfyTopic';
 
@@ -111,6 +121,12 @@ function tellOnceSnippet(id, message, attachments, mark) {
   );
 }
 
+/** The ID an answer read from the chat comes back with: the one at the message's end; "" for none. */
+function answeredAs(dressed) {
+  const m = /\[request: ([\w-]+)\](?: \[answer here\])?\s*$/.exec(dressed);
+  return m ? m[1] : '';
+}
+
 /** What tells a message apart in the thread: "[request: …]", or a failure report's ID; "" for none. */
 function mark(msg) {
   const request = netLog.requestIn(msg);
@@ -125,18 +141,6 @@ function mark(msg) {
  * few minutes: those are left to the outbox.
  */
 const AGAIN_MS = [1_500, 4_000, 8_000];
-
-function spawnSnippet(prompt) {
-  return (
-    'const t = await bb.json(["thread","spawn","--project",' +
-    js(PROJECT) +
-    ',"--title",' +
-    js(CHIEF_TITLE) +
-    ',"--prompt-file","-"], {stdin: ' +
-    js(prompt) +
-    '});\nreturn {id: t.id, title: t.title, status: t.status};'
-  );
-}
 
 function showSnippet(id) {
   return (
@@ -297,6 +301,10 @@ class BbBridge {
     this._skills = skills || null;
     /** For a real check: treat the upload as refused, as bb Connect does. */
     this.refuseUploads = false;
+    /** Reads the answers from the chat (ChatReader); it knows which messages are this Mac's. Null in tests without one. */
+    this.answers = null;
+    /** A call goes on: it ends the way it began, whatever the setting says meanwhile. */
+    this.callWay = '';
     /** The waits before each new try while bb can't be reached (tests: none). */
     this.againMs = AGAIN_MS;
   }
@@ -342,6 +350,54 @@ class BbBridge {
     return this.mode() === CUSTOM ? !!this.prefs.get(URL_KEY, '') : !!this.handle() && this.oauth.signedIn();
   }
 
+  /**
+   * How answers come back now: CHAT or NTFY. Until the user chooses it's the chat, except with a
+   * talker switched on, which works only through ntfy.
+   */
+  way() {
+    return this.callWay || (this.prefs.get(ANSWERS, this.savedTalker() && this.talkerOn() ? NTFY : CHAT) === NTFY ? NTFY : CHAT);
+  }
+
+  /**
+   * At the app's start, once: a setup from before the choice (it has a chief) gets its way written
+   * down and can go back to ntfy; ntfy is heard a while longer, for what was sent before.
+   */
+  settleWay() {
+    if (this.prefs.get(ANSWERS, undefined) !== undefined || !this.chiefId()) return;
+    const way = this.way();
+    this.prefs.set(NTFY_BEFORE, true);
+    this.prefs.set(ANSWERS, way);
+    if (way === CHAT) this.ntfyLingers();
+  }
+
+  /** Is ntfy a choice here? Only where it was in use. */
+  ntfyOffered() {
+    return this.prefs.get(NTFY_BEFORE, false) === true || this.way() === NTFY;
+  }
+
+  fromChat() {
+    return this.way() === CHAT;
+  }
+
+  /** Switches (never during a call: the caller asks first). What is on its way already keeps its way. */
+  setWay(way) {
+    const before = this.way();
+    if (way === CHAT && before === NTFY && this.chiefId()) this.ntfyLingers();
+    this.prefs.set(ANSWERS, way === NTFY ? NTFY : CHAT);
+    if (way === NTFY) this.prefs.set(NTFY_BEFORE, true);
+  }
+
+  /** ntfy is listened to a while longer. */
+  ntfyLingers() {
+    this.prefs.set(NTFY_UNTIL, Date.now() + NTFY_LINGER_MS);
+  }
+
+  /** The chief's ntfy messages are for this Mac: that's the way, or one from before a switch may still come. */
+  hearsNtfy() {
+    const left = Number(this.prefs.get(NTFY_UNTIL, 0)) - Date.now();
+    return !this.fromChat() || (left > 0 && left <= NTFY_LINGER_MS);
+  }
+
   chiefId() {
     return this.prefs.get(CHIEF_ID, '');
   }
@@ -361,9 +417,11 @@ class BbBridge {
 
   /**
    * The talker for hands-free calls: a fast thread that does the talking while the chief does the
-   * work. "" when off, not set, or the chief itself.
+   * work. "" when off, not set, or the chief itself, and with answers from the chat: it needs its
+   * skill and ntfy.
    */
   talkerId() {
+    if (this.fromChat()) return '';
     const t = this.savedTalker();
     return this.talkerOn() && t !== this.chiefId() ? t : '';
   }
@@ -396,13 +454,17 @@ class BbBridge {
 
   setChief(t) {
     const { CHIEF_TOLD } = require('./chief-skills');
+    const way = this.way();
+    this.prefs.set(ANSWERS, way);
     this.prefs.set(CHIEF_ID, t.id);
     this.prefs.set(CHIEF_NAME, t.title);
-    this.prefs.set(CHIEF_TOLD, true);
+    if (way === NTFY) this.prefs.set(CHIEF_TOLD, true);
+    else this.prefs.remove(CHIEF_TOLD); // It hears of the skills if ntfy is ever switched on.
   }
 
   forgetChief() {
     const { CHIEF_TOLD } = require('./chief-skills');
+    this.prefs.set(ANSWERS, this.way()); // The next chief is reached the same way.
     this.prefs.remove(CHIEF_ID);
     this.prefs.remove(CHIEF_NAME);
     this.prefs.remove(CHIEF_TOLD);
@@ -469,24 +531,9 @@ class BbBridge {
   }
 
   /**
-   * Creates the chief of staff in Personal and keeps it. Its instructions are the chief-of-staff
-   * and dictate-and-delegate skills, installed first; the thread itself only gets one line.
-   */
-  async createChief() {
-    const skills = this.skills;
-    await skills.adoptIfNew(); // Mac: fill the skills as the phone does, if it set them up.
-    await skills.ensure(skills.filled());
-    const { START } = require('./chief-skills');
-    const r = await this.run(spawnSnippet(START));
-    const t = { id: r.id || '', title: r.title || CHIEF_TITLE, status: r.status || '' };
-    if (!t.id) throw new Error(tr("bb didn't say which thread it created."));
-    this.setChief(t);
-    return t;
-  }
-
-  /**
    * Uses an existing bb thread as the chief of staff, after checking it exists: the skills are
-   * installed, then it gets the one line.
+   * installed, then it gets the one line. With answers from the chat nothing is installed, and it
+   * gets nothing until the first message.
    */
   async useExistingChief(idOrLink) {
     const id = threadId(idOrLink);
@@ -494,6 +541,10 @@ class BbBridge {
     const r = await this.run(showSnippet(id));
     if (r.archived) throw new Error(tr('That thread is archived in bb. Unarchive it or pick another.'));
     const t = { id: r.id || id, title: r.title || '', status: r.status || '' };
+    if (this.fromChat()) {
+      this.setChief(t);
+      return t;
+    }
     const skills = this.skills;
     await skills.adoptIfNew();
     await skills.ensure(skills.filled());
@@ -555,8 +606,26 @@ class BbBridge {
    * Sends a message to a thread. One with a mark (a request or report ID) is tried again while bb
    * can't be reached, and never arrives twice; others only until bb took the request. checkFirst:
    * an earlier send may have arrived (the note's last try failed), so even the first try checks.
+   * way: how the answer to it comes back (CHAT, NTFY); a message tried again keeps the one it had.
    */
-  async tell(id, msg, attachments = [], checkFirst = false) {
+  async tell(id, msg, attachments = [], checkFirst = false, way = this.way()) {
+    if (id !== this.chiefId()) return this.tellPlain(id, msg, attachments, checkFirst);
+    if (way !== CHAT) {
+      if (this.fromChat()) this.ntfyLingers();
+      return this.tellPlain(id, msg, attachments, checkFirst);
+    }
+    const reader = this.answers;
+    const dressed = chat.dress(msg, !reader || reader.noteDue(id));
+    const request = answeredAs(dressed);
+    // Before it goes: its answer may be read before bb says it took the message.
+    if (reader) reader.sending(request);
+    const r = await this.tellPlain(id, dressed, attachments, checkFirst);
+    if (reader && dressed.includes(chat.NOTE)) reader.noted(id);
+    if (reader) reader.sent(request);
+    return r;
+  }
+
+  async tellPlain(id, msg, attachments = [], checkFirst = false) {
     const m = mark(msg);
     const once = m ? tellOnceSnippet(id, msg, attachments, m) : null;
     return this.snippet('run', checkFirst && once ? once : tellSnippet(id, msg, attachments), once);
@@ -571,7 +640,7 @@ class BbBridge {
    * them. A file that can't go either way is named in the message; the dictation always goes.
    * Returns {files, how: "upload"|"base64"|"upload+base64"|"", refused: HTTP status or 0, failed}.
    */
-  async sendRequest(chiefId, said, pasted = [], files = [], request = '', again = false) {
+  async sendRequest(chiefId, said, pasted = [], files = [], request = '', again = false, way = this.way()) {
     const refs = [];
     const failed = [];
     const encoded = [];
@@ -605,7 +674,7 @@ class BbBridge {
     if (failed.length) {
       note += (note ? '\n\n' : '') + '(I also attached ' + failed.join('; ') + ". Dictate & Delegate couldn't pass that on.)";
     }
-    await this.tell(chiefId, message(said, pasted, note, request), refs, again);
+    await this.tell(chiefId, message(said, pasted, note, request), refs, again, way);
     const how = sent === 0 ? '' : encoded.length === 0 ? 'upload' : sent === encoded.length ? 'base64' : 'upload+base64';
     return { files: sent, how, refused, failed };
   }
@@ -767,13 +836,17 @@ class BbBridge {
     return this.snippet('run', code, code);
   }
 
-  /** Runs a snippet that only looks (bb skill list/show) with the read tool. */
-  read(code) {
-    return this.snippet('read', code);
+  /**
+   * Runs a snippet that only looks (bb skill list/show, thread log) with the read tool. opts: signal
+   * takes it back, once: a failure isn't tried again here, quiet: only failures go into the network
+   * log, timeoutMs.
+   */
+  read(code, opts = {}) {
+    return this.snippet('read', code, null, opts);
   }
 
   /** again: the snippet for a new try that may repeat it (it checks whether the last one ran); null for none. */
-  async snippet(tool, code, again = null) {
+  async snippet(tool, code, again = null, opts = {}) {
     for (const s of again == null ? [code] : [code, again]) {
       if (s.length > CODE_LIMIT) {
         throw new Error(tr('This is too long for bb (%1$d characters, at most %2$d).', s.length, CODE_LIMIT));
@@ -797,7 +870,7 @@ class BbBridge {
         /* Plain text. */
       }
       return { text };
-    });
+    }, opts);
   }
 
   /**
@@ -806,7 +879,7 @@ class BbBridge {
    * Connect, an expired or refused token is refreshed once and the call tried again. Every failure
    * comes back as an Error with a readable message.
    */
-  async call(label, repeatable, work) {
+  async call(label, repeatable, work, opts = {}) {
     const url = this.url();
     if (!this.connected() || !url) throw new Error(tr("bb isn't connected. Connect it in Settings → bb."));
     const connect = this.mode() === CONNECT;
@@ -814,10 +887,10 @@ class BbBridge {
       for (let round = 0; ; round++) {
         const opened = { yes: false };
         try {
-          return await this.session(url, connect, label, repeatable, work, round, opened);
+          return await this.session(url, connect, label, repeatable, work, round, opened, opts);
         } catch (ex) {
           const passing = ex instanceof mcp.McpError && ex.passing();
-          if (!passing || round >= this.againMs.length || (opened.yes && !repeatable)) throw ex;
+          if (!passing || opts.once || round >= this.againMs.length || (opened.yes && !repeatable)) throw ex;
           await new Promise((r) => setTimeout(r, this.againMs[round]));
         }
       }
@@ -829,10 +902,10 @@ class BbBridge {
     }
   }
 
-  async session(url, connect, label, repeatable, work, round, opened) {
+  async session(url, connect, label, repeatable, work, round, opened, { signal = null, quiet = false, timeoutMs } = {}) {
     for (let attempt = 0; ; attempt++) {
       const token = connect ? await this.oauth.accessToken(attempt > 0) : this.customToken();
-      const c = new mcp.Connection({ name: 'bb', url, token }, { fetch: this.givenFetch });
+      const c = new mcp.Connection({ name: 'bb', url, token }, { fetch: this.givenFetch, signal, quiet, timeoutMs });
       c.what = label;
       c.retry = round + attempt;
       opened.yes = false;
@@ -853,7 +926,7 @@ class BbBridge {
 
 /**
  * What a snippet does, for the network log: "tell chief", "tell talker", "tell thr_…", "check
- * skills", "spawn thread", "archive thread", "show thread", "upload part"; else the tool.
+ * skills", "read answers", "spawn thread", "archive thread", "show thread", "upload part"; else the tool.
  */
 function what(code, tool, chief, talker) {
   const tell = /\["thread","tell","([^"]*)"/.exec(code);
@@ -863,6 +936,7 @@ function what(code, tool, chief, talker) {
   }
   if (code.includes('["desk","voice","ingest"')) return 'telemetry';
   if (code.includes('["skill","list"]')) return 'check skills';
+  if (code.includes('["thread","log"')) return 'read answers';
   if (code.includes('["thread","spawn"')) return 'spawn thread';
   if (code.includes('["thread","archive"')) return 'archive thread';
   if (code.includes('["thread","show"')) return 'show thread';
@@ -880,7 +954,6 @@ module.exports = {
   CONNECT,
   CUSTOM,
   PROJECT,
-  CHIEF_TITLE,
   MODE,
   HANDLE,
   URL: URL_KEY,
@@ -890,6 +963,12 @@ module.exports = {
   TALKER_ID,
   TALKER_ON,
   NTFY_SERVER,
+  ANSWERS,
+  NTFY_BEFORE,
+  CHAT,
+  NTFY,
+  NTFY_UNTIL,
+  NTFY_LINGER_MS,
   TOKEN,
   NTFY_TOPIC,
   NTFY_DEFAULT,
@@ -909,7 +988,6 @@ module.exports = {
   tellOnceSnippet,
   mark,
   AGAIN_MS,
-  spawnSnippet,
   showSnippet,
   requestTag,
   ntfyLink,

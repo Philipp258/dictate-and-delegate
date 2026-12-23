@@ -136,6 +136,7 @@ function start() {
       Promise.race([Promise.resolve(ending).catch(() => {}), new Promise((r) => setTimeout(r, 46_000))]).then(() => app.quit());
       return;
     }
+    ctx.answers.stop();
     // Then the microphone and the audio window: a renderer holding the microphone can hold up quitting.
     try {
       // A recording stays on disk: the next start offers to retry or discard it.
@@ -254,9 +255,14 @@ function start() {
     ctx.on('settings', (key) => {
       if (key === HOTKEY || key === CALL_HOTKEY) registerHotkeys();
       if (['bbMode', 'bbHandle', 'bbUrl', 'bbAuth'].includes(key)) ctx.telemetry.connectionChanged();
-      if (['ntfyServer', 'bbMode', 'bbHandle', 'bbUrl', 'chiefId', 'macNotifications'].includes(key)) notifier.refresh();
+      if (['ntfyServer', 'bbMode', 'bbHandle', 'bbUrl', 'chiefId', 'macNotifications', 'answers', 'ntfyUntil'].includes(key)) notifier.refresh();
+      if (['bbMode', 'bbHandle', 'bbUrl', 'bbAuth', 'chiefId', 'answers', 'import'].includes(key)) ctx.answers.refresh();
       remote.refresh(); // Cheap: it reconnects only when the server or topic changed.
     });
+    // Answers read from the chat, while the window is open; after a switch to that, ntfy stops being heard a day later.
+    ctx.windowOpen = () => !!(mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() && !mainWindow.isMinimized());
+    ctx.answers.start();
+    setInterval(() => notifier.refresh(), 3600_000).unref();
     ctx.on('skills', () => {
       notifier.refresh();
       remote.refresh();
@@ -307,6 +313,7 @@ function start() {
     ctx.telemetry.kick();
     ctx.everything.kick();
     powerMonitor.on('resume', () => {
+      ctx.answers.refresh(); // Its connection didn't live through the sleep.
       ctx.outbox.kick();
       ctx.telemetry.kick();
       ctx.everything.kick();
@@ -315,6 +322,7 @@ function start() {
     if (ctx.netState)
       ctx.netState.watch((online) => {
         if (!online) return;
+        ctx.answers.refresh();
         ctx.telemetry.kick();
         ctx.everything.kick();
       });
@@ -337,6 +345,7 @@ function start() {
       tell: (id, text) => ctx.bb.tell(id, text, [], true),
       chiefId: () => ctx.bb.chiefId(),
       connected: () => ctx.bb.connected(),
+      fromChat: () => ctx.bb.fromChat(),
       inCall: () => !!(call && call.active()),
       callWait,
       readLog: () => netLog.read(),
@@ -402,10 +411,12 @@ function start() {
         const id = ctx.bb.chiefId();
         return id ? { id, link: ctx.bb.threadLink(id) } : null;
       },
-      sendToChief: async (text, { request, recordingId, chiefId, again }) =>
-        ctx.bb.sendRequest(chiefId || ctx.bb.chiefId(), text, ctx.attachments.texts(recordingId), ctx.attachments.binaries(recordingId), request, !!again),
+      sendToChief: async (text, { request, recordingId, chiefId, again, way }) =>
+        ctx.bb.sendRequest(chiefId || ctx.bb.chiefId(), text, ctx.attachments.texts(recordingId), ctx.attachments.binaries(recordingId), request, !!again, way),
       outbox: ctx.outbox,
-      waitForChiefText: (request, since, onText) => {
+      answersWay: () => ctx.bb.way(),
+      waitForChiefText: (request, since, onText, way) => {
+        if (way === 'chat') return ctx.answers.want(request, onText);
         const l = new chiefText.Listener(ctx.bb.ntfyServer(), ctx.bb.ntfyTopic(), request, since, onText);
         l.start();
         return { stop: () => l.finish() };
@@ -761,6 +772,7 @@ function start() {
       if (!url.startsWith('file:')) openExternal(url);
     });
     for (const ev of ['show', 'focus', 'restore']) mainWindow.on(ev, () => wlog(`main window: ${ev}`, activeNow()));
+    for (const ev of ['show', 'restore']) mainWindow.on(ev, () => ctx.answers.refresh()); // Text to insert that came meanwhile.
     mainWindow.on('closed', () => {
       mainWindow = null;
       registerHotkeys(); // In case the shortcut recorder was still listening.

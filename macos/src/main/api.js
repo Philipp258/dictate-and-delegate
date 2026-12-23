@@ -76,11 +76,14 @@ const RUNTIME_PREFS = new Set([
   skillsLib.INSTALLED,
   skillsLib.CHECKED_VERSION,
   skillsLib.NOTE,
+  bridgeLib.NTFY_UNTIL,
   ...[...profileLib.OFFERED.keys()].map((m) => openrouter.WAV_ONLY + m), // Which models refused FLAC, for this version.
 ]);
 const MAX_IMPORT_BYTES = 2_000_000;
 
 const DAY = 86_400_000;
+/** Home's card that answers come from the chat now was read. */
+const ANSWERS_SEEN = 'answersSeen';
 const has = (o, k) => o != null && Object.prototype.hasOwnProperty.call(o, k);
 const str = (v) => (v === undefined || v === null ? '' : String(v));
 
@@ -239,6 +242,9 @@ function validators() {
     bubbleOpacity: int(20, 100),
     macNotifications: bool,
     remoteDictation: bool,
+    [ANSWERS_SEEN]: bool,
+    [bridgeLib.NTFY_BEFORE]: bool,
+    [bridgeLib.ANSWERS]: oneOf([bridgeLib.CHAT, bridgeLib.NTFY]),
     [MAC_VOICE]: text(200),
   };
 }
@@ -647,7 +653,7 @@ function createMethods(ctx, shell = {}, push = () => {}) {
   };
   const topic = async () => {
     // Mac: before making a topic of its own, take the phone's from bb if it set bb up.
-    if (!bb.hasNtfyTopic() && bb.connected()) await skills.adoptIfNew();
+    if (!bb.hasNtfyTopic() && bb.connected() && !bb.fromChat()) await skills.adoptIfNew();
     return bb.ntfyTopic();
   };
 
@@ -693,7 +699,7 @@ function createMethods(ctx, shell = {}, push = () => {}) {
           about: topics.length === 0 ? tr('Not set') : topics.join(', '),
           connection: connectionLabel(),
           chief: chiefLabel(),
-          ntfy: 'ntfy · ' + bb.ntfyServer().replace(/^https?:\/\//, ''),
+          ntfy: bb.fromChat() ? tr('Read from the chat in bb') : 'ntfy · ' + bb.ntfyServer().replace(/^https?:\/\//, ''),
           live: liveLabel(),
         },
         profile: {
@@ -710,6 +716,11 @@ function createMethods(ctx, shell = {}, push = () => {}) {
           chiefId: bb.chiefId(),
           chiefTitle: bb.chiefTitle(),
           chiefLink: bb.chiefId() ? bb.threadLink(bb.chiefId()) : '',
+          /** How answers come back ('chat' or 'ntfy'), how reading them went, whether ntfy is a choice here, and whether Home says it changed. */
+          answers: bb.way(),
+          answersStatus: ctx.answers.status(),
+          ntfyOffered: bb.ntfyOffered(),
+          answersChanged: bb.ready() && bb.fromChat() && bb.ntfyOffered() && prefs.get(ANSWERS_SEEN, false) !== true,
           ntfyServer: bb.ntfyServer(),
           ntfyDefault: bridgeLib.NTFY_DEFAULT,
           userName: prefs.get(skillsLib.USER_NAME, ''),
@@ -763,6 +774,7 @@ function createMethods(ctx, shell = {}, push = () => {}) {
 
     /** One setting from the allowed list, checked; the getters clamp further, as on Android. */
     setPref(key, value) {
+      if (key === bridgeLib.ANSWERS) throw new Error(tr('Unknown setting.')); // setAnswers, which looks whether a call is on.
       if (!has(SETTABLE, key)) throw new Error('This setting cannot be changed here: ' + key);
       prefs.set(key, SETTABLE[key](value));
       if (key === 'retainAudio') {
@@ -1414,16 +1426,10 @@ function createMethods(ctx, shell = {}, push = () => {}) {
       ctx.emit('settings', 'bbUrl');
       return true;
     },
-    createChief() {
-      return bbAction(async () => {
-        const t = await bb.createChief();
-        return tr('✓  Created %1$s (%2$s).', t.title, t.id);
-      });
-    },
     useChief(input) {
       return bbAction(async () => {
         const t = await bb.useExistingChief(String(input || ''));
-        return tr('✓  Using %1$s (%2$s). It was told to use the skills.', t.title || t.id, t.id);
+        return bb.fromChat() ? tr('✓  Using %1$s (%2$s).', t.title || t.id, t.id) : tr('✓  Using %1$s (%2$s). It was told to use the skill.', t.title || t.id, t.id);
       });
     },
     forgetChief() {
@@ -1458,11 +1464,27 @@ function createMethods(ctx, shell = {}, push = () => {}) {
       return true;
     },
 
-    /** ntfy: the topic (made once, or the phone's from bb), the server and the links. */
-    async ntfy() {
+    /** How answers come back, from now on: 'chat' (read from the chief's chat in bb) or 'ntfy' (with the skills that takes). */
+    async setAnswers(way) {
+      if (![bridgeLib.CHAT, bridgeLib.NTFY].includes(way)) throw new Error(tr('Unknown setting.'));
+      const snap = await call('callSnapshot');
+      if (snap && snap.active) throw new Error(tr('A call is on: it ends the way it began. Switch after it.'));
+      bb.setWay(way);
+      prefs.set(ANSWERS_SEEN, true);
+      if (way === bridgeLib.NTFY) skills.sync(true); // The chief needs them now; the page shows how it goes.
+      ctx.log('answers: ' + (way === bridgeLib.CHAT ? 'read from the chat in bb' : 'through ntfy') + ' from now on');
+      return way === bridgeLib.CHAT ? tr('Answers come from the chat now') : tr('Answers come through ntfy now');
+    },
+    /** Home's card was read. */
+    answersSeen() {
+      prefs.set(ANSWERS_SEEN, true);
+      return true;
+    },
+    /** ntfy: the topic (made once, or the phone's from bb; with answers from the chat only when asked), the server and the links. */
+    async ntfy({ make = true } = {}) {
       let t = '';
       try {
-        t = await topic();
+        if (make || bb.hasNtfyTopic()) t = await topic();
       } catch {
         t = '';
       }
@@ -1740,6 +1762,7 @@ function createMethods(ctx, shell = {}, push = () => {}) {
       tryTo(() => fs.rmSync(ctx.files.windowLog, { force: true }));
       if (ctx.telemetry) tryTo(() => ctx.telemetry.clear(true));
       if (ctx.everything) tryTo(() => ctx.everything.forget());
+      if (ctx.answers) tryTo(() => ctx.answers.forget());
       tryTo(() => bb.forgetAll());
       tryTo(() => {
         for (const k of Object.keys(prefs.all())) prefs.remove(k);

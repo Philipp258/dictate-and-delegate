@@ -34,7 +34,7 @@ class Notifier {
     } catch {
       topic = '';
     }
-    const on = prefs.get(PREF, true) !== false && !!topic && bb.ready();
+    const on = prefs.get(PREF, true) !== false && !!topic && bb.ready() && bb.hearsNtfy();
     const key = on ? `${bb.ntfyServer()}|${topic}` : '';
     if (key === this.key) return;
     this.stop();
@@ -63,6 +63,7 @@ class Notifier {
   async message(m, server) {
     const c = chiefText.classify(m);
     if (c.kind === 'speak') return;
+    if (this.ctx.bb.fromChat() && this.ctx.answers.has(c.request)) return; // Heard only for what was sent before the switch to the chat.
     if (c.kind === 'paste') {
       const text = (await chiefText.text(m, server)) || c.text;
       if (this.handlers.pasteArrived && this.handlers.pasteArrived(c.request, text)) return;

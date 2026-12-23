@@ -19,12 +19,15 @@ const LONGEST = BYTES_PER_SECOND * 300;
 /** A recording larger than this doesn't fit bb's text channel (BbBridge's BASE64_MAX): it's named instead. */
 const RECORDING_MAX = 2_900_000;
 
+/** For a chief without the app's skills: what this is about. */
+const ABOUT_THE_APP = " (Dictate & Delegate is the voice app I talk to you with; it reaches this chat through bb's MCP server. The files are what it logged.)";
+
 const length = (r) => elapsed((r.bytes * 1000) / BYTES_PER_SECOND);
 
 /** The fields of a note that say how it went; a list, so no text slips in with a new field. */
 const FIELDS = [
   'id', 'created', 'duration', 'model', 'status', 'offset', 'knownCost', 'processingMs', 'transcribeFailed', 'fallbackUsed', 'requests', 'interrupted', 'stoppedAt', 'handsFree',
-  'chiefRequest', 'chiefTries', 'chiefFailed', 'chiefFailedAt', 'chiefNextTry', 'chiefQueued', 'silent', 'log',
+  'chiefRequest', 'chiefWay', 'chiefTries', 'chiefFailed', 'chiefFailedAt', 'chiefNextTry', 'chiefQueued', 'silent', 'log',
 ];
 
 /** A note as how it went: its steps, times and errors, never its text. */
@@ -93,6 +96,8 @@ class Everything {
       this.state.set('left', left.join('; '));
       for (const k of ['error', 'tries', 'next', 'missing']) this.state.remove(k);
       this.state.set('asked', this.clock());
+      if (this.bb.fromChat && this.bb.fromChat()) this.state.set('way', 'chat'); // It keeps the way it started with.
+      else this.state.remove('way');
       this.state.set('request', this.requestId()); // Last: from here on it's on its way.
     } catch (ex) {
       this.empty();
@@ -133,7 +138,7 @@ class Everything {
   drop(request = this.state.get('request', '')) {
     if (this.state.get('request', '') !== request) return;
     this.dropped++;
-    for (const k of ['request', 'error', 'next', 'tries', 'about', 'left']) this.state.remove(k);
+    for (const k of ['request', 'way', 'error', 'next', 'tries', 'about', 'left']) this.state.remove(k);
     this.empty();
     this.cancel();
     this.onChange();
@@ -191,8 +196,9 @@ class Everything {
         mimeType: name.endsWith('.flac') ? 'audio/flac' : 'application/gzip',
         data: fs.readFileSync(path.join(this.dir, name)),
       }));
-      const said = '[app data] I tapped "Send everything" in Dictate & Delegate: what it knows about its problems. Look into what went wrong or was slow.' + (this.inCall() ? IN_CALL : '') + '\n\n' + state.get('about', '');
-      const sent = await bb.sendRequest(bb.chiefId(), said, [], files, request, tries > 1);
+      const way = state.get('way', 'ntfy');
+      const said = '[app data] I tapped "Send everything" in Dictate & Delegate: what it knows about its problems. Look into what went wrong or was slow.' + (this.inCall() ? IN_CALL : '') + (way === 'chat' ? ABOUT_THE_APP : '') + '\n\n' + state.get('about', '');
+      const sent = await bb.sendRequest(bb.chiefId(), said, [], files, request, tries > 1, way);
       if (forgotten !== this.forgotten) return ''; // Everything was deleted meanwhile.
       this.drop(request);
       state.set('sent', this.clock());

@@ -6,18 +6,17 @@ const assets = require('./assets');
 const bridgeLib = require('./bb-bridge');
 const telemetry = require('./telemetry');
 
-const CHIEF = 'chief-of-staff';
 const ROUTER = 'dictate-and-delegate';
 const TALKER = 'dictate-and-delegate-talker';
 
 /** The second skill's name before the rename (3.1.0): the install removes it. */
 const OLD_ROUTER = 'talk-router';
-const NAMES = [CHIEF, ROUTER, TALKER];
+const NAMES = [ROUTER, TALKER];
 
 const INSTALL_TITLE = 'Dictate & Delegate: install skills';
 
-/** The line a chief gets when it's created or adopted, and an older chief once. */
-const START = "You're my chief of staff. Use the chief-of-staff and dictate-and-delegate skills.";
+/** The line a chief gets when it's set, and an older chief once. */
+const START = "I'll send you messages from Dictate & Delegate, my voice app. Use the dictate-and-delegate skill for them.";
 
 /** The line a talker gets once, when it's set and whenever its skill changed. */
 const TALKER_START =
@@ -126,7 +125,7 @@ function template(name) {
   return assets.read('skills/' + name + '/SKILL.md');
 }
 
-/** "chief-of-staff:<hash>,dictate-and-delegate:<hash>": what's installed when all is current. */
+/** "dictate-and-delegate:<hash>,dictate-and-delegate-talker:<hash>": what's installed when all is current. */
 function summary(files) {
   return Object.entries(files)
     .map(([k, v]) => k + ':' + marker(v))
@@ -140,7 +139,7 @@ function listSnippet() {
   return (
     'const l = await bb.json(["skill","list"]), ids = {};\n' +
     'for (const s of l.skills || [])\n' +
-    '  if (s.scope === "bb-user" && ["' + [CHIEF, ROUTER, TALKER, OLD_ROUTER].join('","') + '"].includes(s.name)) ids[s.name] = s.id;\n' +
+    '  if (s.scope === "bb-user" && ["' + [ROUTER, TALKER, OLD_ROUTER].join('","') + '"].includes(s.name)) ids[s.name] = s.id;\n' +
     'return {ids};'
   );
 }
@@ -176,7 +175,7 @@ function installPrompt(files) {
     about(files) +
     " Install exactly what's below; other skills of the app that bb has already aren't part of this and stay as they are.\n\n" +
     "bb loads user skills only from its data folder on the bb server (`<data folder>/skills/<name>/SKILL.md`), which isn't always `~/.bb/skills`: a copy anywhere else isn't loaded. For a skill bb already lists as a user skill (`bb skill list --json`), replace it through bb: save the file to a temporary path, then run `bb skill update <id> --file <path> --revision <revision>` with the revision from `bb skill show <id> --json`. For one bb doesn't list yet, create `<folder>/<name>/SKILL.md`, where `<folder>` is the folder holding the other user skills (from their `filePath`), or `$BB_DATA_DIR/skills` if there are none. Each file ends with a line like `<!-- dictate-and-delegate-skill: 3f2a9c1b04de -->`: the app reads that line to tell whether the installed skill is current, so keep it as it is. If something in a file wouldn't load (bb skips a skill whose front matter isn't valid YAML, for example), fix it the way the author obviously meant, and keep the meaning.\n\n" +
-    "The second skill used to be called `" +
+    "`dictate-and-delegate` used to be called `" +
     OLD_ROUTER +
     "`; if bb lists it, remove it (`bb skill delete <id>`).\n\n" +
     "You're done when `bb skill list` shows each skill below as a user skill, `bb skill show` of each ends with the marker line of its file below, and there's no `" +
@@ -191,7 +190,6 @@ function installPrompt(files) {
 /** What each skill is for, only the ones in this brief: one named without its text was reported as missing. */
 function about(files) {
   const out = [];
-  if (CHIEF in files) out.push("`chief-of-staff` describes the role of the user's chief of staff.");
   if (ROUTER in files) out.push('`dictate-and-delegate` explains the messages the app sends and how to notify the user or send text back through ntfy.');
   if (TALKER in files) out.push("`dictate-and-delegate-talker` is for the talker, the thread that does the talking in the user's hands-free calls.");
   return out.join(' ');
@@ -376,10 +374,11 @@ class ChiefSkills {
   /**
    * Brings bb's skills up to date. Without force it only asks bb when something changed since the
    * last install: the filled files (template, name, topic, server, link) or the app version.
-   * Resolves when done (the app needn't wait); never rejects: see state and problem.
+   * Resolves when done (the app needn't wait); never rejects: see state and problem. With answers
+   * read from the chat there are no skills: nothing is installed, changed or looked up in bb.
    */
   async sync(force = false) {
-    if (this.running || !this.bridge.connected()) return;
+    if (this.running || !this.bridge.connected() || this.bridge.fromChat()) return;
     this.running = true;
     let tellTalker = false;
     try {
@@ -475,7 +474,7 @@ class ChiefSkills {
         const { skills } = markers(await this.installed(names));
         const left = outdated(files, skills);
         if (left.length === 0) return [];
-        if (!left.includes(CHIEF) && !left.includes(ROUTER) && !left.includes(OLD_ROUTER)) {
+        if (!left.includes(ROUTER) && !left.includes(OLD_ROUTER)) {
           // The chief's are in: the talker's gets a little longer (written last), then it's said apart.
           if (talkerSince === 0) talkerSince = this.clock();
           if (this.clock() - talkerSince > this.talkerGraceMs) return left;
@@ -483,7 +482,7 @@ class ChiefSkills {
         if (this.clock() > until) {
           // What bb has, and the thread kept (not archived) with what it did: never just "try again".
           failed = true;
-          throw new Error(tr("bb didn't install the chief's skills in time (%1$s). The install thread \"%2$s\" (%3$s) is kept in bb so you can see what it did. Try again.", whatBbHas(left, skills), INSTALL_TITLE, id));
+          throw new Error(tr("bb didn't install the skill in time (%1$s). The install thread \"%2$s\" (%3$s) is kept in bb so you can see what it did. Try again.", whatBbHas(left, skills), INSTALL_TITLE, id));
         }
       }
     } finally {
@@ -544,11 +543,10 @@ class ChiefSkills {
    */
   async adoptFromBb({ force = false } = {}) {
     const bb = this.bridge;
-    const contents = await this.installed([ROUTER, TALKER, CHIEF]);
+    const contents = await this.installed([ROUTER, TALKER]);
     const router = contents[ROUTER] || '';
     const talker = contents[TALKER] || '';
-    const chief = contents[CHIEF] || '';
-    if (!router && !talker && !chief) return { found: false, values: null, adopted: [], exact: false, linkBaseDiffers: false };
+    if (!router && !talker) return { found: false, values: null, adopted: [], exact: false, linkBaseDiffers: false };
     const tmpl = (name) => {
       try {
         return this.template(name);
@@ -558,12 +556,11 @@ class ChiefSkills {
     };
     const r = router ? parseInstalled(router, tmpl(ROUTER)) : {};
     const t = talker ? parseInstalled(talker, tmpl(TALKER)) : {};
-    const c = chief ? parseInstalled(chief, tmpl(CHIEF)) : {};
     const pick = (...vals) => vals.find((v) => v != null) ?? null;
     const values = {
       topic: pick(r.topic, t.topic),
       server: pick(r.server, t.server),
-      name: pick(r.name, t.name, c.name),
+      name: pick(r.name, t.name),
       linkBase: router ? (r.linkBase ?? null) : null,
     };
     const adopted = [];
@@ -615,7 +612,6 @@ class ChiefSkills {
 module.exports = {
   ChiefSkills,
   State,
-  CHIEF,
   ROUTER,
   TALKER,
   OLD_ROUTER,
