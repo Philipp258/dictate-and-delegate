@@ -284,7 +284,7 @@ final class Telemetry {
     String what = what(logged);
     if (what == null) return;
     boolean ok = !failed && status >= 100 && status < 300;
-    if (ok && what.equals("update")) return; // noise
+    if (ok && noise(what)) return;
     if (result.endsWith("closed by the app") || result.equals("cancelled")) return; // what he stopped is no failure
     Event e = new Event("request").put("what", what).put("model", model(logged)).put("result", ok ? "ok" : result).put("ms", ms);
     if (status > 0) e.put("status", status);
@@ -293,6 +293,10 @@ final class Telemetry {
     if (down >= 0) e.put("down", down);
     e.put("flow", tag(noteId)).put("request", request);
     add(e, started, network, SOON_MS);
+  }
+
+  static boolean noise(String what) {
+    return what.equals("update") || what.equals("link connect");
   }
 
   /** How a note is named here: the start of its random ID, as in the network log. */
