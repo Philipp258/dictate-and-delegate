@@ -7,89 +7,114 @@
 //   locate(...) / read(...)       snippets for bb's MCP `read` tool: where to begin, what is new
 //   new Answers(state, listener)  takes what was read; the listener gets say / insert / answered / broke
 //
-// A message of ours ends with "[request: <id>] [answer here]". What the agent writes in a turn that took such a message
-// is its answer: in a call each text is spoken as soon as it's written, else the turn's texts become one notification
-// when it ends. Turns that took none (another agent wrote to it) stay quiet, except for what's between <tell> and </tell>.
-// Text to paste stands between <insert> and </insert>.
+// The app reads the chat only while the user is with it: in a call, to speak the answers, and after a dictation, for text
+// to insert while the app or its panel is there. It never notifies: that's up to the user's own agent, or bb.
+// A message ends with "[request: <id>]", and in a call with "[request: <id>] [answer here]": the app reads the answer aloud
+// itself, so nothing else has to. What the agent writes in a turn that took a message is its answer, each text spoken as
+// soon as it's written. Turns that took none of the app's (another agent wrote to it) stay quiet, except, in a call, for
+// what's between <tell> and </tell>. Text to insert stands between <insert> and </insert>.
+
+const { crc32 } = require('zlib');
 
 const MARK = '[answer here]';
 
 /** What an agent without any rules of its own has to know; sent along now and then (NOTE_EVERY_MS), not every time. */
 const NOTE =
-  "(From Dictate & Delegate, the user's voice app: what's above was spoken and written down by a speech model. What you write in this chat is shown to them, so no other notification is needed. " +
-  'If they ask for a text to use elsewhere, put exactly that text between <insert> and </insert>. If they should hear of something later, when no message of theirs is waiting for an answer, put it between <tell> and </tell>.)';
+  "(From Dictate & Delegate, the user's voice app: what's above was spoken and written down by a speech model. " +
+  'If they ask for a text to use elsewhere, put exactly that text between <insert> and </insert>: the app offers to insert it.)';
 const CALL_NOTE =
-  "(Hands-free call through Dictate & Delegate: messages tagged [hands-free] were spoken, and the user can't look at the screen. Everything you write in answer to them is read aloud as soon as you've written it, so no other notification is needed. " +
+  "(Hands-free call through Dictate & Delegate: messages tagged [hands-free] were spoken, and the user can't look at the screen. What you write in answer to one that ends with [answer here] is read aloud by the app as soon as you've written it, so no other notification is needed while the call is on. " +
   'Write it the way you\'d say it: two or three short plain sentences, no markdown, lists, links or code. Before anything that takes longer, first write one sentence with what you can say already. ' +
-  'If something for them comes up later, when no message of theirs is waiting for an answer, put it between <tell> and </tell>. ' +
-  '[heard up to: "…"] and [not played: "…"] say what didn\'t reach them. This line needs no answer.)';
+  'If something for them comes up during the call when no message of theirs is waiting for an answer, put it between <tell> and </tell>. ' +
+  '[heard up to: "…"] and [not played: "…"] say what didn\'t reach them; [no answer heard yet: …] at the end of the call names messages whose answers they may not have heard. This line needs no answer.)';
 const NOTE_EVERY_MS = 2 * 3600_000;
 
 const REQUEST = /\[request: ([\w-]+)\]\s*$/;
 
-/** The message as it goes to the chat. A failure report or anything else without a request stays as it is. */
+/** The message as it goes to the chat. Anything without a request (a failure report) stays as it is. */
 function dress(message, withNote) {
   if (message.startsWith('[hands-free call started]')) return '[hands-free call started]\n\n' + CALL_NOTE;
+  // Words of the user that only go with the end are a message like any other: it gets an ID, the same one when tried again.
+  // Nobody reads aloud any more then, so it has no mark.
+  if (message.startsWith('[hands-free call ended]'))
+    return message.includes('[my last words, not sent before the end:') ? `${message}\n\n[request: end${(crc32(message) >>> 0).toString(16)}]` : message;
   const m = REQUEST.exec(message);
   if (!m) return message;
   const body = message.slice(0, m.index).trimEnd();
-  return body + (withNote && !/\[hands-free\]$/.test(body) ? '\n\n' + NOTE : '') + `\n\n[request: ${m[1]}] ${MARK}`;
+  if (/^\[hands-free\]$/m.test(body)) return `${body}\n\n[request: ${m[1]}] ${MARK}`;
+  return withNote ? `${body}\n\n${NOTE}\n\n[request: ${m[1]}]` : message;
 }
+
+/** For the line that ends a call: the messages of the call whose answers the app hasn't read to their end. */
+const unanswered = (ids) => (ids.length ? `\n\n[no answer heard yet: ${ids.join(', ')}]` : '');
 
 const js = JSON.stringify;
 
 /**
  * Finds where the chat stood at a time (unix ms): bb's log can only be paged from the start, so it's searched, four
- * places at a time. Returns { lo, hi, done }: done, reading begins after hi; else call again with them (a busy bb is slow).
+ * places at a time. lo: an earlier place in this chat, if one is known. Returns { lo, hi, done }: done, reading begins
+ * after lo (at most 150 events too early); else call again with them (a busy bb is slow).
  */
 const locate = (chat, since, lo = 0, hi = 0) => `
 const until = Date.now() + 14000;
 let lo = ${lo}, hi = ${hi};
 const old = async (n) => { const e = (await bb.json(["thread","log",${js(chat)},"--format","json","--limit","1","--after-seq",String(n)]))[0]; return !!e && e.createdAt < ${since}; };
-while ((!hi || hi - lo > 1) && Date.now() < until) {
+while ((!hi || hi - lo > 150) && Date.now() < until) {
   const at = hi ? [...new Set([1,2,3,4].map(i => lo + Math.floor((hi - lo) * i / 5)))].filter(n => n > lo && n < hi) : [1000,10000,100000,1000000].map(n => lo + n);
-  if (!at.length) at.push(lo + 1);
   const is = await Promise.all(at.map(old));
   const k = is.indexOf(false);
   if (k < 0) lo = at[at.length - 1]; else { hi = at[k]; if (k) lo = at[k - 1]; }
 }
-return { lo, hi, done: !!hi && hi - lo <= 1 };`;
+return { lo, hi, done: !!hi && hi - lo <= 150 };`;
 
 /**
  * What's new after a place in the chat. eager: an answer is awaited, so it looks every 1.5 s for waitS and returns with
- * the first text; else it waits waitS first and looks once.
+ * the first text; else it waits waitS first and looks once. bb cuts what a command prints at 512 KB and what a snippet
+ * returns at 60,000 characters, and stops it after 25 s: so pages get smaller when one is too big (an event too big by
+ * itself is skipped), and a long backlog comes in parts (more).
  */
-const read = (chat, after, waitS, eager) => `
-const until = Date.now() + ${Math.round(waitS * 1000)}, out = [];
-let last = ${after}, size = 0, more = false;
-${eager ? '' : `if (${waitS} > 0) await bb.sleep(${Math.round(waitS * 1000)});`}
-for (let pages = 0;;) {
-  const all = await bb.json(["thread","log",${js(chat)},"--format","json","--limit","200","--after-seq",String(last)]);
+const read = (chat, after, waitS, eager, wait = Math.round(waitS * 1000)) => `
+const start = Date.now(), until = start + ${wait}, out = [];
+let last = ${after}, size = 0, more = false, limit = 200;
+${eager || !wait ? '' : `await bb.sleep(${wait});\n`}const add = (o) => {
+  while (o.text && JSON.stringify(o).length > 40000) o.text = o.text.slice(0, Math.floor(o.text.length * 0.8));
+  const n = JSON.stringify(o).length + 200;
+  if (out.length && size + n > 45000) return false;
+  size += n;
+  return out.push(o);
+};
+for (;;) {
+  let all;
+  try {
+    all = await bb.json(["thread","log",${js(chat)},"--format","json","--limit",String(limit),"--after-seq",String(last)]);
+  } catch (e) {
+    if (!/JSON/.test(String(e && e.message))) throw e;
+    if (limit === 1) last++; else limit = Math.max(1, Math.floor(limit / 5));
+    if (Date.now() - start - ${eager ? 0 : wait} > 12000) { more = true; break; }
+    continue;
+  }
   let stop = false;
   for (const e of all) {
     const d = e.data || {}, turn = (e.scope || {}).turnId, o = { seq: e.seq, at: e.createdAt, turn };
+    let ok = true;
     if (e.type === "client/turn/requested") {
-      const m = /\\[request: ([\\w-]+)\\] \\[answer here\\]\\s*$/.exec((d.input || []).map(i => i.text || "").filter(Boolean).join("\\n"));
-      if (m) out.push({ ...o, t: "asked", req: d.requestId, id: m[1] });
-    } else if (e.type === "turn/started") out.push({ ...o, t: "start" });
-    else if (e.type === "turn/input/accepted") out.push({ ...o, t: "took", req: d.clientRequestId });
-    else if (e.type === "item/completed" && (d.item || {}).type === "agentMessage" && (d.item.text || "").trim()) {
-      const text = d.item.text.slice(0, 20000);
-      out.push({ ...o, t: "text", text });
-      size += text.length;
-      stop = true;
-    } else if (e.type === "turn/completed") { out.push({ ...o, t: "end", status: d.status, why: String((d.error || {}).message || "").slice(0, 300) }); stop = true; }
+      const m = /\\[request: ([\\w-]+)\\](?: \\[answer here\\])?\\s*$/.exec((d.input || []).map(i => i.text || "").filter(Boolean).join("\\n"));
+      if (m) ok = add({ ...o, t: "asked", req: d.requestId, id: m[1] });
+    } else if (e.type === "turn/started") ok = add({ ...o, t: "start" });
+    else if (e.type === "turn/input/accepted") ok = add({ ...o, t: "took", req: d.clientRequestId });
+    else if (e.type === "item/completed" && (d.item || {}).type === "agentMessage" && (d.item.text || "").trim()) { ok = add({ ...o, t: "text", text: d.item.text }); stop = true; }
+    else if (e.type === "turn/completed") { ok = add({ ...o, t: "end", status: d.status, why: String((d.error || {}).message || "").slice(0, 300) }); stop = true; }
+    if (!ok) { more = true; break; }
     last = e.seq;
-    if (size > 25000) { more = true; break; }
   }
   if (more) break;
-  if (all.length === 200) { if (++pages < 5) continue; more = true; break; }
+  if (all.length === limit) { if (Date.now() - start - ${eager ? 0 : wait} < 12000) continue; more = true; break; }
   if (stop || ${!eager} || Date.now() > until) break;
   await bb.sleep(1500);
 }
 return { last, more, out };`;
 
-/** An answer taken apart: the text without its marks, the texts to paste, and what's meant for later. */
+/** An answer taken apart: the text without its marks, the texts to insert, and what's meant for the user in any case. */
 function parse(text) {
   const inserts = [];
   const tells = [];
@@ -103,9 +128,9 @@ function parse(text) {
 
 /**
  * state: { chat, seq, asked, turns, carry }, plain JSON, kept by the app across restarts. listener:
- *   say(request, text, at)     a text just written ("" for one nobody asked for); true when a call took it
- *   insert(request, text)      text to paste
- *   answered(request, text)    the turn is over; what no call took, in one piece
+ *   mine(request)              was it sent by this app? (left out: every one is)
+ *   say(request, text, at)     a text just written ("" for one nobody asked for): a call speaks it, else it's let go
+ *   insert(request, text)      text to insert
  *   broke(request, why)        the turn broke off; the answer may still come when it goes on
  *   done(requests)             nothing is awaited for these any more
  */
@@ -114,15 +139,14 @@ class Answers {
     this.state = { asked: {}, turns: {}, carry: [], ...state };
     this.on = listener;
   }
-  /** A turn of ours is running. */
-  busy() {
-    return Object.values(this.state.turns).some((t) => t.ids.length);
-  }
   take(e) {
     const s = this.state;
     if (e.seq <= s.seq) return;
     s.seq = e.seq; // first, so that nothing is said twice after a crash
-    if (e.t === 'asked') return void (s.asked[e.req] = e.id);
+    if (e.t === 'asked') {
+      if (!this.on.mine || this.on.mine(e.id)) s.asked[e.req] = e.id;
+      return;
+    }
     if (e.t === 'start') return void this.turn(e.turn);
     if (e.t === 'took') {
       const id = s.asked[e.req];
@@ -130,30 +154,30 @@ class Answers {
       delete s.asked[e.req];
       return void this.turn(e.turn).ids.push(id);
     }
-    const t = this.turn(e.turn);
-    const to = t.ids[t.ids.length - 1] || '';
+    const { ids } = this.turn(e.turn);
+    const to = ids[ids.length - 1] || '';
     if (e.t === 'text') {
       const p = parse(e.text);
-      for (const i of p.inserts) this.on.insert(to, i);
-      for (const text of to ? [p.text] : p.tells) if (text && !this.on.say(to, text, e.at)) t.left.push(text);
+      if (to) for (const i of p.inserts) this.on.insert(to, i);
+      for (const text of to ? [p.text] : p.tells) if (text) this.on.say(to, text, e.at);
       return;
     }
     if (e.t !== 'end') return;
     delete s.turns[e.turn];
-    if (t.left.length) this.on.answered(to, t.left.join('\n\n'));
-    if (e.status === 'failed' && t.ids.length) {
-      s.carry = t.ids; // bb goes on with it in a new turn, which takes no message of its own
+    if (!ids.length) return;
+    if (e.status === 'failed') {
+      s.carry = ids; // bb goes on with it in a new turn, which takes no message of its own
       this.on.broke(to, e.why || '');
-    } else if (t.ids.length) this.on.done(t.ids);
+    } else this.on.done(ids);
   }
   turn(id) {
     const s = this.state;
     if (!s.turns[id]) {
-      s.turns[id] = { ids: s.carry, left: [] };
+      s.turns[id] = { ids: s.carry };
       s.carry = [];
     }
     return s.turns[id];
   }
 }
 
-module.exports = { MARK, NOTE, CALL_NOTE, NOTE_EVERY_MS, dress, locate, read, parse, Answers };
+module.exports = { MARK, NOTE, CALL_NOTE, NOTE_EVERY_MS, dress, unanswered, locate, read, parse, Answers };

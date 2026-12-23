@@ -153,7 +153,7 @@ final class Assistants {
     for (String k :
         new String[] {
           BbBridge.MODE, BbBridge.HANDLE, BbBridge.URL, BbBridge.LINK_BASE, BbBridge.CHIEF_ID, BbBridge.CHIEF_NAME,
-          BbBridge.TALKER_ID, BbBridge.TALKER_ON, BbBridge.NTFY_SERVER, ChiefSkills.INSTALLED, ChiefSkills.CHECKED_VERSION,
+          BbBridge.TALKER_ID, BbBridge.TALKER_ON, BbBridge.NTFY_SERVER, BbBridge.ANSWERS, Answers.STATE, Answers.NOTED, Answers.AWAITED, ChiefSkills.INSTALLED, ChiefSkills.CHECKED_VERSION,
           ChiefSkills.CHIEF_TOLD, ChiefSkills.TALKER_TOLD, NAME
         })
       e.remove(key(assistant, k));

@@ -104,6 +104,29 @@ final class BbBridge {
         : !handle().isEmpty() && BbOAuth.signedIn(context, assistant);
   }
 
+  /** How answers come back: read from the chat in bb (ChatAnswers), or as before 4.0 through ntfy, with the skills that takes. */
+  static final String ANSWERS = "answers", CHAT = "chat", NTFY = "ntfy";
+
+  /** Only a setup with a talker on stays on ntfy by itself: the talker needs it. */
+  boolean fromChat() {
+    return prefs.getString(k(ANSWERS), savedTalker().isEmpty() || !talkerOn() ? CHAT : NTFY).equals(CHAT);
+  }
+
+  /** Decided once for a setup, so that turning the talker off or on doesn't switch it later. */
+  void pinAnswers() {
+    if (!chiefId().isEmpty() && !prefs.contains(k(ANSWERS))) prefs.edit().putString(k(ANSWERS), fromChat() ? CHAT : NTFY).commit();
+  }
+
+  /** From before answers came from the chat: only such a setup can go back to ntfy. */
+  boolean hadNtfy() {
+    return !prefs.getString(k(ChiefSkills.INSTALLED), "").isEmpty();
+  }
+
+  /** Never during a call: a call ends the way it began (the settings page asks first). */
+  void setFromChat(boolean chat) {
+    prefs.edit().putString(k(ANSWERS), chat ? CHAT : NTFY).commit();
+  }
+
   String chiefId() {
     return prefs.getString(k(CHIEF_ID), "");
   }
@@ -126,6 +149,7 @@ final class BbBridge {
    * work. "" when off, not set, or the chief itself.
    */
   String talkerId() {
+    if (fromChat()) return ""; // The talker needs its skill and ntfy.
     String t = savedTalker();
     return talkerOn() && !t.equals(chiefId()) ? t : "";
   }
@@ -165,11 +189,13 @@ final class BbBridge {
   }
 
   void setChief(ThreadInfo t) {
+    boolean chat = fromChat();
     prefs
         .edit()
+        .putString(k(ANSWERS), chat ? CHAT : NTFY)
         .putString(k(CHIEF_ID), t.id())
         .putString(k(CHIEF_NAME), t.title())
-        .putBoolean(k(ChiefSkills.CHIEF_TOLD), true)
+        .putBoolean(k(ChiefSkills.CHIEF_TOLD), !chat) // Without skills it was told nothing; going back to ntfy tells it.
         .apply();
   }
 
@@ -355,19 +381,6 @@ final class BbBridge {
         });
   }
 
-  /**
-   * Creates the chief of staff in Personal and keeps it. Its instructions are the chief-of-staff
-   * and dictate-and-delegate skills, installed first; the thread itself only gets one line.
-   */
-  ThreadInfo createChief() throws Exception {
-    ChiefSkills.ensure(context, assistant, ChiefSkills.filled(context, assistant));
-    JSONObject r = run(spawnSnippet(ChiefSkills.START));
-    ThreadInfo t = new ThreadInfo(r.optString("id"), r.optString("title", CHIEF_TITLE), r.optString("status"));
-    if (t.id().isEmpty()) throw new IOException(tr("bb didn't say which thread it created."));
-    setChief(t);
-    return t;
-  }
-
   /** Posts a test notification to the topic, as the chief would. */
   void ntfyTest() throws Exception {
     String url = ntfyServer() + "/" + ntfyTopic();
@@ -416,8 +429,10 @@ final class BbBridge {
     if (r.optBoolean("archived"))
       throw new IOException(tr("That thread is archived in bb. Unarchive it or pick another."));
     ThreadInfo t = new ThreadInfo(r.optString("id", id), r.optString("title"), r.optString("status"));
-    ChiefSkills.ensure(context, assistant, ChiefSkills.filled(context, assistant));
-    send(t.id(), ChiefSkills.START);
+    if (!fromChat()) {
+      ChiefSkills.ensure(context, assistant, ChiefSkills.filled(context, assistant));
+      send(t.id(), ChiefSkills.START);
+    }
     setChief(t);
     return t;
   }
@@ -437,6 +452,19 @@ final class BbBridge {
 
   /** checkFirst: an earlier send may have arrived (the note's last try failed), so even the first try checks. */
   JSONObject tell(String id, String message, List<String[]> attachments, boolean checkFirst) throws Exception {
+    if (!fromChat() || !id.equals(chiefId())) return tellPlain(id, message, attachments, checkFirst);
+    String dressed = ChatAnswers.dress(message, Answers.noteDue(prefs, k(Answers.NOTED), id));
+    // A call's message that goes once the call is over: nobody reads its answer aloud, so it isn't promised.
+    if (dressed.endsWith(ChatAnswers.MARK) && !Answers.inCall(assistant)) dressed = message;
+    // What only goes with a call's end isn't looked for: nobody listens any more.
+    String request = message.startsWith("[hands-free call") ? "" : NetLog.requestIn(dressed);
+    if (request != null && !request.isEmpty()) Answers.sending(context, assistant, request);
+    JSONObject r = tellPlain(id, dressed, attachments, checkFirst);
+    if (dressed.contains(ChatAnswers.NOTE)) prefs.edit().putString(k(Answers.NOTED), id + " " + System.currentTimeMillis()).apply();
+    return r;
+  }
+
+  private JSONObject tellPlain(String id, String message, List<String[]> attachments, boolean checkFirst) throws Exception {
     String mark = mark(message);
     String once = mark.isEmpty() ? null : tellOnceSnippet(id, message, attachments, mark);
     return snippet("run", checkFirst && once != null ? once : tellSnippet(id, message, attachments), once);
@@ -757,6 +785,7 @@ final class BbBridge {
     if (code.contains("[\"thread\",\"show\"")) return "show thread";
     if (code.contains("[\"project\",\"attachment\",\"upload\"")) return "upload part";
     if (code.contains("[\"file\",\"read\"")) return "read meeting page";
+    if (code.contains("[\"thread\",\"log\"")) return "read answers";
     return tool;
   }
 

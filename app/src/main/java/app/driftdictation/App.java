@@ -23,6 +23,7 @@ public final class App extends android.app.Application {
             () -> {
               I18n.init(this);
               CallLeftovers.adopt(this); // What a call left that the app was killed in.
+              for (int a = 0; a < Assistants.COUNT; a++) new BbBridge(this, a).pinAnswers();
               DictationService.settleNothing(this);
               Outbox.kick(this);
             },
