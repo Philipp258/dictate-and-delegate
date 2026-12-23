@@ -181,6 +181,7 @@ async function createContext({ log: baseLog } = {}) {
         const welcome = await linkLib.probe({ address, key }, hello);
         await saveLinkKey(welcome.key);
         link.use({ address }, welcome);
+        link.warm(); // Once with the new key, right away: from then on the invitation opens nothing.
         telemetry.linkChanged();
         ctx.emit('settings', 'link');
         return tr('✓  Connected to %1$s.', link.who());
