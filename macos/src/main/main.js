@@ -256,12 +256,16 @@ function start() {
       if (key === HOTKEY || key === CALL_HOTKEY) registerHotkeys();
       if (['bbMode', 'bbHandle', 'bbUrl', 'bbAuth'].includes(key)) ctx.telemetry.connectionChanged();
       if (['ntfyServer', 'bbMode', 'bbHandle', 'bbUrl', 'chiefId', 'macNotifications', 'answers', 'ntfyUntil'].includes(key)) notifier.refresh();
-      if (['bbMode', 'bbHandle', 'bbUrl', 'bbAuth', 'chiefId', 'answers', 'import'].includes(key)) ctx.answers.refresh();
+      if (['bbMode', 'bbHandle', 'bbUrl', 'bbAuth', 'chiefId', 'answers', 'import'].includes(key)) {
+        ctx.answers.refresh();
+        ctx.callEnds.flush(true);
+      }
       remote.refresh(); // Cheap: it reconnects only when the server or topic changed.
     });
     // Answers read from the chat, while the window is open; after a switch to that, ntfy stops being heard a day later.
     ctx.windowOpen = () => !!(mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() && !mainWindow.isMinimized());
     ctx.answers.start();
+    ctx.callEnds.flush(true); // A call the app stopped in, or whose end couldn't be told.
     setInterval(() => notifier.refresh(), 3600_000).unref();
     ctx.on('skills', () => {
       notifier.refresh();
@@ -314,6 +318,7 @@ function start() {
     ctx.everything.kick();
     powerMonitor.on('resume', () => {
       ctx.answers.refresh(); // Its connection didn't live through the sleep.
+      ctx.callEnds.flush(true);
       ctx.outbox.kick();
       ctx.telemetry.kick();
       ctx.everything.kick();
@@ -323,6 +328,7 @@ function start() {
       ctx.netState.watch((online) => {
         if (!online) return;
         ctx.answers.refresh();
+        ctx.callEnds.flush(true);
         ctx.telemetry.kick();
         ctx.everything.kick();
       });

@@ -20,6 +20,7 @@ const { AudioArchive } = require('../core/audio-archive');
 const { BbOAuth } = require('../core/bb-oauth');
 const { BbBridge } = require('../core/bb-bridge');
 const { ChiefSkills } = require('../core/chief-skills');
+const { CallEnds } = require('../core/call-ends');
 const { ChatReader } = require('../core/chat-reader');
 const handsFreeLog = require('../core/handsfree-log');
 const netLog = require('../core/net-log');
@@ -118,9 +119,10 @@ async function createContext({ log: baseLog } = {}) {
   const skills = new ChiefSkills({ bridge: bb, prefs, log, onChange: () => ctx.emit('skills') });
   bb.skills = skills;
   bb.settleWay();
+  const answersState = new FilePrefs(files.answers);
   const answers = new ChatReader({
     bb,
-    state: new FilePrefs(files.answers),
+    state: answersState,
     log,
     there: () => ctx.windowOpen(),
     keep: (request, text) => {
@@ -133,6 +135,7 @@ async function createContext({ log: baseLog } = {}) {
     onStatus: () => ctx.emit('settings', 'answersStatus'),
   });
   bb.answers = answers;
+  const callEnds = new CallEnds({ bb, state: answersState, reader: answers, log });
   // Times, sizes and failures for the user's own bb (Desk). main says later what counts as busy.
   const telemetry = telemetryLib.install(
     new telemetryLib.Telemetry({
@@ -166,6 +169,8 @@ async function createContext({ log: baseLog } = {}) {
     skills,
     /** Reads the chief's answers from its chat (ChatReader); main says whether the window is open. */
     answers,
+    /** Sees to it that the chief hears of every call's end (CallEnds). */
+    callEnds,
     windowOpen: () => false,
     telemetry,
     version: app.getVersion(),

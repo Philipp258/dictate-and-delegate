@@ -48,8 +48,9 @@
 //   microphone: { start(onFrame(pcm)) , stop() } — 16 kHz mono PCM16LE (any chunk size; cut into
 //     20 ms = 640-byte frames here); null: frames come through frame() (tests).
 //   replies: ({ sinceSeconds, ours(request), untagged() → request, onReply(request, text,
-//     published, untagged), onTrouble(why | null) }) → { close(), unanswered(requests)? } (ChiefText.Replies, started, or ChatReader.replies);
+//     published, untagged), onTrouble(why | null) }) → { close(), unanswered(requests)?, answered(requests)? } (ChiefText.Replies, started, or ChatReader.replies);
 //     throws without a topic.
+//   ends: the CallEnds, which sees to it that the chief hears of the call's end; optional.
 //   logFile: the hands-free log's path (HandsFreeLog), or null; log: (line) → void as well.
 //   saveNote: async (HistoryEntry) → void — each message kept as a note (HistoryStore.save, and
 //     bump historyRevision).
@@ -295,6 +296,11 @@ class HandsFreeCall {
     this.sinceLastNote = [];
     this.callEnded = false;
     this.repliesHandle = null;
+    /** Of these requests, those answered to the end; at hanging up it's kept which were (heardOut). */
+    this.answered = null;
+    this.heardOut = null;
+    /** Settles once an earlier call's end, still owed, was told (or couldn't be). */
+    this.owedFirst = null;
     this.ticker = null;
     this.chunk = Buffer.alloc(0);
     /** The call start's tell (a promise; it never rejects) and whether it settled: the end waits for it. */
@@ -327,6 +333,7 @@ class HandsFreeCall {
     // The messages of this call that went, and which of them have no answer yet (from the chat only).
     this.requests = [];
     this.unanswered = null;
+    this.heardOut = null;
     // Its notes carry it; a voice cost looked up late counts for its own call only.
     this.callId = crypto.randomUUID();
     const callId = this.callId;
@@ -448,11 +455,13 @@ class HandsFreeCall {
           },
         }));
         if (handle && handle.unanswered) this.unanswered = handle.unanswered;
+        if (handle && handle.answered) this.answered = handle.answered;
       } catch {
         /* No topic: replies can't be read aloud; messages still go. */
       }
     }
-    // Kept: the call's end is told only after it (see signal).
+    // Kept: the call's end is told only after it, and its messages go only after an earlier call's end (see signal).
+    this.owedFirst = this.chief && opts.ends ? opts.ends.starting(this.chief, callId) : null;
     this.startTold = this.signal(HandsFree.CALL_STARTED);
     this.startSettled = false;
     if (this.startTold) {
@@ -586,6 +595,7 @@ class HandsFreeCall {
   async sendMessage(said, request, model, { from = 0, tries = 1 } = {}) {
     // The chief as set now (Android reads it at each send), the talker fixed for the call.
     this.chief = this.bb.chiefId() || this.chief;
+    if (this.owedFirst) await this.owedFirst;
     const events = (line) => this.event(line);
     const asked = Date.now();
     const counted = (why = null, ms = Date.now() - asked) => {
@@ -687,6 +697,9 @@ class HandsFreeCall {
     if (!chief) return null;
     const call = this;
     const forCall = this.callId;
+    const ends = this.opts.ends || null;
+    let told = false;
+    let chiefSaid = null;
     const start = line === HandsFree.CALL_ENDED && !this.startSettled ? this.startTold : null;
     return (async () => {
       if (start) {
@@ -694,10 +707,9 @@ class HandsFreeCall {
         call.event('the call\'s end waits for its start to reach the chief');
         await start;
         call.event('the call\'s start was told (or given up) after ' + (Date.now() - waited) + ' ms: its end goes now');
-      }
+      } else if (after == null && call.owedFirst) await call.owedFirst;
       const began = Date.now();
       let said = line;
-      let chiefSaid = null;
       if (after != null) {
         // Within END_BUDGET_MS: the messages on their way, the words a failed one left (tried a
         // few times), then the end itself.
@@ -707,7 +719,9 @@ class HandsFreeCall {
         said = line + after.endNote();
         chiefSaid = line + after.endNoteForChief(); // With last words only the talker got.
         // Answers nobody will hear in this call: the chief knows which, and tells them its own way.
-        if (call.unanswered) chiefSaid += chat.unanswered(call.unanswered(call.requests));
+        chiefSaid += call.notHeard();
+        // Your last words are a message like any other: an ID of their own (two calls can end with the same words).
+        if (call.fromChat && chiefSaid.includes('[my last words, not sent before the end:')) chiefSaid += '\n\n[request: end' + crypto.randomBytes(4).toString('hex') + ']';
       }
       // The call start names the talker for the chief; the talker learns it's the talker (told to
       // use its skill first, if it wasn't told yet).
@@ -723,11 +737,21 @@ class HandsFreeCall {
       }
       const to = bothTo(chief, talker, chiefLine, talkerLine);
       let failed;
-      try {
-        failed = (await call.bb.tellEach(to)) || {};
-      } catch (ex) {
-        failed = {};
-        for (const id of to.keys()) failed[id] = (ex && ex.message) || String(ex);
+      const tell = async (messages) => {
+        try {
+          failed = (await call.bb.tellEach(messages)) || {};
+        } catch (ex) {
+          failed = {};
+          for (const id of messages.keys()) failed[id] = (ex && ex.message) || String(ex);
+        }
+        return !Object.prototype.hasOwnProperty.call(failed, chief);
+      };
+      // An end never goes once a newer call has started: it would read as that one's.
+      const go = (messages) => (after != null && ends ? ends.tell(forCall, () => tell(messages)) : tell(messages).then(() => true));
+      if (!(await go(to))) {
+        call.event('the call\'s end isn\'t told any more: the next call has started');
+        after.endTold(false);
+        return;
       }
       const deadline = began + END_BUDGET_MS;
       for (let attempt = 1; attempt <= 2 && Object.keys(failed).length > 0; attempt++) {
@@ -744,21 +768,32 @@ class HandsFreeCall {
         await new Promise((r) => setTimeout(r, wait));
         const again = new Map();
         for (const id of Object.keys(failed)) again.set(id, to.get(id));
-        try {
-          failed = (await call.bb.tellEach(again)) || {};
-        } catch (ex) {
-          const why = (ex && ex.message) || String(ex);
-          failed = {};
-          for (const id of again.keys()) failed[id] = why;
-        }
+        if (!(await go(again))) break;
       }
       for (const [id, text] of to) {
         const who = id === chief ? 'the chief' : 'the talker (' + id + ')';
         if (Object.prototype.hasOwnProperty.call(failed, id)) call.event('couldn\'t tell ' + who + ' ' + text + ': ' + failed[id]);
         else call.event('told ' + who + ': ' + text);
       }
-      if (after != null) after.endTold(!Object.prototype.hasOwnProperty.call(failed, chief));
-    })().catch((ex) => call.event('couldn\'t tell the chief: ' + (ex && ex.message)));
+      told = !Object.prototype.hasOwnProperty.call(failed, chief);
+      if (after != null) after.endTold(told);
+    })()
+      .catch((ex) => call.event('couldn\'t tell the chief: ' + (ex && ex.message)))
+      .then(() => {
+        if (after == null || !ends) return;
+        if (!told && !ends.over(forCall)) call.event('the call\'s end is told as soon as bb can be reached');
+        ends.settled(forCall, told, chiefSaid || '');
+      });
+  }
+
+  /**
+   * For the call's end: its messages whose answers you didn't hear to their end. What was read only
+   * after you hung up reached nobody, though the message counts as answered by then.
+   */
+  notHeard() {
+    if (!this.unanswered) return '';
+    const heard = this.heardOut || new Set();
+    return chat.unanswered(this.requests.filter((id) => !heard.has(id)));
   }
 
   /** Each thing that happens: the hands-free log and the note of the next message. */
@@ -883,6 +918,8 @@ class HandsFreeCall {
     const s = this.session;
     this.session = null;
     this.lastSession = s; // The call bar shows it ended.
+    if (s != null && this.unanswered) this.heardOut = new Set(this.answered ? this.answered(s.requests) : []);
+    if (s != null && this.opts.ends) this.opts.ends.ending(this.chief, this.callId, HandsFree.CALL_ENDED + this.notHeard());
     if (s != null) s.end();
     if (s != null)
       telemetry.call({

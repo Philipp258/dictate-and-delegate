@@ -615,7 +615,9 @@ class BbBridge {
       return this.tellPlain(id, msg, attachments, checkFirst);
     }
     const reader = this.answers;
-    const ear = reader && reader.ear;
+    // The call going on, if this is its message: one left from an earlier call counts for none.
+    const said = netLog.requestIn(msg);
+    const ear = reader && reader.ear && (!said || reader.ear.ours(said)) ? reader.ear : null;
     // A call's message explains itself until the chat has got the call's start, or one that did.
     let dressed = chat.dress(msg, !reader || reader.noteDue(id), !!ear && ear.explainedTo !== id);
     // A call's message that goes once the call is over: nobody reads its answer aloud, so it isn't promised.
@@ -623,7 +625,7 @@ class BbBridge {
     // What only goes with a call's end isn't looked for: nobody listens any more.
     const request = msg.startsWith('[hands-free call') ? '' : answeredAs(dressed);
     // Before it goes: its answer may be read before bb says it took the message.
-    if (reader) reader.sending(request);
+    if (reader) reader.sending(request, !!ear);
     const r = await this.tellPlain(id, dressed, attachments, checkFirst);
     if (reader && dressed.includes(chat.NOTE)) reader.noted(id);
     if (ear && dressed.includes(chat.CALL_NOTE)) ear.explainedTo = id;

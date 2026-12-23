@@ -245,6 +245,7 @@ function createCall({ ctx, audio, shell }) {
         r.start();
         return { close: () => r.finish() };
       },
+      ends: ctx.callEnds,
       openSounds: (id) => ctx.callLeftovers.open(id),
       closeSounds: (sounds) => ctx.callLeftovers.close(sounds),
       logFile: ctx.files.handsFreeLog,
