@@ -233,6 +233,7 @@
     <string name="t_389ce6bc" formatted="false">Konnte nicht aufschreiben, was du gesagt hast: aufbewahrt; gleich neuer Versuch, oder tippe auf Senden</string>
     <string name="t_38b17551" formatted="false">Beenden</string>
     <string name="t_392604e7" formatted="false">Antwort wartet: du sprichst</string>
+    <string name="t_392fc8a5" formatted="false">%1$s nimmt diesen Link nicht an. Ein Link funktioniert nur einmal und nur einen Tag lang: Lass dir einen neuen geben.</string>
     <string name="t_3a98665a" formatted="false">Zum Beispiel: Ich entwickle eine App namens Dictate &amp; Delegate. Jana ist eine Kollegin. Schreibe Zahlen als Ziffern.</string>
     <string name="t_3b45163d" formatted="false">Noch nichts gesendet.</string>
     <string name="t_3b6d3bbe" formatted="false">Die Vorlage, die du nennst, wird verwendet, wenn du auf ✨ Verfeinern tippst.</string>

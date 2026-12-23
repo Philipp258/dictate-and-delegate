@@ -233,6 +233,7 @@
     <string name="t_389ce6bc" formatted="false">Couldn\'t write down what you said: kept; tried again shortly, or press Send</string>
     <string name="t_38b17551" formatted="false">End</string>
     <string name="t_392604e7" formatted="false">Reply waits: you\'re talking</string>
+    <string name="t_392fc8a5" formatted="false">%1$s doesn\'t accept this link. A link works only once, and only for a day: ask for a new one.</string>
     <string name="t_3a98665a" formatted="false">For example: I build an app called Dictate &amp; Delegate. Jana is a colleague. Write numbers as digits.</string>
     <string name="t_3b45163d" formatted="false">Nothing sent yet.</string>
     <string name="t_3b6d3bbe" formatted="false">The template you name is used when you tap ✨ Refine.</string>

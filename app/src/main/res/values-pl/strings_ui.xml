@@ -233,6 +233,7 @@
     <string name="t_389ce6bc" formatted="false">Nie udało się zapisać tego, co mówiłeś: zachowane; zaraz ponowna próba albo naciśnij Wyślij</string>
     <string name="t_38b17551" formatted="false">Zakończ</string>
     <string name="t_392604e7" formatted="false">Odpowiedź czeka: mówisz</string>
+    <string name="t_392fc8a5" formatted="false">%1$s nie przyjmuje tego linku. Link działa tylko raz i tylko przez jeden dzień: poproś o nowy.</string>
     <string name="t_3a98665a" formatted="false">Na przykład: Tworzę aplikację Dictate &amp; Delegate. Jana to moja współpracowniczka. Zapisuj liczby cyframi.</string>
     <string name="t_3b45163d" formatted="false">Jeszcze nic nie wysłano.</string>
     <string name="t_3b6d3bbe" formatted="false">Szablon, który wymienisz, zostanie użyty, gdy dotkniesz ✨ Dopracuj.</string>

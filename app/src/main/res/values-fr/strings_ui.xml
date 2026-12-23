@@ -233,6 +233,7 @@
     <string name="t_389ce6bc" formatted="false">Impossible de transcrire ce que tu as dit : conservé ; nouvel essai sous peu, ou appuie sur Envoyer</string>
     <string name="t_38b17551" formatted="false">Terminer</string>
     <string name="t_392604e7" formatted="false">Réponse en attente : tu parles</string>
+    <string name="t_392fc8a5" formatted="false">%1$s n\'accepte pas ce lien. Un lien ne fonctionne qu\'une fois, et seulement pendant un jour : demandes-en un nouveau.</string>
     <string name="t_3a98665a" formatted="false">Par exemple : je développe une appli appelée Dictate &amp; Delegate. Jana est une collègue. Écris les nombres en chiffres.</string>
     <string name="t_3b45163d" formatted="false">Rien d\'envoyé pour l\'instant.</string>
     <string name="t_3b6d3bbe" formatted="false">Le modèle que tu nommes est utilisé quand tu touches ✨ Affiner.</string>

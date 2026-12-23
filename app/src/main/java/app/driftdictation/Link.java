@@ -135,7 +135,7 @@ final class Link implements LinkClient.Listener {
       if (other != assistant && ready(c, other) && link.equals(vault.get(Assistants.key(other, ADDRESS)))) throw new IOException(tr("%1$s uses this link already. Ask for one of its own.", Assistants.name(c, other)));
     if (ready(c, assistant) && link.equals(vault.get(Assistants.key(assistant, ADDRESS)))) return test(c, assistant);
     if (HandsFreeService.callWith() == assistant) throw new IOException(tr("A call with %1$s is on. End it first.", Assistants.name(c, assistant)));
-    String[] name = {null, "", ""};
+    String[] name = {null, "", ""}, key = {a.key()};
     LinkClient trial =
         client(
             a,
@@ -148,6 +148,12 @@ final class Link implements LinkClient.Listener {
             },
             new Silent() {
               @Override
+              public boolean key(String k) {
+                key[0] = k;
+                return true;
+              }
+
+              @Override
               public void welcome(String n, String open, List<String> accepts) {
                 name[1] = open;
                 name[2] = String.join(" ", accepts);
@@ -156,17 +162,19 @@ final class Link implements LinkClient.Listener {
             });
     try {
       trial.hold("test", 60_000);
-      check(trial, a.host());
+      check(trial, a.host(), true);
     } finally {
       trial.stop();
     }
     synchronized (LINKS) {
       letGo(c, assistant);
-      vault.put(Assistants.key(assistant, ADDRESS), link);
+      vault.put(Assistants.key(assistant, ADDRESS), a.base() + "/#" + key[0]);
       SharedPreferences.Editor e = settings(c).edit().putString(Assistants.key(assistant, HOST), a.host());
       e.putString(Assistants.key(assistant, NAME), name[0]).putString(Assistants.key(assistant, OPEN), name[1]).putString(Assistants.key(assistant, ACCEPTS), name[2]);
       if (!e.commit()) throw new IOException(tr("Could not save your changes"));
     }
+    // An invitation is worthless once the key that came for it was used: that's now.
+    if (!key[0].equals(a.key())) need(c, assistant).client.hold("new key", 20_000);
     Telemetry.connected(c);
     Outbox.worked(c, assistant);
     return Assistants.name(c, assistant);
@@ -177,7 +185,7 @@ final class Link implements LinkClient.Listener {
     Link l = need(c, assistant);
     l.client.hold("test", 60_000);
     try {
-      check(l.client, host(c, assistant));
+      check(l.client, host(c, assistant), false);
     } finally {
       l.client.release("test");
     }
@@ -185,11 +193,14 @@ final class Link implements LinkClient.Listener {
   }
 
   /** Waits until it's connected; throws why it isn't. */
-  private static void check(LinkClient client, String host) throws IOException, InterruptedException {
+  private static void check(LinkClient client, String host, boolean pasted) throws IOException, InterruptedException {
     long until = android.os.SystemClock.elapsedRealtime() + 20_000;
     while (!client.connected()) {
       boolean over = android.os.SystemClock.elapsedRealtime() > until;
-      if (over || client.block() != LinkClient.Block.NONE || client.gone()) throw new IOException(why(client, host));
+      if (over || client.block() != LinkClient.Block.NONE || client.gone()) {
+        if (pasted && client.block() == LinkClient.Block.KEY) throw new IOException(tr("%1$s doesn't accept this link. A link works only once, and only for a day: ask for a new one.", host));
+        throw new IOException(why(client, host));
+      }
       Thread.sleep(50);
     }
   }
@@ -476,6 +487,22 @@ final class Link implements LinkClient.Listener {
   }
 
   // ------------------------------------------------------------------ what comes
+
+  @Override
+  public boolean key(String key) {
+    synchronized (LINKS) {
+      if (LINKS[assistant] != this) return false; // Replaced or forgotten meanwhile.
+      try {
+        Vault vault = new Vault(context);
+        LinkClient.Address a = LinkClient.Address.parse(vault.get(Assistants.key(assistant, ADDRESS)));
+        if (a == null) return false;
+        vault.put(Assistants.key(assistant, ADDRESS), a.base() + "/#" + key);
+        return true;
+      } catch (Exception ex) {
+        return false; // Logged by the connection.
+      }
+    }
+  }
 
   @Override
   public void welcome(String name, String open, List<String> accepts) {

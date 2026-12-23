@@ -38,6 +38,8 @@ final class FakeLink implements Closeable {
   final TreeMap<Long, JSONObject> items = new TreeMap<>();
   int connections;
   String box = "box-1", name = "Ada", open = "https://example.org/chat", key = KEY;
+  /** Not empty: the key is an invitation; this one comes with the welcome and, once used, is the only one. */
+  volatile String newKey = "";
   JSONArray accepts = new JSONArray().put("files").put("report").put("data");
 
   /** The connection is cut when this holds for a frame, before it's taken; or after it is, before its "got". */
@@ -133,6 +135,14 @@ final class FakeLink implements Closeable {
     }
   }
 
+  private static JSONObject with(JSONObject o, String name, Object value) {
+    try {
+      return o.put(name, value);
+    } catch (JSONException impossible) {
+      throw new IllegalStateException(impossible);
+    }
+  }
+
   private static Object nul(String s) {
     return s == null ? JSONObject.NULL : s;
   }
@@ -197,6 +207,10 @@ final class FakeLink implements Closeable {
       Map<String, String> h = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
       for (String l; !(l = line(in)).isEmpty(); ) h.put(l.substring(0, l.indexOf(':')).trim(), l.substring(l.indexOf(':') + 1).trim());
       if (down) return;
+      if (!newKey.isEmpty() && ("Bearer " + newKey).equals(h.get("Authorization"))) {
+        key = newKey;
+        newKey = "";
+      }
       if (!("Bearer " + key).equals(h.get("Authorization"))) {
         out.write("HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
         return;
@@ -326,7 +340,8 @@ final class FakeLink implements Closeable {
           if (peer != null && peer != this) peer.close(4409, "replaced");
           peer = this;
           connections++;
-          send(json("t", "welcome", "v", 1, "box", box, "n", n, "name", name, "open", nul(open), "accepts", accepts));
+          JSONObject hi = json("t", "welcome", "v", 1, "box", box, "n", n, "name", name, "open", nul(open), "accepts", accepts);
+          send(newKey.isEmpty() ? hi : with(hi, "key", newKey));
           if (box.equals(f.optString("box"))) for (JSONObject o : items.tailMap(f.optLong("after"), false).values()) send(o);
           if (cutAfter.test(f)) {
             cut();

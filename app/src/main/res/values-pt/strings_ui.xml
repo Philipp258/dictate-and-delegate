@@ -233,6 +233,7 @@
     <string name="t_389ce6bc" formatted="false">Não foi possível transcrever o que disseste: guardado; nova tentativa em breve, ou carrega em Enviar</string>
     <string name="t_38b17551" formatted="false">Terminar</string>
     <string name="t_392604e7" formatted="false">Resposta aguarda: estás a falar</string>
+    <string name="t_392fc8a5" formatted="false">%1$s não aceita este link. Um link só funciona uma vez e só durante um dia: pede um novo.</string>
     <string name="t_3a98665a" formatted="false">Por exemplo: Desenvolvo uma app chamada Dictate &amp; Delegate. A Jana é uma colega. Escreve números por extenso ou dígitos.</string>
     <string name="t_3b45163d" formatted="false">Nada enviado ainda.</string>
     <string name="t_3b6d3bbe" formatted="false">O modelo que indicas é usado quando tocas em ✨ Refinar.</string>

@@ -233,6 +233,7 @@
     <string name="t_389ce6bc" formatted="false">No se pudo transcribir lo que dijiste: se guarda; se reintenta en breve, o pulsa Enviar</string>
     <string name="t_38b17551" formatted="false">Finalizar</string>
     <string name="t_392604e7" formatted="false">Respuesta en espera: estás hablando</string>
+    <string name="t_392fc8a5" formatted="false">%1$s no acepta este enlace. Un enlace funciona una sola vez y solo durante un día: pide uno nuevo.</string>
     <string name="t_3a98665a" formatted="false">Por ejemplo: Desarrollo una app llamada Dictate &amp; Delegate. Jana es una compañera. Escribe los números con dígitos.</string>
     <string name="t_3b45163d" formatted="false">Aún no se ha enviado nada.</string>
     <string name="t_3b6d3bbe" formatted="false">La plantilla que nombras se usa cuando tocas ✨ Refinar.</string>

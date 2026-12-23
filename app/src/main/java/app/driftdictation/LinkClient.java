@@ -29,6 +29,9 @@ final class LinkClient {
 
   /** What comes, in order, on one thread at a time. */
   interface Listener {
+    /** The link was an invitation, which works once: from now on this key counts. True: it's stored. */
+    boolean key(String key);
+
     void welcome(String name, String open, List<String> accepts);
 
     /** The connection is there again, or gone (why) for longer than a moment. */
@@ -140,7 +143,8 @@ final class LinkClient {
 
   static volatile long FRESH_MS = 15 * 60_000;
 
-  private final Address address;
+  /** Its key changes once when the link was an invitation. */
+  private volatile Address address;
   private final String app, version, device;
   private final Disk disk;
   private final Listener listener;
@@ -656,6 +660,14 @@ final class LinkClient {
   // ------------------------------------------------------------------ what comes
 
   private void welcomed(Conn c, JSONObject m) {
+    String key = str(m, "key");
+    if (!key.isEmpty()) {
+      // Before anything else. When it can't be stored the invitation stays in use: it works until the new key does.
+      Address a = Address.parse(address.base() + "/#" + key);
+      boolean stored = a != null && listener.key(key);
+      if (stored) address = a;
+      else NetLog.event("link: new key", "", a == null ? "not a key" : "not stored", "", "");
+    }
     List<String> lost = new ArrayList<>(), accepts = new ArrayList<>();
     synchronized (this) {
       if (conn != c || c.ready) return;
