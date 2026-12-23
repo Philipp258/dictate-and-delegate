@@ -13,6 +13,7 @@
     <string name="t_01ec5bfb" formatted="false">Niet verzonden naar %1$s: wacht op jou</string>
     <string name="t_01f8e246" formatted="false">Tegel of volume omhoog ingedrukt houden</string>
     <string name="t_01fbfebe" formatted="false">Verwijderen…</string>
+    <string name="t_022438b9" formatted="false">Je assistent heeft een nieuwe link nodig: plak hem in Instellingen → Assistent.</string>
     <string name="t_0255636d" formatted="false">OpenRouter-sleutel</string>
     <string name="t_02986d74" formatted="false">Bijvoorbeeld: Woningreactie</string>
     <string name="t_02eb1806" formatted="false">Dictate &amp; Delegate toevoegen aan Snelle instellingen</string>
@@ -131,6 +132,7 @@
     <string name="t_1f79c5d2" formatted="false">Niet versturen</string>
     <string name="t_1f89d608" formatted="false">Niet uitgeschreven: %1$s Hij staat bewaard in je notities; ↻ probeert het opnieuw.</string>
     <string name="t_1f8d5f9c" formatted="false">Optioneel. Met je eigen Anthropic-sleutel gaat ✨ Verfijnen direct naar Claude en wordt het betaald van je Anthropic-tegoed. Spraak en Jev blijven op OpenRouter. Als Anthropic mislukt, loopt Verfijnen via OpenRouter.</string>
+    <string name="t_1fd66e58" formatted="false">Verder zonder assistent</string>
     <string name="t_1fde91b3" formatted="false">Je Anthropic-tegoed is op.</string>
     <string name="t_200afc5b" formatted="false">Sjabloon bewerken</string>
     <string name="t_202538d9" formatted="false">Probleem melden</string>
@@ -293,6 +295,7 @@
     <string name="t_46e4fba1" formatted="false">%1$d s</string>
     <string name="t_477632ba" formatted="false">Antwoord speelt: jouw beurt is voorbij</string>
     <string name="t_47eaeab4" formatted="false">Handsfree</string>
+    <string name="t_47fbe122" formatted="false">Sinds deze update bereikt de app hem via een link. Plak die van jou om verder te gaan.</string>
     <string name="t_481510cc" formatted="false">Wat OpenRouter voor elke aanroep in rekening heeft gebracht.</string>
     <string name="t_4850f1a0" formatted="false">De AssemblyAI-sleutel kan op deze telefoon niet gelezen worden: %1$s. Sla hem opnieuw op in Instellingen → Handsfree → Model voor live transcriptie.</string>
     <string name="t_48b31da3" formatted="false">De update kon niet worden geïnstalleerd: %1$s</string>
@@ -432,6 +435,7 @@
     <string name="t_66fadc54" formatted="false">Niet uitgeschreven of niet verzonden</string>
     <string name="t_67c5a895" formatted="false">Gisteren</string>
     <string name="t_68138ed6" formatted="false">het spraakmodel deed er meer dan %1$.0f s over</string>
+    <string name="t_681c74cc" formatted="false">Je tweede assistent heeft een nieuwe link nodig</string>
     <string name="t_68c32a80" formatted="false">Tekst invoegen</string>
     <string name="t_693a913d" formatted="false">Transcripties doorzoeken</string>
     <string name="t_69b90bc7" formatted="false">Kon audio niet verwijderen</string>
@@ -441,6 +445,7 @@
     <string name="t_6acf5248" formatted="false">Recent</string>
     <string name="t_6af7900c" formatted="false">een ander apparaat gebruikt deze link nu</string>
     <string name="t_6bc2e735" formatted="false">Behouden</string>
+    <string name="t_6bce238d" formatted="false">Je assistent heeft een nieuwe link nodig</string>
     <string name="t_6c417d31" formatted="false">Start vanuit elke app: voeg Dictate &amp; Delegate toe aan Snelle instellingen.</string>
     <string name="t_6c799988" formatted="false">Een reactie begint direct; de audio van het gesprek blijft het hele gesprek aan, zonder geluid</string>
     <string name="t_6cbc8000" formatted="false">Gesprek</string>
@@ -574,6 +579,7 @@
     <string name="t_92773fbb" formatted="false">%1$s Hij staat bewaard in je notities; ↻ schrijft hem uit.</string>
     <string name="t_92824f24" formatted="false">de stem mislukte (%1$s)</string>
     <string name="t_92ba6376" formatted="false">Android gaf het telefoongeluid niet. Alleen de microfoon wordt opgenomen.</string>
+    <string name="t_9396e48b" formatted="false">Link plakken</string>
     <string name="t_93fe9d61" formatted="false">Gebruik de zwevende knop of open Dictate &amp; Delegate om het dicteren te bedienen.</string>
     <string name="t_94582eee" formatted="false">AssemblyAI-sleutel</string>
     <string name="t_946ab421" formatted="false">Modellen zoeken</string>
@@ -592,6 +598,7 @@
     <string name="t_99d4de01" formatted="false">AssemblyAI antwoordt niet meer (al %1$d s niets)</string>
     <string name="t_9a097ab7" formatted="false">Transcriptie %1$s kan niet gelezen worden: %2$s</string>
     <string name="t_9a9143e3" formatted="false">Een ander apparaat of een andere app gebruikt deze link nu.</string>
+    <string name="t_9abe419b" formatted="false">Je assistent heeft een nieuwe link nodig. Wat je zei blijft als notitie bewaard.</string>
     <string name="t_9ad491e2" formatted="false">Deze transcriptie beëindigen?</string>
     <string name="t_9ae57457" formatted="false">Zoeken naar updates</string>
     <string name="t_9aefa862" formatted="false">Haal een sleutel op openrouter.ai</string>
@@ -871,6 +878,7 @@
     <string name="t_dff4964d" formatted="false">Je OpenRouter-tegoed is op. Waardeer je tegoed op via openrouter.ai en probeer het opnieuw.</string>
     <string name="t_dff686d8" formatted="false">Verhoog dit als lawaai of anderen je beurt overnemen; verlaag het als zachtere woorden worden gemist. De recente gebeurtenissen hieronder tonen elke beslissing met het bijbehorende niveau.</string>
     <string name="t_e01ccfd0" formatted="false">Alleen microfoon</string>
+    <string name="t_e0b75585" formatted="false">Heeft een nieuwe link nodig</string>
     <string name="t_e0f871ec" formatted="false">Verzendwoord gehoord: je bericht was al verzonden</string>
     <string name="t_e11b985b" formatted="false">meest nauwkeurig</string>
     <string name="t_e120cb1a" formatted="false">Opslaan als Markdown…</string>

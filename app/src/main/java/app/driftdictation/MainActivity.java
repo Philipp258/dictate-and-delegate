@@ -181,6 +181,14 @@ public final class MainActivity extends Activity {
       intent.removeExtra("open");
       stack.clear();
       stack.push("home");
+      if (target.equals("connect")) { // An assistant's button without its link: what is missing stays on the page.
+        assistantShown = Assistants.clamp(intent.getIntExtra(RecordActivity.ASSISTANT, 0));
+        checked = false;
+        notice = message == null ? "" : message;
+        noticeOk = false;
+        show("connect");
+        return;
+      }
       if (target.equals("live")) stack.push("settings"); // From the live transcript: its key.
       show(target.equals("key") ? "key" : target.equals("handsfree") ? "handsfree" : target.equals("live") ? "live" : "home");
       if (message != null) toast(message);
@@ -911,7 +919,7 @@ public final class MainActivity extends Activity {
               }));
     if (key.equals(TalkAccessibility.OFF)) return;
     // With a second assistant, the other volume key starts a dictation for it.
-    if (Link.ready(this, 1)) {
+    if (Assistants.offered(this).contains(1)) {
       Switch other = ui.toggle(prefs.getBoolean(Assistants.OTHER_KEY, true));
       other.setOnCheckedChangeListener((b, c) -> prefs.edit().putBoolean(Assistants.OTHER_KEY, c).apply());
       LinearLayout row =
@@ -1105,7 +1113,7 @@ public final class MainActivity extends Activity {
 
   /** Settings → Assistant: its connection; a second one is offered once the first is there. */
   private void assistantRows() {
-    boolean two = Link.ready(this, 1);
+    boolean two = Assistants.offered(this).contains(1);
     ui.add(content, ui.label(tr("Assistant")), 22);
     LinearLayout card = ui.add(content, ui.card(Ui.BG, 0), 8);
     card.setPadding(0, 0, 0, 0);
@@ -1118,7 +1126,7 @@ public final class MainActivity extends Activity {
       if (a > 0 && !two)
         card.addView(ui.row(tr("Add a second assistant"), tr("With a link of its own. Hold the other volume key or tap its button to talk to it."), null, v -> openConnection(assistant)));
       else {
-        LinearLayout row = ui.row(two ? Assistants.name(this, a) : tr("Connection"), Link.ready(this, a) ? Link.line(this, a) : tr("Not set up"), null, v -> openConnection(assistant));
+        LinearLayout row = ui.row(two ? Assistants.name(this, a) : tr("Connection"), Link.ready(this, a) ? Link.line(this, a) : Assistants.needsLink(this, a) ? tr("Needs a new link") : tr("Not set up"), null, v -> openConnection(assistant));
         if (two) ((TextView) ((LinearLayout) row.getChildAt(0)).getChildAt(0)).setTextColor(Assistants.color(a));
         card.addView(row);
       }
@@ -1147,6 +1155,8 @@ public final class MainActivity extends Activity {
         tr("Connect your assistant"),
         (onboarding ? tr("Optional. Without it, Dictate & Delegate is a dictation app.") + "\n\n" : "")
             + tr("Paste the link you were given for this device. Calls, dictations for your assistant, files, text to insert and failure reports then go over one connection to that address."));
+    boolean before = !onboarding && Assistants.needsLink(this, a);
+    if (before && notice.isEmpty()) ui.add(content, ui.text(needsLinkTitle(a) + ".", 15, Ui.WARN), 14);
     TextView result;
     if (on) {
       LinearLayout card = ui.add(content, ui.card(Ui.TEAL_TINT, Ui.BAR), 14);
@@ -1191,9 +1201,37 @@ public final class MainActivity extends Activity {
       result.setTextColor(noticeOk ? Ui.TEAL : Ui.WARN);
       notice = "";
     }
+    if (before)
+      ui.add(
+          content,
+          ui.button(
+              tr("Go on without an assistant"),
+              Ui.Kind.QUIET,
+              v -> {
+                Assistants.linkSettled(this, a);
+                stack.clear();
+                show("home");
+              }),
+          4);
     if (onboarding) {
       if (on) continueButton(tr("Done"));
       else ui.add(content, ui.button(tr("Later"), Ui.Kind.QUIET, v -> finishSetup()), 4);
+    }
+  }
+
+  private static String needsLinkTitle(int assistant) {
+    return assistant == 0 ? tr("Your assistant needs a new link") : tr("Your second assistant needs a new link");
+  }
+
+  /** For whoever had an assistant before links: what is missing, and the way there. */
+  private void needsLink() {
+    for (int a = 0; a < Assistants.COUNT; a++) {
+      if (!Assistants.needsLink(this, a)) continue;
+      int assistant = a;
+      LinearLayout card = ui.add(content, ui.card(0xfffde3d8, 0), 12);
+      card.addView(ui.strong(needsLinkTitle(a), 15));
+      ui.add(card, ui.text(tr("Since this update the app reaches it over a link. Paste yours to go on."), 14, Ui.BODY), 4);
+      ui.add(card, ui.button(tr("Paste the link"), Ui.Kind.OUTLINE, v -> openConnection(assistant)), 8);
     }
   }
 
@@ -1382,6 +1420,7 @@ public final class MainActivity extends Activity {
     top.addView(ui.button(tr("Settings"), Ui.Kind.QUIET, v -> open("settings")));
     content.addView(top);
     updateBanner();
+    needsLink();
     if (!OpenRouter.hasKey(this)) {
       LinearLayout warn = ui.add(content, ui.card(0xfffde3d8, 0), 12);
       warn.addView(ui.strong(tr("Add your OpenRouter key to start dictating"), 15));
@@ -1434,11 +1473,12 @@ public final class MainActivity extends Activity {
                     .setNegativeButton(tr("Keep"), null)
                     .show()),
         0);
-    if (!Assistants.ready(this).isEmpty())
+    List<Integer> offered = Assistants.offered(this);
+    if (!offered.isEmpty())
       ui.add(
           content,
           ui.button(
-              HandsFreeService.inCall() ? tr("🎧 Hands-free is on") : Assistants.several(this) ? tr("🎧 Hands-free") : tr("🎧 Hands-free with %1$s", Assistants.name(this, Assistants.ready(this).get(0))),
+              HandsFreeService.inCall() ? tr("🎧 Hands-free is on") : offered.size() > 1 ? tr("🎧 Hands-free") : tr("🎧 Hands-free with %1$s", Assistants.name(this, offered.get(0))),
               Ui.Kind.OUTLINE,
               v -> open("handsfree")),
           12);
@@ -3242,8 +3282,10 @@ public final class MainActivity extends Activity {
    */
   private void handsFreePage() {
     heading(tr("Home"), tr("Hands-free"), null);
+    needsLink();
     List<Integer> assistants = Assistants.ready(this);
     if (assistants.isEmpty()) {
+      if (!Assistants.offered(this).isEmpty()) return; // Said above.
       ui.add(content, ui.text(tr("Connect your assistant first: Settings → Assistant."), 15, Ui.WARN), 16);
       return;
     }

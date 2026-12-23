@@ -13,6 +13,7 @@
     <string name="t_01ec5bfb" formatted="false">Nie wysłano do: %1$s – czeka na Ciebie</string>
     <string name="t_01f8e246" formatted="false">Kafelek lub przytrzymanie głośniej</string>
     <string name="t_01fbfebe" formatted="false">Usuwanie…</string>
+    <string name="t_022438b9" formatted="false">Twój asystent potrzebuje nowego linku: wklej go w Ustawienia → Asystent.</string>
     <string name="t_0255636d" formatted="false">Klucz OpenRouter</string>
     <string name="t_02986d74" formatted="false">Na przykład: Zgłoszenie o mieszkanie</string>
     <string name="t_02eb1806" formatted="false">Dodaj Dictate &amp; Delegate do Szybkich ustawień</string>
@@ -131,6 +132,7 @@
     <string name="t_1f79c5d2" formatted="false">Nie wysyłaj</string>
     <string name="t_1f89d608" formatted="false">Nie przetranskrybowano: %1$s Nagranie jest zapisane w notatkach; ↻ spróbuje ponownie.</string>
     <string name="t_1f8d5f9c" formatted="false">Opcjonalnie. Z własnym kluczem Anthropic funkcja ✨ Dopracuj łączy się bezpośrednio z Claude i korzysta z Twoich środków w Anthropic. Mowa i Jev pozostają w OpenRouter. Jeśli Anthropic zawiedzie, Dopracuj użyje OpenRouter.</string>
+    <string name="t_1fd66e58" formatted="false">Dalej bez asystenta</string>
     <string name="t_1fde91b3" formatted="false">Twoje środki w Anthropic się wyczerpały.</string>
     <string name="t_200afc5b" formatted="false">Edytuj szablon</string>
     <string name="t_202538d9" formatted="false">Zgłoś problem</string>
@@ -295,6 +297,7 @@
     <string name="t_46e4fba1" formatted="false">%1$d s</string>
     <string name="t_477632ba" formatted="false">Odpowiedź gra: twoja kolej się skończyła</string>
     <string name="t_47eaeab4" formatted="false">Głośnomówiący</string>
+    <string name="t_47fbe122" formatted="false">Od tej aktualizacji aplikacja łączy się z nim przez link. Wklej swój, aby kontynuować.</string>
     <string name="t_481510cc" formatted="false">Opłaty pobrane przez OpenRouter za poszczególne wywołania.</string>
     <string name="t_4850f1a0" formatted="false">Nie można odczytać klucza AssemblyAI na tym telefonie: %1$s. Zapisz go ponownie w Ustawienia → Głośnomówiący → Model transkrypcji na żywo.</string>
     <string name="t_48b31da3" formatted="false">Nie udało się zainstalować aktualizacji: %1$s</string>
@@ -436,6 +439,7 @@
     <string name="t_66fadc54" formatted="false">Nie przetranskrybowano lub nie wysłano</string>
     <string name="t_67c5a895" formatted="false">Wczoraj</string>
     <string name="t_68138ed6" formatted="false">model mowy potrzebował ponad %1$.0f s</string>
+    <string name="t_681c74cc" formatted="false">Twój drugi asystent potrzebuje nowego linku</string>
     <string name="t_68c32a80" formatted="false">Wstaw tekst</string>
     <string name="t_693a913d" formatted="false">Szukaj w transkrypcjach</string>
     <string name="t_69b90bc7" formatted="false">Nie udało się usunąć dźwięku</string>
@@ -445,6 +449,7 @@
     <string name="t_6acf5248" formatted="false">Ostatnie</string>
     <string name="t_6af7900c" formatted="false">tego linku używa teraz inne urządzenie</string>
     <string name="t_6bc2e735" formatted="false">Zachowaj</string>
+    <string name="t_6bce238d" formatted="false">Twój asystent potrzebuje nowego linku</string>
     <string name="t_6c417d31" formatted="false">Uruchamiaj z dowolnej aplikacji: dodaj Dictate &amp; Delegate do Szybkich ustawień.</string>
     <string name="t_6c799988" formatted="false">Odpowiedź zaczyna się natychmiast; dźwięk połączenia pozostaje włączony i wyciszony przez całe połączenie</string>
     <string name="t_6cbc8000" formatted="false">Rozmowa</string>
@@ -580,6 +585,7 @@
     <string name="t_92773fbb" formatted="false">%1$s Jest zapisane w notatkach; ↻ je transkrybuje.</string>
     <string name="t_92824f24" formatted="false">błąd głosu (%1$s)</string>
     <string name="t_92ba6376" formatted="false">Android nie dał dźwięku telefonu. Nagrywany jest tylko mikrofon.</string>
+    <string name="t_9396e48b" formatted="false">Wklej link</string>
     <string name="t_93fe9d61" formatted="false">Użyj dymka lub otwórz Dictate &amp; Delegate, aby sterować dyktowaniem.</string>
     <string name="t_94582eee" formatted="false">Klucz AssemblyAI</string>
     <string name="t_946ab421" formatted="false">Szukaj modeli</string>
@@ -598,6 +604,7 @@
     <string name="t_99d4de01" formatted="false">AssemblyAI przestało odpowiadać (nic od %1$d s)</string>
     <string name="t_9a097ab7" formatted="false">Nie można odczytać transkrypcji %1$s: %2$s</string>
     <string name="t_9a9143e3" formatted="false">Tego linku używa teraz inne urządzenie lub inna aplikacja.</string>
+    <string name="t_9abe419b" formatted="false">Twój asystent potrzebuje nowego linku. To, co powiedziałeś, zostaje jako notatka.</string>
     <string name="t_9ad491e2" formatted="false">Zakończyć tę transkrypcję?</string>
     <string name="t_9ae57457" formatted="false">Sprawdź aktualizacje</string>
     <string name="t_9aefa862" formatted="false">Pobierz klucz na openrouter.ai</string>
@@ -883,6 +890,7 @@
     <string name="t_dff4964d" formatted="false">Twoje środki na OpenRouter wyczerpały się. Doładuj konto na openrouter.ai i spróbuj ponownie.</string>
     <string name="t_dff686d8" formatted="false">Zwiększ te wartości, jeśli hałas lub inne osoby wtrącają się w Twoją wypowiedź; zmniejsz je, jeśli Twoje cichsze słowa są pomijane. Ostatnie zdarzenia poniżej pokazują każdą decyzję wraz z jej poziomami.</string>
     <string name="t_e01ccfd0" formatted="false">Tylko mikrofon</string>
+    <string name="t_e0b75585" formatted="false">Potrzebuje nowego linku</string>
     <string name="t_e0f871ec" formatted="false">Usłyszano słowo wysyłające: wiadomość została już wysłana</string>
     <string name="t_e11b985b" formatted="false">najdokładniejszy</string>
     <string name="t_e120cb1a" formatted="false">Zapisz jako Markdown…</string>

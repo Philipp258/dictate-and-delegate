@@ -13,6 +13,7 @@
     <string name="t_01ec5bfb" formatted="false">Nicht an %1$s gesendet: wartet auf dich</string>
     <string name="t_01f8e246" formatted="false">Kachel oder Lautstärke lauter halten</string>
     <string name="t_01fbfebe" formatted="false">Wird gelöscht…</string>
+    <string name="t_022438b9" formatted="false">Dein Assistent braucht einen neuen Link: Füg ihn unter Einstellungen → Assistent ein.</string>
     <string name="t_0255636d" formatted="false">OpenRouter-Schlüssel</string>
     <string name="t_02986d74" formatted="false">Zum Beispiel: Wohnungsbewerbung</string>
     <string name="t_02eb1806" formatted="false">Dictate &amp; Delegate zu Schnelleinstellungen hinzufügen</string>
@@ -131,6 +132,7 @@
     <string name="t_1f79c5d2" formatted="false">Nicht senden</string>
     <string name="t_1f89d608" formatted="false">Nicht aufgeschrieben: %1$s Sie ist in deinen Notizen gespeichert; ↻ versucht es noch einmal.</string>
     <string name="t_1f8d5f9c" formatted="false">Optional. Mit deinem eigenen Anthropic-Schlüssel geht ✨ Verfeinern direkt an Claude und wird von deinem Anthropic-Guthaben bezahlt. Spracherkennung und Jev bleiben bei OpenRouter. Wenn Anthropic fehlschlägt, läuft Verfeinern stattdessen über OpenRouter.</string>
+    <string name="t_1fd66e58" formatted="false">Ohne Assistenten weitermachen</string>
     <string name="t_1fde91b3" formatted="false">Dein Anthropic-Guthaben ist aufgebraucht.</string>
     <string name="t_200afc5b" formatted="false">Vorlage bearbeiten</string>
     <string name="t_202538d9" formatted="false">Problem melden</string>
@@ -293,6 +295,7 @@
     <string name="t_46e4fba1" formatted="false">%1$d s</string>
     <string name="t_477632ba" formatted="false">Antwort läuft: Dein Zug ist vorbei</string>
     <string name="t_47eaeab4" formatted="false">Freisprechen</string>
+    <string name="t_47fbe122" formatted="false">Seit diesem Update erreicht die App ihn über einen Link. Füg deinen ein, um weiterzumachen.</string>
     <string name="t_481510cc" formatted="false">Was OpenRouter für jeden Aufruf berechnet hat.</string>
     <string name="t_4850f1a0" formatted="false">Der AssemblyAI-Schlüssel kann auf diesem Telefon nicht gelesen werden: %1$s. Speichere ihn erneut unter Einstellungen → Freisprechen → Live-Transkriptionsmodell.</string>
     <string name="t_48b31da3" formatted="false">Das Update konnte nicht installiert werden: %1$s</string>
@@ -432,6 +435,7 @@
     <string name="t_66fadc54" formatted="false">Nicht aufgeschrieben oder nicht gesendet</string>
     <string name="t_67c5a895" formatted="false">Gestern</string>
     <string name="t_68138ed6" formatted="false">das Sprachmodell brauchte über %1$.0f s</string>
+    <string name="t_681c74cc" formatted="false">Dein zweiter Assistent braucht einen neuen Link</string>
     <string name="t_68c32a80" formatted="false">Text einfügen</string>
     <string name="t_693a913d" formatted="false">Transkripte durchsuchen</string>
     <string name="t_69b90bc7" formatted="false">Audio konnte nicht gelöscht werden</string>
@@ -441,6 +445,7 @@
     <string name="t_6acf5248" formatted="false">Zuletzt</string>
     <string name="t_6af7900c" formatted="false">ein anderes Gerät nutzt diesen Link jetzt</string>
     <string name="t_6bc2e735" formatted="false">Behalten</string>
+    <string name="t_6bce238d" formatted="false">Dein Assistent braucht einen neuen Link</string>
     <string name="t_6c417d31" formatted="false">Aus jeder App heraus starten: Füge Dictate &amp; Delegate zu den Schnelleinstellungen hinzu.</string>
     <string name="t_6c799988" formatted="false">Eine Antwort beginnt sofort; das Anruf-Audio bleibt während des ganzen Anrufs an (still)</string>
     <string name="t_6cbc8000" formatted="false">Anruf</string>
@@ -574,6 +579,7 @@
     <string name="t_92773fbb" formatted="false">%1$s Sie ist in deinen Notizen gespeichert; ↻ schreibt sie auf.</string>
     <string name="t_92824f24" formatted="false">die Stimme versagte (%1$s)</string>
     <string name="t_92ba6376" formatted="false">Android hat den Ton des Telefons nicht übergeben. Nur das Mikrofon wird aufgenommen.</string>
+    <string name="t_9396e48b" formatted="false">Link einfügen</string>
     <string name="t_93fe9d61" formatted="false">Nutze die Bubble oder öffne Dictate &amp; Delegate zur Steuerung der Diktierfunktion.</string>
     <string name="t_94582eee" formatted="false">AssemblyAI-Schlüssel</string>
     <string name="t_946ab421" formatted="false">Modelle suchen</string>
@@ -592,6 +598,7 @@
     <string name="t_99d4de01" formatted="false">AssemblyAI antwortet nicht mehr (%1$d s lang nichts zurück)</string>
     <string name="t_9a097ab7" formatted="false">Das Transkript %1$s kann nicht gelesen werden: %2$s</string>
     <string name="t_9a9143e3" formatted="false">Ein anderes Gerät oder eine andere App nutzt diesen Link jetzt.</string>
+    <string name="t_9abe419b" formatted="false">Dein Assistent braucht einen neuen Link. Was du gesagt hast, bleibt als Notiz.</string>
     <string name="t_9ad491e2" formatted="false">Dieses Transkript beenden?</string>
     <string name="t_9ae57457" formatted="false">Nach Updates suchen</string>
     <string name="t_9aefa862" formatted="false">Schlüssel auf openrouter.ai holen</string>
@@ -871,6 +878,7 @@
     <string name="t_dff4964d" formatted="false">Dein OpenRouter-Guthaben ist aufgebraucht. Lade Guthaben auf openrouter.ai auf und versuche es erneut.</string>
     <string name="t_dff686d8" formatted="false">Erhöhe die Werte, wenn Lärm oder andere Personen dich unterbrechen. Verringere sie, wenn leisere Wörter nicht erkannt werden. Die letzten Ereignisse unten zeigen jede Entscheidung samt Pegel.</string>
     <string name="t_e01ccfd0" formatted="false">Nur Mikrofon</string>
+    <string name="t_e0b75585" formatted="false">Braucht einen neuen Link</string>
     <string name="t_e0f871ec" formatted="false">Sende-Wort gehört: deine Nachricht war bereits raus</string>
     <string name="t_e11b985b" formatted="false">am genauesten</string>
     <string name="t_e120cb1a" formatted="false">Als Markdown speichern…</string>

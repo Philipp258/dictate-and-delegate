@@ -13,6 +13,7 @@
     <string name="t_01ec5bfb" formatted="false">Pas envoyé à %1$s : il t\'attend</string>
     <string name="t_01f8e246" formatted="false">Tuile ou maintenir Volume haut</string>
     <string name="t_01fbfebe" formatted="false">Suppression…</string>
+    <string name="t_022438b9" formatted="false">Ton assistant a besoin d\'un nouveau lien : colle-le dans Réglages → Assistant.</string>
     <string name="t_0255636d" formatted="false">Clé OpenRouter</string>
     <string name="t_02986d74" formatted="false">Par exemple : Candidature logement</string>
     <string name="t_02eb1806" formatted="false">Ajouter Dictate &amp; Delegate aux Réglages rapides</string>
@@ -131,6 +132,7 @@
     <string name="t_1f79c5d2" formatted="false">Ne pas envoyer</string>
     <string name="t_1f89d608" formatted="false">Pas transcrit : %1$s Il est gardé dans tes notes ; ↻ réessaie.</string>
     <string name="t_1f8d5f9c" formatted="false">Optionnel. Avec ta propre clé Anthropic, ✨ Affiner passe directement par Claude et utilise tes crédits Anthropic. Voice et Jev restent sur OpenRouter. En cas d\'échec d\'Anthropic, Affiner bascule sur OpenRouter.</string>
+    <string name="t_1fd66e58" formatted="false">Continuer sans assistant</string>
     <string name="t_1fde91b3" formatted="false">Tes crédits Anthropic sont épuisés.</string>
     <string name="t_200afc5b" formatted="false">Modifier le modèle</string>
     <string name="t_202538d9" formatted="false">Signaler un problème</string>
@@ -294,6 +296,7 @@
     <string name="t_46e4fba1" formatted="false">%1$d s</string>
     <string name="t_477632ba" formatted="false">La réponse est lue : ton tour est terminé</string>
     <string name="t_47eaeab4" formatted="false">Mains libres</string>
+    <string name="t_47fbe122" formatted="false">Depuis cette mise à jour, l\'appli le joint par un lien. Colle le tien pour continuer.</string>
     <string name="t_481510cc" formatted="false">Ce qu\'OpenRouter a facturé pour chaque appel.</string>
     <string name="t_4850f1a0" formatted="false">La clé AssemblyAI est illisible sur ce téléphone : %1$s. Enregistre-la à nouveau dans Paramètres → Mains libres → Modèle de transcription en direct.</string>
     <string name="t_48b31da3" formatted="false">La mise à jour n\'a pas pu être installée : %1$s</string>
@@ -434,6 +437,7 @@
     <string name="t_66fadc54" formatted="false">Pas transcrit ou pas envoyé</string>
     <string name="t_67c5a895" formatted="false">Hier</string>
     <string name="t_68138ed6" formatted="false">le modèle vocal a pris plus de %1$.0f s</string>
+    <string name="t_681c74cc" formatted="false">Ton second assistant a besoin d\'un nouveau lien</string>
     <string name="t_68c32a80" formatted="false">Insérer le texte</string>
     <string name="t_693a913d" formatted="false">Rechercher dans les transcriptions</string>
     <string name="t_69b90bc7" formatted="false">Impossible de supprimer l\'audio</string>
@@ -443,6 +447,7 @@
     <string name="t_6acf5248" formatted="false">Récents</string>
     <string name="t_6af7900c" formatted="false">un autre appareil utilise maintenant ce lien</string>
     <string name="t_6bc2e735" formatted="false">Garder</string>
+    <string name="t_6bce238d" formatted="false">Ton assistant a besoin d\'un nouveau lien</string>
     <string name="t_6c417d31" formatted="false">Lance depuis n\'importe quelle appli : ajoute Dictate &amp; Delegate aux Réglages rapides.</string>
     <string name="t_6c799988" formatted="false">Une réponse démarre aussitôt ; l\'audio de l\'appel reste actif, silencieux, pendant tout l\'appel</string>
     <string name="t_6cbc8000" formatted="false">Appel</string>
@@ -577,6 +582,7 @@
     <string name="t_92773fbb" formatted="false">%1$s Il est gardé dans tes notes ; ↻ le transcrit.</string>
     <string name="t_92824f24" formatted="false">la voix a échoué (%1$s)</string>
     <string name="t_92ba6376" formatted="false">Android n\'a pas transmis le son du téléphone. Seul le micro est enregistré.</string>
+    <string name="t_9396e48b" formatted="false">Coller le lien</string>
     <string name="t_93fe9d61" formatted="false">Utilise la bulle ou ouvre Dictate &amp; Delegate pour contrôler la dictée.</string>
     <string name="t_94582eee" formatted="false">Clé AssemblyAI</string>
     <string name="t_946ab421" formatted="false">Rechercher des modèles</string>
@@ -595,6 +601,7 @@
     <string name="t_99d4de01" formatted="false">AssemblyAI ne répond plus (rien reçu depuis %1$d s)</string>
     <string name="t_9a097ab7" formatted="false">La transcription %1$s est illisible : %2$s</string>
     <string name="t_9a9143e3" formatted="false">Un autre appareil ou une autre appli utilise maintenant ce lien.</string>
+    <string name="t_9abe419b" formatted="false">Ton assistant a besoin d\'un nouveau lien. Ce que tu as dit est gardé comme note.</string>
     <string name="t_9ad491e2" formatted="false">Terminer cette transcription ?</string>
     <string name="t_9ae57457" formatted="false">Rechercher des mises à jour</string>
     <string name="t_9aefa862" formatted="false">Obtenir une clé sur openrouter.ai</string>
@@ -877,6 +884,7 @@
     <string name="t_dff4964d" formatted="false">Tes crédits OpenRouter sont épuisés. Ajoute des crédits sur openrouter.ai, puis réessaie.</string>
     <string name="t_dff686d8" formatted="false">Augmente ces valeurs si le bruit ou d\'autres personnes coupent ton tour ; diminue-les si tes mots plus faibles sont manqués. Les événements récents ci-dessous montrent chaque décision et ses niveaux.</string>
     <string name="t_e01ccfd0" formatted="false">Micro seulement</string>
+    <string name="t_e0b75585" formatted="false">A besoin d\'un nouveau lien</string>
     <string name="t_e0f871ec" formatted="false">Mot d\'envoi entendu : ton message était déjà parti</string>
     <string name="t_e11b985b" formatted="false">le plus précis</string>
     <string name="t_e120cb1a" formatted="false">Enregistrer en Markdown…</string>

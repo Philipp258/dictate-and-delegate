@@ -13,6 +13,7 @@
     <string name="t_01ec5bfb" formatted="false">Not sent to %1$s: waits for you</string>
     <string name="t_01f8e246" formatted="false">Tile or hold volume up</string>
     <string name="t_01fbfebe" formatted="false">Deleting…</string>
+    <string name="t_022438b9" formatted="false">Your assistant needs a new link: paste it in Settings → Assistant.</string>
     <string name="t_0255636d" formatted="false">OpenRouter key</string>
     <string name="t_02986d74" formatted="false">For example: Apartment application</string>
     <string name="t_02eb1806" formatted="false">Add Dictate &amp; Delegate to Quick Settings</string>
@@ -131,6 +132,7 @@
     <string name="t_1f79c5d2" formatted="false">Don\'t send it</string>
     <string name="t_1f89d608" formatted="false">Not written down: %1$s It\'s kept in your notes; ↻ tries again.</string>
     <string name="t_1f8d5f9c" formatted="false">Optional. With your own Anthropic key, ✨ Refine goes to Claude directly and is paid from your Anthropic credits. Speech and Jev stay on OpenRouter. If Anthropic fails, Refine goes through OpenRouter instead.</string>
+    <string name="t_1fd66e58" formatted="false">Go on without an assistant</string>
     <string name="t_1fde91b3" formatted="false">Your Anthropic credits are used up.</string>
     <string name="t_200afc5b" formatted="false">Edit template</string>
     <string name="t_202538d9" formatted="false">Report a problem</string>
@@ -295,6 +297,7 @@
     <string name="t_46e4fba1" formatted="false">%1$d s</string>
     <string name="t_477632ba" formatted="false">Reply plays: your turn is over</string>
     <string name="t_47eaeab4" formatted="false">Hands-free</string>
+    <string name="t_47fbe122" formatted="false">Since this update the app reaches it over a link. Paste yours to go on.</string>
     <string name="t_481510cc" formatted="false">What OpenRouter charged for each call.</string>
     <string name="t_4850f1a0" formatted="false">The AssemblyAI key can\'t be read on this phone: %1$s. Save it again in Settings → Hands-free → Live transcription model.</string>
     <string name="t_48b31da3" formatted="false">The update couldn\'t be installed: %1$s</string>
@@ -436,6 +439,7 @@
     <string name="t_66fadc54" formatted="false">Not written down or not sent</string>
     <string name="t_67c5a895" formatted="false">Yesterday</string>
     <string name="t_68138ed6" formatted="false">the speech model took over %1$.0f s</string>
+    <string name="t_681c74cc" formatted="false">Your second assistant needs a new link</string>
     <string name="t_68c32a80" formatted="false">Insert text</string>
     <string name="t_693a913d" formatted="false">Search transcripts</string>
     <string name="t_69b90bc7" formatted="false">Could not delete audio</string>
@@ -445,6 +449,7 @@
     <string name="t_6acf5248" formatted="false">Recent</string>
     <string name="t_6af7900c" formatted="false">another device uses this link now</string>
     <string name="t_6bc2e735" formatted="false">Keep</string>
+    <string name="t_6bce238d" formatted="false">Your assistant needs a new link</string>
     <string name="t_6c417d31" formatted="false">Start from any app: add Dictate &amp; Delegate to Quick Settings.</string>
     <string name="t_6c799988" formatted="false">A reply starts at once; the call\'s audio stays on, silent, for the whole call</string>
     <string name="t_6cbc8000" formatted="false">Call</string>
@@ -580,6 +585,7 @@
     <string name="t_92773fbb" formatted="false">%1$s It\'s kept in your notes; ↻ writes it down.</string>
     <string name="t_92824f24" formatted="false">the voice failed (%1$s)</string>
     <string name="t_92ba6376" formatted="false">Android didn\'t hand over the phone\'s sound. Only the microphone is recorded.</string>
+    <string name="t_9396e48b" formatted="false">Paste the link</string>
     <string name="t_93fe9d61" formatted="false">Use the bubble or open Dictate &amp; Delegate to control dictation.</string>
     <string name="t_94582eee" formatted="false">AssemblyAI key</string>
     <string name="t_946ab421" formatted="false">Search models</string>
@@ -598,6 +604,7 @@
     <string name="t_99d4de01" formatted="false">AssemblyAI stopped answering (nothing back for %1$d s)</string>
     <string name="t_9a097ab7" formatted="false">The transcript %1$s can\'t be read: %2$s</string>
     <string name="t_9a9143e3" formatted="false">Another device or app uses this link now.</string>
+    <string name="t_9abe419b" formatted="false">Your assistant needs a new link. What you said is kept as a note.</string>
     <string name="t_9ad491e2" formatted="false">End this transcript?</string>
     <string name="t_9ae57457" formatted="false">Check for updates</string>
     <string name="t_9aefa862" formatted="false">Get a key on openrouter.ai</string>
@@ -883,6 +890,7 @@
     <string name="t_dff4964d" formatted="false">Your OpenRouter credits are used up. Add credits on openrouter.ai, then try again.</string>
     <string name="t_dff686d8" formatted="false">Raise these if noise or other people take your turn; lower them if your quieter words are missed. The recent events below show each decision with its levels.</string>
     <string name="t_e01ccfd0" formatted="false">Microphone only</string>
+    <string name="t_e0b75585" formatted="false">Needs a new link</string>
     <string name="t_e0f871ec" formatted="false">Send word heard: your message had already gone</string>
     <string name="t_e11b985b" formatted="false">most accurate</string>
     <string name="t_e120cb1a" formatted="false">Save as Markdown…</string>

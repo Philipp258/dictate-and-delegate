@@ -105,7 +105,7 @@ public final class TalkAccessibility extends AccessibilityService {
 
   /** A second assistant is set up, and its key isn't switched off. */
   private static boolean secondOn(SharedPreferences prefs) {
-    return prefs.getBoolean(Assistants.OTHER_KEY, true) && !prefs.getString(Assistants.key(1, Link.HOST), "").isEmpty();
+    return prefs.getBoolean(Assistants.OTHER_KEY, true) && (!prefs.getString(Assistants.key(1, Link.HOST), "").isEmpty() || Assistants.needsLink(prefs, 1));
   }
 
   /** The other volume key than first (0 when first is 0 or the second assistant's is off). */

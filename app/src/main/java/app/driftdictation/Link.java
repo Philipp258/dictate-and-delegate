@@ -122,7 +122,7 @@ final class Link implements LinkClient.Listener {
   /** The same; throws in plain words when none is set up. */
   static Link need(Context c, int assistant) throws IOException {
     Link l = of(c, assistant);
-    if (l == null) throw new IOException(tr("%1$s isn't set up: Settings → Assistant.", Assistants.name(c, assistant)));
+    if (l == null) throw new IOException(Assistants.needsLink(c, assistant) ? tr("Your assistant needs a new link: paste it in Settings → Assistant.") : tr("%1$s isn't set up: Settings → Assistant.", Assistants.name(c, assistant)));
     return l;
   }
 
@@ -188,6 +188,7 @@ final class Link implements LinkClient.Listener {
       e.putString(Assistants.key(assistant, NAME), name[0]).putString(Assistants.key(assistant, OPEN), name[1]).putString(Assistants.key(assistant, ACCEPTS), name[2]);
       if (!e.commit()) throw new IOException(tr("Could not save your changes"));
     }
+    Assistants.linkSettled(c, assistant);
     // An invitation is worthless once the key that came for it was used: that's now.
     if (!key[0].equals(a.key())) need(c, assistant).client.hold("new key", 20_000);
     Telemetry.connected(c);

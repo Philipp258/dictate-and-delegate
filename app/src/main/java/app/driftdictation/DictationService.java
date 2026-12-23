@@ -269,7 +269,7 @@ public final class DictationService extends Service {
   private void newSession(int keyAssistant) {
     stopListening();
     session = new Session();
-    session.assistants = Assistants.ready(this);
+    session.assistants = Assistants.offered(this);
     session.keyAssistant = session.assistants.contains(keyAssistant) ? keyAssistant : -1;
     session.assistant = session.keyAssistant >= 0 ? session.keyAssistant : session.assistants.isEmpty() ? 0 : session.assistants.get(0);
     closing = false;
@@ -624,7 +624,7 @@ public final class DictationService extends Service {
         if (same) {
           s.send = IDLE;
           keepIntent(s, -1);
-        } else if (Link.ready(this, assistant)) {
+        } else if (Link.ready(this, assistant) || Assistants.needsLink(this, assistant)) {
           s.assistant = assistant;
           keepIntent(s, assistant);
         } else say(tr("%1$s isn't set up: Settings → Assistant.", Assistants.name(this, assistant)));
@@ -643,7 +643,10 @@ public final class DictationService extends Service {
       }
       default -> {
         if (s.send.equals(FAILED) && !same) return; // Kept for its own assistant, which sends it again by itself.
-        if (!Link.ready(this, assistant)) {
+        if (Assistants.needsLink(this, assistant)) {
+          if (RECORDING.equals(state)) s.message = needsLinkText();
+          else openForLink(assistant);
+        } else if (!Link.ready(this, assistant)) {
           say(tr("%1$s isn't set up: Settings → Assistant.", Assistants.name(this, assistant)));
           return;
         }
@@ -657,6 +660,20 @@ public final class DictationService extends Service {
     }
     renderBubble();
     touch();
+  }
+
+  private static String needsLinkText() {
+    return tr("Your assistant needs a new link. What you said is kept as a note.");
+  }
+
+  /** The page where the link is pasted, saying why it's there. */
+  private void openForLink(int assistant) {
+    MainActivity.handoffMessage = needsLinkText();
+    startActivity(
+        new Intent(this, MainActivity.class)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .putExtra("open", "connect")
+            .putExtra(RecordActivity.ASSISTANT, assistant));
   }
 
   /** Saves intents in the order they're tapped. */
@@ -1355,6 +1372,11 @@ public final class DictationService extends Service {
    */
   private void callAssistant(int assistant) {
     if (!RECORDING.equals(state)) return;
+    if (Assistants.needsLink(this, assistant)) {
+      stopRecording(true); // No call: a note.
+      openForLink(assistant);
+      return;
+    }
     Link.cool(this);
     transition(STOPPING, tr("Starting the call…"));
     main.removeCallbacks(ticker);
@@ -1678,7 +1700,7 @@ public final class DictationService extends Service {
     else {
       s = new Session();
       s.noteId = id;
-      s.assistants = Assistants.ready(this);
+      s.assistants = Assistants.offered(this);
     }
     long now = System.currentTimeMillis();
     try {

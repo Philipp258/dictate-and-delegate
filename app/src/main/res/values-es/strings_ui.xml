@@ -13,6 +13,7 @@
     <string name="t_01ec5bfb" formatted="false">No enviada a %1$s: te espera</string>
     <string name="t_01f8e246" formatted="false">Botón o mantener subir volumen</string>
     <string name="t_01fbfebe" formatted="false">Eliminando…</string>
+    <string name="t_022438b9" formatted="false">Tu asistente necesita un enlace nuevo: pégalo en Ajustes → Asistente.</string>
     <string name="t_0255636d" formatted="false">Clave de OpenRouter</string>
     <string name="t_02986d74" formatted="false">Por ejemplo: Solicitud de piso</string>
     <string name="t_02eb1806" formatted="false">Añadir Dictate &amp; Delegate a Ajustes rápidos</string>
@@ -131,6 +132,7 @@
     <string name="t_1f79c5d2" formatted="false">No enviar</string>
     <string name="t_1f89d608" formatted="false">No transcrita: %1$s Está guardada en tus notas; ↻ lo vuelve a intentar.</string>
     <string name="t_1f8d5f9c" formatted="false">Opcional. Con tu propia clave de Anthropic, ✨ Mejorar va directamente a Claude y se paga con tus créditos de Anthropic. Voz y Jev se quedan en OpenRouter. Si Anthropic falla, Mejorar se hace a través de OpenRouter.</string>
+    <string name="t_1fd66e58" formatted="false">Seguir sin asistente</string>
     <string name="t_1fde91b3" formatted="false">Tus créditos de Anthropic se han agotado.</string>
     <string name="t_200afc5b" formatted="false">Editar plantilla</string>
     <string name="t_202538d9" formatted="false">Informar de un problema</string>
@@ -294,6 +296,7 @@
     <string name="t_46e4fba1" formatted="false">%1$d s</string>
     <string name="t_477632ba" formatted="false">Se reproduce la respuesta: tu turno ha terminado</string>
     <string name="t_47eaeab4" formatted="false">Manos libres</string>
+    <string name="t_47fbe122" formatted="false">Desde esta actualización la app llega a él por un enlace. Pega el tuyo para seguir.</string>
     <string name="t_481510cc" formatted="false">Lo que OpenRouter cobró por cada llamada.</string>
     <string name="t_4850f1a0" formatted="false">No se puede leer la clave de AssemblyAI en este teléfono: %1$s. Guárdala de nuevo en Ajustes → Manos libres → Modelo de transcripción en vivo.</string>
     <string name="t_48b31da3" formatted="false">No se pudo instalar la actualización: %1$s</string>
@@ -434,6 +437,7 @@
     <string name="t_66fadc54" formatted="false">No transcrita o no enviada</string>
     <string name="t_67c5a895" formatted="false">Ayer</string>
     <string name="t_68138ed6" formatted="false">el modelo de voz tardó más de %1$.0f s</string>
+    <string name="t_681c74cc" formatted="false">Tu segundo asistente necesita un enlace nuevo</string>
     <string name="t_68c32a80" formatted="false">Insertar texto</string>
     <string name="t_693a913d" formatted="false">Buscar en las transcripciones</string>
     <string name="t_69b90bc7" formatted="false">No se pudo eliminar el audio</string>
@@ -443,6 +447,7 @@
     <string name="t_6acf5248" formatted="false">Recientes</string>
     <string name="t_6af7900c" formatted="false">otro dispositivo usa ahora este enlace</string>
     <string name="t_6bc2e735" formatted="false">Conservar</string>
+    <string name="t_6bce238d" formatted="false">Tu asistente necesita un enlace nuevo</string>
     <string name="t_6c417d31" formatted="false">Inicia desde cualquier app: añade Dictate &amp; Delegate a los Ajustes rápidos.</string>
     <string name="t_6c799988" formatted="false">Una respuesta inicia de inmediato; el audio de la llamada sigue activo, en silencio, durante toda la llamada</string>
     <string name="t_6cbc8000" formatted="false">Llamada</string>
@@ -577,6 +582,7 @@
     <string name="t_92773fbb" formatted="false">%1$s Está guardada en tus notas; ↻ la transcribe.</string>
     <string name="t_92824f24" formatted="false">falló la voz (%1$s)</string>
     <string name="t_92ba6376" formatted="false">Android no entregó el sonido del teléfono. Solo se graba el micrófono.</string>
+    <string name="t_9396e48b" formatted="false">Pegar el enlace</string>
     <string name="t_93fe9d61" formatted="false">Usa la burbuja o abre Dictate &amp; Delegate para controlar el dictado.</string>
     <string name="t_94582eee" formatted="false">Clave de AssemblyAI</string>
     <string name="t_946ab421" formatted="false">Buscar modelos</string>
@@ -595,6 +601,7 @@
     <string name="t_99d4de01" formatted="false">AssemblyAI dejó de responder (nada en %1$d s)</string>
     <string name="t_9a097ab7" formatted="false">No se puede leer la transcripción %1$s: %2$s</string>
     <string name="t_9a9143e3" formatted="false">Otro dispositivo u otra app usa ahora este enlace.</string>
+    <string name="t_9abe419b" formatted="false">Tu asistente necesita un enlace nuevo. Lo que dijiste queda como nota.</string>
     <string name="t_9ad491e2" formatted="false">¿Terminar esta transcripción?</string>
     <string name="t_9ae57457" formatted="false">Buscar actualizaciones</string>
     <string name="t_9aefa862" formatted="false">Obtener clave en openrouter.ai</string>
@@ -877,6 +884,7 @@
     <string name="t_dff4964d" formatted="false">Te has quedado sin saldo en OpenRouter. Añade saldo en openrouter.ai y vuelve a intentarlo.</string>
     <string name="t_dff686d8" formatted="false">Súbelos si el ruido u otras personas te interrumpen; bájalos si se pierden tus palabras más suaves. Los eventos recientes a continuación muestran cada decisión con sus niveles.</string>
     <string name="t_e01ccfd0" formatted="false">Solo micrófono</string>
+    <string name="t_e0b75585" formatted="false">Necesita un enlace nuevo</string>
     <string name="t_e0f871ec" formatted="false">Palabra de envío oída: tu mensaje ya se había enviado</string>
     <string name="t_e11b985b" formatted="false">más preciso</string>
     <string name="t_e120cb1a" formatted="false">Guardar como Markdown…</string>
