@@ -5,7 +5,8 @@
 // notes and the settings use what is below:
 //
 //   parse(text)                      a pasted link → { address, key }
-//   probe(link, hello)               does somebody answer there? → the service's welcome
+//   probe(link, hello)               does somebody answer there? → the service's welcome,
+//                                    with the key to use from then on: a link is an invitation that works once
 //   new Link({ state, … })
 //     send(frame, …) → promise       one frame, resolved once the service has it
 //     callStarted / callEnding / callEnded, heard    a call, and what of it he heard
@@ -126,7 +127,7 @@ function why(ex) {
 function explain(address, ex) {
   if (ex instanceof NotConnected) return ex;
   const host = hostOf(address);
-  if (ex && ex.status === 401) return new NotConnected(tr("%1$s doesn't accept this link. It may have been taken back: ask for a new one.", host), 'key', ex);
+  if (ex && ex.status === 401) return new NotConnected(tr("%1$s doesn't accept this Mac any more. Its access may have been taken back: a new link is needed.", host), 'key', ex);
   if (ex instanceof Refused) return new NotConnected(tr('%1$s needs another version of the app: %2$s', host, ex.message), 'version', ex);
   if (ex && ex.status === 404) return new NotConnected(tr("Something answers at %1$s, but it isn't a service for this app.", host), 'gone', ex);
   return unreachable(host, why(ex), ex);
@@ -170,6 +171,7 @@ function connect({ address, key }, hello, { WebSocket = require('ws'), times = T
       }
       if (m && m.t === 'refused') return fail(new Refused(m.why, m.again));
       if (!m || m.t !== 'welcome') return fail(Object.assign(new Error('not the protocol'), { status: 404 }));
+      if (m.key != null && !/^[\x21-\x7e]+$/.test(m.key)) return fail(Object.assign(new Error('a key that is none'), { status: 404 }));
       if (m.v !== VERSION) return fail(new Refused(tr('it speaks version %1$s', m.v)));
       clearTimeout(timer);
       ws.off('message', first);
@@ -186,11 +188,17 @@ function connect({ address, key }, hello, { WebSocket = require('ws'), times = T
   });
 }
 
-/** Is there a service behind this link, and does it take the key? Its welcome. Nothing is kept. */
+/**
+ * Is there a service behind this link, and does it take the key? Its welcome; key in it is the one to
+ * keep from now on, which isn't the link's if that was an invitation. Nothing is kept here.
+ */
 async function probe(link, hello, opts) {
-  const { ws, welcome } = await connect(link, { ...hello, box: null, after: 0 }, opts);
+  const { ws, welcome } = await connect(link, { ...hello, box: null, after: 0 }, opts).catch((ex) => {
+    if (ex.kind !== 'key') throw ex;
+    throw new NotConnected(tr("%1$s doesn't accept this link. A link works only once, and only for a while: a new one is needed.", hostOf(link.address)), 'key', ex.cause);
+  });
   ws.close(1000);
-  return welcome;
+  return { ...welcome, key: welcome.key || link.key };
 }
 
 const clip = (s, n = 40) => {
@@ -202,12 +210,13 @@ const clip = (s, n = 40) => {
 
 class Link extends EventEmitter {
   /**
-   * state: a FilePrefs, written at once; key() → the device key ("" for none); hello: { version,
+   * state: a FilePrefs, written at once; key() → the device key ("" for none); newKey(key): the service
+   * gave another one, resolves once it's saved; hello: { version,
    * device }; times: other TIMES (tests).
    */
-  constructor({ state, key, hello = {}, log = () => {}, clock = () => Date.now(), times = {}, WebSocket, fetch: f = (...a) => globalThis.fetch(...a), addresses = () => Object.values(os.networkInterfaces()).flat().map((a) => a.address) }) {
+  constructor({ state, key, newKey = async () => {}, hello = {}, log = () => {}, clock = () => Date.now(), times = {}, WebSocket, fetch: f = (...a) => globalThis.fetch(...a), addresses = () => Object.values(os.networkInterfaces()).flat().map((a) => a.address) }) {
     super();
-    Object.assign(this, { state, key, hello, log, clock, WebSocket, fetch: f, addresses });
+    Object.assign(this, { state, key, newKey, hello, log, clock, WebSocket, fetch: f, addresses });
     this.times = { ...TIMES, ...times };
     const saved = state.get(KEY, {});
     /** address, box, after, name, open, accepts; queue: frames kept; awaited: { id: { at, call, waits } } (waits: why the answer waits); calls: { id: { at, says, ended? } }. */
@@ -529,6 +538,11 @@ class Link extends EventEmitter {
     try {
       const link = { address: this.s.address, key: this.key() };
       const c = await connect(link, { ...this.hello, box: this.s.box, after: this.s.after }, { WebSocket: this.WebSocket, times: this.times, onSocket: (ws) => (this.pending = socket = ws) });
+      if (c.welcome.key && c.welcome.key !== link.key)
+        await this.newKey(c.welcome.key).catch((ex) => {
+          c.ws.terminate(); // The one it has still works.
+          throw new NotConnected(ex.message, 'gone', ex);
+        });
       if (this.token !== token) return c.ws.terminate();
       this.joined(c);
     } catch (ex) {

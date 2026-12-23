@@ -116,7 +116,26 @@ async function createContext({ log: baseLog } = {}) {
   const archive = new AudioArchive({ dir: files.audio, prefs });
   /** The one way out. Its key is in the vault, everything else it knows in a file of its own. */
   const hello = { version: app.getVersion(), device: require('os').hostname().replace(/\.local$/, '') };
-  const link = new linkLib.Link({ state: new FilePrefs(files.link), key: () => vault.get(LINK_KEY) || '', hello, log });
+  /** While another key is being saved, the connection there is goes on with its own: the new one never goes to the old address. */
+  let keyInUse = null;
+  const linkKey = () => (keyInUse === null ? vault.get(LINK_KEY) || '' : keyInUse);
+  /** Resolves once the key is on disk; when it can't be, the one from before stays. */
+  const saveLinkKey = async (key) => {
+    const before = linkKey();
+    keyInUse = before;
+    try {
+      vault.set(LINK_KEY, key);
+      await vault.flush();
+    } catch (ex) {
+      vault.set(LINK_KEY, before);
+      throw ex;
+    } finally {
+      keyInUse = null;
+    }
+  };
+  const link = new linkLib.Link({ state: new FilePrefs(files.link), key: linkKey, newKey: saveLinkKey, hello, log });
+  /** The link being connected, so that a second click doesn't use up the invitation. */
+  let connecting = null;
   link.on('status', () => ctx.emit('settings', 'link'));
   // Times, sizes and failures, for whoever looks after the app. main says later what counts as busy.
   const telemetry = telemetryLib.install(
@@ -147,16 +166,30 @@ async function createContext({ log: baseLog } = {}) {
     attachments,
     archive,
     link,
-    /** A link he pasted or opened: looks whether somebody answers there and takes its key, then uses it. Throws why not. */
+    /**
+     * A link he pasted or opened: looks whether somebody answers there and takes its key, saves the
+     * key (the one the service gave instead, if the link was an invitation), then uses it. Throws why not.
+     */
     async connect(text) {
       const { address, key } = linkLib.parse(text);
-      const welcome = await linkLib.probe({ address, key }, hello);
-      vault.set(LINK_KEY, key);
-      await vault.flush();
-      link.use({ address }, welcome);
-      telemetry.linkChanged();
-      ctx.emit('settings', 'link');
-      return tr('✓  Connected to %1$s.', link.who());
+      const what = address + ' ' + key;
+      if (connecting && connecting.what === what) return connecting.done;
+      const before = connecting && connecting.done.catch(() => {});
+      const mine = (connecting = { what });
+      mine.done = (async () => {
+        await before;
+        const welcome = await linkLib.probe({ address, key }, hello);
+        await saveLinkKey(welcome.key);
+        link.use({ address }, welcome);
+        telemetry.linkChanged();
+        ctx.emit('settings', 'link');
+        return tr('✓  Connected to %1$s.', link.who());
+      })();
+      try {
+        return await mine.done;
+      } finally {
+        if (connecting === mine) connecting = null;
+      }
     },
     forgetLink() {
       link.forget();

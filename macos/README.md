@@ -24,7 +24,7 @@ The app is signed with its own certificate, not Apple's, so macOS asks once befo
      copies and the panel says "Copied instead, paste with ⌘V".
    - **Notifications**: allow them when macOS asks: they say what wasn't written down or sent, and
      when there's an update. Answers don't notify you; your assistant's own app does that.
-   - **Your assistant** (optional): paste the link its service gave you for this Mac, or open that
+   - **Your assistant** (optional): paste the link its service gave you for this Mac (it works once), or open that
      link here. See below.
 
 Updates come from the app: it checks GitHub's releases at start (once the last check is a day
