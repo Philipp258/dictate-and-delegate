@@ -57,6 +57,15 @@ Team ID). The first start of 0.5.9 moves them out of the Keychain once: macOS as
   Save… export one as Markdown. Kept as JSON in the app's data folder (`transcripts/`). The first
   Start asks macOS to allow recording what the Mac plays (Privacy & Security → Screen & System
   Audio Recording). Code: `src/core/live-transcript.js`, `src/main/transcript.js`.
+- **Meeting mode** (in the live transcript's window): **Let … follow** gives your assistant what is
+  said from then on, every 3 minutes or at once with **Send now** (then with the words still being
+  spoken), and the page it keeps of the meeting shows beside the transcript or fills the window
+  (Escape brings the transcript back). **New**, **Stop following** or quitting sends the rest and the
+  end; if the app was killed, that goes at its next start. Parts are kept on disk until they arrived;
+  one that didn't reach the assistant is shown and goes again with the next. Past transcripts keep
+  their page (`meeting-pages/` in the app's data folder), which reaches nothing of the app. Only with
+  a service that takes meetings: otherwise the window says that nobody follows. Code:
+  `src/core/meeting.js`; `scripts/e2e.sh meeting`.
 - **Copy network log** (Settings → Data, Hands-free → Recent events) copies a line
   for every network request of the last 7 days (at most 1,000), to find out why something didn't
   arrive: the time with milliseconds and UTC offset, what it was for, the request ID, host and path,

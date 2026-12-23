@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; frame-src file:; base-uri 'none'; form-action 'none'">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="transcript.css">
 <title>Live transcript</title></head>
@@ -25,11 +25,32 @@
       </div>
     </header>
     <div id="error" class="error" hidden></div>
-    <section id="scroller">
-      <div id="title" class="title"></div>
-      <div id="turns"></div>
-      <div id="empty" class="empty"></div>
-    </section>
+    <div id="meetingbar" class="meetingbar">
+      <div id="followrow" class="row">
+        <span id="followwhat" class="sent"></span>
+        <button id="follow" class="primary"></button>
+      </div>
+      <div id="followed" class="row" hidden>
+        <span id="agent" class="agent"></span>
+        <span id="sent" class="sent"></span>
+        <button id="sendnow" class="primary" title="Send what was said now, instead of at the next update">Send now</button>
+        <button id="sendagain" class="primary" hidden>Send again</button>
+        <button id="unfollow" class="quiet">Stop following</button>
+      </div>
+    </div>
+    <div id="split">
+      <section id="scroller">
+        <div id="title" class="title"></div>
+        <div id="turns"></div>
+        <div id="empty" class="empty"></div>
+      </section>
+      <section id="pane" hidden>
+        <div class="panehead"><span>Meeting page</span><span><a id="openpage" href="#" title="Open it in the browser" hidden>Open ↗</a><button id="full" title="Let the meeting page fill this window">⛶ Fill window</button></span></div>
+        <iframe id="page" sandbox="allow-scripts" title="The meeting page"></iframe>
+        <div id="nopage" class="empty">The meeting page appears here once there is one, a few minutes into the meeting.</div>
+      </section>
+    </div>
+    <button id="exitfull" class="exitfull" hidden>Show the transcript</button>
     <button id="latest" class="latest" hidden>↓ Latest</button>
     <footer id="footer"></footer>
   </main>

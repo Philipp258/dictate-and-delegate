@@ -85,6 +85,7 @@ async function createContext({ log: baseLog } = {}) {
     everything: path.join(data, 'everything'),
     link: path.join(data, 'link.json'),
     transcripts: dir('transcripts'),
+    meetingPages: dir('meeting-pages'),
   };
 
   // The network log (Copy network log): every request, with the network at that moment. Only

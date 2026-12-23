@@ -10,8 +10,8 @@
 //     send(frame, …) → promise       one frame, resolved once the service has it
 //     callStarted / callEnding / callEnded, heard    a call, and what of it he heard
 //     hold() / warm() / look()       when the connection is wanted besides that
-//     events: say, insert, done, failed, progress (what comes), arrived, withdrawn (what became of
-//     a kept frame nobody waits for any more), status
+//     events: say, insert, done, failed, page, progress (what comes), arrived, withdrawn, dropped
+//     (what became of a kept frame nobody waits for any more), status
 //
 // What must not get lost is in a file before it goes (keep) and stays there until the service says
 // it has it, across cuts and restarts, always under the same id. So does the place in the service's
@@ -670,7 +670,7 @@ class Link extends EventEmitter {
     if (!(m.n > 0)) return this.log('link: unknown: ' + clip(m.t));
     const { s } = this;
     if (m.n <= s.after) return; // Had it.
-    if (['say', 'insert', 'done', 'failed'].includes(m.t)) this.item(m);
+    if (['say', 'insert', 'done', 'failed', 'page'].includes(m.t)) this.item(m);
     else this.log('link: unknown item: ' + clip(m.t));
     s.after = m.n;
     this.save();
@@ -753,6 +753,7 @@ class Link extends EventEmitter {
     if (e.frame.t === 'said' && e.keep) this.tell('withdrawn', e, reason);
     else if (e.keep) this.log('link: not sent any more: ' + e.frame.t + ' (' + reason + ')');
     if (e.reject) e.reject(Object.assign(new NotConnected(reason), { withdrawn: e.keep }));
+    else if (e.frame.t !== 'said') this.tell('dropped', e, reason);
   }
 
   /** In one write: false when it couldn't be (a full disk); then it's in memory only. */

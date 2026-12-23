@@ -126,12 +126,12 @@ function start() {
   let readyToQuit = false;
   app.on('before-quit', (event) => {
     // A call's end (your last words, then the end) is told first, as
-    // Android's service stays up until it's delivered: at most END_BUDGET_MS.
+    // Android's service stays up until it's delivered: at most END_BUDGET_MS. So is a meeting's end.
     if (!readyToQuit && call) {
       event.preventDefault();
       readyToQuit = true;
       const ending = call.active() ? call.end() : call.settled();
-      Promise.race([Promise.resolve(ending).catch(() => {}), new Promise((r) => setTimeout(r, 30_000))]).then(() => app.quit());
+      Promise.race([Promise.all([Promise.resolve(ending).catch(() => {}), transcripts && transcripts.quit().catch(() => {})]), new Promise((r) => setTimeout(r, 30_000))]).then(() => app.quit());
       return;
     }
     ctx.link.stop();
@@ -211,7 +211,7 @@ function start() {
     };
     ctx.telemetry.callWait = callWait;
     ctx.telemetry.counts = async () => ({ waiting: (dictation.hasSavedRecording() ? 1 : 0) + ctx.callNotes.kept().length, queued: (await ctx.outbox.queued()).length });
-    transcripts = require('./transcript').createTranscripts({ ctx, audio, preload: PRELOAD });
+    transcripts = require('./transcript').createTranscripts({ ctx, audio, preload: PRELOAD, problem: (p) => problemNotice({ id: '', ...p }) });
     panel = createPanel();
     try {
       call = require('./call').createCall({ ctx, audio, shell: callShell() });
@@ -261,9 +261,10 @@ function start() {
       if (ready) ctx.everything.kick();
     });
     ctx.link.start();
+    transcripts.finishLeft();
     for (const url of pendingUrls.splice(0)) handleUrl(url);
     if (process.env.DD_E2E) {
-      global.__dd = { ctx, audio, dictation: () => dictation, panel: () => panel, call: () => call, openMain, panelAction, startCall, toggleDictation, mainWindow: () => mainWindow, activation, updater: () => updater };
+      global.__dd = { ctx, audio, dictation: () => dictation, panel: () => panel, call: () => call, openMain, panelAction, startCall, toggleDictation, mainWindow: () => mainWindow, activation, updater: () => updater, transcripts: () => transcripts };
       const done = (code, message) => {
         const line = message + '\n';
         if (process.env.DD_TRACE) fs.appendFileSync(process.env.DD_TRACE, line);
