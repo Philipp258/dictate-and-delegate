@@ -59,6 +59,10 @@ function throughSips(buffer) {
 
 /** The link's key in the vault. */
 const LINK_KEY = 'linkKey';
+/** Versions before 1.0 kept their assistant here; it's only read to tell that there was one. */
+const BEFORE_LINKS = 'chiefId';
+/** A link was connected since, or he goes on without an assistant: nothing about a new link is said any more. */
+const LINK_SETTLED = 'linkSettled';
 
 async function createContext({ log: baseLog } = {}) {
   const data = app.getPath('userData');
@@ -133,7 +137,7 @@ async function createContext({ log: baseLog } = {}) {
       keyInUse = null;
     }
   };
-  const link = new linkLib.Link({ state: new FilePrefs(files.link), key: linkKey, newKey: saveLinkKey, hello, log });
+  const link = new linkLib.Link({ state: new FilePrefs(files.link), key: linkKey, newKey: saveLinkKey, hadBefore: () => !!prefs.get(BEFORE_LINKS, '') && prefs.get(LINK_SETTLED, false) !== true, hello, log });
   /** The link being connected, so that a second click doesn't use up the invitation. */
   let connecting = null;
   link.on('status', () => ctx.emit('settings', 'link'));
@@ -180,6 +184,7 @@ async function createContext({ log: baseLog } = {}) {
         await before;
         const welcome = await linkLib.probe({ address, key }, hello);
         await saveLinkKey(welcome.key);
+        prefs.set(LINK_SETTLED, true);
         link.use({ address }, welcome);
         link.warm(); // Once with the new key, right away: from then on the invitation opens nothing.
         telemetry.linkChanged();
@@ -191,6 +196,10 @@ async function createContext({ log: baseLog } = {}) {
       } finally {
         if (connecting === mine) connecting = null;
       }
+    },
+    withoutAssistant() {
+      prefs.set(LINK_SETTLED, true);
+      ctx.emit('settings', 'link');
     },
     forgetLink() {
       link.forget();

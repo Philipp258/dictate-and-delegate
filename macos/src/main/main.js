@@ -437,6 +437,7 @@ function start() {
     d.on('notice', (text) => ctx.log(`dictation: ${text}`));
     d.on('notes', (id) => ctx.emit('notes', id));
     // Fail loudly: a recording not written down or a note not sent is a notification too.
+    d.on('needsLink', () => openMain('assistant'));
     d.on('problem', (p) => problemNotice(p));
     d.on('resolved', (id) => clearProblem(id));
     return d;

@@ -211,12 +211,13 @@ const clip = (s, n = 40) => {
 class Link extends EventEmitter {
   /**
    * state: a FilePrefs, written at once; key() → the device key ("" for none); newKey(key): the service
-   * gave another one, resolves once it's saved; hello: { version,
+   * gave another one, resolves once it's saved; hadBefore(): an assistant was set up before there were
+   * links, and none was connected since; hello: { version,
    * device }; times: other TIMES (tests).
    */
-  constructor({ state, key, newKey = async () => {}, hello = {}, log = () => {}, clock = () => Date.now(), times = {}, WebSocket, fetch: f = (...a) => globalThis.fetch(...a), addresses = () => Object.values(os.networkInterfaces()).flat().map((a) => a.address) }) {
+  constructor({ state, key, newKey = async () => {}, hadBefore = () => false, hello = {}, log = () => {}, clock = () => Date.now(), times = {}, WebSocket, fetch: f = (...a) => globalThis.fetch(...a), addresses = () => Object.values(os.networkInterfaces()).flat().map((a) => a.address) }) {
     super();
-    Object.assign(this, { state, key, newKey, hello, log, clock, WebSocket, fetch: f, addresses });
+    Object.assign(this, { state, key, newKey, hadBefore, hello, log, clock, WebSocket, fetch: f, addresses });
     this.times = { ...TIMES, ...times };
     const saved = state.get(KEY, {});
     /** address, box, after, name, open, accepts; queue: frames kept; awaited: { id: { at, call, waits } } (waits: why the answer waits); calls: { id: { at, says, ended? } }. */
@@ -242,6 +243,10 @@ class Link extends EventEmitter {
 
   configured() {
     return !!(this.s.address && this.key());
+  }
+
+  needsLink() {
+    return !this.configured() && this.hadBefore();
   }
 
   host() {
@@ -282,12 +287,12 @@ class Link extends EventEmitter {
   }
 
   /**
-   * { configured, ready, why, kind, reason }: why there's no connection right now although one is
+   * { configured, needsLink, ready, why, kind, reason }: why there's no connection right now although one is
    * wanted ("" there is, or none is wanted); reason: the same in a few words.
    */
   status() {
     const t = this.ready || !this.trouble ? null : this.trouble;
-    return { configured: this.configured(), ready: this.ready, why: t ? t.message : '', kind: t ? t.kind : '', reason: t ? t.reason || t.message : '' };
+    return { configured: this.configured(), needsLink: this.needsLink(), ready: this.ready, why: t ? t.message : '', kind: t ? t.kind : '', reason: t ? t.reason || t.message : '' };
   }
 
   /** The app started: what a killed app left goes on its way. */
@@ -395,7 +400,7 @@ class Link extends EventEmitter {
    *   within: one that isn't kept is given up after this (ms), or as soon as it's clear that no try helps.
    */
   send(frame, { keep = false, note = null, kept = () => {}, within = 20_000 } = {}) {
-    if (!this.configured()) return Promise.reject(new NotConnected(tr('No assistant is connected. Paste its link in Settings → Assistant.'), 'none'));
+    if (!this.configured()) return Promise.reject(new NotConnected(this.needsLink() ? tr('Your assistant needs a new link (Settings → Assistant).') : tr('No assistant is connected. Paste its link in Settings → Assistant.'), 'none'));
     const f = { ...frame, id: frame.id || newId() };
     const before = this.queue.find((e) => e.frame.id === f.id);
     if (before && before.promise) return before.promise;

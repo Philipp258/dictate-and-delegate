@@ -522,7 +522,7 @@ function createMethods(ctx, shell = {}, push = () => {}) {
       ? tr('%1$s · Anthropic, your key', textModel.claude(prefs).name)
       : textModel.modelName(prefs) + ' · OpenRouter';
   const refineLabel = () => tr('When you tap ✨ Refine · %1$s', textModel.name(prefs, vault));
-  const connectionLabel = () => (link.configured() ? link.status().reason || tr('Connected to %1$s', link.who()) : tr('Not set up'));
+  const connectionLabel = () => (link.configured() ? link.status().reason || tr('Connected to %1$s', link.who()) : link.needsLink() ? tr('Needs a new link') : tr('Not set up'));
   const permissions = async () => {
     const p = (await call('permissions')) || {};
     return { microphone: p.microphone || 'not-determined', accessibility: !!p.accessibility, notifications: p.notifications !== false };
@@ -1294,6 +1294,9 @@ function createMethods(ctx, shell = {}, push = () => {}) {
         await link.test();
         return tr('✓  Connected to %1$s.', link.who());
       });
+    },
+    withoutAssistant() {
+      ctx.withoutAssistant();
     },
     forgetLink() {
       return linkAction(async () => {

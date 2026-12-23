@@ -803,6 +803,13 @@ function pageTry(root) {
 
 // ------------------------------------------------------------------ the assistant
 
+const needsLinkText = () => [strong('Your assistant needs a new link'), p('Since this update the app reaches it over a link. Paste yours to go on.', 'small gap-4')];
+
+function needsLinkCard() {
+  if (!S.link.needsLink) return null;
+  return h('div', { class: 'card warncard gap-12', id: 'needs-link' }, needsLinkText(), h('div', { class: 'btns gap-8' }, btn('Paste the link', 'primary', () => open('assistant'))));
+}
+
 /** The link: what is behind it and how it stands, or the field to paste one. Also the last setup page. */
 function pageAssistant(root, onboarding) {
   const l = S.link;
@@ -824,6 +831,7 @@ function pageAssistant(root, onboarding) {
       strong('Another link', 'gap-24'),
     ]);
   }
+  if (l.needsLink) add(root, h('div', { class: 'card warncard gap-16', id: 'needs-link' }, needsLinkText()));
   const field = input({ type: 'password', placeholder: 'https://…/#…', id: 'link-input' });
   const connect = btn('Connect', l.configured ? 'outline' : 'primary', () => {
     const said = l.configured ? other : result;
@@ -835,7 +843,7 @@ function pageAssistant(root, onboarding) {
     p('Paste the link you were given for this device; it works once. Calls, dictations for your assistant, files, text to insert and failure reports then go over one connection to that address.', 'muted small ' + (l.configured ? 'gap-4' : 'gap-16')),
     h('div', { class: 'gap-8' }, field),
     l.configured ? other : result,
-    h('div', { class: 'btns gap-12' }, connect),
+    h('div', { class: 'btns gap-12' }, connect, l.needsLink && !onboarding ? btn('Go on without an assistant', 'quiet', () => act(() => api('withoutAssistant'))) : null),
   ]);
   if (onboarding) {
     add(root, h('div', { class: 'grow' }));
@@ -882,6 +890,7 @@ function updateLine() {
 async function pageHome(root) {
   add(root, h('h1', { class: 'title' }, 'Dictate & Delegate'));
   add(root, updateBanner());
+  add(root, needsLinkCard());
   if (!S.keys.openrouter) add(root, h('button', { class: 'card warncard clickable gap-12 btn block', style: 'height:auto;padding:14px 16px;justify-content:flex-start', onclick: () => open('key') }, strong('Add your OpenRouter key to start dictating')));
   else if (S.permissions.microphone === 'denied' || S.permissions.microphone === 'restricted')
     add(root, h('button', { class: 'card warncard clickable gap-12 btn block', style: 'height:auto;padding:14px 16px;justify-content:flex-start', onclick: () => open('start') }, strong('Finish setup to start dictating')));
@@ -889,7 +898,7 @@ async function pageHome(root) {
   recordControls(rec, 'Start dictating');
   root.append(rec);
   add(root, h('div', { class: 'gap-12' }, btn('📝 Live transcript of the mic and the Mac', 'outline', () => act(() => api('openTranscript')), { block: true })));
-  if (S.link.configured && S.handsFreeAvailable) {
+  if ((S.link.configured || S.link.needsLink) && S.handsFreeAvailable) {
     const snap = await api('call').catch(() => null);
     add(root, [h('div', { class: 'gap-12' }, btn(snap && snap.active ? '🎧 Hands-free is on' : fmt('🎧 Hands-free with %1$s', S.link.who), 'outline', () => go('handsfree'), { block: true })), unsentLine()]);
   }
@@ -903,7 +912,7 @@ async function pageHome(root) {
     for (const x of data.needs)
       add(root, h(
         'button',
-        { class: 'card warncard clickable gap-8 btn block', style: 'height:auto;display:block;text-align:left;font-weight:400', onclick: () => open('note', { id: x.id }) },
+        { class: 'card warncard clickable gap-8 btn block', style: 'height:auto;display:block;padding:12px 16px;text-align:left;font-weight:400;white-space:normal', onclick: () => open('note', { id: x.id }) },
         p(dateTime(x.created) + ' · ' + x.elapsed + (x.preview ? ' · ' + x.preview.slice(0, 80) : ''), 'muted small'),
         p(x.line, 'warn gap-4'),
       ));
@@ -1745,6 +1754,7 @@ async function recentEvents(root) {
 
 async function pageHandsFree(root) {
   heading(root, 'Hands-free');
+  if (S.link.needsLink) return add(root, needsLinkCard());
   if (!S.link.configured) {
     add(root, [p('Connect your assistant first.', 'warn gap-16'), h('div', { class: 'btns gap-12' }, btn('Connect your assistant', 'outline', () => open('assistant')))]);
     return;

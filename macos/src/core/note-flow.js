@@ -97,6 +97,7 @@ function fresh(n, now) {
   // Cut off without Stop (the microphone, quitting): it may be half a sentence, so it waits for the user.
   if (n.interrupted === true && ok === 0) return false;
   if (num(n.stoppedAt) > ok) return false;
+  if (has(n, 'noLinkAt') && num(n.noLinkAt) >= ok) return false;
   return now - anchor(n) <= AUTO_MS;
 }
 
@@ -185,6 +186,14 @@ function unanswered(n, why, now) {
   event(n, now, why);
 }
 
+function noLink(n, now) {
+  if (!meantForAssistant(n)) wantAssistant(n, now);
+  for (const k of ['chiefQueued', 'chiefNextTry', 'chiefSending']) delete n[k];
+  n.noLinkAt = now;
+  n.chiefAskedAt = now; // The app says so right there: no notification on top.
+  event(n, now, 'no link to the assistant: waits for you');
+}
+
 /** Notes from before 0.4.0 queued to go again for two days: now only fresh ones do. */
 function settle(n, now) {
   if (n.chiefQueued !== true || fresh(n, now)) return false;
@@ -228,7 +237,7 @@ function event(n, at, what) {
 
 /** Fields this flow owns besides writing it down: a transcription's copy takes them from the saved note. */
 const OWNED = [
-  'intent', 'intentDropped', 'chiefOkAt', 'stoppedAt', 'route', 'assistant', 'chiefRequest', 'chiefSending', 'chiefTries',
+  'intent', 'intentDropped', 'chiefOkAt', 'stoppedAt', 'noLinkAt', 'route', 'assistant', 'chiefRequest', 'chiefSending', 'chiefTries',
   'chiefFailed', 'chiefFailedAt', 'chiefLastTry', 'chiefQueued', 'chiefNextTry', 'chiefThread', 'chiefLink', 'chiefSent',
   'chiefReply', 'chiefReplyAt', 'chiefReplyN', 'chiefReplyBox', 'chiefMissed',
 ];
@@ -273,6 +282,7 @@ function when(ms, now) {
 function waitReason(n, now) {
   const ok = num(n.chiefOkAt);
   if (num(n.stoppedAt) > ok) return tr('you stopped it');
+  if (has(n, 'noLinkAt') && num(n.noLinkAt) >= ok) return tr('no link was connected');
   if (n.interrupted === true && ok === 0) return tr('the recording was cut off without Stop');
   return tr('it was recorded %1$s', when(recordedAt(n), now));
 }
@@ -441,6 +451,7 @@ module.exports = {
   delayMs,
   sendFailed,
   sendDone,
+  noLink,
   unanswered,
   settle,
   speechFailed,

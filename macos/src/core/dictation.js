@@ -449,55 +449,9 @@ function newSession() {
 const noop = () => {};
 const has = (o, k) => o != null && Object.prototype.hasOwnProperty.call(o, k);
 
+const NEEDS_LINK = () => tr('Your assistant needs a new link. What you said is kept as a note.');
+
 class Dictation extends EventEmitter {
-  /**
-   * Injected (all optional unless marked; async ones may also return plain values):
-   *
-   * prefs                      settings, get(key, fallback)/set/remove (required). Read: model,
-   *                            profileWords, autoInsert (Mac), bubbleOpacity;
-   *                            written: sessionId, recordingId, sessionModel, sessionCreated.
-   * microphone                 { start(onFrame(buf), onFail(err)): Promise, stop(): Promise } (required).
-   *                            Frames: 16 kHz mono PCM16LE, 20 ms each (Buffer or typed array). start
-   *                            throws a friendly Error when there's no permission or no microphone.
-   * pending                    where the recording goes: MemoryPendingAudio / FilePendingAudio(file).
-   * hasKey()                   whether the OpenRouter key is saved (nothing is recorded without it).
-   * transcribe(wav, words, model) → { text, cost }      one chunk, cost in USD or null (required).
-   * decide(transcript, { templates }) → { template, cost }
-   *                            the template Jev says it names (Jev.ask); asked only when there are
-   *                            templates; throws when it fails or is slower than 3 s.
-   * templates()                → the saved template names.
-   * refine(text, { template, recordingId }) → { text, cost, model, anthropic, fallback, keyProblem }
-   *                            the text model (TextModel.process with the template's prompt, the
-   *                            note's attachments, the Refine prompt and the profile context).
-   * refineModel()              → the text model's ID, for a failed Refine's step.
-   * link                       the Link: configured(), who(start), open() → where the conversation can
-   *                            be read ("" for nowhere), host(), warm() (a recording started: the
-   *                            connection is made ready).
-   * send(note, text, request)  → { files, failed: [names] }: hands it over with what was attached
-   *                            (LinkNotes.send); the same request never arrives twice.
-   * took(noteId)               the assistant's text was inserted or copied (LinkNotes.took).
-   * openLink(url)              opens Open chat ↗ in the browser; throws when it can't.
-   * insert(text)               → { how: 'inserted' | 'pasted' | 'copied', clipboard?, reason? }
-   *                            at the cursor of the focused field. 'pasted': the app only took a paste
-   *                            (clipboard: false if the clipboard was restored afterwards). 'copied':
-   *                            it couldn't insert and copied instead (reason: 'permission' without the
-   *                            Accessibility permission). null or a throw: the controller copies.
-   * replaceInPlace(oldText, newText, earlier) → result like insert's, or null when the inserted text
-   *                            isn't in the field unchanged any more (earlier: insert's result).
-   * copy(text)                 puts text on the clipboard.
-   * loadNote(id) → note|null, saveNote(note)   the notes (HistoryStore), plain objects with the
-   *                            Android HistoryEntry keys; costs are Numbers.
-   * attachments                { pendingCount(), claimPending(recordingId) → count, clearPending() }
-   * openAttach()               the 📎: add context while recording goes on.
-   * archiveAudio(recordingId, pending)   keeps the audio for a week (AudioArchive.retain).
-   * startCall({ pcm })         📞: hands-free call seeded with the audio so far (Buffer, or null).
-   * vault                      { set(name, value) }: "transcript" keeps the last text, as on Android.
-   * clock() → ms, timers { setTimeout, clearTimeout }, log(line), uuid() → string, requestId() → an id for a message.
-   *
-   * Events: 'change' (snapshot) on every change; 'notice' (text) where Android shows a toast, e.g.
-   * while the panel is hidden; 'notes' (note id) after a note was saved; 'cancelled' when ✕ threw
-   * a recording away; 'handedToCall' when 📞 made it a hands-free call.
-   */
   constructor(o = {}) {
     super();
     if (!o.prefs) throw new Error('prefs required');
@@ -510,7 +464,7 @@ class Dictation extends EventEmitter {
     this.templateNames = o.templates || (() => []);
     this.refineText = o.refine;
     this.refineModel = o.refineModel || (() => '');
-    this.link = o.link || { configured: () => false, who: (start) => (start ? tr('Your assistant') : tr('your assistant')), open: () => '', host: () => '', warm: noop };
+    this.link = o.link || { configured: () => false, needsLink: () => false, who: (start) => (start ? tr('Your assistant') : tr('your assistant')), open: () => '', host: () => '', warm: noop };
     this.sendOver = o.send;
     this.took = o.took || (async () => {});
     this.openLink = o.openLink || null;
@@ -743,17 +697,24 @@ class Dictation extends EventEmitter {
         }
         break;
       default:
-        if (!this.link.configured()) {
+        if (!this.link.configured() && !this.link.needsLink()) {
           this.say(tr('Connect your assistant in Dictate & Delegate → Settings → Assistant.'));
           return;
         }
         s.assistant = QUEUED;
         s.assistantAuto = false;
-        this.keepIntent(true);
+        this.keepIntent(true); // Without its new link too: the note waits for it, with Send.
+        if (!this.link.configured()) this.sayNeedsLink();
         this.startQueued();
     }
     this.changed();
     this.touch();
+  }
+
+  /** While recording only the line; else the page to paste it opens too. */
+  sayNeedsLink() {
+    this.say(NEEDS_LINK());
+    if (this.state !== RECORDING) this.emit('needsLink');
   }
 
   /**
@@ -961,6 +922,12 @@ class Dictation extends EventEmitter {
    */
   async call() {
     if (this.state !== RECORDING) return;
+    // No call without a link, and nothing said is thrown away: the recording goes on.
+    if (!this.link.configured()) {
+      if (this.link.needsLink()) this.sayNeedsLink();
+      else this.say(tr('Connect your assistant in Dictate & Delegate → Settings → Assistant.'));
+      return;
+    }
     this.transition(STOPPING, tr('Starting the call…'));
     this.stopTicker();
     await this.stopMicrophone();
@@ -1500,6 +1467,14 @@ class Dictation extends EventEmitter {
     let request = null,
       again = false,
       refusal = null;
+    if (!this.link.configured()) {
+      try {
+        await this.update(id, (e) => flow.sent(e) || flow.noLink(e, now));
+      } catch (ex) {
+        return friendly(ex);
+      }
+      return this.link.needsLink() ? tr('Your assistant needs a new link (Settings → Assistant).') : tr('No assistant is connected. Paste its link in Settings → Assistant.');
+    }
     try {
       // Claimed in one change: whether it may go, and its request ID saved before anything goes out.
       await this.update(id, (e) => {
@@ -1589,7 +1564,9 @@ class Dictation extends EventEmitter {
     if (failed !== null || !e) {
       s.assistant = FAILED;
       s.message =
-        e && e.chiefQueued === true
+        e && !this.link.configured() && this.link.needsLink()
+          ? NEEDS_LINK()
+        : e && e.chiefQueued === true
           ? tr("Not sent yet: %1$s It's tried again by itself for a few minutes; the note says how it stands.", failed === null ? '' : failed)
           : tr('Not sent to %1$s: %2$s', this.link.who(), failed === null ? '' : failed);
     } else {
@@ -1743,7 +1720,7 @@ class Dictation extends EventEmitter {
   newSession() {
     this.session = newSession();
     try {
-      this.session.assistantReady = !!this.link.configured();
+      this.session.assistantReady = this.link.configured() || this.link.needsLink(); // Without its new link the buttons stay, and say so.
     } catch {
       this.session.assistantReady = false;
     }
