@@ -30,7 +30,6 @@ final class Answers {
 
   /** A look that takes longer than this (it holds at most HOLD_MS): the call says that bb doesn't answer. */
   private static final int SLOW_MS = 35_000;
-  private static final android.os.Handler MAIN = new android.os.Handler(android.os.Looper.getMainLooper());
   private static final long[] AGAIN_MS = {2_000, 5_000, 10_000};
 
   /** A call's ear. */
@@ -188,6 +187,7 @@ final class Answers {
     private final String key;
     volatile String problem = "";
     private final Object lock = new Object();
+    private final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
     private boolean hurry;
     private int failures;
 
@@ -241,17 +241,17 @@ final class Answers {
             problem = I18n.tr("no answer in %1$d s", SLOW_MS / 1000);
             trouble(problem);
           };
-          if (call) MAIN.postDelayed(slow, SLOW_MS);
+          if (call) main.postDelayed(slow, SLOW_MS);
           try {
             // In a call an awaited answer is looked for all the time, else every few seconds.
             boolean more = read(new BbBridge(c, assistant), call && closely);
             trouble("");
             failures = 0;
             problem = "";
-            MAIN.removeCallbacks(slow);
+            main.removeCallbacks(slow);
             if (!more && !(call && closely)) pause(call ? 4_000 : closely ? 5_000 : 30_000);
           } catch (Exception ex) {
-            MAIN.removeCallbacks(slow);
+            main.removeCallbacks(slow);
             if (ex instanceof InterruptedException stop) throw stop;
             problem = DictationService.friendly(ex);
             // Each time, not only once: a call may have started meanwhile. One failed look alone says nothing.
