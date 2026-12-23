@@ -122,7 +122,7 @@ final class Attachments {
     delete(root());
   }
 
-  /** Same time limit as saved audio: a week, then only the note's text stays (not for a note still queued for the chief). */
+  /** Same time limit as saved audio: a week, then only the note's text stays (not for a note still queued). */
   void prune() {
     File[] notes = root().listFiles();
     long weekAgo = System.currentTimeMillis() - 7L * 86_400_000L;
@@ -155,24 +155,14 @@ final class Attachments {
     return s.toString();
   }
 
-  /**
-   * For the chief of staff: pasted text and text files as {name, text}. Images and PDFs aren't
-   * sent to it in this version; their names go to skipped.
-   */
-  /** Pasted text and text files, for the chief: {name, text}. */
-  List<String[]> texts(String note) {
-    List<String[]> out = new ArrayList<>();
-    for (Item i : of(note)) {
-      switch (i.kind()) {
-        case "text" -> out.add(new String[] {"pasted text", readText(note, i)});
-        case "file" -> out.add(new String[] {i.name(), readText(note, i)});
-        default -> {}
-      }
-    }
+  /** The pasted texts, for the assistant. */
+  List<String> pasted(String note) {
+    List<String> out = new ArrayList<>();
+    for (Item i : of(note)) if (i.kind().equals("text")) out.add(readText(note, i));
     return out;
   }
 
-  /** An image or PDF as bytes, for the chief. */
+  /** A file as bytes, for the assistant. */
   record Binary(String kind, String name, String mimeType, byte[] data) {
     boolean image() {
       return kind.equals("image");
@@ -182,19 +172,20 @@ final class Attachments {
     String fileName() {
       String ext = image() ? ".jpg" : ".pdf";
       String base = name.replaceAll("[^A-Za-z0-9._-]", "_");
-      if (kind.equals("file")) return base; // The app's own (Everything): named right already.
+      if (kind.equals("file")) return base; // Named right already.
       return base.toLowerCase().endsWith(ext) ? base : base.replaceFirst("\\.[A-Za-z0-9]+$", "") + ext;
     }
   }
 
-  /** Images, then PDFs: what goes to the chief as attachments. */
+  /** Images, then the other files: what goes to the assistant as files. */
   List<Binary> binaries(String note) throws IOException {
     List<Binary> images = new ArrayList<>(), others = new ArrayList<>();
     for (Item i : of(note)) {
-      if (!i.kind().equals("image") && !i.kind().equals("pdf")) continue;
+      if (i.kind().equals("text")) continue;
       byte[] data = Files.readAllBytes(new File(folder(note), i.file()).toPath());
       if (i.kind().equals("image")) images.add(new Binary("image", i.name(), "image/jpeg", data));
-      else others.add(new Binary("pdf", i.name(), "application/pdf", data));
+      else if (i.kind().equals("pdf")) others.add(new Binary("pdf", i.name(), "application/pdf", data));
+      else others.add(new Binary("file", i.name(), "text/plain", data));
     }
     images.addAll(others);
     return images;

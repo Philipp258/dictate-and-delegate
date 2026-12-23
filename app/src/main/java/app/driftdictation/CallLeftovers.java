@@ -10,7 +10,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * What a call left that the chief never got (CallSounds): the app was killed during it, or your last
+ * What a call left that the assistant never got (CallSounds): the app was killed during it, or your last
  * words couldn't be written down or sent. It becomes a note like any recording that wasn't written
  * down: on Home, with a notification, to retry or discard. Never sent by itself.
  */
@@ -43,7 +43,7 @@ final class CallLeftovers {
       String full = "";
       if (sounds.lost() > 0 && sounds.hung()) full = tr("%1$d s of what you said in a call couldn't be stored, storage didn't respond: they're lost.", gone);
       else if (sounds.lost() > 0) full = tr("%1$d s of what you said in a call couldn't be stored, storage was full: they're lost.", gone);
-      if (sounds.wordsLost()) full = (full + " " + tr("Words that hadn't reached your chief of staff couldn't be stored either.")).trim();
+      if (sounds.wordsLost()) full = (full + " " + tr("Words that hadn't been sent yet couldn't be stored either.")).trim();
       if (left) toNote(c, sounds.dir, (tr("Part of what you said in a call couldn't be written down.") + " " + full).trim());
       if (!full.isEmpty()) {
         Problems.callLost(c, sounds.dir.getName(), left, full);

@@ -21,7 +21,7 @@ final class Everything {
 
   static final String TECHNICAL = "dictate-and-delegate-technical.txt.gz", CALLS = "dictate-and-delegate-calls.txt.gz";
 
-  /** Longer recordings stay here, unread: too big for bb's text channel, and for the memory to encode them. */
+  /** Longer recordings stay here, unread: too big for the memory to encode them. */
   static final long LONGEST = AudioFiles.BYTES_PER_SECOND * 300L;
 
   /** All recordings of one send together at most: they're in memory at once. */
@@ -31,7 +31,7 @@ final class Everything {
     return pcm.length() <= LONGEST;
   }
 
-  /** A recording larger than this doesn't fit bb's text channel (BbBridge.BASE64_MAX): it's named instead. */
+  /** A recording larger than this is named instead. */
   static final int RECORDING_MAX = 2_900_000;
 
   private static final String PREFS = "everything", REQUEST = "request", ERROR = "error", NEXT = "next", TRIES = "tries", SENT = "sent", ABOUT = "about", MISSING = "missing", LEFT = "left", ASKED = "asked";
@@ -81,10 +81,10 @@ final class Everything {
       if (!dir.mkdirs() && !dir.isDirectory()) throw new IOException(tr("Dictate & Delegate couldn't read or write its files. Check available storage, then retry."));
       List<String> about = new ArrayList<>(), left = new ArrayList<>();
       write(dir, TECHNICAL, gzip(technical(c)));
-      about.add(TECHNICAL + ": network log, the recent notes' steps without their text, what Desk hasn't got yet, settings that matter");
+      about.add(TECHNICAL + ": network log, the recent notes' steps without their text, technical data that hasn't gone yet, settings that matter");
       if (calls) {
-        // The second assistant's calls are none of this chief's business.
-        write(dir, CALLS, gzip(HandsFreeLog.callsWith(HandsFreeService.log(c), 0, !Assistants.connected(c).contains(1))));
+        // The second assistant's calls are none of the first one's business.
+        write(dir, CALLS, gzip(HandsFreeLog.callsWith(HandsFreeService.log(c), 0, !Assistants.ready(c).contains(1))));
         about.add(CALLS + ": what the calls heard and did, with what was said");
       }
       int total = 0;
@@ -106,7 +106,7 @@ final class Everything {
           total += flac.length;
           about.add(name + " (" + length + "): couldn't be written down");
         }
-      prefs(c).edit().putString(REQUEST, ChiefText.requestId()).putLong(ASKED, System.currentTimeMillis()).putString(ABOUT, String.join("\n", about)).putString(LEFT, String.join("; ", left)).remove(ERROR).remove(TRIES).remove(NEXT).commit();
+      prefs(c).edit().putString(REQUEST, LinkClient.newId()).putLong(ASKED, System.currentTimeMillis()).putString(ABOUT, String.join("\n", about)).putString(LEFT, String.join("; ", left)).remove(ERROR).remove(TRIES).remove(NEXT).commit();
     }
   }
 
@@ -137,7 +137,7 @@ final class Everything {
   /** The technical part: numbers, times and errors, never a note's text. */
   private static String technical(Context c) {
     StringBuilder s = new StringBuilder(Outbox.appName()).append('\n').append("Speech model: ").append(new Profile(c.getSharedPreferences("settings", Context.MODE_PRIVATE)).fixedModel())
-        .append("\nTechnical data for Desk: ").append(Telemetry.line(c)).append("\n\n== Recent notes: steps ==\n");
+        .append("\nTechnical data: ").append(Telemetry.line(c)).append("\n\n== Recent notes: steps ==\n");
     synchronized (DictationService.NOTES) {
       try (HistoryStore h = new HistoryStore(c)) {
         for (HistoryEntry e : h.list(100, 0)) if (NoteFlow.assistant(e.json) == 0) s.append(steps(e.json)).append('\n');
@@ -145,7 +145,7 @@ final class Everything {
         s.append("(couldn't be read: ").append(ex.getClass().getSimpleName()).append(")\n");
       }
     }
-    return s.append("\n== Not sent to Desk yet ==\n").append(Telemetry.read(c)).append("\n\n== Network log ==\n").append(NetLog.report(Outbox.appName(), Outbox.ownLog(c, 0))).toString();
+    return s.append("\n== Technical data not sent yet ==\n").append(Telemetry.read(c)).append("\n\n== Network log ==\n").append(NetLog.report(Outbox.appName(), Outbox.ownLog(c, 0))).toString();
   }
 
   /** The fields of a note that say how it went; a list, so no text slips in with a new field. */
@@ -191,20 +191,13 @@ final class Everything {
         p.edit().putLong(NEXT, due(p)).apply();
         return p.getString(ERROR, "");
       }
-      // A call with this chief is on: it would read it out.
-      // It goes once the call is quiet, or waited long enough (CallWait).
-      long wait = now ? 0 : HandsFreeService.wait(0, p.getLong(ASKED, 0), CallWait.CHIEF_MS);
-      if (wait > 0) {
-        p.edit().putLong(NEXT, System.currentTimeMillis() + wait).apply();
-        return p.getString(ERROR, "");
-      }
       sending = true;
       // Counted before the try: should the app be stopped in the middle, the next one knows it may have arrived.
       int tries = p.getInt(TRIES, 0) + 1;
       p.edit().putInt(TRIES, tries).commit();
       try {
-        BbBridge bb = new BbBridge(c, 0);
-        if (!bb.connected() || bb.chiefId().isEmpty()) throw new IOException(tr("No chief of staff is set up. Set one up in Settings → bb."));
+        Link link = Link.need(c, 0);
+        if (!Link.accepts(c, 0, "report")) throw new IOException(tr("%1$s doesn't take reports.", Assistants.name(c, 0)));
         List<Attachments.Binary> files = new ArrayList<>();
         String said;
         synchronized (Everything.class) {
@@ -214,10 +207,10 @@ final class Everything {
             java.util.Arrays.sort(all);
             for (File f : all) files.add(new Attachments.Binary("file", f.getName(), f.getName().endsWith(".flac") ? "audio/flac" : "application/gzip", Files.readAllBytes(f.toPath())));
           }
-          said = "[app data] I tapped \"Send everything\" in Dictate & Delegate: what it knows about its problems. Look into what went wrong or was slow." + (HandsFreeService.callWith() == 0 ? Outbox.IN_CALL : "") + "\n\n" + p.getString(ABOUT, "");
+          said = "Send everything was tapped in " + Outbox.appName() + ": what the app knows about its problems.\n\n" + p.getString(ABOUT, "");
         }
         String left = p.getString(LEFT, "");
-        BbBridge.Sent sent = bb.sendRequest(bb.chiefId(), said, List.of(), files, request, tries > 1);
+        Link.Sent sent = link.report(request, said, files);
         drop(c, request);
         p.edit().putLong(SENT, System.currentTimeMillis()).putString(MISSING, String.join("; ", sent.failed()) + (left.isEmpty() || sent.failed().isEmpty() ? "" : "; ") + left).apply();
         return null;

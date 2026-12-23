@@ -6,8 +6,8 @@ android {
         applicationId 'app.driftdictation'
         minSdk 34
         targetSdk 36
-        versionCode((project.findProperty('versionCode') ?: '92') as int)
-        versionName project.findProperty('versionName') ?: '3.11.0'
+        versionCode((project.findProperty('versionCode') ?: '93') as int)
+        versionName project.findProperty('versionName') ?: '4.0.0'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         // OpenRouter's API. Tests point debug builds at a local fake: -PopenrouterUrl=http://127.0.0.1:8797/api/v1
         buildConfigField 'String', 'OPENROUTER_URL', "\"${project.findProperty('openrouterUrl') ?: 'https://openrouter.ai/api/v1'}\""
@@ -30,6 +30,8 @@ android {
     }
     buildFeatures { buildConfig true }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    // The stand-in for the other end of a link, for the tests on the computer and on a phone.
+    sourceSets { test.java.srcDir 'src/testShared/java'; androidTest.java.srcDir 'src/testShared/java' }
     lint { abortOnError true }
 }
 dependencies {

@@ -37,7 +37,7 @@ final class Profile {
   /**
    * Removes settings from earlier versions: spoken languages, words collected from fixes, the
    * Simple/Advanced mode, the text model choices, the account at Drift's former server, "Act on
-   * requests", and what Jev did by itself (Refine, sending to the chief by its name; 3.7.0).
+   * requests", and what Jev did by itself (Refine, sending to the assistant by its name; 3.7.0).
    */
   void forgetRetired() {
     prefs

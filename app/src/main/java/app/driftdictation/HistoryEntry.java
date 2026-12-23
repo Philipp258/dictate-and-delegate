@@ -78,7 +78,7 @@ final class HistoryEntry {
     return new BigDecimal(json.optString("routeCost", "0"));
   }
 
-  /** The part of cost the voice charged for reading the chief's replies (hands-free). */
+  /** The part of cost the voice charged for reading the assistant's replies (hands-free). */
   BigDecimal voiceCost() {
     return new BigDecimal(json.optString("voiceCost", "0"));
   }

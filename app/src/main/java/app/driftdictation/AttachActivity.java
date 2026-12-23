@@ -53,7 +53,7 @@ public final class AttachActivity extends Activity {
       ui.add(
           root,
           ui.text(
-              tr("Your chief of staff gets all of it: pasted text in the message, images and PDFs as attachments."),
+              tr("Your assistant gets all of it: pasted text in the message, images and PDFs as files."),
               12,
               Ui.MUTED),
           4);

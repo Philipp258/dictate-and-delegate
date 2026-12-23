@@ -18,7 +18,7 @@ import java.util.concurrent.Executors;
 import org.json.JSONObject;
 
 /**
- * What you said in a call and the chief hasn't got yet: its sound in files as it's recorded (one
+ * What you said in a call and the assistant hasn't got yet: its sound in files as it's recorded (one
  * per part of your turn, and one for the stretch going on), its words once it's written down. In
  * memory only the last RECENT_BYTES of it, so a call that hears a TV for hours doesn't fill the
  * app's memory; the rest is read back when it's written down. A file goes once its words went.

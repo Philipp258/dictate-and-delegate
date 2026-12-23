@@ -10,7 +10,7 @@ import android.content.Context;
 import android.content.Intent;
 
 /**
- * Fail loudly: a recording that wasn't written down, or a note that didn't reach its chief, shows
+ * Fail loudly: a recording that wasn't written down, or a note that didn't reach its assistant, shows
  * as a phone notification (besides the note and Home) until it's resolved, written down, sent or
  * discarded. Tapping it opens the note, with what went wrong and its details. One per note.
  */
@@ -23,7 +23,7 @@ final class Problems {
     NotificationManager m = context.getSystemService(NotificationManager.class);
     if (m != null && m.getNotificationChannel(CHANNEL) == null) {
       NotificationChannel c = new NotificationChannel(CHANNEL, tr("Not written down or not sent"), NotificationManager.IMPORTANCE_DEFAULT);
-      c.setDescription(tr("A recording that wasn't written down, or a note that didn't reach your chief of staff."));
+      c.setDescription(tr("A recording that wasn't written down, or a note that didn't reach your assistant."));
       m.createNotificationChannel(c);
     }
     return m;
@@ -34,18 +34,18 @@ final class Problems {
   }
 
   private static String to(Context context, HistoryEntry e) {
-    return Assistants.several(context) ? Assistants.name(context, NoteFlow.assistant(e.json)) : tr("your chief of staff");
+    return Assistants.name(context, NoteFlow.assistant(e.json));
   }
 
   /** It wasn't written down (why: plain words with the real error). */
   static void notWritten(Context context, HistoryEntry e, String why) {
-    boolean chief = NoteFlow.meantForChief(e.json);
-    show(context, e, chief ? tr("Not written down, not sent to %1$s", to(context, e)) : tr("Recording not written down"), why + " " + tr("The audio is kept: open it to retry."));
+    boolean send = NoteFlow.meantForAssistant(e.json);
+    show(context, e, send ? tr("Not written down, not sent to %1$s", to(context, e)) : tr("Recording not written down"), why + " " + tr("The audio is kept: open it to retry."));
   }
 
-  /** Words of a call that never reached its chief (all written down): the user reads and sends them. */
+  /** Words of a call that never reached its assistant (all written down): the user reads and sends them. */
   static void callWords(Context context, HistoryEntry e) {
-    show(context, e, tr("Words from a call not sent"), tr("Your last words in a call didn't reach your chief of staff. Open the note to read and send them."));
+    show(context, e, tr("Words from a call not sent"), tr("Your last words in a call didn't reach %1$s. Open the note to read and send them.", to(context, e)));
   }
 
   /** What a call couldn't store before it ended: it's in no note (note: the rest is in one). */
@@ -58,19 +58,29 @@ final class Problems {
     try (HistoryStore history = new HistoryStore(context)) {
       HistoryEntry e = history.get(noteId);
       if (e == null) return;
-      boolean chief = NoteFlow.meantForChief(e.json);
-      show(context, e, chief ? tr("Only silence recorded, not sent to %1$s", to(context, e)) : tr("Only silence recorded"), why);
+      boolean send = NoteFlow.meantForAssistant(e.json);
+      show(context, e, send ? tr("Only silence recorded, not sent to %1$s", to(context, e)) : tr("Only silence recorded"), why);
     } catch (Exception ex) {
       android.util.Log.w("Problems", "silent: " + ex);
     }
   }
 
-  /** It didn't reach its chief, and isn't tried again by itself (or keeps failing). */
+  /** It didn't reach its assistant, and isn't tried again by itself (or keeps failing). */
   static void notSent(Context context, HistoryEntry e, String why) {
     show(context, e, tr("Not sent to %1$s", to(context, e)), why);
   }
 
-  /** Written down, meant for a chief, but too old to go by itself: the user reads it and sends it. */
+  /** It got there, but no answer comes (why). */
+  static void unanswered(Context context, HistoryEntry e, String why) {
+    show(context, e, tr("No answer from %1$s", to(context, e)), why);
+  }
+
+  /** A text an assistant sent can't be stored: it comes again as long as it can't. */
+  static void textNotStored(Context context, int assistant, String why) {
+    show(context, "text:" + assistant, "", tr("A text from %1$s couldn't be stored", Assistants.name(context, assistant)), tr("%1$s It's fetched again.", why), "");
+  }
+
+  /** Written down, meant for an assistant, but too old to go by itself: the user reads it and sends it. */
   static void waitsForYou(Context context, HistoryEntry e) {
     show(
         context,

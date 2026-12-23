@@ -18,7 +18,6 @@ import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import org.json.JSONObject;
@@ -31,16 +30,16 @@ final class Telemetry {
 
   static final long ALIVE_MS = 20 * 3600_000L;
 
-  /** After so many deliveries failed in a row the chief hears of failures in the chat again. */
+  /** After so many deliveries failed in a row failures are reported again (Outbox). */
   static final int FAILING = 3;
 
-  /** A batch's JSON at most: with its escapes it stays under bb's limit for a snippet. */
+  /** A batch's JSON at most. */
   static final int BATCH_CHARS = 60_000;
 
   /** The wait before a delivery: after an ordinary event, after a problem, while the app is busy. */
   static final long SOON_MS = 10 * 60_000, PROBLEM_MS = 2 * 60_000, BUSY_MS = 2 * 60_000;
 
-  /** After a failed delivery (doubling, up to the last), and when this bb's Desk can't take it. */
+  /** After a failed delivery (doubling, up to the last), and when the other side doesn't take it. */
   static final long RETRY_MS = 15 * 60_000, RETRY_MAX_MS = 6 * 3600_000L, UNSUPPORTED_MS = 24 * 3600_000L;
 
   // ------------------------------------------------------------------ events (unit-tested)
@@ -65,18 +64,13 @@ final class Telemetry {
 
   /** A request's name here from the network log's ("OpenRouter transcribe x/y" → "transcribe"); null: left out. */
   static String what(String logged) {
-    // Its own deliveries would never end; the second assistant's bb is nobody's business here.
-    // Signing in and out isn't named by assistant, and he watches it anyway.
-    if (logged.startsWith("bb telemetry") || logged.startsWith("bb2 ") || logged.startsWith("bb sign-")) return null;
     if (logged.startsWith("OpenRouter transcribe")) return "transcribe";
     if (logged.startsWith("OpenRouter chat") || logged.startsWith("Anthropic")) return "refine";
     if (logged.startsWith("Jev")) return "jev";
     if (logged.startsWith("TTS")) return "tts";
     if (logged.startsWith("live transcription")) return "live connect";
-    if (logged.startsWith("bb tell")) return "bb tell";
-    if (logged.startsWith("bb token")) return "bb token";
-    if (logged.startsWith("bb ")) return "bb read";
-    if (logged.startsWith("ntfy")) return "ntfy";
+    if (logged.startsWith("link file")) return "file";
+    if (logged.startsWith("link")) return "link connect";
     if (logged.startsWith("update")) return "update";
     return "other";
   }
@@ -93,7 +87,9 @@ final class Telemetry {
     for (Throwable t = ex; t != null; t = t.getCause() == t ? null : t.getCause()) {
       if (t instanceof OpenRouter.Busy b) return "HTTP " + b.status;
       if (t instanceof OpenRouter.Refused r) return "HTTP " + r.status;
-      if (t instanceof Mcp.McpException m && m.status > 0) return "HTTP " + m.status;
+      if (t instanceof LinkClient.FileRefused f) return "HTTP " + f.status;
+      if (t instanceof LinkClient.Refused) return "refused";
+      if (t instanceof LinkClient.Later) return "not connected";
     }
     String kind = NetLog.classify(ex);
     if (!kind.startsWith("app error")) return code(kind);
@@ -216,7 +212,7 @@ final class Telemetry {
     if (js != null) js.cancel(JOB);
   }
 
-  /** This installation's random name for Desk; not derived from the phone. */
+  /** This installation's random name for the other side; not derived from the phone. */
   private static String device(Context c) {
     synchronized (LOCK) {
       String id = prefs(c).getString(DEVICE, "");
@@ -287,8 +283,7 @@ final class Telemetry {
     String what = what(logged);
     if (what == null) return;
     boolean ok = !failed && status >= 100 && status < 300;
-    if (ok && (what.equals("ntfy") || what.equals("update") || what.equals("bb read"))) return; // noise
-    if (what.equals("ntfy") && Assistants.connected(app).contains(1)) return; // Whose topic it was isn't known here.
+    if (ok && what.equals("update")) return; // noise
     if (result.endsWith("closed by the app") || result.equals("cancelled")) return; // what he stopped is no failure
     Event e = new Event("request").put("what", what).put("model", model(logged)).put("result", ok ? "ok" : result).put("ms", ms);
     if (status > 0) e.put("status", status);
@@ -317,7 +312,7 @@ final class Telemetry {
     add(e, System.currentTimeMillis(), network(), SOON_MS);
   }
 
-  /** When bb took each request, for how long the answer takes; the last ones, of this process. */
+  /** When each request was there, for how long the answer takes; the last ones, of this process. */
   private static final Map<String, Long> ACCEPTED =
       java.util.Collections.synchronizedMap(
           new LinkedHashMap<>() {
@@ -328,7 +323,7 @@ final class Telemetry {
           });
 
   /**
-   * A message to the chief: ms of this try (from the send to bb's yes or no), and waitMs, the wait
+   * A message to the assistant: ms of this try (from the send until it was there or not), and waitMs, the wait
    * as the user felt it, from Stop to now across all tries. Only the first assistant's.
    */
   static void message(int assistant, String noteId, String request, long ms, long waitMs, int tries, boolean handsFree, Throwable why) {
@@ -341,7 +336,7 @@ final class Telemetry {
     add(e, System.currentTimeMillis(), network(), SOON_MS);
   }
 
-  /** The first message for a request came from ntfy (published there at, unix ms, whole seconds; 0 unknown). */
+  /** The first of an answer to a request came (written at, unix ms; 0 unknown). */
   static void answered(String request, long at) {
     Long since = request.isEmpty() ? null : ACCEPTED.remove(request);
     if (app == null || since == null) return;
@@ -356,9 +351,9 @@ final class Telemetry {
     add(new Event("call").put("ms", ms).put("turns", turns).put("ended", ended).put("reconnects", reconnects).put("liveModel", liveModel), System.currentTimeMillis(), network(), SOON_MS);
   }
 
-  static final Set<String> PROBLEMS = Set.of("recording", "message", "call", "live text", "voice", "skills", "update", "crash");
+  static final Set<String> PROBLEMS = Set.of("recording", "message", "call", "live text", "voice", "update", "crash");
 
-  /** Something went wrong that he'd want known; key names it (a random ID, never text) until settled(key). Whether it was kept for Desk. */
+  /** Something went wrong that he'd want known; key names it (a random ID, never text) until settled(key). Whether it was kept to go. */
   static boolean problem(String key, String what, String error) {
     Context c = app;
     if (c == null || !on(c)) return false;
@@ -441,9 +436,8 @@ final class Telemetry {
   }
 
   /**
-   * Desk gets the problems, so the chief needn't be told in the chat as well: monitoring is on, a
-   * delivery worked in the last days, Desk didn't say since that it can't, and no FAILING
-   * deliveries in a row failed.
+   * The other side gets the problems this way, so they needn't be reported as well: monitoring is
+   * on, a delivery worked in the last days, and no FAILING deliveries in a row failed.
    */
   static boolean delivers(Context c) {
     SharedPreferences p = prefs(c);
@@ -452,19 +446,6 @@ final class Telemetry {
 
   // ------------------------------------------------------------------ delivery
 
-  /** What a delivery asks bb: Desk's intake, with what it answered or why it couldn't. */
-  static String snippet(String envelope) {
-    return "const r = await bb.cli([\"desk\",\"voice\",\"ingest\",\"--events\", "
-        + BbBridge.js(envelope)
-        + "]);\nreturn {code: r.exitCode, answer: r.json || null, error: r.exitCode === 0 ? \"\" : String(r.stderr || r.stdout || \"\").slice(0, 300)};";
-  }
-
-  /** This bb has no Desk, or one without the command. */
-  static boolean unknownCommand(String error) {
-    String e = error.toLowerCase(Locale.ROOT);
-    return e.contains("unknown command") || e.contains("unknown option") || e.contains("no such command") || e.contains("not a bb command") || e.contains("is disabled") || e.contains("not enabled");
-  }
-
   private static final Object DELIVERING = new Object();
 
   /** Delivers what waits, a batch at a time. Returns ms until the next try, or -1 when nothing waits. */
@@ -472,13 +453,14 @@ final class Telemetry {
     synchronized (DELIVERING) {
       if (!on(c)) return -1;
       if (DictationService.busy() || !DictationService.JOBS.isEmpty()) return BUSY_MS;
-      long wait = callWait(c);
-      if (wait > 0) return wait;
       alive(c);
-      BbBridge bb = new BbBridge(c, 0);
       SharedPreferences p = prefs(c);
-      if (!bb.connected()) {
+      if (!Link.ready(c, 0)) {
         p.edit().putString(LAST_ERROR, "not connected").apply();
+        return UNSUPPORTED_MS;
+      }
+      if (!Link.accepts(c, 0, "data")) {
+        p.edit().putLong(UNSUPPORTED, System.currentTimeMillis()).putString(LAST_ERROR, "unsupported").apply();
         return UNSUPPORTED_MS;
       }
       for (int round = 0; round < 10; round++) {
@@ -493,7 +475,7 @@ final class Telemetry {
           }
         }
         if (lines.isEmpty()) {
-          if (round > 0) Outbox.deskHas(c, read);
+          if (round > 0) Outbox.delivered(c, read);
           return ALIVE_MS; // Once a day also when nothing happens: a silent app looks like a broken one.
         }
         p.edit().putLong(LAST_TRY, System.currentTimeMillis()).apply();
@@ -501,18 +483,9 @@ final class Telemetry {
         try {
           JSONObject head = new JSONObject().put("v", 1).put("device", device(c)).put("label", code(android.os.Build.MODEL)).put("platform", "android")
               .put("os", code(android.os.Build.VERSION.RELEASE)).put("app", code(BuildConfig.VERSION_NAME)).put("sentAt", System.currentTimeMillis()).put("dropped", dropped);
-          JSONObject r = bb.telemetry(snippet(envelope(head, lines)));
-          JSONObject answer = r.optJSONObject("answer");
-          if (r.optInt("code", 1) == 0 && answer != null && answer.optBoolean("ok")) {
-            delivered(c, lines, dropped);
-            continue;
-          }
-          String said = r.optString("error");
-          if (unknownCommand(said)) {
-            p.edit().putLong(UNSUPPORTED, System.currentTimeMillis()).putString(LAST_ERROR, "unsupported").apply();
-            return UNSUPPORTED_MS;
-          }
-          error = said.isEmpty() ? "bb gave no answer" : said;
+          Link.need(c, 0).data(new JSONObject(envelope(head, lines)));
+          delivered(c, lines, dropped);
+          continue;
         } catch (Exception ex) {
           error = DictationService.friendly(ex);
         }
@@ -522,36 +495,6 @@ final class Telemetry {
       }
       return BUSY_MS; // A lot had piled up: on in a moment.
     }
-  }
-
-  /** Until the call going on is quiet, or a problem in what waits has waited long enough (CallWait); 0 without a call. */
-  private static long callWait(Context c) {
-    if (HandsFreeService.callWith() < 0) return 0;
-    long problem = 0;
-    synchronized (LOCK) {
-      try {
-        problem = oldestProblem(lines(file(c)));
-      } catch (IOException ex) {
-        /* Delivering finds out. */
-      }
-    }
-    return HandsFreeService.wait(-1, problem, problem > 0 ? CallWait.PROBLEM_MS : Long.MAX_VALUE);
-  }
-
-  /** When the oldest problem in these events happened; 0 when there's none. */
-  static long oldestProblem(List<String> lines) {
-    long oldest = 0;
-    for (String l : lines) {
-      if (!l.contains("\"problem\"")) continue;
-      try {
-        JSONObject e = new JSONObject(l);
-        long at = e.optLong("at");
-        if (e.optString("kind").equals("problem") && at > 0 && (oldest == 0 || at < oldest)) oldest = at;
-      } catch (org.json.JSONException ex) {
-        /* A line cut off by a kill. */
-      }
-    }
-    return oldest;
   }
 
   private static void delivered(Context c, List<String> gone, int dropped) throws IOException {
@@ -590,8 +533,8 @@ final class Telemetry {
     String error = p.getString(LAST_ERROR, "");
     String why =
         error.isEmpty() ? ""
-            : error.equals("unsupported") ? tr("This bb has no Desk that takes it; tried again once a day.")
-                : error.equals("not connected") ? tr("bb isn't connected.") : tr("The last try failed: %1$s", error);
+            : error.equals("unsupported") ? tr("%1$s doesn't take it; tried again once a day.", Assistants.name(c, 0))
+                : error.equals("not connected") ? tr("No assistant is connected.") : tr("The last try failed: %1$s", error);
     return (last + " " + tr("%1$d waiting.", waiting) + " " + why).trim();
   }
 
@@ -607,10 +550,10 @@ final class Telemetry {
     schedule(c, wait);
   }
 
-  /** bb is connected again: what waited for that goes now. */
+  /** An assistant is connected: what waited for that goes now. */
   static void connected(Context c) {
     String error = prefs(c).getString(LAST_ERROR, "");
-    if (on(c) && (error.equals("not connected") || error.equals("unsupported"))) { // Maybe another bb, or a newer Desk.
+    if (on(c) && (error.equals("not connected") || error.equals("unsupported"))) {
       prefs(c).edit().remove(LAST_ERROR).remove(UNSUPPORTED).apply();
       schedule(c, 5_000);
     }
@@ -648,7 +591,7 @@ final class Telemetry {
 
     @Override
     public boolean onStopJob(JobParameters params) {
-      return true; // The network went: again later. What Desk took already it knows by its IDs.
+      return true; // The network went: again later. What arrived already is known there by its IDs.
     }
   }
 }

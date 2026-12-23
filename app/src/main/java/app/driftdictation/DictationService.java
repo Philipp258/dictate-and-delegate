@@ -7,7 +7,6 @@ import android.app.*;
 import android.content.*;
 import android.content.pm.*;
 import android.graphics.PixelFormat;
-import android.net.Uri;
 import android.os.*;
 import android.provider.Settings;
 import android.view.*;
@@ -18,10 +17,10 @@ import org.json.JSONObject;
 
 /**
  * Recording, transcription and the floating panel. The transcript always comes first; then the
- * panel offers Insert, Refine and, for each assistant set up, Chief. Nothing starts by itself and
+ * panel offers Insert, Refine and a button for each assistant set up. Nothing starts by itself and
  * nothing is routed by what was said: the user taps where it goes (the volume key that started
  * the dictation only puts its assistant first). Jev only says which template a tapped Refine uses,
- * when the dictation names one. Refine and Chief can be chosen while recording; they run once the
+ * when the dictation names one. Refine and an assistant can be chosen while recording; they run once the
  * transcript is ready.
  */
 public final class DictationService extends Service {
@@ -47,25 +46,25 @@ public final class DictationService extends Service {
   /** Extra of RECORD: the assistant the volume key that started it is for (RecordActivity.ASSISTANT). */
   static final String ASSISTANT = RecordActivity.ASSISTANT;
 
-  /** Where Refine and Chief are for this dictation. */
+  /** Where Refine and the message to an assistant are for this dictation. */
   static final String IDLE = "idle", QUEUED = "queued", RUNNING = "running", DONE = "done", FAILED = "failed";
 
   /** The panel hides after this long without a tap; longer while something is under way. */
   static final long PANEL_IDLE_MS = 60_000, PANEL_WAIT_MS = 5 * 60_000;
 
-  /** Notes change from several threads (upload, Refine, the chief, the app); one at a time. */
+  /** Notes change from several threads (upload, Refine, the assistant, the app); one at a time. */
   static final Object NOTES = new Object();
 
   /** One dictation as the panel sees it. Changed on the main thread only. */
   static final class Session {
     volatile String noteId = "", transcript = "", refined = "", reply = "";
-    volatile String refine = IDLE, chief = IDLE, template = "", chiefLink = "", request = "";
+    volatile String refine = IDLE, send = IDLE, template = "", request = "";
     volatile String message = "";
     /** Jev answered or isn't asked; until then a queued Refine waits (a template may come). */
     volatile boolean decided, redo;
-    /** The assistants whose chief can get requests, when the dictation started. */
+    /** The assistants set up when the dictation started. */
     volatile java.util.List<Integer> assistants = java.util.List.of();
-    /** The assistant Chief is for (chief's state is that one's); the one the key chose, -1 none. */
+    /** The assistant send is about; the one the key chose, -1 none. */
     volatile int assistant, keyAssistant = -1;
     volatile TalkAccessibility.Inserted inserted;
     volatile String insertedKind = "";
@@ -74,12 +73,12 @@ public final class DictationService extends Service {
     /** The transcript is there: queued choices can run (also once it's no longer the panel's). */
     volatile boolean ready;
     /**
-     * Chief was queued by the note's own saved intent (a retry, the app starting again), not by a
+     * Sending was queued by the note's own saved intent (a retry, the app starting again), not by a
      * tap now: it goes only while the note is fresh (NoteFlow).
      */
-    volatile boolean chiefAuto;
+    volatile boolean sendAuto;
     /** The assistant button was tapped for this dictation (also taken back): the note must say so. */
-    volatile boolean chiefTapped;
+    volatile boolean sendTapped;
   }
 
   static volatile DictationService instance;
@@ -102,8 +101,7 @@ public final class DictationService extends Service {
   private Vault vault;
   private SharedPreferences prefs;
   private Session session = new Session();
-  private ChiefText.Listener listener;
-  /** Refine, Jev and the chief running in the background; the service waits for them. */
+  /** Refine, Jev and the message running in the background; the service waits for them. */
   private int working;
   private boolean closing;
   private int lastWidth;
@@ -308,7 +306,7 @@ public final class DictationService extends Service {
     DictationTile.refresh(this);
   }
 
-  /** The transcript is ready: the panel offers Insert, Refine and Chief. */
+  /** The transcript is ready: the panel offers Insert, Refine and the assistant. */
   static boolean done(String state) {
     return COPIED.equals(state);
   }
@@ -331,15 +329,15 @@ public final class DictationService extends Service {
 
   /**
    * The panel stays while it's used: it hides after a minute without a tap, or five while Refine
-   * runs or the chief's text is awaited. Without the panel, the service ends soon after.
+   * runs or the assistant's text is awaited. Without the panel, the service ends soon after.
    */
   private void touch() {
     main.removeCallbacks(finishFeedback);
     if (!done(state)) return;
     boolean waiting =
         session.refine.equals(RUNNING)
-            || session.chief.equals(RUNNING)
-            || (session.chief.equals(DONE) && session.reply.isEmpty() && listener != null);
+            || session.send.equals(RUNNING)
+            || (session.send.equals(DONE) && session.reply.isEmpty());
     main.postDelayed(finishFeedback, bubble == null ? 6000 : waiting ? PANEL_WAIT_MS : PANEL_IDLE_MS);
   }
 
@@ -347,7 +345,7 @@ public final class DictationService extends Service {
     if (isBusy()) return;
     removeBubble();
     if (working > 0 || !JOBS.isEmpty() || reporting.get() > 0) {
-      closing = true; // Refine, the chief or a transcription are still running; their results are saved.
+      closing = true; // Refine, the assistant or a transcription are still running; their results are saved.
       return;
     }
     stopListening();
@@ -430,7 +428,7 @@ public final class DictationService extends Service {
               }
 
               public void call(int assistant) {
-                callChief(assistant);
+                callAssistant(assistant);
               }
 
               public void attach() {
@@ -448,12 +446,13 @@ public final class DictationService extends Service {
                 tapRefine();
               }
 
-              public void chief(int assistant) {
-                tapChief(assistant);
+              public void send(int assistant) {
+                tapAssistant(assistant);
               }
 
-              public void insertFromChief() {
+              public void insertReceived() {
                 if (!session.reply.isEmpty()) insertText("chief", session.reply);
+                tookReply(session);
               }
 
               public void tapIcon() {
@@ -532,7 +531,7 @@ public final class DictationService extends Service {
     if (bubble == null) return;
     Session s = session;
     java.util.List<Integer> assistants = new java.util.ArrayList<>(s.assistants);
-    if (!s.chief.equals(IDLE) && !assistants.contains(s.assistant)) assistants.add(s.assistant);
+    if (!s.send.equals(IDLE) && !assistants.contains(s.assistant)) assistants.add(s.assistant);
     String[] names = new String[Assistants.COUNT];
     for (int a = 0; a < names.length; a++) names[a] = Assistants.name(prefs, a);
     bubble.render(
@@ -541,7 +540,7 @@ public final class DictationService extends Service {
             RECORDING.equals(state) ? SystemClock.elapsedRealtime() - started : 0,
             RECORDING.equals(state) ? new Attachments(this).pending().size() : 0,
             s.refine,
-            s.chief,
+            s.send,
             s.assistant,
             assistants,
             names,
@@ -612,46 +611,46 @@ public final class DictationService extends Service {
   }
 
   /**
-   * An assistant's Chief: chosen ahead while recording, sent once the transcript is ready; then
+   * An assistant's button: chosen ahead while recording, sent once the transcript is ready; then
    * opens the chat. A dictation goes to one assistant: tapping the other's while it's only chosen
    * moves it there; once it's on its way the other's button is gone.
    */
-  private void tapChief(int assistant) {
+  private void tapAssistant(int assistant) {
     Session s = session;
     boolean same = s.assistant == assistant;
-    switch (s.chief) {
+    switch (s.send) {
       case QUEUED -> {
-        s.chiefTapped = true;
+        s.sendTapped = true;
         if (same) {
-          s.chief = IDLE;
+          s.send = IDLE;
           keepIntent(s, -1);
-        } else if (BbBridge.ready(this, assistant)) {
+        } else if (Link.ready(this, assistant)) {
           s.assistant = assistant;
           keepIntent(s, assistant);
-        } else say(tr("Set up your chief of staff in Dictate & Delegate → Settings → bb."));
+        } else say(tr("%1$s isn't set up: Settings → Assistant.", Assistants.name(this, assistant)));
       }
       case RUNNING -> {}
       case DONE -> {
         if (!same) {}
-        else if (s.chiefLink.isEmpty()) say(tr("Set the bb web address for links in Settings → bb."));
+        else if (Link.open(this, assistant).isEmpty()) say(tr("%1$s offers no page to open.", Assistants.name(this, assistant)));
         else
           try {
             startActivity(
-                BbBridge.view(s.chiefLink));
+                Link.view(Link.open(this, assistant)));
           } catch (ActivityNotFoundException ex) {
             say(tr("No browser available"));
           }
       }
       default -> {
-        if (s.chief.equals(FAILED) && !same) return; // Kept for its own assistant, which sends it again by itself.
-        if (!BbBridge.ready(this, assistant)) {
-          say(tr("Set up your chief of staff in Dictate & Delegate → Settings → bb."));
+        if (s.send.equals(FAILED) && !same) return; // Kept for its own assistant, which sends it again by itself.
+        if (!Link.ready(this, assistant)) {
+          say(tr("%1$s isn't set up: Settings → Assistant.", Assistants.name(this, assistant)));
           return;
         }
         s.assistant = assistant;
-        s.chief = QUEUED;
-        s.chiefAuto = false;
-        s.chiefTapped = true;
+        s.send = QUEUED;
+        s.sendAuto = false;
+        s.sendTapped = true;
         keepIntent(s, assistant);
         startQueued(s);
       }
@@ -684,10 +683,10 @@ public final class DictationService extends Service {
                 id,
                 e -> {
                   if (assistant < 0) {
-                    if (NoteFlow.dropChief(e.json, now)) NoteFlow.event(e.json, now, "you took back sending it to the chief");
+                    if (NoteFlow.dropSend(e.json, now)) NoteFlow.event(e.json, now, "you took back sending it");
                   } else {
-                    NoteFlow.wantChief(e.json, assistant, now);
-                    NoteFlow.event(e.json, now, "you chose to send it to the chief of " + Assistants.logName(assistant));
+                    NoteFlow.wantSent(e.json, assistant, now);
+                    NoteFlow.event(e.json, now, "you chose to send it to assistant " + (assistant + 1));
                   }
                 });
             prefs.edit().putLong("historyRevision", System.nanoTime()).apply();
@@ -710,10 +709,10 @@ public final class DictationService extends Service {
       int run = ++s.refineRun;
       work(() -> refined(s, run, refineNote(this, s.noteId, new Profile(prefs), template)));
     }
-    if (s.chief.equals(QUEUED)) {
-      s.chief = RUNNING;
+    if (s.send.equals(QUEUED)) {
+      s.send = RUNNING;
       int assistant = s.assistant;
-      Send mode = s.chiefAuto ? Send.AUTO : Send.USER;
+      Send mode = s.sendAuto ? Send.AUTO : Send.USER;
       work(() -> sent(s, sendNote(this, s.noteId, assistant, mode)));
     }
     if (session != s) return;
@@ -819,27 +818,24 @@ public final class DictationService extends Service {
         });
   }
 
-  /** The chief got it (failure: why, else null): the button opens the chat; its text may follow. */
+  /** The assistant got it (failure: why, else null): the button opens the chat; its text may follow. */
   private void sent(Session s, String failed) {
     HistoryEntry e = load(this, s.noteId);
     main.post(
         () -> {
           prefs.edit().putLong("historyRevision", System.nanoTime()).apply();
           if (failed != null || e == null) {
-            s.chief = FAILED;
+            s.send = FAILED;
             s.message =
                 e != null && e.json.optBoolean("chiefQueued")
                     ? tr("Not sent yet: %1$s It's tried again by itself for a few minutes; the note says how it stands.", failed == null ? "" : failed)
-                    : s.assistants.size() > 1
-                        ? tr("Not sent to %1$s: %2$s", Assistants.name(prefs, s.assistant), failed == null ? "" : failed)
-                        : tr("Not sent to your chief of staff: %1$s", failed == null ? "" : failed);
+                    : tr("Not sent to %1$s: %2$s", Assistants.name(prefs, s.assistant), failed == null ? "" : failed);
           } else {
-            s.chief = DONE;
-            s.chiefLink = e.json.optString("chiefLink");
+            s.send = DONE;
             s.request = e.json.optString("chiefRequest");
-            s.message = s.assistants.size() > 1 ? tr("Sent to %1$s", Assistants.name(prefs, s.assistant)) : tr("Sent to your chief of staff");
+            s.message = tr("Sent to %1$s", Assistants.name(prefs, s.assistant));
             if (bubble == null && session == s) Toast.makeText(this, s.message, Toast.LENGTH_LONG).show();
-            if (session == s && bubble != null) listen(s, e.json.optLong("chiefSent"));
+            if (session == s && bubble != null) listen(s);
           }
           if (session == s) {
             renderBubble();
@@ -848,52 +844,48 @@ public final class DictationService extends Service {
         });
   }
 
-  /** While the panel is open: the chief's text for this request, from the ntfy topic. */
-  private void listen(Session s, long sentAt) {
-    stopListening();
-    BbBridge bb = new BbBridge(this, s.assistant);
-    if (bb.fromChat()) {
-      Answers.wanting(this, new Answers.Wanting(s.assistant, s.request, text -> main.post(() -> offer(s, text))));
-      return;
-    }
-    String topic;
-    try {
-      topic = bb.ntfyTopic();
-    } catch (Exception ex) {
-      return;
-    }
-    listener =
-        new ChiefText.Listener(
-            bb.ntfyServer(),
-            topic,
-            s.request,
-            Math.max(0, sentAt / 1000 - 5),
-            text -> {
-              keepReply(this, s.request, text);
-              main.post(
-                  () -> {
-                    if (session == s) listener = null;
-                    offer(s, text);
-                  });
-            });
-    listener.start();
+  /** While the panel is open: the text for this request goes to it; one that is here already at once. */
+  private void listen(Session s) {
+    Link.wanting(new Link.Wanting(s.assistant, s.request, text -> main.post(() -> offer(s, text)), why -> main.post(() -> unanswered(s, why)), why -> main.post(() -> away(s, why))));
+    HistoryEntry e = load(this, s.noteId);
+    if (e == null) return;
+    if (e.json.has("chiefReply")) offer(s, e.json.optString("chiefReply"));
+    else if (e.json.has("chiefUnanswered")) unanswered(s, e.json.optString("chiefFailed"));
+  }
+
+  private void unanswered(Session s, String why) {
+    if (session != s) return;
+    s.send = FAILED;
+    s.message = tr("No answer to your message: %1$s", why);
+    renderBubble();
+    touch();
+  }
+
+  /** The assistant can't be reached just now (why), "" when it can again. */
+  private void away(Session s, String why) {
+    if (session != s || !s.send.equals(DONE) || !s.reply.isEmpty()) return;
+    s.message = why.isEmpty() ? tr("Sent to %1$s", Assistants.name(prefs, s.assistant)) : tr("%1$s can't be reached right now: %2$s", Assistants.name(prefs, s.assistant), why);
+    renderBubble();
   }
 
   private void offer(Session s, String text) {
     if (session != s) return;
     s.reply = text;
-    s.message = tr("Your chief of staff sent text to insert");
+    s.message = tr("%1$s sent text to insert", Assistants.name(prefs, s.assistant));
     prefs.edit().putLong("historyRevision", System.nanoTime()).apply();
     renderBubble();
     touch();
   }
 
+  /** The text it sent was inserted: the assistant is told once. */
+  private void tookReply(Session s) {
+    if (s.reply.isEmpty()) return;
+    HistoryEntry e = load(this, s.noteId);
+    if (e != null) Link.took(this, e);
+  }
+
   private void stopListening() {
-    Answers.wanting(this, null);
-    if (listener != null) {
-      listener.finish();
-      listener = null;
-    }
+    Link.wanting(null);
   }
 
   /**
@@ -964,20 +956,35 @@ public final class DictationService extends Service {
     }
   }
 
-  /** The same for the note that sent a request to the chief (found by its request ID). */
-  static void updateByRequest(Context context, String request, Change change) throws Exception {
+  /** The same for the note that sent a request (found by its ID); false when there is none. */
+  static boolean changeByRequest(Context context, String request, Change change) throws Exception {
     synchronized (NOTES) {
       try (HistoryStore h = new HistoryStore(context)) {
-        for (HistoryEntry e : h.list(200, 0))
+        for (HistoryEntry e : h.list(300, 0))
           if (request.equals(e.json.optString("chiefRequest"))) {
             change.apply(e);
             h.save(e);
-            context.getSharedPreferences("settings", MODE_PRIVATE).edit().putLong("historyRevision", System.nanoTime()).apply();
-            return;
+            revised(context);
+            return true;
           }
       }
     }
-    throw new IOException("No note for request " + request);
+    return false;
+  }
+
+  /** Saves a note that isn't from a recording. */
+  static void save(Context context, HistoryEntry entry) throws Exception {
+    synchronized (NOTES) {
+      try (HistoryStore h = new HistoryStore(context)) {
+        h.save(entry);
+      }
+    }
+    revised(context);
+  }
+
+  /** The notes changed: whoever shows them reads them again. */
+  private static void revised(Context context) {
+    context.getSharedPreferences("settings", MODE_PRIVATE).edit().putLong("historyRevision", System.nanoTime()).apply();
   }
 
   static HistoryEntry load(Context context, String id) {
@@ -1070,8 +1077,8 @@ public final class DictationService extends Service {
     return why;
   }
 
-  /** What the activity log calls the chief-of-staff step's target. */
-  static final String CHIEF_STEP = "bb", CHIEF_TARGET = "chief of staff";
+  /** What the activity log calls sending it to an assistant, and its target. */
+  static final String LINK_STEP = "link", LINK_TARGET = "assistant";
 
   /** Notes being sent right now: a second send of one (Retry while the outbox tries) waits its turn. */
   private static final java.util.Set<String> SENDING = new java.util.HashSet<>();
@@ -1079,7 +1086,7 @@ public final class DictationService extends Service {
   /**
    * Who asks for a send, which decides whether it may go (NoteFlow): AUTO only a fresh note that is
    * due (the flow by itself), NOW also one waiting for its next try (bb just took something), USER
-   * any (the user tapped Send or the assistant button now: it's meant for the chief from now on).
+   * any (the user tapped Send or the assistant button now: it's meant for the assistant from now on).
    */
   enum Send {
     AUTO,
@@ -1093,7 +1100,7 @@ public final class DictationService extends Service {
   }
 
   /**
-   * Hands what was said, with pasted text as context and the note's request ID, to the chief of
+   * Hands what was said, with pasted text as context and the note's request ID, to the assistant of
    * an assistant (-1: the one it's meant for), if NoteFlow lets it go for who asks. On failure the
    * note keeps why; while it's fresh the outbox tries again by itself (same request ID, checked
    * first, so it never arrives twice). Returns null when it's there (now or before), else why not.
@@ -1105,7 +1112,7 @@ public final class DictationService extends Service {
           SENDING.wait();
         } catch (InterruptedException ex) {
           Thread.currentThread().interrupt();
-          return tr("bb couldn't be reached. Try again.");
+          return tr("It was interrupted. Try again.");
         }
       SENDING.add(id);
     }
@@ -1137,7 +1144,7 @@ public final class DictationService extends Service {
             }
             if (mode == Send.USER) {
               int a = to >= 0 ? Assistants.clamp(to) : NoteFlow.assistant(e.json);
-              if (!NoteFlow.meantForChief(e.json) || NoteFlow.assistant(e.json) != a) NoteFlow.wantChief(e.json, a, now);
+              if (!NoteFlow.meantForAssistant(e.json) || NoteFlow.assistant(e.json) != a) NoteFlow.wantSent(e.json, a, now);
               NoteFlow.confirm(e.json, now);
             }
             NoteFlow.Delivery d = NoteFlow.delivery(e.json, now);
@@ -1151,12 +1158,12 @@ public final class DictationService extends Service {
                       ? tr("It isn't written down yet.")
                       : d == NoteFlow.Delivery.SENDING
                           ? tr("It's being sent already.")
-                          : d == NoteFlow.Delivery.NONE ? tr("It isn't meant for a chief.") : tr("It waits for you: open the note to read it, then Send.");
+                          : d == NoteFlow.Delivery.NONE ? tr("It isn't meant for an assistant.") : tr("It waits for you: open the note to read it, then Send.");
               return;
             }
             String request = e.json.optString("chiefRequest");
             claim[1] = request.isEmpty() ? null : "again";
-            if (request.isEmpty()) request = ChiefText.requestId();
+            if (request.length() < 8) request = LinkClient.newId();
             target[0] = NoteFlow.assistant(e.json);
             NoteFlow.beginSend(e.json, request, target[0], now);
             claim[0] = request;
@@ -1172,25 +1179,20 @@ public final class DictationService extends Service {
     if (entry == null) return tr("This note was deleted.");
     // chiefText: the user sent it from a redo's version, whose words go.
     String said = entry.json.optString("chiefText", entry.json.optString("original", entry.text()));
-    BbBridge bb = new BbBridge(context, assistant);
-    String chief = bb.chiefId();
     long asked = SystemClock.elapsedRealtime();
     String why = null;
     Exception cause = null;
-    BbBridge.Sent sent = null;
+    Link.Sent sent = null;
     try {
-      if (chief.isEmpty() || !bb.connected())
-        throw new IOException(tr("No chief of staff is set up. Set one up in Settings → bb."));
       Attachments attachments = new Attachments(context);
-      sent =
-          bb.sendRequest(
-              chief, said, attachments.texts(entry.recordingId()), attachments.binaries(entry.recordingId()), request, again);
+      sent = Link.need(context, assistant)
+          .send(request, entry.json.optString("call"), said, NoteFlow.recordedAt(entry.json), attachments.pasted(entry.recordingId()), attachments.binaries(entry.recordingId()));
     } catch (Exception ex) {
       cause = ex;
-      why = withDetail(ex.getClass() == IOException.class && ex.getMessage() != null ? ex.getMessage() : tr("bb couldn't be reached. Try again."), ex);
+      why = withDetail(friendly(ex), ex);
     }
     String failed = why;
-    BbBridge.Sent files = sent;
+    Link.Sent files = sent;
     long ms = SystemClock.elapsedRealtime() - asked;
     long end = System.currentTimeMillis();
     Telemetry.message(assistant, id, request, ms, end - NoteFlow.waitingSince(entry.json), entry.json.optInt("chiefTries") + 1, false, cause);
@@ -1201,14 +1203,13 @@ public final class DictationService extends Service {
           context,
           id,
           e -> {
-            JSONObject step = e.step(CHIEF_STEP, CHIEF_TARGET, ms, null, failed);
-            // Activity: how many files went along, and how ("upload", or "base64" as a fallback).
-            if (files != null && files.files() > 0) step.put("files", files.files()).put("filesHow", files.how());
-            if (files != null && files.refused() > 0) step.put("uploadRefused", files.refused());
+            if (!request.equals(e.json.optString("chiefRequest"))) return; // It got there, and "no answer comes" was here first.
+            JSONObject step = e.step(LINK_STEP, LINK_TARGET, ms, null, failed);
+            if (files != null && files.files() > 0) step.put("files", files.files());
             if (files != null && !files.failed().isEmpty()) step.put("filesFailed", String.join("; ", files.failed()));
-            NoteFlow.log(e.json, end - ms, "bb", "chief of " + Assistants.logName(assistant) + " · request " + request + (again ? " (checked first)" : ""), ms, failed);
+            NoteFlow.log(e.json, end - ms, LINK_STEP, "assistant " + (assistant + 1) + " · request " + request + (again ? " (again)" : ""), ms, failed);
             if (failed != null) NoteFlow.sendFailed(e.json, failed, end);
-            else NoteFlow.sendDone(e.json, chief, bb.threadLink(chief), end);
+            else NoteFlow.sendDone(e.json, end);
           });
       saved = load(context, id);
     } catch (Exception ex) {
@@ -1217,7 +1218,7 @@ public final class DictationService extends Service {
     after = saved == null ? NoteFlow.Delivery.NONE : NoteFlow.delivery(saved.json, System.currentTimeMillis());
     String key = "chief:" + request;
     if (failed != null) {
-      Outbox.failure(context, key, "chief", "Note to you, request " + request, failed, cause, assistant);
+      Outbox.failure(context, key, "chief", "Note, request " + request, failed, cause, assistant);
       if (saved != null && (after == NoteFlow.Delivery.NEEDS_OK || saved.json.optInt("chiefTries") >= 2))
         Problems.notSent(context, saved, failed);
     } else {
@@ -1225,7 +1226,7 @@ public final class DictationService extends Service {
       if (again || saved != null && saved.json.optInt("chiefTries") > 0) {
         Outbox.resolved(context, key);
         Outbox.worked(context, assistant);
-      } else if (Outbox.failuresWaiting(context) > 0 || Outbox.waiting(context)) Outbox.worked(context, assistant); // bb takes messages: what waits goes too.
+      } else if (Outbox.failuresWaiting(context) > 0 || Outbox.waiting(context)) Outbox.worked(context, assistant); // Messages get through: what waits goes too.
     }
     return failed;
   }
@@ -1241,43 +1242,9 @@ public final class DictationService extends Service {
     return words + " (" + kind + (message.isEmpty() || message.equals(kind) ? "" : ": " + message) + ")";
   }
 
-  /** The note went to the chief of staff. */
-  static boolean sentToChief(HistoryEntry entry) {
+  /** The note went to the assistant. */
+  static boolean sentToAssistant(HistoryEntry entry) {
     return NoteFlow.sent(entry.json);
-  }
-
-  /** The assistant the note that sent this request went to; -1 when there's no such note. */
-  static int assistantOf(Context context, String request) {
-    synchronized (NOTES) {
-      try (HistoryStore h = new HistoryStore(context)) {
-        for (HistoryEntry e : h.list(200, 0))
-          if (request.equals(e.json.optString("chiefRequest"))) return Assistants.of(e.json);
-      } catch (Exception ignored) {
-        /* Then every assistant's topic is looked at. */
-      }
-    }
-    return -1;
-  }
-
-  /** Keeps the chief's text back with the note that asked for it (found by its request ID). */
-  static void keepReply(Context context, String request, String text) {
-    synchronized (NOTES) {
-      try (HistoryStore h = new HistoryStore(context)) {
-        for (HistoryEntry e : h.list(200, 0))
-          if (request.equals(e.json.optString("chiefRequest"))) {
-            e.json.put("chiefReply", text).put("chiefReplyAt", System.currentTimeMillis());
-            h.save(e);
-            context
-                .getSharedPreferences("settings", MODE_PRIVATE)
-                .edit()
-                .putLong("historyRevision", System.nanoTime())
-                .apply();
-            return;
-          }
-      } catch (Exception ignored) {
-        /* The text was still shown or copied. */
-      }
-    }
   }
 
   // ------------------------------------------------------------------ recording
@@ -1292,7 +1259,7 @@ public final class DictationService extends Service {
     requireKey(this);
     foreground(true);
     newSession(keyAssistant);
-    BbOAuth.warm(this);
+    Link.warm(this);
     vault.remove("progress");
     prefs.edit().remove("recordingId").remove("sessionIntent").commit();
     prefs.edit().putString("sessionModel", new Profile(prefs).fixedModel()).commit();
@@ -1324,6 +1291,7 @@ public final class DictationService extends Service {
   }
 
   private void stopRecording(boolean transcribe) {
+    Link.cool(this);
     if (!RECORDING.equals(state)) return;
     transition(STOPPING, tr("Saving recording…"));
     main.removeCallbacks(ticker);
@@ -1366,7 +1334,7 @@ public final class DictationService extends Service {
                 }
                 session.noteId = note;
                 // A choice tapped (or taken back) while the recording was being saved: on the note now too.
-                if (session.chiefTapped) keepIntent(session, session.chief.equals(QUEUED) ? session.assistant : -1);
+                if (session.sendTapped) keepIntent(session, session.send.equals(QUEUED) ? session.assistant : -1);
                 if (failure != null || !transcribe) {
                   String why = failure == null ? tr("Recording interrupted.") : friendly(failure);
                   session.message = tr("%1$s It's kept in your notes; ↻ writes it down.", why);
@@ -1378,11 +1346,11 @@ public final class DictationService extends Service {
 
   /**
    * An assistant's 📞 while recording: the recording so far becomes the start of a hands-free call
-   * with that assistant's chief. The audio goes to hands-free mode (through RecordActivity, which
+   * with that assistant. The audio goes to hands-free mode (through RecordActivity, which
    * may start the microphone service), this dictation ends without a note, and listening goes on
    * there.
    */
-  private void callChief(int assistant) {
+  private void callAssistant(int assistant) {
     if (!RECORDING.equals(state)) return;
     transition(STOPPING, tr("Starting the call…"));
     main.removeCallbacks(ticker);
@@ -1620,12 +1588,12 @@ public final class DictationService extends Service {
         if (!input.isEmpty() && !entry.json.has("input")) entry.json.put("input", input);
         // Stopped without Stop (the app or the microphone): never sent anywhere without the user.
         if (status.equals("needs attention")) entry.json.put("interrupted", true);
-        // The assistant button tapped while recording: the note is for that chief.
+        // The assistant button tapped while recording: the note is for that assistant.
         String chosen = prefs.getString("sessionIntent", "");
         if (!chosen.isEmpty()) {
           JSONObject c = new JSONObject(chosen);
-          NoteFlow.wantChief(entry.json, Assistants.clamp(c.optInt("assistant")), c.optLong("at", System.currentTimeMillis()));
-          NoteFlow.event(entry.json, c.optLong("at"), "you chose to send it to the chief of " + Assistants.logName(c.optInt("assistant")) + " while recording");
+          NoteFlow.wantSent(entry.json, Assistants.clamp(c.optInt("assistant")), c.optLong("at", System.currentTimeMillis()));
+          NoteFlow.event(entry.json, c.optLong("at"), "you chose to send it to assistant " + (Assistants.clamp(c.optInt("assistant")) + 1) + " while recording");
         }
         if (recordingId.equals(id)) {
           Attachments attachments = new Attachments(this);
@@ -1781,7 +1749,7 @@ public final class DictationService extends Service {
         if (e != null && !e.json.optString("status").equals("complete") && !e.json.optString("status").equals("no speech")) {
           e.json.put("status", "audio discarded");
           long now = System.currentTimeMillis();
-          NoteFlow.dropChief(e.json, now);
+          NoteFlow.dropSend(e.json, now);
           NoteFlow.event(e.json, now, "you discarded the audio");
           history.save(e);
         }
@@ -1904,8 +1872,8 @@ public final class DictationService extends Service {
       if (entry.json.optString("status").equals("needs attention")) entry.json.put("status", "pending");
       entry.json.remove("transcribeFailed");
       entry.json.remove("speechAskedAt");
-      // Meant for a chief: should Android stop the app mid-way, the outbox's look in a few minutes says so.
-      if (NoteFlow.meantForChief(entry.json)) Outbox.soon(this, 5 * 60_000L);
+      // Meant for an assistant: should Android stop the app mid-way, the outbox's look in a few minutes says so.
+      if (NoteFlow.meantForAssistant(entry.json)) Outbox.soon(this, 5 * 60_000L);
       String model = entry.model();
       OpenRouter openRouter = new OpenRouter(this);
       // No language: the speech models detect it, also when you switch mid-note.
@@ -1979,8 +1947,8 @@ public final class DictationService extends Service {
       Outbox.resolved(this, "recording:" + id);
       Telemetry.dictation(id, job.used, job.control.format, Math.round(entry.duration() * 1000), SystemClock.elapsedRealtime() - job.since, chunks, job.tries, job.again, empty ? "no speech" : "ok", null);
       Problems.clear(this, id);
-      // Meant for a chief: should the panel not send it (the app stopped meanwhile), the outbox does.
-      if (NoteFlow.meantForChief(entry.json)) Outbox.soon(this, 45_000);
+      // Meant for an assistant: should the panel not send it (the app stopped meanwhile), the outbox does.
+      if (NoteFlow.meantForAssistant(entry.json)) Outbox.soon(this, 45_000);
       redo = !entry.recordingId().equals(entry.id());
       synchronized (NOTES) {
         // Deleted right after the last save: nothing of it is kept.
@@ -2077,19 +2045,19 @@ public final class DictationService extends Service {
       // After Stop trying the text is kept (it was paid for), but nothing starts by itself.
       if (!job.stopped) {
         // What the note is for comes from the note, not from the panel: a retry from anywhere, or
-        // after the app was stopped, goes on to the chief it was meant for.
+        // after the app was stopped, goes on to the assistant it was meant for.
         HistoryEntry e = load(this, job.id);
         long now = System.currentTimeMillis();
         NoteFlow.Delivery d = e == null ? NoteFlow.Delivery.NONE : NoteFlow.delivery(e.json, now);
         // Don't send tapped on the note meanwhile: the panel's old choice doesn't bring it back.
-        if (s.chief.equals(QUEUED) && e != null && !NoteFlow.meantForChief(e.json) && e.json.has("intentDropped")) s.chief = IDLE;
-        if (!s.chief.equals(QUEUED) && !s.chief.equals(RUNNING) && !s.chief.equals(DONE)) {
+        if (s.send.equals(QUEUED) && e != null && !NoteFlow.meantForAssistant(e.json) && e.json.has("intentDropped")) s.send = IDLE;
+        if (!s.send.equals(QUEUED) && !s.send.equals(RUNNING) && !s.send.equals(DONE)) {
           if (d == NoteFlow.Delivery.DUE) {
-            s.chief = QUEUED;
-            s.chiefAuto = true;
+            s.send = QUEUED;
+            s.sendAuto = true;
             s.assistant = NoteFlow.assistant(e.json);
           } else if (d == NoteFlow.Delivery.NEEDS_OK) {
-            s.chief = FAILED;
+            s.send = FAILED;
             s.message = tr("Written down. It doesn't go to %1$s by itself (%2$s): read it in the note, then Send.", Assistants.name(prefs, NoteFlow.assistant(e.json)), NoteFlow.waitReason(e.json, now, java.time.ZoneId.systemDefault()));
             Problems.waitsForYou(this, e);
           }
@@ -2113,10 +2081,10 @@ public final class DictationService extends Service {
       }
     } else {
       HistoryEntry e = load(this, job.id);
-      boolean forChief = e != null && NoteFlow.meantForChief(e.json);
+      boolean forAssistant = e != null && NoteFlow.meantForAssistant(e.json);
       if (shown) {
         s.message =
-            forChief
+            forAssistant
                 ? tr("Not written down, so not sent to %1$s: %2$s It's kept in your notes; ↻ tries again and then sends it.", Assistants.name(prefs, NoteFlow.assistant(e.json)), failed)
                 : tr("Not written down: %1$s It's kept in your notes; ↻ tries again.", failed);
         transition(UNFINISHED, failed);
@@ -2132,7 +2100,7 @@ public final class DictationService extends Service {
           /* Deleted meanwhile. */
         }
         Toast.makeText(this, tr("Redo failed: %1$s The note is unchanged; you can redo it again.", failed), Toast.LENGTH_LONG).show();
-      } else if (e != null && (forChief || !shown)) Problems.notWritten(this, e, failed); // Fail loudly, until it's written down or discarded.
+      } else if (e != null && (forAssistant || !shown)) Problems.notWritten(this, e, failed); // Fail loudly, until it's written down or discarded.
     }
     if (closing && working == 0 && JOBS.isEmpty()) finishIdle();
   }
@@ -2176,6 +2144,8 @@ public final class DictationService extends Service {
     // Dictate & Delegate's own errors are plain IOExceptions with a translated message. Subclasses come from
     // the network stack (connection reset, TLS, timeouts) and carry raw English, if anything.
     if (ex.getClass() == IOException.class && ex.getMessage() != null) return ex.getMessage();
+    if (ex instanceof LinkClient.Later) return tr("No connection: %1$s.", Link.words(String.valueOf(ex.getMessage())));
+    if (ex instanceof LinkClient.Refused) return tr("It wasn't taken: %1$s.", ex.getMessage());
     if (ex instanceof OpenRouter.Cancelled || ex instanceof OpenRouter.Busy || ex instanceof OpenRouter.Refused) return ex.getMessage();
     if (ex instanceof java.io.FileNotFoundException
         || ex instanceof java.nio.file.FileSystemException

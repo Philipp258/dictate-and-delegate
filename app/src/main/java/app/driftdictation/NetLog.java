@@ -23,7 +23,7 @@ import java.util.regex.Pattern;
 /**
  * The network log (Settings → Copy network log): one line for every request the app makes, to
  * find out why something didn't arrive. Each line holds when the request started (local time with
- * milliseconds and the UTC offset, to match against bb's and ntfy's logs), what it was for, the
+ * milliseconds and the UTC offset, to match against the other side's logs), what it was for, the
  * request ID where there is one, the method, host and path (secrets masked, no query values), the
  * HTTP status or the kind of failure, how long it took, the retry, the sizes and the network at
  * that moment, the note it was for ("note 1a2b3c4d") and, for an answer that is an error, its
@@ -337,7 +337,7 @@ final class NetLog {
   private static final Pattern TOKEN = Pattern.compile("(?=.*[0-9])(?=.*[A-Za-z])[A-Za-z0-9_\\-.~=+]{24,}");
 
   /**
-   * host[:port]/path?keys, from a URL: no user info, secrets (e.g. the ntfy topic) and token-like
+   * host[:port]/path?keys, from a URL: no user info, secrets and token-like
    * path segments as "***", query values masked except a few harmless ones.
    */
   static String target(String url, String... secrets) {
@@ -377,14 +377,6 @@ final class NetLog {
     return TOKEN.matcher(segment).matches();
   }
 
-  /** The request ID in a message to the chief ("[request: abc123]"), "" without one. */
-  static String requestIn(String text) {
-    if (text == null) return "";
-    Matcher m = REQUEST.matcher(text);
-    return m.find() ? m.group(1) : "";
-  }
-
-  private static final Pattern REQUEST = Pattern.compile("\\[request: ([A-Za-z0-9_-]{1,40})\\]");
 
   // ------------------------------------------------------------------ failures
 

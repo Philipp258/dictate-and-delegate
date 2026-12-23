@@ -49,18 +49,13 @@ public final class MainActivity extends Activity {
   private boolean applying;
   /** The open note shows what you said instead of its tidied-up text; only while you look. */
   private boolean showOriginal;
-  /** Settings → bb: the mode being looked at, a result to show once, and "change the chief". */
-  private String bbModeShown = "";
-
-  /** The assistant Settings → bb's pages (connection, chief, notifications) are about (Assistants). */
-  private int bbShown;
+  /** The assistant the connection page is about (Assistants). */
+  private int assistantShown;
   /**
-   * The sign-in outcome or tile message for the next page opened from an intent. Handed over here
+   * The tile's message for the next page opened from an intent. Handed over here
    * rather than as intent extras: MainActivity is exported, so any app could send those.
    */
   static volatile String handoffMessage;
-
-  static volatile boolean handoffOk;
 
   /** Takes the message handed over for this intent, once. */
   private static String takeHandoff() {
@@ -69,13 +64,12 @@ public final class MainActivity extends Activity {
     return m;
   }
 
-  private String bbNotice = "";
-  private boolean bbNoticeOk, changingChief;
-  private TextView skillsLine, hfStatus, hfLiveOff, hfPending, hfCost, hfReasons, hfHearing;
+  /** What came of a connection page's button, shown once. */
+  private String notice = "";
+  private boolean noticeOk;
+  private TextView hfStatus, hfLiveOff, hfPending, hfCost, hfReasons, hfHearing;
   private LevelMeter hfMeter;
   private Button hfSend;
-  /** The name field waits for a pause in typing before the skills are updated in bb. */
-  private final Runnable skillsAfterName = () -> ChiefSkills.sync(this, false);
   private final Runnable refresh =
       new Runnable() {
         public void run() {
@@ -136,8 +130,7 @@ public final class MainActivity extends Activity {
       noteId = saved.getString("noteId", "");
       templateId = saved.getString("templateId", "");
       usageMonth = saved.getInt("usageMonth");
-      bbShown = Assistants.clamp(saved.getInt("bbShown", 0));
-      bbModeShown = saved.getString("bbModeShown", "");
+      assistantShown = Assistants.clamp(saved.getInt("assistantShown", 0));
       show(restored);
     } else show(prefs.getBoolean("onboarded", false) ? "home" : "welcome");
     if (saved == null) openFromIntent(getIntent());
@@ -149,8 +142,7 @@ public final class MainActivity extends Activity {
     super.onSaveInstanceState(out);
     if (page.equals("note")) saveEdits();
     out.putString("page", page);
-    out.putInt("bbShown", bbShown);
-    out.putString("bbModeShown", bbModeShown);
+    out.putInt("assistantShown", assistantShown);
     out.putStringArrayList("stack", new ArrayList<>(stack));
     out.putString("noteId", noteId);
     out.putString("templateId", templateId);
@@ -164,22 +156,13 @@ public final class MainActivity extends Activity {
     openFromIntent(intent);
   }
 
-  /** The tile or the floating button open Dictate & Delegate on a page, e.g. the key when there is none. */
+  /** The tile or the floating button open Dictate & Delegate on a page, e.g. the key when there is none; a link opened or scanned, on its page. */
   private void openFromIntent(Intent intent) {
     String target = intent == null ? null : intent.getStringExtra("open");
-    if ("bb".equals(target)) {
-      // Back from signing in to bb Connect in the browser (BbSignInActivity), for an assistant.
-      bbNoticeOk = handoffOk;
-      bbNotice = java.util.Objects.toString(takeHandoff(), "");
-      bbModeShown = BbBridge.CONNECT;
-      bbShown = Assistants.clamp(intent.getIntExtra("assistant", 0));
-      intent.removeExtra("open");
-      if (prefs.getBoolean("onboarded", false)) {
-        stack.clear();
-        stack.push("home");
-        stack.push("settings");
-        show("bb");
-      } else show("bb1");
+    Uri link = intent == null ? null : intent.getData();
+    if (link != null && LinkClient.Address.SCHEME.equalsIgnoreCase(link.getScheme())) {
+      intent.setData(null);
+      linkOpened(link.toString());
       return;
     }
     if ("note".equals(target) && prefs.getBoolean("onboarded", false)) {
@@ -307,7 +290,7 @@ public final class MainActivity extends Activity {
     record = null;
     status = null;
     noteStatus = null;
-    skillsLine = hfStatus = hfLiveOff = hfPending = hfCost = hfReasons = hfHearing = null;
+    hfStatus = hfLiveOff = hfPending = hfCost = hfReasons = hfHearing = null;
     several = null;
     hfMeter = null;
     hfSend = null;
@@ -347,11 +330,8 @@ public final class MainActivity extends Activity {
       case "voices" -> voicesPage();
       case "live" -> livePage();
       case "try1" -> tryPage();
-      case "bb1" -> bbPage(true);
-      case "chief1" -> chiefPage(true);
-      case "bb" -> bbPage(false);
-      case "chief" -> chiefPage(false);
-      case "ntfy" -> ntfyPage();
+      case "connect1" -> connectPage(true);
+      case "connect" -> connectPage(false);
       case "setup" -> setupPage();
       case "notes" -> notesPage();
       case "note" -> notePage();
@@ -389,9 +369,9 @@ public final class MainActivity extends Activity {
     if (subtitle != null) ui.add(content, ui.text(subtitle, 15, Ui.MUTED), 8);
   }
 
-  /** Setup pages in order, after the welcome page; the last three (bb) are optional. */
+  /** Setup pages in order, after the welcome page; the last one (your assistant) is optional. */
   private static final List<String> SETUP =
-      List.of("key1", "allow1", "how1", "start1", "insert1", "try1", "bb1", "chief1");
+      List.of("key1", "allow1", "how1", "start1", "insert1", "try1", "connect1");
 
   /** Progress dots for the setup page shown now, and an optional Skip to the next page. */
   private void steps(boolean skippable) {
@@ -464,7 +444,7 @@ public final class MainActivity extends Activity {
     ui.add(
         content,
         ui.text(
-            tr("Start Dictate & Delegate, then keep using any app: read, look things up, switch. When you stop, your words are written down, ready to insert where you type. Then decide: ✨ Refine makes them the text you need, and your chief of staff takes on tasks."),
+            tr("Start Dictate & Delegate, then keep using any app: read, look things up, switch. When you stop, your words are written down, ready to insert where you type. Then decide: ✨ Refine makes them the text you need, and your assistant takes on tasks, if you connect one."),
             16,
             Ui.MUTED),
         12);
@@ -709,7 +689,7 @@ public final class MainActivity extends Activity {
     ui.add(
         data,
         ui.text(
-            tr("• Your notes, audio, words and templates stay on this phone.\n• To write down what you said, your recording goes straight to OpenRouter with your key, and on to the speech model's provider. The text goes the same way to Jev, a fast model that decides whether to refine it, with your template names. When it's refined, it goes to the text model, with what you told Dictate & Delegate about you, your words, the template you named and what you attached.\n• If you connect bb, a task you hand to your chief of staff goes to your bb, with the text you pasted.\n• Dictate & Delegate has no server and collects nothing. OpenRouter and the model providers handle the data under their own policies."),
+            tr("• Your notes, audio, words and templates stay on this phone.\n• To write down what you said, your recording goes straight to OpenRouter with your key, and on to the speech model's provider. The text goes the same way to Jev, a fast model that decides whether to refine it, with your template names. When it's refined, it goes to the text model, with what you told Dictate & Delegate about you, your words, the template you named and what you attached.\n• If you connect an assistant, what you say to it goes to the address of its link: calls, dictations you send, with what you attached, and failure reports.\n• Dictate & Delegate has no server and collects nothing. OpenRouter and the model providers handle the data under their own policies."),
             14,
             Ui.BODY),
         6);
@@ -818,7 +798,7 @@ public final class MainActivity extends Activity {
     String[][] rows = {
       {tr("Insert"), tr("Puts the text at the cursor, where you're typing.")},
       {tr("✨ Refine"), tr("%1$s makes it the text you need: an email, a reply, a tidy note, your template. Then Insert refined.", TextModel.name(this))},
-      {tr("🧑‍💼 Chief"), tr("Hands it to your chief of staff in bb, if you set one up. Then Open chat ↗.")},
+      {"🧑‍💼", tr("Sends it to your assistant, if you connected one.")},
       {"✕", tr("Closes the panel. The note stays in Dictate & Delegate.")}
     };
     for (int i = 0; i < rows.length; i++) {
@@ -828,7 +808,7 @@ public final class MainActivity extends Activity {
     ui.add(
         content,
         ui.text(
-            tr("You can tap Refine or Chief while you're still talking. Nothing goes anywhere by itself: you choose. Name a template in the same breath (“use my apartment application”) and Refine uses it when you tap it."),
+            tr("You can tap Refine or 🧑‍💼 while you're still talking. Nothing goes anywhere by itself: you choose. Name a template in the same breath (“use my apartment application”) and Refine uses it when you tap it."),
             14,
             Ui.BODY),
         14);
@@ -931,7 +911,7 @@ public final class MainActivity extends Activity {
               }));
     if (key.equals(TalkAccessibility.OFF)) return;
     // With a second assistant, the other volume key starts a dictation for it.
-    if (!new BbBridge(this, 1).chiefId().isEmpty()) {
+    if (Link.ready(this, 1)) {
       Switch other = ui.toggle(prefs.getBoolean(Assistants.OTHER_KEY, true));
       other.setOnCheckedChangeListener((b, c) -> prefs.edit().putBoolean(Assistants.OTHER_KEY, c).apply());
       LinearLayout row =
@@ -1008,7 +988,7 @@ public final class MainActivity extends Activity {
     ui.add(
         overlay,
         ui.text(
-            tr("While you dictate, a small panel stays on top of other apps: tap ■ to stop, then Insert, Refine or Chief. To allow it, Android shows a list of apps: tap Dictate & Delegate, switch it on, and come back."),
+            tr("While you dictate, a small panel stays on top of other apps: tap ■ to stop, then Insert, Refine or 🧑‍💼. To allow it, Android shows a list of apps: tap Dictate & Delegate, switch it on, and come back."),
             14,
             Ui.MUTED),
         4);
@@ -1121,269 +1101,254 @@ public final class MainActivity extends Activity {
     if (page.equals("setup") || page.equals("allow1")) show(page);
   }
 
-  // ---------------------------------------------------------------- bb
+  // ---------------------------------------------------------------- the assistant's connection
 
-  /**
-   * Settings → bb: for each assistant (a bb with its own address, sign-in, chief and ntfy topic),
-   * connection, chief of staff and notifications, each a page. The second is offered once the
-   * first is connected.
-   */
-  private void bbRows() {
+  /** Settings → Assistant: its connection; a second one is offered once the first is there. */
+  private void assistantRows() {
+    boolean two = Link.ready(this, 1);
+    ui.add(content, ui.label(tr("Assistant")), 22);
+    LinearLayout card = ui.add(content, ui.card(Ui.BG, 0), 8);
+    card.setPadding(0, 0, 0, 0);
     for (int a = 0; a < Assistants.COUNT; a++) {
       int assistant = a;
-      BbBridge bb = new BbBridge(this, a);
-      if (a > 0 && !bb.connected() && bb.chiefId().isEmpty()) {
-        if (!new BbBridge(this, 0).connected()) return;
-        ui.add(content, ui.label(tr("Second assistant")), 22);
-        LinearLayout card = ui.add(content, ui.card(Ui.BG, 0), 8);
-        card.setPadding(0, 0, 0, 0);
-        card.addView(
-            ui.row(
-                tr("Add a second assistant"),
-                tr("Another bb, e.g. for work: its own address, sign-in and chief. Hold the other volume key or tap its buttons to talk to it."),
-                null,
-                v -> openAssistantPage("bb", assistant)));
-        return;
+      if (a > 0) {
+        if (!two && !Link.ready(this, 0)) return;
+        card.addView(ui.divider());
       }
-      TextView label = ui.add(content, ui.label(a == 0 && !Assistants.several(this) && !new BbBridge(this, 1).connected() ? tr("bb") : Assistants.name(this, a)), 22);
-      label.setTextColor(Assistants.color(a));
-      LinearLayout card = ui.add(content, ui.card(Ui.BG, 0), 8);
-      card.setPadding(0, 0, 0, 0);
-      card.addView(ui.row(tr("Connection"), connectionLabel(bb), null, v -> openAssistantPage("bb", assistant)));
-      card.addView(ui.divider());
-      card.addView(
-          ui.row(
-              tr("Chief of staff"),
-              bb.chiefId().isEmpty()
-                  ? tr("Not set")
-                  : (bb.chiefTitle().isEmpty() ? tr("Chief of staff") : bb.chiefTitle()) + " · " + bb.chiefId(),
-              null,
-              v -> openAssistantPage("chief", assistant)));
-      card.addView(ui.divider());
-      card.addView(
-          ui.row(
-              tr("Answers"),
-              bb.fromChat() ? tr("From the chat in bb") : "ntfy · " + bb.ntfyServer().replaceFirst("^https?://", ""),
-              null,
-              v -> openAssistantPage("ntfy", assistant)));
+      if (a > 0 && !two)
+        card.addView(ui.row(tr("Add a second assistant"), tr("With a link of its own. Hold the other volume key or tap its button to talk to it."), null, v -> openConnection(assistant)));
+      else {
+        LinearLayout row = ui.row(two ? Assistants.name(this, a) : tr("Connection"), Link.ready(this, a) ? two ? Link.host(this, a) : tr("Connected to %1$s", Assistants.name(this, a)) : tr("Not set up"), null, v -> openConnection(assistant));
+        if (two) ((TextView) ((LinearLayout) row.getChildAt(0)).getChildAt(0)).setTextColor(Assistants.color(a));
+        card.addView(row);
+      }
     }
   }
 
-  /** Opens one of an assistant's bb pages. */
-  private void openAssistantPage(String next, int assistant) {
-    if (assistant != bbShown) {
-      bbModeShown = "";
-      changingChief = false;
-    }
-    bbShown = assistant;
-    open(next);
+  private void openConnection(int assistant) {
+    assistantShown = assistant;
+    checked = false;
+    open("connect");
   }
+
+  /** The connection page tried the link once since it was opened. */
+  private boolean checked;
 
   /**
-   * On an assistant's bb pages, when there are two (or the second is being set up): whose page it
-   * is, in its colour, and its name to change.
+   * Connect your assistant: paste its link, see whether it works, open its page, forget it. The
+   * last setup page, and Settings → Assistant.
    */
-  private void assistantHeader() {
-    if (bbShown == 0 && !new BbBridge(this, 1).connected() && new BbBridge(this, 1).chiefId().isEmpty()) return;
-    LinearLayout card = ui.add(content, ui.card(Ui.BG, Assistants.color(bbShown)), 14);
-    TextView which = ui.strong(bbShown == 0 ? tr("First assistant") : tr("Second assistant"), 15);
-    which.setTextColor(Assistants.color(bbShown));
-    card.addView(which);
-    ui.add(
-        card,
-        ui.text(
-            bbShown == 0
-                ? tr("Held volume key: the one chosen in Settings → Start.")
-                : tr("Held volume key: the other one (Settings → Start)."),
-            13,
-            Ui.MUTED),
-        2);
-    ui.add(card, ui.strong(tr("Name"), 14), 10);
-    EditText name = ui.input(Assistants.name(this, bbShown), Assistants.defaultName(bbShown), false);
+  private void connectPage(boolean onboarding) {
+    if (onboarding) steps(false);
+    int a = assistantShown;
+    boolean on = Link.ready(this, a);
+    heading(
+        onboarding ? null : tr("Settings"),
+        tr("Connect your assistant"),
+        (onboarding ? tr("Optional. Without it, Dictate & Delegate is a dictation app.") + "\n\n" : "")
+            + tr("Paste the link you were given for this device. Calls, dictations for your assistant, files, text to insert and failure reports then go over one connection to that address."));
+    TextView result;
+    if (on) {
+      LinearLayout card = ui.add(content, ui.card(Ui.TEAL_TINT, Ui.BAR), 14);
+      TextView title = ui.strong(tr("Connected through %1$s to %2$s", Link.host(this, a), Assistants.name(this, a)), 16);
+      card.addView(title);
+      result = ui.add(card, ui.text("", 14, Ui.MUTED), 6);
+      if (!Link.accepts(this, a, "files")) ui.add(card, ui.text(tr("Files aren't taken there: messages go without them."), 13, Ui.MUTED), 6);
+      Ui.Flow buttons = ui.add(card, ui.flow(), 8);
+      String page = Link.open(this, a);
+      if (!page.isEmpty()) buttons.addView(ui.button(tr("Open ↗"), Ui.Kind.QUIET, v -> openAssistant(page)));
+      Button[] test = {null};
+      test[0] = ui.button(tr("Test connection"), Ui.Kind.QUIET, v -> testLink(a, test[0], result, title));
+      buttons.addView(test[0]);
+      Button forget = ui.button(tr("Forget this link"), Ui.Kind.QUIET, v -> forgetLink(a));
+      forget.setTextColor(Ui.WARN);
+      buttons.addView(forget);
+      if (a > 0 || Link.ready(this, 1)) nameField(a);
+      ui.add(content, ui.strong(tr("Use another link"), 15), 22);
+      if (!checked && notice.isEmpty()) {
+        // Opened: what works now, not what worked when it was pasted.
+        checked = true;
+        testLink(a, test[0], result, title);
+      }
+    } else result = ui.text("", 14, Ui.MUTED);
+    EditText link = ui.input("", "https://…/#…", false);
+    link.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+    ui.add(content, link, on ? 8 : 16);
+    if (!on) ui.add(content, result, 10);
+    Button[] connect = {null};
+    connect[0] =
+        ui.add(
+            content,
+            ui.button(
+                tr("Connect"),
+                on ? Ui.Kind.OUTLINE : Ui.Kind.PRIMARY,
+                v -> connect(link.getText().toString().trim(), a, connect[0], result)),
+            12);
+    if (notice.isEmpty()) {
+      if (result.getText().length() == 0) result.setVisibility(View.GONE);
+    } else {
+      result.setText(notice);
+      result.setTextColor(noticeOk ? Ui.TEAL : Ui.WARN);
+      notice = "";
+    }
+    if (onboarding) {
+      if (on) continueButton(tr("Done"));
+      else ui.add(content, ui.button(tr("Later"), Ui.Kind.QUIET, v -> finishSetup()), 4);
+    }
+  }
+
+  /** Tries the link; the card's title says how it is. */
+  private void testLink(int a, Button button, TextView result, TextView title) {
+    connecting(
+        button,
+        result,
+        tr("Connecting…"),
+        false,
+        () -> {
+          boolean there = false;
+          try {
+            String name = Link.test(this, a);
+            there = true;
+            return tr("✓  Connected to %1$s.", name);
+          } finally {
+            String now = there ? tr("Connected through %1$s to %2$s", Link.host(this, a), Assistants.name(this, a)) : tr("No connection to %1$s right now", Assistants.name(this, a));
+            main.post(() -> title.setText(now));
+          }
+        });
+  }
+
+  private void connect(String link, int assistant, Button button, TextView result) {
+    connecting(
+        button,
+        result,
+        tr("Connecting…"),
+        true,
+        () -> {
+          String name = Link.connect(this, assistant, link);
+          checked = true;
+          return tr("✓  Connected to %1$s.", name);
+        });
+  }
+
+  /** With two assistants (or for the second): its name here, instead of the one it gives itself. */
+  private void nameField(int assistant) {
+    ui.add(content, ui.strong(tr("Name"), 15), 18);
+    EditText name = ui.input(Assistants.name(this, assistant), Assistants.defaultName(assistant), false);
     name.setFilters(new InputFilter[] {new InputFilter.LengthFilter(24)});
-    ui.add(card, name, 4);
-    int assistant = bbShown;
+    ui.add(content, name, 6);
     autosave(name, t -> Assistants.setName(this, assistant, t));
-    ui.add(card, ui.text(tr("Shown on the panel's buttons, in calls and on notes, so you always see where something goes."), 12, Ui.MUTED), 4);
-    BbBridge bb = new BbBridge(this, assistant);
-    if (assistant > 0 && (bb.connected() || !bb.chiefId().isEmpty())) {
-      Button remove =
-          ui.button(
-              tr("Remove this assistant"),
-              Ui.Kind.QUIET,
-              v ->
-                  new AlertDialog.Builder(this)
-                      .setTitle(tr("Remove %1$s?", Assistants.name(this, assistant)))
-                      .setMessage(tr("Signs out of its bb and forgets its chief and settings here. Its notes stay; ones not sent yet aren't tried again. Nothing changes in bb."))
-                      .setPositiveButton(
-                          tr("Remove"),
-                          (d, w) ->
-                              io.execute(
-                                  () -> {
-                                    Assistants.remove(this, assistant);
-                                    main.post(
-                                        () -> {
-                                          bbShown = 0;
-                                          bbModeShown = "";
-                                          goBack();
-                                        });
-                                  }))
-                      .setNegativeButton(tr("Keep"), null)
-                      .show());
-      remove.setTextColor(Ui.WARN);
-      ui.add(card, remove, 8);
-    }
+    ui.add(content, ui.text(tr("Shown on the panel's buttons, in calls and on notes, so you always see where something goes."), 12, Ui.MUTED), 4);
   }
 
-  private String connectionLabel(BbBridge bb) {
-    if (!bb.connected()) return tr("Not connected");
-    return bb.mode().equals(BbBridge.CUSTOM)
-        ? tr("Custom address · %1$s", Uri.parse(bb.url()).getAuthority())
-        : tr("bb Connect · %1$s.getbb.app", bb.handle());
+  private void forgetLink(int assistant) {
+    new AlertDialog.Builder(this)
+        .setTitle(tr("Forget this link?"))
+        .setMessage(tr("Nothing goes to %1$s any more until you paste a link again. Your notes stay.", Assistants.name(this, assistant)))
+        .setPositiveButton(
+            tr("Forget it"),
+            (d, w) ->
+                io.execute(
+                    () -> {
+                      String why = "";
+                      try {
+                        Link.forget(this, assistant);
+                      } catch (Exception ex) {
+                        why = DictationService.friendly(ex);
+                      }
+                      String failed = why;
+                      main.post(
+                          () -> {
+                            notice = failed;
+                            noticeOk = false;
+                            if (page.startsWith("connect")) show(page);
+                            else if (!failed.isEmpty()) toast(failed);
+                          });
+                    }))
+        .setNegativeButton(tr("Keep"), null)
+        .show();
   }
 
-  /** A line under a bb action: what happened, in green or as a warning. */
-  private TextView bbResultLine() {
-    TextView result = ui.add(content, ui.text("", 14, Ui.MUTED), 10);
-    if (bbNotice.isEmpty()) result.setVisibility(View.GONE);
-    else {
-      result.setText(bbNotice);
-      result.setTextColor(bbNoticeOk ? Ui.TEAL : Ui.WARN);
-      bbNotice = "";
-    }
-    return result;
-  }
-
-  /** Runs a bb call off the main thread, then shows its outcome on this page. */
-  private void bbAction(Button button, TextView result, String working, BbTask task) {
-    button.setEnabled(false);
+  /** Runs something on the network, then says what came of it; again: the page is drawn anew when it worked. */
+  private void connecting(Button button, TextView result, String working, boolean again, Connecting task) {
+    if (button != null) button.setEnabled(false);
     result.setVisibility(View.VISIBLE);
     result.setTextColor(Ui.MUTED);
     result.setText(working);
     String shown = page;
-    io.execute(
-        () -> {
-          String message;
-          boolean ok;
-          try {
-            message = task.run();
-            ok = true;
-          } catch (Exception ex) {
-            message =
-                ex.getClass() == IOException.class && ex.getMessage() != null
-                    ? ex.getMessage()
-                    : DictationService.friendly(ex);
-            ok = false;
-          }
-          String text = message;
-          boolean success = ok;
-          main.post(
-              () -> {
-                if (!page.equals(shown)) {
-                  toast(text);
-                  return;
-                }
-                bbNotice = text;
-                bbNoticeOk = success;
-                show(page);
-              });
-        });
+    int about = assistantShown;
+    new Thread(
+            () -> {
+              String message;
+              boolean ok;
+              try {
+                message = task.run();
+                ok = true;
+              } catch (Exception ex) {
+                message = ex.getClass() == IOException.class && ex.getMessage() != null ? ex.getMessage() : DictationService.friendly(ex);
+                ok = false;
+              }
+              String text = message;
+              boolean success = ok;
+              main.post(
+                  () -> {
+                    if (isDestroyed() || !page.equals(shown) || assistantShown != about) return;
+                    if (!success || !again) {
+                      result.setText(text);
+                      result.setTextColor(success ? Ui.TEAL : Ui.WARN);
+                      if (button != null) button.setEnabled(true);
+                      return;
+                    }
+                    notice = text;
+                    noticeOk = true;
+                    show(page);
+                  });
+            },
+            "connect")
+        .start();
   }
 
-  private interface BbTask {
+  private interface Connecting {
     String run() throws Exception;
   }
 
-  /** "Later" on the optional bb setup pages: setup ends, and Dictate & Delegate is a dictation app. */
-  private void laterButton() {
-    ui.add(content, ui.button(tr("Later"), Ui.Kind.QUIET, v -> finishSetup()), 4);
+  /** A link opened from another app or scanned: any page could open one, so it says where it leads and asks. */
+  private void linkOpened(String link) {
+    boolean onboarded = prefs.getBoolean("onboarded", false);
+    stack.clear();
+    if (onboarded) {
+      stack.push("home");
+      stack.push("settings");
+    }
+    boolean first = Link.ready(this, 0), second = Link.ready(this, 1);
+    assistantShown = 0;
+    checked = true;
+    show(onboarded ? "connect" : "connect1");
+    LinkClient.Address a = LinkClient.Address.parse(link);
+    if (a == null) {
+      toast(tr("That isn't a complete link: it starts with https:// and has a # and a key at the end."));
+      return;
+    }
+    AlertDialog.Builder ask =
+        new AlertDialog.Builder(this)
+            .setTitle(tr("Connect to %1$s?", a.host()))
+            .setMessage(tr("What you say to your assistant then goes to this address. Go on only if this link was made for you."))
+            .setPositiveButton(first ? tr("Replace %1$s", Assistants.name(this, 0)) : tr("Connect"), (d, w) -> connectOpened(link, 0))
+            .setNegativeButton(tr("Cancel"), null);
+    if (first) ask.setNeutralButton(second ? tr("Replace %1$s", Assistants.name(this, 1)) : tr("Add as second"), (d, w) -> connectOpened(link, 1));
+    ask.show();
   }
 
-  /** Connect bb: bb Connect with a sign-in, or a custom MCP address. Setup page and Settings. */
-  private void bbPage(boolean onboarding) {
-    if (onboarding) bbShown = 0;
-    BbBridge bb = new BbBridge(this, bbShown);
-    if (bbModeShown.isEmpty()) bbModeShown = bb.mode();
-    if (onboarding) {
-      steps(false);
-      heading(
-          null,
-          tr("Connect bb"),
-          tr("Optional. bb (getbb.app) runs coding agents on your own computer. Connected, Dictate & Delegate hands a task you speak to your chief-of-staff thread there. Without bb, Dictate & Delegate is a dictation app."));
-    } else
-      heading(
-          tr("Settings"),
-          tr("bb"),
-          tr("Dictate & Delegate reaches bb through bb's MCP server (plugin bb--mcp), which has to be on in bb."));
-    if (!onboarding) assistantHeader();
-    boolean connected = bb.connected() && bb.mode().equals(bbModeShown);
-    Ui.Flow modes = ui.add(content, ui.flow(), 16);
-    modes.addView(
-        ui.chip(
-            tr("bb Connect"),
-            bbModeShown.equals(BbBridge.CONNECT),
-            v -> {
-              bbModeShown = BbBridge.CONNECT;
-              show(page);
-            }));
-    modes.addView(
-        ui.chip(
-            tr("Custom address"),
-            bbModeShown.equals(BbBridge.CUSTOM),
-            v -> {
-              bbModeShown = BbBridge.CUSTOM;
-              show(page);
-            }));
-    if (bbModeShown.equals(BbBridge.CONNECT)) connectCard(bb, connected);
-    else customCard(bb, connected);
-    if (bb.connected()) skillsCard();
-    if (onboarding) {
-      spacer();
-      if (bb.connected())
-        ui.add(content, ui.button(tr("Continue"), Ui.Kind.PRIMARY, v -> nextSetupPage()), 24);
-      laterButton();
-    }
-  }
-
-  /**
-   * The chief's instructions live in two bb skills; this says whether bb has the current ones and
-   * asks for the name the chief calls you.
-   */
-  private void skillsCard() {
-    BbBridge bb = new BbBridge(this, bbShown);
-    if (!bb.fromChat()) ui.add(content, ui.strong(tr("Your chief's skills"), 16), 24);
-    if (!bb.fromChat()) ui.add(
-        content,
-        ui.text(
-            tr("Your chief of staff follows the skill dictate-and-delegate in bb: how to notify you and send text back. Dictate & Delegate installs and updates it through a short thread."),
-            13,
-            Ui.MUTED),
-        4);
-    if (!bb.fromChat()) { // It only goes into the skill.
-      ui.add(content, ui.strong(tr("Your name"), 15), 14);
-      EditText name =
-          ui.input(prefs.getString(ChiefSkills.USER_NAME, ""), tr("Optional: what your chief calls you"), false);
-      name.setFilters(new InputFilter[] {new InputFilter.LengthFilter(40)});
-      ui.add(content, name, 6);
-      autosave(
-          name,
-          t -> {
-            prefs.edit().putString(ChiefSkills.USER_NAME, t.trim()).apply();
-            main.removeCallbacks(skillsAfterName);
-            main.postDelayed(skillsAfterName, 1500);
-          });
-    }
-    int assistant = bbShown;
-    if (!bb.fromChat()) skillsLine = ui.add(content, ui.text("", 14, Ui.MUTED), 12);
-    if (!bb.fromChat()) ui.add(content, ui.button(tr("Check the skills in bb"), Ui.Kind.QUIET, v -> ChiefSkills.sync(this, assistant, true)), 4);
-    ui.add(content, copyNetworkLog(), 4);
-    ChiefSkills.sync(this, assistant, false);
-    renderSkills();
+  private void connectOpened(String link, int assistant) {
+    assistantShown = assistant;
+    show(page);
+    TextView result = ui.text("", 14, Ui.MUTED);
+    content.addView(result, 1);
+    connect(link, assistant, null, result);
   }
 
   /**
    * Copy network log: every request of the last days with its time, result and network, to paste
-   * for the chief when something didn't arrive. Never keys, tokens or message text.
+   * where the problem is looked at. Never keys, tokens or message text.
    */
   private View copyNetworkLog() {
     LinearLayout row = ui.horizontal();
@@ -1407,474 +1372,6 @@ public final class MainActivity extends Activity {
   private String lastCalls(int calls) {
     String net = NetLog.lastCalls(NetLog.read(), calls);
     return HandsFreeLog.lastCalls(HandsFreeService.log(this), calls).trim() + "\n\n" + NetLog.report(appName(), net).trim();
-  }
-
-  private void renderSkills() {
-    if (skillsLine == null) return;
-    switch (ChiefSkills.state(bbShown)) {
-      case CHECKING -> {
-        skillsLine.setTextColor(Ui.MUTED);
-        skillsLine.setText(tr("Checking the chief's skills in bb…"));
-      }
-      case INSTALLING -> {
-        skillsLine.setTextColor(Ui.MUTED);
-        skillsLine.setText(tr("Installing the chief's skills in bb…"));
-      }
-      case INSTALLED -> {
-        String note = ChiefSkills.note(bbShown);
-        skillsLine.setTextColor(note.isEmpty() ? Ui.TEAL : Ui.MUTED);
-        skillsLine.setText(tr("✓  Installed in bb") + (note.isEmpty() ? "" : "\n" + note));
-      }
-      case FAILED -> {
-        skillsLine.setTextColor(Ui.WARN);
-        skillsLine.setText(tr("Couldn't install the chief's skills: %1$s", ChiefSkills.problem(bbShown)));
-      }
-      default -> skillsLine.setText("");
-    }
-  }
-
-  private void connectCard(BbBridge bb, boolean connected) {
-    LinearLayout card = ui.add(content, ui.card(Ui.BG, Ui.LINE), 14);
-    if (connected) {
-      card.addView(ui.strong(tr("✓  Signed in to %1$s.getbb.app", bb.handle()), 16));
-      TextView result = bbResultLine();
-      Button[] test = {null};
-      test[0] =
-          ui.add(
-              content,
-              ui.button(
-                  tr("Test connection"),
-                  Ui.Kind.OUTLINE,
-                  v ->
-                      bbAction(
-                          test[0],
-                          result,
-                          tr("Asking bb…"),
-                          () -> {
-                            bb.test();
-                            return tr("✓  bb answers.");
-                          })),
-              10);
-      Button out =
-          ui.button(
-              tr("Sign out"),
-              Ui.Kind.QUIET,
-              v ->
-                  bbAction(
-                      test[0],
-                      result,
-                      tr("Signing out…"),
-                      () -> {
-                        bb.disconnect();
-                        return tr("Signed out of bb.");
-                      }));
-      out.setTextColor(Ui.WARN);
-      ui.add(content, out, 4);
-      return;
-    }
-    card.addView(ui.strong(tr("Your bb Connect handle"), 16));
-    ui.add(
-        card,
-        ui.text(
-            tr("The name in your bb address: <handle>.getbb.app. Your browser opens bb's account page; approve Dictate & Delegate there."),
-            14,
-            Ui.MUTED),
-        4);
-    LinearLayout row = ui.horizontal();
-    row.setGravity(Gravity.CENTER_VERTICAL);
-    EditText handle = ui.input(bb.handle(), tr("handle"), false);
-    handle.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-    row.addView(handle, new LinearLayout.LayoutParams(0, -2, 1));
-    TextView suffix = ui.text(".getbb.app", 16, Ui.MUTED);
-    suffix.setPadding(ui.dp(8), 0, 0, 0);
-    row.addView(suffix);
-    ui.add(card, row, 12);
-    TextView result = bbResultLine();
-    Button[] signIn = {null};
-    signIn[0] =
-        ui.add(
-            content,
-            ui.button(
-                tr("Sign in with bb"),
-                Ui.Kind.PRIMARY,
-                v -> {
-                  String h = BbOAuth.handle(handle.getText().toString());
-                  if (h.isEmpty()) {
-                    toast(tr("Enter your bb Connect handle"));
-                    return;
-                  }
-                  int same = Assistants.sameBb(this, bb.assistant, h, null);
-                  if (same >= 0) {
-                    result.setVisibility(View.VISIBLE);
-                    result.setTextColor(Ui.WARN);
-                    result.setText(tr("%1$s already uses this bb. Each assistant needs its own bb, or their replies would mix.", Assistants.name(this, same)));
-                    return;
-                  }
-                  signIn[0].setEnabled(false);
-                  result.setVisibility(View.VISIBLE);
-                  result.setTextColor(Ui.MUTED);
-                  result.setText(tr("Finding your bb…"));
-                  io.execute(
-                      () -> {
-                        String url = null, failed = null;
-                        try {
-                          url = BbOAuth.begin(this, bb.assistant, h);
-                        } catch (Exception ex) {
-                          failed =
-                              ex.getClass() == IOException.class && ex.getMessage() != null
-                                  ? ex.getMessage()
-                                  : DictationService.friendly(ex);
-                        }
-                        String address = url, message = failed;
-                        main.post(
-                            () -> {
-                              signIn[0].setEnabled(true);
-                              if (message != null) {
-                                result.setTextColor(Ui.WARN);
-                                result.setText(message);
-                              } else {
-                                result.setText(tr("Approve Dictate & Delegate in your browser, then come back."));
-                                openUrl(address);
-                              }
-                            });
-                      });
-                }),
-            12);
-  }
-
-  private void customCard(BbBridge bb, boolean connected) {
-    LinearLayout card = ui.add(content, ui.card(Ui.BG, Ui.LINE), 14);
-    card.addView(ui.strong(tr("MCP address"), 16));
-    ui.add(
-        card,
-        ui.text(
-            tr("bb's local address is http://127.0.0.1:38886/api/v1/plugins/bb--mcp/http/mcp. Reach it from the phone through your tailnet (Tailscale Serve, HTTPS) or adb reverse."),
-            13,
-            Ui.MUTED),
-        4);
-    EditText url =
-        ui.input(bb.mode().equals(BbBridge.CUSTOM) ? bb.url() : "", "https://…/mcp", false);
-    url.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-    ui.add(card, url, 10);
-    ui.add(card, ui.strong(tr("Token (optional)"), 15), 14);
-    EditText token = ui.input(bb.customToken(), tr("Sent as a bearer token"), false);
-    android.graphics.Typeface face = token.getTypeface();
-    token.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-    token.setTypeface(face);
-    ui.add(card, token, 8);
-    ui.add(card, ui.strong(tr("bb web address for links"), 15), 14);
-    ui.add(
-        card,
-        ui.text(tr("Where thread links open, usually https://<handle>.getbb.app."), 13, Ui.MUTED),
-        2);
-    EditText links =
-        ui.input(
-            bb.mode().equals(BbBridge.CUSTOM) ? bb.linkBase() : bb.handle().isEmpty() ? "" : BbOAuth.origin(bb.handle()),
-            "https://<handle>.getbb.app",
-            false);
-    links.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-    ui.add(card, links, 8);
-    if (connected) ui.add(card, ui.text(tr("✓  Saved"), 14, Ui.TEAL), 10);
-    TextView result = bbResultLine();
-    Button[] save = {null};
-    save[0] =
-        ui.add(
-            content,
-            ui.button(
-                tr("Save and test"),
-                connected ? Ui.Kind.OUTLINE : Ui.Kind.PRIMARY,
-                v -> {
-                  String address = url.getText().toString().trim();
-                  String base = links.getText().toString().trim();
-                  if (!address.matches("(?i)https?://\\S+")) {
-                    toast(tr("Enter the MCP address, starting with https:// or http://"));
-                    return;
-                  }
-                  if (!base.isEmpty() && !base.matches("(?i)https?://\\S+")) {
-                    toast(tr("The web address starts with https://"));
-                    return;
-                  }
-                  int same = Assistants.sameBb(this, bb.assistant, null, address);
-                  if (same >= 0) {
-                    result.setVisibility(View.VISIBLE);
-                    result.setTextColor(Ui.WARN);
-                    result.setText(tr("%1$s already uses this bb. Each assistant needs its own bb, or their replies would mix.", Assistants.name(this, same)));
-                    return;
-                  }
-                  bbAction(
-                      save[0],
-                      result,
-                      tr("Asking bb…"),
-                      () -> {
-                        bb.useCustom(address, token.getText().toString(), base);
-                        bb.test();
-                        // Connected, or new links: the skills get checked and, if needed, updated.
-                        ChiefSkills.sync(this, bb.assistant, true);
-                        return tr("✓  bb answers.");
-                      });
-                }),
-            12);
-    if (connected) {
-      Button forget =
-          ui.button(
-              tr("Forget this address"),
-              Ui.Kind.QUIET,
-              v -> {
-                bb.disconnect();
-                show(page);
-              });
-      forget.setTextColor(Ui.WARN);
-      ui.add(content, forget, 4);
-    }
-  }
-
-  /** The chief of staff: create one in bb, use an existing thread, or open it. */
-  private void chiefPage(boolean onboarding) {
-    if (onboarding) bbShown = 0;
-    BbBridge bb = new BbBridge(this, bbShown);
-    if (onboarding) steps(false);
-    heading(
-        onboarding ? null : tr("Settings"),
-        tr("Chief of staff"),
-        tr("One chat in bb gets everything you hand over by voice. What the agent there does with it is up to you and it."));
-    if (!onboarding) assistantHeader();
-    if (!bb.connected()) {
-      ui.add(content, ui.text(tr("Connect bb first."), 15, Ui.WARN), 16);
-      ui.add(
-          content,
-          ui.button(tr("Connect bb"), Ui.Kind.OUTLINE, v -> open(onboarding ? "bb1" : "bb")),
-          10);
-      if (onboarding) {
-        spacer();
-        laterButton();
-      }
-      return;
-    }
-    String id = bb.chiefId();
-    if (!id.isEmpty()) {
-      LinearLayout card = ui.add(content, ui.card(Ui.TEAL_TINT, Ui.BAR), 16);
-      card.addView(ui.strong(bb.chiefTitle().isEmpty() ? tr("Chief of staff") : bb.chiefTitle(), 16));
-      ui.add(card, ui.mono(id, 12, Ui.MUTED), 4);
-      String link = bb.threadLink(id);
-      if (!link.isEmpty())
-        ui.add(card, ui.button(tr("Open in bb ↗"), Ui.Kind.QUIET, v -> openBb(link)), 4);
-      if (!changingChief)
-        ui.add(
-            content,
-            ui.button(
-                tr("Change"),
-                Ui.Kind.OUTLINE,
-                v -> {
-                  changingChief = true;
-                  show(page);
-                }),
-            10);
-    }
-    TextView result = bbResultLine();
-    if (id.isEmpty() || changingChief) {
-      ui.add(content, ui.strong(tr("Which chat gets your messages?"), 15), 20);
-      ui.add(
-          content,
-          ui.text(tr("Any chat in bb works. Make one there for your agent if you have none yet, then copy its link and paste it here."), 13, Ui.MUTED),
-          4);
-      EditText existing = ui.input("", tr("Thread link or id (thr_…)"), false);
-      existing.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-      ui.add(content, existing, 8);
-      Button[] use = {null};
-      use[0] =
-          ui.add(
-              content,
-              ui.button(
-                  tr("Use this thread"),
-                  Ui.Kind.OUTLINE,
-                  v -> {
-                    String input = existing.getText().toString();
-                    bbAction(
-                        use[0],
-                        result,
-                        bb.fromChat() ? tr("Asking bb…") : tr("Checking the thread and the skills in bb…"),
-                        () -> {
-                          BbBridge.ThreadInfo t = bb.useExistingChief(input);
-                          changingChief = false;
-                          if (bb.fromChat()) return tr("✓  Using %1$s (%2$s).", t.title().isEmpty() ? t.id() : t.title(), t.id());
-                          return tr("✓  Using %1$s (%2$s). It was told to use the skills.", t.title().isEmpty() ? t.id() : t.title(), t.id());
-                        });
-                  }),
-              8);
-    }
-    if (onboarding) {
-      spacer();
-      if (!id.isEmpty())
-        ui.add(content, ui.button(tr("Continue"), Ui.Kind.PRIMARY, v -> nextSetupPage()), 24);
-      laterButton();
-    }
-  }
-
-  /** ntfy: where the chief's notifications go, with a link to subscribe and a test. */
-  private void ntfyPage() {
-    BbBridge bb = new BbBridge(this, bbShown);
-    if (bb.fromChat()) {
-      answersPage(bb);
-      return;
-    }
-    heading(tr("Settings"), tr("Answers"), tr("Your assistant's answers come through ntfy, with skills the app installs in bb."));
-    switchCard(bb);
-    assistantHeader();
-    if (bbShown > 0)
-      ui.add(
-          content,
-          ui.text(
-              tr("Each assistant has its own topic, so replies and text to paste come back to the right place. In the ntfy app, give this subscription the assistant's name."),
-              13,
-              Ui.MUTED),
-          10);
-    String topic;
-    try {
-      topic = bb.ntfyTopic();
-    } catch (Exception ex) {
-      topic = "";
-    }
-    LinearLayout card = ui.add(content, ui.card(Ui.BG, Ui.LINE), 16);
-    card.addView(ui.label(tr("Your topic")));
-    TextView shown = ui.mono(topic, 14, Ui.INK);
-    shown.setTextIsSelectable(true);
-    ui.add(card, shown, 6);
-    ui.add(card, ui.mono(bb.ntfyServer(), 12, Ui.MUTED), 4);
-    ui.add(
-        card,
-        ui.text(
-            tr("Anyone who knows the topic can read these notifications, so it's long and random. Keep it to yourself."),
-            13,
-            Ui.MUTED),
-        8);
-    String link = BbBridge.ntfyLink(bb.ntfyServer(), topic);
-    ui.add(content, ui.button(tr("Open in ntfy"), Ui.Kind.PRIMARY, v -> openNtfy(link)), 14);
-    TextView result = bbResultLine();
-    Button[] test = {null};
-    test[0] =
-        ui.add(
-            content,
-            ui.button(
-                tr("Send test"),
-                Ui.Kind.OUTLINE,
-                v ->
-                    bbAction(
-                        test[0],
-                        result,
-                        tr("Sending…"),
-                        () -> {
-                          bb.ntfyTest();
-                          return tr("✓  Sent. It should show up in the ntfy app.");
-                        })),
-            10);
-    ui.add(content, ui.strong(tr("ntfy server"), 15), 22);
-    ui.add(content, ui.text(tr("ntfy.sh, or your own ntfy server."), 13, Ui.MUTED), 2);
-    EditText server = ui.input(bb.ntfyServer(), BbBridge.NTFY_DEFAULT, false);
-    server.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-    ui.add(content, server, 8);
-    Button[] save = {null};
-    save[0] =
-        ui.add(
-            content,
-            ui.button(
-                tr("Save server"),
-                Ui.Kind.QUIET,
-                v -> {
-                  String value = server.getText().toString().trim();
-                  if (!value.isEmpty() && !value.matches("(?i)https?://\\S+")) {
-                    toast(tr("The server address starts with https://"));
-                    return;
-                  }
-                  bbAction(
-                      save[0],
-                      result,
-                      tr("Saving…"),
-                      () -> {
-                        bb.setNtfyServer(value);
-                        // The dictate-and-delegate skill holds the server: it's updated in bb.
-                        ChiefSkills.sync(this, bb.assistant, false);
-                        return tr("✓  Saved.");
-                      });
-                }),
-            4);
-  }
-
-  /** Offers the way without ntfy and skills, with what changes. */
-  private void switchCard(BbBridge bb) {
-    LinearLayout card = ui.add(content, ui.card(Ui.TEAL_TINT, Ui.BAR), 14);
-    card.addView(ui.strong(tr("Answers without ntfy"), 16));
-    ui.add(card, ui.text(tr("The app can read your assistant's answers from its chat in bb itself: no ntfy app, and nothing it installs in bb. You can go back here at any time."), 14, Ui.MUTED), 4);
-    ui.add(card, ui.button(tr("Switch over"), Ui.Kind.PRIMARY, v -> answersFromChat(bb, true)), 10);
-  }
-
-  private void answersFromChat(BbBridge bb, boolean chat) {
-    if (HandsFreeService.inCall()) {
-      toast(tr("Not during a call: end it first."));
-      return;
-    }
-    bb.setFromChat(chat);
-    prefs.edit().putBoolean(ANSWERS_SEEN, true).apply(); // Switched by hand: Home needn't tell.
-    if (!chat) ChiefSkills.sync(this, bb.assistant, true); // Going back: that way needs its skills.
-    bbShown = bb.assistant;
-    if (page.equals("ntfy")) show(page);
-    else open("ntfy");
-  }
-
-  /** Answers read from the chat in bb: what the app does with them, what it doesn't, and the way back for a setup from before. */
-  private void answersPage(BbBridge bb) {
-    heading(tr("Settings"), tr("Answers"), tr("In a call the app reads the answers aloud, straight from the chat in bb. After a dictation it offers text to insert while its panel is open."));
-    assistantHeader();
-    String problem = Answers.problem(bb.assistant);
-    if (!problem.isEmpty()) ui.add(content, ui.text(tr("Answers can't be read right now: %1$s", problem), 14, Ui.WARN), 12);
-    ui.add(content, ui.text(tr("The app sends no notifications about answers. Your agent or bb can: bb has its own under its settings."), 14, Ui.MUTED), 14);
-    if (bb.hadNtfy())
-      ui.add(content, ui.button(tr("Go back to ntfy"), Ui.Kind.QUIET, v -> askBackToNtfy(bb)), 20);
-  }
-
-  private void askBackToNtfy(BbBridge bb) {
-    new AlertDialog.Builder(this)
-        .setTitle(tr("Go back to ntfy?"))
-        .setMessage(tr("Answers then come through the ntfy app again, and this app installs its skills in bb if they're missing."))
-        .setPositiveButton(tr("Go back to ntfy"), (d, w) -> answersFromChat(bb, false))
-        .setNegativeButton(tr("Cancel"), null)
-        .show();
-  }
-
-  private static final String ANSWERS_SEEN = "answersSeen";
-
-  /** Home, once, where answers came through ntfy before: what is different now. */
-  private void answersCard() {
-    if (prefs.getBoolean(ANSWERS_SEEN, false)) return;
-    for (int a = 0; a < Assistants.COUNT; a++) {
-      BbBridge bb = new BbBridge(this, a);
-      if (bb.chiefId().isEmpty() || !bb.hadNtfy() || !bb.fromChat()) continue;
-      LinearLayout card = ui.add(content, ui.card(Ui.TEAL_TINT, Ui.BAR), 12);
-      card.addView(ui.strong(tr("Answers now come straight from the chat in bb"), 15));
-      ui.add(card, ui.text(tr("The app reads your assistant's answers there, during a hands-free call and for text to insert. It no longer needs ntfy. What it installed in bb stays there, so your assistant may still notify you through ntfy."), 13, Ui.MUTED), 4);
-      ui.add(card, ui.button(tr("OK"), Ui.Kind.PRIMARY, v -> {
-        prefs.edit().putBoolean(ANSWERS_SEEN, true).apply();
-        show(page);
-      }), 10);
-      ui.add(card, ui.button(tr("Go back to ntfy"), Ui.Kind.QUIET, v -> askBackToNtfy(bb)), 4);
-      return;
-    }
-  }
-
-  /** Subscribes in the ntfy app; without it, where to get it. */
-  private void openNtfy(String link) {
-    try {
-      startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(link)));
-    } catch (ActivityNotFoundException ex) {
-      new AlertDialog.Builder(this)
-          .setTitle(tr("Get the ntfy app"))
-          .setMessage(tr("ntfy is free and open source. Install it, then tap Open in ntfy again."))
-          .setPositiveButton(
-              "Google Play",
-              (d, w) -> openUrl("https://play.google.com/store/apps/details?id=io.heckel.ntfy"))
-          .setNeutralButton("F-Droid", (d, w) -> openUrl("https://f-droid.org/packages/io.heckel.ntfy/"))
-          .setNegativeButton(tr("Cancel"), null)
-          .show();
-    }
   }
 
   // ---------------------------------------------------------------- home
@@ -1902,7 +1399,6 @@ public final class MainActivity extends Activity {
       prefs.edit().putBoolean("askedNotifications", true).apply();
       requestPermissions(new String[] {android.Manifest.permission.POST_NOTIFICATIONS}, 8);
     }
-    answersCard();
     record =
         ui.add(content, ui.button(tr("Start dictating"), Ui.Kind.PRIMARY, v -> toggleRecording()), 16);
     record.setMinHeight(ui.dp(62));
@@ -1912,7 +1408,7 @@ public final class MainActivity extends Activity {
     // note, where Retry or Send acts on that one note only.
     needsBox = ui.add(content, ui.vertical(), 0);
     recovery = ui.add(content, ui.vertical(), 0);
-    ui.add(
+    if (!Assistants.ready(this).isEmpty()) ui.add(
         recovery,
         ui.button(
             reportLabel(Outbox.NONE),
@@ -1942,7 +1438,7 @@ public final class MainActivity extends Activity {
       ui.add(
           content,
           ui.button(
-              HandsFreeService.inCall() ? tr("🎧 Hands-free is on") : Assistants.several(this) ? tr("🎧 Hands-free") : tr("🎧 Hands-free with your chief"),
+              HandsFreeService.inCall() ? tr("🎧 Hands-free is on") : Assistants.several(this) ? tr("🎧 Hands-free") : tr("🎧 Hands-free with %1$s", Assistants.name(this, Assistants.ready(this).get(0))),
               Ui.Kind.OUTLINE,
               v -> open("handsfree")),
           12);
@@ -1951,7 +1447,7 @@ public final class MainActivity extends Activity {
         ui.button(
             TranscriptService.running()
                 ? tr("📝 Live transcript is recording")
-                : Transcripts.get(this).live.snapshot().error().isEmpty() ? tr("📝 Live transcript and meetings") : tr("📝 Live transcript stopped: open it to see why"),
+                : Transcripts.get(this).live.snapshot().error().isEmpty() ? tr("📝 Live transcript") : tr("📝 Live transcript stopped: open it to see why"),
             Ui.Kind.OUTLINE,
             v -> startActivity(new Intent(this, TranscriptActivity.class))),
         8);
@@ -2092,15 +1588,11 @@ public final class MainActivity extends Activity {
     }
   }
 
-  /** The note's state in words, as NoteFlow says it, with the chief's name as the user knows it. */
+  /** The note's state in words, as NoteFlow says it, with the assistant's name. */
   private NoteFlow.Status noteStatus(HistoryEntry e) {
     String id = e.id();
     return NoteFlow.status(
-        e.json, System.currentTimeMillis(), DictationService.JOBS.containsKey(id), DictationService.recording(this, id).exists(), chiefName(NoteFlow.assistant(e.json)), java.time.ZoneId.systemDefault());
-  }
-
-  private String chiefName(int assistant) {
-    return several() ? Assistants.name(this, assistant) : tr("your chief of staff");
+        e.json, System.currentTimeMillis(), DictationService.JOBS.containsKey(id), DictationService.recording(this, id).exists(), Assistants.name(this, NoteFlow.assistant(e.json)), java.time.ZoneId.systemDefault());
   }
 
   private void showRecent(List<NoteList.Note> grouped) {
@@ -2137,7 +1629,7 @@ public final class MainActivity extends Activity {
 
   private static String callTitle(NoteList.Call c) {
     int n = c.turns().size();
-    return "📞 " + tr("Call with your chief") + " · " + (n == 1 ? tr("1 message") : tr("%1$d messages", n));
+    return "📞 " + tr("Call") + " · " + (n == 1 ? tr("1 message") : tr("%1$d messages", n));
   }
 
   private void showNotes(List<NoteList.Note> grouped) {
@@ -2384,7 +1876,7 @@ public final class MainActivity extends Activity {
     b.setText(badge);
     b.setVisibility(badge == null ? View.GONE : View.VISIBLE);
     // With two assistants, a note sent to one carries its name in its colour.
-    int to = chiefNote(n.shown()) && several() ? NoteFlow.assistant(n.shown().json) : -1;
+    int to = assistantNote(n.shown()) && several() ? NoteFlow.assistant(n.shown().json) : -1;
     b.setTextColor(to < 0 ? Ui.TEAL : Assistants.color(to));
     b.setBackground(ui.shape(to < 0 ? Ui.TEAL_SOFT : (Assistants.color(to) & 0x00ffffff) | 0x1f000000, 0, 6));
     row.setOnClickListener(v -> openNote(n.id()));
@@ -2401,17 +1893,17 @@ public final class MainActivity extends Activity {
     return "original".equals(n.shown().json.optString("version")) ? tr("as said") : null;
   }
 
-  /** Whether two assistants are set up (or a note went to the second): asked once per page shown. */
+  /** Whether two assistants are set up: asked once per page shown. */
   private Boolean several;
 
   private boolean several() {
-    if (several == null) several = Assistants.several(this) || !new BbBridge(this, 1).chiefId().isEmpty();
+    if (several == null) several = Assistants.several(this);
     return several;
   }
 
-  /** The note was sent to the chief of staff, or sending it failed. */
-  private static boolean chiefNote(HistoryEntry e) {
-    return NoteFlow.meantForChief(e.json) || e.json.optBoolean("handsFree") && e.json.has("chiefThread");
+  /** The note was sent to the assistant, or sending it failed. */
+  private static boolean assistantNote(HistoryEntry e) {
+    return NoteFlow.meantForAssistant(e.json) || e.json.optBoolean("handsFree") && e.json.has("chiefThread");
   }
 
   private void openNote(String id) {
@@ -2441,14 +1933,16 @@ public final class MainActivity extends Activity {
       return;
     }
     HistoryEntry e = n.shown();
+    // A text the assistant sent by itself, not one of his recordings.
+    boolean received = e.json.has("received");
     content.addView(ui.back(tr("Back"), v -> goBack()));
+    if (received) ui.add(content, ui.strong(e.json.optString("received"), 18), 6);
     ui.add(
         content,
         ui.text(
             DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
                     .format(new Date(n.created()))
-                + " · "
-                + tr("%1$s recorded", AudioFiles.elapsed((long) (e.duration() * 1000))),
+                + (received ? "" : " · " + tr("%1$s recorded", AudioFiles.elapsed((long) (e.duration() * 1000)))),
             13,
             Ui.MUTED),
         4);
@@ -2477,9 +1971,8 @@ public final class MainActivity extends Activity {
               }),
           8);
     } else noteState(flowEntry(n), e);
-    boolean chief = chiefNote(e);
-    boolean sent = chief && DictationService.sentToChief(e);
-    if (e.json.has("chiefReply")) chiefReply(e);
+    boolean sent = assistantNote(e) && DictationService.sentToAssistant(e);
+    if (e.json.has("chiefReply")) replyCard(e);
     if (e.json.has("processingFailed")) {
       ui.add(
           content,
@@ -2519,6 +2012,7 @@ public final class MainActivity extends Activity {
             v -> {
               saveEdits();
               DictationService.copy(this, editor.getText().toString());
+              if (e.json.has("received")) Link.took(this, e);
               toast(tr("Copied"));
             }),
         14);
@@ -2563,10 +2057,10 @@ public final class MainActivity extends Activity {
     ui.add(content, links, 8);
   }
 
-  /** What the chief of staff sent back for pasting, with Copy. */
-  private void chiefReply(HistoryEntry e) {
+  /** A text the assistant sent for this note, with Copy. */
+  private void replyCard(HistoryEntry e) {
     LinearLayout card = ui.add(content, ui.card(Ui.TEAL_TINT, Ui.BAR), 14);
-    card.addView(ui.label(tr("From your chief of staff")));
+    card.addView(ui.label(e.json.optString("chiefReplyTitle").isEmpty() ? tr("From %1$s", Assistants.name(this, Assistants.of(e.json))) : e.json.optString("chiefReplyTitle")));
     TextView text = ui.text(e.json.optString("chiefReply"), 16, Ui.INK);
     text.setTextIsSelectable(true);
     text.setLineSpacing(0, 1.25f);
@@ -2578,48 +2072,40 @@ public final class MainActivity extends Activity {
             Ui.Kind.QUIET,
             v -> {
               DictationService.copy(this, e.json.optString("chiefReply"));
+              Link.took(this, e);
               toast(tr("Copied"));
             }),
         4);
   }
 
   /**
-   * Where the note is (NoteFlow): written down or not, meant for a chief, sent or not, and why, in
+   * Where the note is (NoteFlow): written down or not, meant for an assistant, sent or not, and why, in
    * plain words; then what can be done about it, for this note only: Retry, Discard audio, Send,
-   * Don't send, Send report. A sent note's button opens its thread. Details (every try, with its
+   * Don't send, Send report. A sent note's button opens the assistant's page. Details (every try, with its
    * real error and the network log) is always one tap away, at the bottom.
    */
   private void noteState(HistoryEntry e, HistoryEntry shown) {
     String id = e.id();
     long now = System.currentTimeMillis();
     int assistant = NoteFlow.assistant(e.json);
-    String to = chiefName(assistant);
+    String to = Assistants.name(this, assistant);
     boolean transcribing = DictationService.JOBS.containsKey(id);
     boolean kept = DictationService.recording(this, id).exists();
     NoteFlow.Status st = noteStatus(e);
     NoteFlow.Delivery d = NoteFlow.delivery(e.json, now);
     if (d == NoteFlow.Delivery.SENT) {
-      String link = e.json.optString("chiefLink");
-      ui.add(
-          content,
-          ui.button(
-              several() ? tr("Sent to %1$s ↗", to) : tr("Sent to chief of staff ↗"),
-              Ui.Kind.PRIMARY,
-              v -> {
-                if (link.isEmpty()) toast(tr("Set the bb web address for links in Settings → bb."));
-                else openBb(link);
-              }),
-          16);
+      String page = Link.open(this, assistant);
+      if (!page.isEmpty()) ui.add(content, ui.button(tr("Sent to %1$s ↗", to), Ui.Kind.PRIMARY, v -> openAssistant(page)), 16);
       ui.add(content, ui.text(st.line(), 13, Ui.MUTED), 6);
       return;
     }
     boolean transcribed = NoteFlow.transcribed(e.json);
     if (transcribed && d == NoteFlow.Delivery.NONE) {
-      // A plain dictation: nothing to say. It can still go to a chief, once tapped.
-      if (!e.json.optBoolean("handsFree") && !e.json.has("call"))
+      // A plain dictation: nothing to say. It can still go to an assistant, once tapped.
+      if (!e.json.optBoolean("handsFree") && !e.json.has("call") && !e.json.has("received"))
         for (int a : Assistants.ready(this)) {
           int target = a;
-          ui.add(content, ui.button(several() ? tr("Send to %1$s", Assistants.name(this, a)) : tr("Send to your chief of staff"), Ui.Kind.QUIET, v -> sendAgain(id, shown, target)), 4);
+          ui.add(content, ui.button(tr("Send to %1$s", Assistants.name(this, a)), Ui.Kind.QUIET, v -> sendAgain(id, shown, target)), 4);
         }
       return;
     }
@@ -2638,7 +2124,7 @@ public final class MainActivity extends Activity {
     else if (!transcribed && kept && !e.json.optString("status").equals("no speech")) {
       buttons.addView(
           ui.button(
-              NoteFlow.meantForChief(e.json) && NoteFlow.fresh(e.json, now) ? tr("Retry, then send") : tr("Retry"),
+              NoteFlow.meantForAssistant(e.json) && NoteFlow.fresh(e.json, now) ? tr("Retry, then send") : tr("Retry"),
               Ui.Kind.OUTLINE,
               v -> {
                 if (!ready()) return;
@@ -2666,10 +2152,10 @@ public final class MainActivity extends Activity {
                       .setNegativeButton(tr("Keep"), null)
                       .show()));
     }
-    if (transcribed && (d == NoteFlow.Delivery.NEEDS_OK || d == NoteFlow.Delivery.WAITING || d == NoteFlow.Delivery.DUE)) {
+    if (transcribed && (d == NoteFlow.Delivery.NEEDS_OK || d == NoteFlow.Delivery.WAITING && !e.json.has("chiefWaits") || d == NoteFlow.Delivery.DUE)) {
       buttons.addView(ui.button(d == NoteFlow.Delivery.NEEDS_OK ? tr("Send to %1$s", to) : tr("Send now"), Ui.Kind.OUTLINE, v -> sendAgain(id, shown, -1)));
     }
-    if (NoteFlow.meantForChief(e.json) && d != NoteFlow.Delivery.SENDING && d != NoteFlow.Delivery.SENT)
+    if (NoteFlow.meantForAssistant(e.json) && d != NoteFlow.Delivery.SENDING && d != NoteFlow.Delivery.SENT)
       buttons.addView(
           ui.button(
               tr("Don't send"),
@@ -2681,7 +2167,7 @@ public final class MainActivity extends Activity {
                         try {
                           long t = System.currentTimeMillis();
                           DictationService.update(this, id, n -> {
-                            if (NoteFlow.dropChief(n.json, t)) {
+                            if (NoteFlow.dropSend(n.json, t)) {
                               NoteFlow.event(n.json, t, "you tapped Don't send");
                               Outbox.letGo(this, id, n.json);
                             }
@@ -2697,17 +2183,18 @@ public final class MainActivity extends Activity {
                           if (page.equals("note")) show("note");
                         });
                       })));
-    if (st.problem())
+    if (st.problem() && !Assistants.ready(this).isEmpty())
       buttons.addView(
           ui.button(
-              reportLabel(NoteFlow.meantForChief(e.json) ? assistant : Outbox.NONE),
+              reportLabel(NoteFlow.meantForAssistant(e.json) ? assistant : Outbox.NONE),
               Ui.Kind.QUIET,
-              v -> sendReport(NoteFlow.meantForChief(e.json) ? "Note to you, request " + e.json.optString("chiefRequest", "(not sent yet)") : "Recording (writing it down)", st.line(), NoteFlow.meantForChief(e.json) ? assistant : Outbox.NONE)));
+              v -> sendReport(NoteFlow.meantForAssistant(e.json) ? "Message, request " + e.json.optString("chiefRequest", "(not sent yet)") : "Recording (writing it down)", st.line(), NoteFlow.meantForAssistant(e.json) ? assistant : Outbox.NONE)));
   }
 
-  /** "Send report to Work": the assistant's name with two, else the chief (Outbox.NONE: the first that takes messages). */
+  /** "Send report to Alex": the assistant it's about, else the first that is set up (Outbox.NONE). */
   private String reportLabel(int assistant) {
-    return assistant >= 0 && Assistants.several(this) ? tr("Send report to %1$s", Assistants.name(this, assistant)) : tr("Send report to your chief");
+    List<Integer> ready = Assistants.ready(this);
+    return tr("Send report to %1$s", Assistants.name(this, ready.contains(assistant) || ready.isEmpty() ? Math.max(0, assistant) : ready.get(0)));
   }
 
   private static String time(long ms) {
@@ -2718,8 +2205,8 @@ public final class MainActivity extends Activity {
   }
 
   /**
-   * Send report: what failed, the network log around it and the app's version go to the chief as
-   * an "[app failure report]", now or as soon as bb takes messages again.
+   * Send report: what failed, the network log around it and the app's version go to the
+   * assistant's address, now or as soon as it can be reached.
    */
   private void sendReport(String what, String why, int assistant) {
     Outbox.askReport(this, what, why, assistant);
@@ -2731,7 +2218,7 @@ public final class MainActivity extends Activity {
           main.post(
               () -> {
                 // Something else is being sent right now: the report goes with or after it.
-                if (went || !busy) toast(went ? tr("Report sent") : tr("bb can't be reached right now. The report goes by itself once it can."));
+                if (went || !busy) toast(went ? tr("Report sent") : tr("It can't be reached right now. The report goes by itself once it can."));
                 if (page.equals("note") || page.equals("home")) show(page);
               });
         });
@@ -2910,7 +2397,7 @@ public final class MainActivity extends Activity {
       LinearLayout card = ui.add(content, ui.card(Ui.BG, Ui.LINE), 10);
       LinearLayout head = ui.horizontal();
       boolean routed =
-          e.json.has("route") || e.json.has("routeFailed") || e.json.has("textModel") || chiefNote(e);
+          e.json.has("route") || e.json.has("routeFailed") || e.json.has("textModel") || assistantNote(e);
       head.addView(
           ui.text(
               DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
@@ -2961,7 +2448,7 @@ public final class MainActivity extends Activity {
           case "check" -> tr("Request check");
           // "text", "simple" and "smart": notes from before Refine.
           case "refine", "text", "simple", "smart" -> tr("Refine");
-          case DictationService.CHIEF_STEP -> "bb";
+          case DictationService.LINK_STEP, "bb" -> tr("Sent on");
           case "voice" -> tr("Read aloud");
           default -> kind;
         };
@@ -2970,7 +2457,7 @@ public final class MainActivity extends Activity {
           case "speech" -> modelName(model);
           case "jev" -> "";
           case "check" -> LEGACY_CHECK_NAME;
-          case DictationService.CHIEF_STEP -> tr("Chief of staff");
+          case DictationService.LINK_STEP, "bb" -> "";
           case "voice" -> voiceName(model);
           default -> textModelName(model);
         };
@@ -2994,7 +2481,6 @@ public final class MainActivity extends Activity {
                     + plural(step.optInt("files"), "%1$d file", "%1$d files")
                     + (step.optString("filesHow").contains("base64") ? " " + tr("(as base64)") : "")
                 : "")
-            + (step.has("uploadRefused") ? " · " + tr("bb refused the upload (HTTP %1$d)", step.optInt("uploadRefused")) : "")
             + (step.has("filesFailed") ? " · " + tr("not passed on: %1$s", step.optString("filesFailed")) : "");
     TextView t = ui.text(line, 13, failed ? Ui.WARN : Ui.BODY);
     t.setContentDescription(line + " (" + model + ")");
@@ -3008,19 +2494,17 @@ public final class MainActivity extends Activity {
     return switch (cut < 0 ? detail : detail.substring(0, cut)) {
       case "transcript" -> tr("Transcript only") + rest;
       case "text", "simple", "smart" -> tr("Refine") + rest;
-      case "chief" -> tr("Chief of staff");
+      case "chief" -> tr("your assistant");
       default -> null;
     };
   }
 
-  /** What happened to this note: refined, sent to the chief (which assistant's, with two), or the transcript as said. */
+  /** What happened to this note: refined, sent to an assistant, or the transcript as said. */
   private String routeLabel(HistoryEntry e) {
-    if (chiefNote(e) && several())
-      return DictationService.sentToChief(e)
+    if (assistantNote(e))
+      return DictationService.sentToAssistant(e)
           ? tr("Sent to %1$s", Assistants.name(this, Assistants.of(e.json)))
           : tr("Not sent to %1$s", Assistants.name(this, Assistants.of(e.json)));
-    if (chiefNote(e))
-      return DictationService.sentToChief(e) ? tr("Sent to chief of staff") : tr("Not sent to chief of staff");
     if (e.json.has("processed")) return tr("Refined");
     if (e.json.has("routeFailed")) return tr("Request check failed, kept as said");
     return tr("Transcript only");
@@ -3397,7 +2881,7 @@ public final class MainActivity extends Activity {
                 : String.join(", ", topics.stream().map(I18n::tr).toList()),
             null,
             v -> open("about")));
-    bbRows();
+    assistantRows();
     ui.add(content, ui.label(tr("Using Dictate & Delegate")), 22);
     LinearLayout using = ui.add(content, ui.card(Ui.BG, 0), 8);
     using.setPadding(0, 0, 0, 0);
@@ -3441,7 +2925,7 @@ public final class MainActivity extends Activity {
     LinearLayout wipe =
         ui.row(
             tr("Delete local data"),
-            tr("Notes, audio, templates, keys, bb sign-in and settings"),
+            tr("Notes, audio, templates, keys, your assistant's link and settings"),
             null,
             v -> deleteLocalData());
     // The title in warning colour: this one can't be undone.
@@ -3473,17 +2957,15 @@ public final class MainActivity extends Activity {
 
   private TextView everythingLine;
 
-  /** Settings → When something goes wrong: what goes to the user's own bb by itself, and everything on a tap. */
+  /** Settings → When something goes wrong: what goes to the assistant's address by itself, and everything on a tap. */
   private void problemsCard() {
-    BbBridge bb = new BbBridge(this, 0);
-    // Never set up: there's nobody to send it to. Signed out: it stays, with what waits.
-    if (!bb.connected() && bb.chiefId().isEmpty() && !Everything.waiting(this)) return;
-    if (bb.connected()) Telemetry.connected(this);
+    // None set up: there's nobody to send it to.
+    if (Assistants.ready(this).isEmpty() && !Everything.waiting(this)) return;
     ui.add(content, ui.label(tr("Problems and speed")), 22);
     LinearLayout card = ui.add(content, ui.card(Ui.BG, 0), 8);
     card.setPadding(0, 0, 0, 0);
     Switch on = ui.toggle(Telemetry.on(this));
-    LinearLayout auto = ui.row(tr("Send technical data to your bb"), Telemetry.line(this), on, null);
+    LinearLayout auto = ui.row(tr("Send technical data"), Telemetry.line(this), on, null);
     TextView line = (TextView) ((LinearLayout) auto.getChildAt(0)).getChildAt(1);
     line.setMaxLines(8); // An error is shown whole.
     on.setOnCheckedChangeListener(
@@ -3502,7 +2984,7 @@ public final class MainActivity extends Activity {
                 new AlertDialog.Builder(this)
                     .setTitle(tr("What is sent"))
                     .setMessage(
-                        tr("For each request: when, how long it took, how much was sent, the kind of network, the model, and the error if it failed. For each note and call: how long it was, how long it took and whether it worked. Problems stay open in Desk until they're over.\n\nNever what you said, recordings, names, keys or addresses. It goes only to your own bb, and waits here while there's no network."))
+                        tr("For each request: when, how long it took, how much was sent, the kind of network, the model, and the error if it failed. For each note and call: how long it was, how long it took and whether it worked.\n\nNever what you said, recordings, names, keys or addresses. It goes only to the address of your link, and waits here while there's no network."))
                     .setPositiveButton(tr("OK"), null)
                     .show()));
     card.addView(ui.divider());
@@ -3516,7 +2998,7 @@ public final class MainActivity extends Activity {
   private void renderEverything() {
     if (everythingLine == null) return;
     String state = Everything.line(this);
-    everythingLine.setText(state.isEmpty() ? tr("To your chief of staff, when something is slow or doesn't work") : state);
+    everythingLine.setText(state.isEmpty() ? tr("When something is slow or doesn't work") : state);
   }
 
   /** What goes along is chosen here; recordings and what was said only with their boxes ticked. */
@@ -3553,7 +3035,7 @@ public final class MainActivity extends Activity {
     boolean[] ticked = new boolean[choices.size()];
     ticked[0] = ticked[1] = true;
     new AlertDialog.Builder(this)
-        .setTitle(tr("Send everything to your chief of staff?"))
+        .setTitle(tr("Send everything?"))
         .setMultiChoiceItems(
             choices.toArray(new String[0]),
             ticked,
@@ -3587,7 +3069,7 @@ public final class MainActivity extends Activity {
               } catch (Exception ex) {
                 why = DictationService.friendly(ex);
               }
-              String said = why == null ? tr("Sent to your chief of staff.") + Everything.missing(app) : Everything.waiting(app) ? Everything.line(app) : why;
+              String said = why == null ? tr("Sent.") + Everything.missing(app) : Everything.waiting(app) ? Everything.line(app) : why;
               main.post(
                   () -> {
                     if (isDestroyed()) return;
@@ -3746,14 +3228,14 @@ public final class MainActivity extends Activity {
   }
 
   /**
-   * Hands-free mode: talk with the chief without touching the phone. The screen still has every
+   * Hands-free mode: talk with the assistant without touching the phone. The screen still has every
    * control: start, send, stop reading and end.
    */
   private void handsFreePage() {
     heading(tr("Home"), tr("Hands-free"), null);
     List<Integer> assistants = Assistants.ready(this);
     if (assistants.isEmpty()) {
-      ui.add(content, ui.text(tr("Set up your chief of staff in Settings → bb first."), 15, Ui.WARN), 16);
+      ui.add(content, ui.text(tr("Connect your assistant first: Settings → Assistant."), 15, Ui.WARN), 16);
       return;
     }
     boolean several = assistants.size() > 1;
@@ -3761,11 +3243,11 @@ public final class MainActivity extends Activity {
       ui.add(
           content,
           ui.text(
-              tr("Talk with your chief while you drive or cook. Pause as long as you like; answers are read aloud."),
+              tr("Talk with your assistant while you drive or cook. Pause as long as you like; answers are read aloud."),
               15,
               Ui.BODY),
           4);
-      // With two assistants, one button each: the call is with that one's chief, and only its replies are read out.
+      // With two assistants, one button each: the call is with that one, and only its replies are read out.
       for (int a : assistants) {
         Button start =
             ui.button(
@@ -3830,7 +3312,7 @@ public final class MainActivity extends Activity {
     ui.add(
         content,
         ui.text(
-            tr("Talk as long as you like, pauses included: say %1$s at the end to send, %2$s to end. Send and the headset button send at once. A reply plays only while you're quiet with nothing unsent; one that comes while you talk is dropped, and your next message tells the chief. Talk over a reply to stop it.",
+            tr("Talk as long as you like, pauses included: say %1$s at the end to send, %2$s to end. Send and the headset button send at once. A reply plays only while you're quiet with nothing unsent; one that comes while you talk is dropped, and your next message says so. Talk over a reply to stop it.",
                 quoteList(HandsFree.words(prefs, HandsFree.SEND_WORDS, HandsFree.DEFAULT_SEND)),
                 quoteList(HandsFree.list(HandsFree.endSetting(prefs)))),
             13,
@@ -3904,12 +3386,12 @@ public final class MainActivity extends Activity {
           .append(r.text())
           .append(r.times() > 1 ? "  ×" + r.times() : "");
     hfReasons.setText(why.length() == 0 ? tr("Nothing yet.") : why.toString());
-    // Below it, always labelled: your words so far while listening, the chief's while reading, or
+    // Below it, always labelled: your words so far while listening, the reply while reading, or
     // an error; and what the call cost so far.
     String error = s.error(), line;
     HandsFreeSession.Heard heard = s.heard();
     if (!error.isEmpty()) line = error;
-    else if (phase == HandsFreeSession.Phase.READING) line = tr("Chief: %1$s", s.reply());
+    else if (phase == HandsFreeSession.Phase.READING) line = tr("Reply: %1$s", s.reply());
     else if (!s.pending().isEmpty()) line = tr("You: %1$s", s.pending());
     else if (heard != null && !heard.counted()) line = tr("Not counted as you: %1$s", "“" + heard.words() + "”");
     else line = "";
@@ -3978,7 +3460,6 @@ public final class MainActivity extends Activity {
     live.setOnCheckedChangeListener((b, on) -> prefs.edit().putBoolean(HandsFree.LIVE, on).apply());
     ui.add(content, ui.row(tr("Live transcription"), tr("Your words are written down as you speak, and a send word sends at once. Off, or without a key: written down at each pause."), live, null), 8);
     ui.add(content, ui.row(tr("Live transcription model"), liveLabel(), null, v -> open("live")), 8);
-    if (!new BbBridge(this, 0).fromChat()) talkerSetting(); // It needs its skill and ntfy.
     recentEvents();
   }
 
@@ -4100,44 +3581,6 @@ public final class MainActivity extends Activity {
   }
 
   /**
-   * The talker: a second bb thread, fast, that talks with you while the chief does the work. With
-   * it on, every hands-free message goes to both; the chief sends its results to the talker.
-   */
-  private void talkerSetting() {
-    ui.add(content, ui.strong(tr("Talker thread"), 15), 24);
-    ui.add(
-        content,
-        ui.text(tr("A second bb thread that answers you quickly by voice while your chief of staff does the work. When it's on, each hands-free message goes to both, and your chief sends its results to the talker."), 13, Ui.MUTED),
-        4);
-    Switch on = ui.toggle(prefs.getBoolean(BbBridge.TALKER_ON, false));
-    on.setOnCheckedChangeListener(
-        (b, checked) -> {
-          prefs.edit().putBoolean(BbBridge.TALKER_ON, checked).apply();
-          // A talker switched on is told once to use its skill (after a pause, like the field).
-          main.removeCallbacks(skillsAfterName);
-          main.postDelayed(skillsAfterName, 1500);
-        });
-    ui.add(content, ui.row(tr("Use the talker"), tr("From your next hands-free call on"), on, null), 8);
-    EditText field = ui.input(prefs.getString(BbBridge.TALKER_ID, ""), tr("Talker thread link or id (thr_…)"), false);
-    ui.add(content, field, 6);
-    TextView problem = ui.add(content, ui.text(ChiefSkills.talkerProblem(), 13, Ui.MUTED), 4);
-    autosave(
-        field,
-        t -> {
-          String id = BbBridge.threadId(t);
-          prefs.edit().putString(BbBridge.TALKER_ID, id).apply();
-          // Told once to use its skill, when the typing paused: not each half-typed id.
-          main.removeCallbacks(skillsAfterName);
-          main.postDelayed(skillsAfterName, 1500);
-          String chief = new BbBridge(this).chiefId();
-          problem.setText(
-              !t.isBlank() && id.isEmpty()
-                  ? tr("That isn't a bb thread link or id (it starts with thr_).")
-                  : !id.isEmpty() && id.equals(chief) ? tr("That's your chief of staff. The talker must be another thread.") : "");
-        });
-  }
-
-  /**
    * What hands-free heard and did, newest last, to see why a turn didn't work: always shown (also
    * when there's nothing yet), with Copy for a bug report.
    */
@@ -4215,9 +3658,9 @@ public final class MainActivity extends Activity {
     return note + " · " + (c.model().equals(Voice.GEMINI) ? tr("about $%1$s per million characters", price) : tr("$%1$s per million characters", price));
   }
 
-  /** Settings → Models & providers → Text-to-speech: the voice that reads the chief's replies. */
+  /** Settings → Models & providers → Text-to-speech: the voice that reads the replies. */
   private void voicesPage() {
-    heading(tr("Back"), tr("Text-to-speech"), tr("Reads your chief's replies aloud in hands-free mode, which is English only for now."));
+    heading(tr("Back"), tr("Text-to-speech"), tr("Reads the replies aloud in hands-free mode, which is English only for now."));
     String current = Voice.choice(prefs.getString(HandsFree.VOICE, Voice.DEFAULT.id())).id();
     LinearLayout card = ui.add(content, ui.card(Ui.BG, 0), 12);
     card.setPadding(0, 0, 0, 0);
@@ -4288,7 +3731,7 @@ public final class MainActivity extends Activity {
     new AlertDialog.Builder(this)
         .setTitle(tr("Delete local data?"))
         .setMessage(
-            tr("Dictate & Delegate has no server, so everything it keeps is on this phone. This deletes your notes, audio, live transcripts, templates, words, About you, your OpenRouter, Anthropic and live transcription keys, your bb sign-in and settings. It can't be undone. Your accounts at OpenRouter, Anthropic and bb stay as they are."))
+            tr("Dictate & Delegate has no server, so everything it keeps is on this phone. This deletes your notes, audio, live transcripts, templates, words, About you, your OpenRouter, Anthropic and live transcription keys, your assistant's link and settings. It can't be undone. Your accounts at OpenRouter and Anthropic stay as they are."))
         .setPositiveButton(
             tr("Delete everything"),
             (d, w) -> {
@@ -4313,7 +3756,7 @@ public final class MainActivity extends Activity {
                 Everything.drop(this);
                 vault.remove("transcript");
                 vault.remove("progress");
-                BbBridge.forgetAll(this);
+                for (int a = 0; a < Assistants.COUNT; a++) Link.drop(this, a);
               } catch (Exception ignored) {
                 /* Continue with what can be removed. */
               }
@@ -4798,7 +4241,6 @@ public final class MainActivity extends Activity {
   }
 
   private void renderStatus() {
-    renderSkills();
     renderHandsFree();
     boolean busy = DictationService.busy(), active = DictationService.instance != null;
     String state = active ? prefs.getString("state", "") : "";
@@ -4860,15 +4302,13 @@ public final class MainActivity extends Activity {
   @Override
   protected void onResume() {
     super.onResume();
-    Answers.visible(this, true);
+    Link.look(this);
     if ("always".equals(prefs.getString("bubbleMode", "recording"))
         && Settings.canDrawOverlays(this)
         && DictationService.instance == null
         && setupComplete()) send(DictationService.CONFIGURE);
     if (List.of("setup", "settings", "allow1", "start1", "insert1", "start").contains(page)) show(page);
     main.post(refresh);
-    // After an app update, or a change elsewhere, bb gets the current skills.
-    ChiefSkills.sync(this, false);
     // About once a day: is there a newer version? It shows on Home.
     Updates.checkIfDue(this, () -> main.post(() -> {
       if (page.equals("home") && Updates.available(this) != null && updateLine == null) show("home");
@@ -4878,7 +4318,6 @@ public final class MainActivity extends Activity {
   @Override
   protected void onPause() {
     saveEdits();
-    Answers.visible(this, false);
     main.removeCallbacks(refresh);
     main.removeCallbacks(hfMeterTicker);
     super.onPause();
@@ -5053,9 +4492,10 @@ public final class MainActivity extends Activity {
             Uri.parse("package:" + getPackageName())));
   }
 
-  private void openBb(String link) {
+  /** The assistant's page, where the conversation can be read. */
+  private void openAssistant(String link) {
     try {
-      startActivity(BbBridge.view(link));
+      startActivity(Link.view(link));
     } catch (Exception ex) {
       toast(tr("No browser available"));
     }

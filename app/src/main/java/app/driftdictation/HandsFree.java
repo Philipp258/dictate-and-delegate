@@ -7,35 +7,15 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Hands-free mode: talking with the chief of staff without touching the phone. The phone listens
+ * Hands-free mode: talking with the assistant without touching the phone. The phone listens
  * (voice activity, no model), transcribes each stretch of speech once when you pause, and sends the
  * message only when you end with a send word ("over") and Jev agrees it was meant to send; a pause
  * alone never sends. An end word ends the mode; a silence never does. The
- * chief's spoken replies are read aloud as call audio; talking over one stops it. These are the
+ * assistant's spoken replies are read aloud as call audio; talking over one stops it. These are the
  * settings and the pure parts: keyword matching and the voice activity segmenter.
  */
 final class HandsFree {
   private HandsFree() {}
-
-  /** Marks a message from hands-free mode for the chief (the dictate-and-delegate skill). */
-  static final String TAG = "[hands-free]";
-
-  /** What the chief hears when a call starts and ends: whether spoken messages are heard. */
-  static final String CALL_STARTED = "[hands-free call started]", CALL_ENDED = "[hands-free call ended]";
-
-  /** The call start as the talker gets it: marked, so its skill is used. */
-  static final String TALKER_CALL_STARTED = CALL_STARTED + " [you are the talker]";
-
-  /**
-   * Without a talker the chief speaks every reply itself, as the dictate-and-delegate skill describes.
-   * Its context may have been compacted since it last read that skill, so the call start names it.
-   */
-  static final String SPEAK_YOURSELF = "[use the dictate-and-delegate skill: post every spoken reply to ntfy yourself]";
-
-  /** The chief's call start: it names the talker, if there is one, so the chief sends it its results. */
-  static String callStarted(String talker) {
-    return talker.isEmpty() ? CALL_STARTED + " " + SPEAK_YOURSELF : CALL_STARTED + " [talker: " + talker + "]";
-  }
 
   /** Prefs keys. */
   static final String SEND_WORDS = "hfSendWords",

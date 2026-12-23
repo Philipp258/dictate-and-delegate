@@ -8,7 +8,7 @@ public final class App extends android.app.Application {
   static {
     // A kept-alive connection the network forgot while idle (a router's or carrier's NAT) is
     // answered with a reset when the next request reuses it: the first request after a pause
-    // failed within a round trip (bb, OpenRouter). Android's connection pool reads this once, at
+    // failed within a round trip (OpenRouter). Android's connection pool reads this once, at
     // the process's first request, so it's set before any code here runs.
     System.setProperty("http.keepAliveDuration", KEEP_ALIVE_MS);
   }
@@ -18,12 +18,12 @@ public final class App extends android.app.Application {
     super.onCreate();
     Telemetry.install(this);
     NetState.install(this);
-    // Notes not at the chief yet, and failures not reported: a try soon, once there's a network.
+    // Notes not at their assistant yet, and failures not reported: a try soon, once there's a network.
     new Thread(
             () -> {
               I18n.init(this);
               CallLeftovers.adopt(this); // What a call left that the app was killed in.
-              for (int a = 0; a < Assistants.COUNT; a++) new BbBridge(this, a).pinAnswers();
+              Link.started(this); // It tells that such a call is over.
               DictationService.settleNothing(this);
               Outbox.kick(this);
             },

@@ -18,7 +18,7 @@ final class HandsFreeSession {
   }
 
   /**
-   * What the screen shows, and nothing else: you can talk, your message is on its way, the chief
+   * What the screen shows, and nothing else: you can talk, your message is on its way, the assistant
    * has it, or a reply is read.
    */
   enum Phase {
@@ -32,7 +32,7 @@ final class HandsFreeSession {
   enum Floor {
     OPEN,
     YOU,
-    CHIEF
+    ASSISTANT
   }
 
   /** What's happening right now, in more detail than Phase: the live line on screen. */
@@ -43,7 +43,7 @@ final class HandsFreeSession {
     WAITING_SEND,
     SENDING,
     SENT,
-    WAITING_CHIEF,
+    WAITING_REPLY,
     REPLY_WAITING,
     REPLY_COMING,
     PLAYING,
@@ -99,7 +99,7 @@ final class HandsFreeSession {
   /** How many reasons the screen keeps. */
   static final int REASONS = 8;
 
-  /** A message counts as being worked on until the chief's second reply, or this long. */
+  /** A message counts as being worked on until its answer is complete, or this long. */
   static final long WORKING_MS = 10 * 60_000;
 
   /** After a reply is read the microphone stays off this long, so its last word isn't caught. */
@@ -255,29 +255,32 @@ final class HandsFreeSession {
     return HandsFree.endings(text, sendWords) >= 2;
   }
 
+  record Message(String request, String text, List<LinkClient.Missed> missed, boolean last) {}
+
   interface Sender {
-    /** A new request ID, for a message about to go: it counts as ours from then on. */
+    /** A new ID, for a message about to go: it counts as ours from then on. */
     default String newRequest() {
-      return ChiefText.requestId();
+      return LinkClient.newId();
     }
 
-    /** Sends a message to the chief (and the talker, with one) with this request ID. */
-    void send(String said, String request) throws Exception;
-  }
-
-  /**
-   * A message that reached one of the chief and the talker but not the other: it counts as sent
-   * (sending it again would repeat it to the one that got it), and the reason says who missed it.
-   */
-  static final class PartlySent extends Exception {
-    final String request;
-    final boolean chiefMissed;
-
-    PartlySent(String request, boolean chiefMissed, String why) {
-      super(why);
-      this.request = request;
-      this.chiefMissed = chiefMissed;
+    /** Puts it where it goes by itself from now on, also after a restart. False: it couldn't be stored. */
+    default boolean keep(Message m) {
+      return false;
     }
+
+    /** Sends it and waits until it's there. LinkClient.Later: not yet; one that was kept goes by itself. */
+    void send(Message m) throws Exception;
+
+    /** One that was refused is in the turn again (its words are kept there). */
+    default void back(String request) {}
+
+    /** One that was refused once the call was over: it's nobody's now but the sender's. */
+    default void leave(String request) {}
+
+    /** The app reads this item aloud now; he heard it to its end. */
+    default void reading(long n) {}
+
+    default void heard(long n) {}
   }
 
   interface Speaker {
@@ -315,7 +318,7 @@ final class HandsFreeSession {
     void ended(boolean played);
   }
 
-  /** A chief message waiting to be read: being prepared until ready. */
+  /** A reply waiting to be read: being prepared until ready. */
   private static final class Held {
     final String request, text;
     volatile Object prepared;
@@ -334,15 +337,16 @@ final class HandsFreeSession {
     volatile boolean dropped;
     /** The number of the message it answers (0: none; see answers()). */
     int answers;
-    /**
-     * The rest of a reply you talked over: what your message says if it's dropped ("[heard up
-     * to: …] [not played from there: …]"); null for a reply not played at all.
-     */
-    String note;
+    /** The number of the item. */
+    final long n;
+    /** Nobody asked for it just now: it's no part of an answer. */
+    final boolean news;
 
-    Held(String request, String text, long arrived) {
+    Held(String request, String text, long n, boolean news, long arrived) {
       this.request = request;
       this.text = text;
+      this.n = n;
+      this.news = news;
       this.arrived = arrived;
     }
   }
@@ -362,9 +366,9 @@ final class HandsFreeSession {
   private final HandsFree.Segmenter segmenter;
   /**
    * Three queues, so nothing waits on what it doesn't need: work writes down what you say (in
-   * order) and checks barge-ins; outbox delivers your messages to bb (in order), so writing down
-   * your next words never waits for bb and a message never waits for transcription of words
-   * that came after it; voices fetches the chief's audio, each reply's at once.
+   * order) and checks barge-ins; outbox delivers your messages (in order), so writing down
+   * your next words never waits for that and a message never waits for transcription of words
+   * that came after it; voices fetches the assistant's audio, each reply's at once.
    */
   private final ExecutorService work = Executors.newSingleThreadExecutor(),
       outbox = Executors.newSingleThreadExecutor(),
@@ -492,10 +496,8 @@ final class HandsFreeSession {
   private final List<Sound> stretchParts = new ArrayList<>();
   /** After the end: the sound of your last words until their text is known (under turnAudio's lock). */
   private List<Sound> endAudio = List.of();
-  /** The texts of messages on their way, until bb has them (under turnAudio's lock). */
+  /** The texts of messages on their way, until they are stored to go or there (under turnAudio's lock). */
   private final List<String> carried = new ArrayList<>();
-  /** Words left for the end line: kept until it was told (endTold). */
-  private String endWordsLeft = "";
   private int turnVersion;
   /**
    * What each part said, once written down (under turnAudio's lock; by identity): a later check
@@ -571,41 +573,45 @@ final class HandsFreeSession {
   }
   /** Messages handed to the outbox and not delivered yet. */
   private final AtomicInteger outgoing = new AtomicInteger();
-  /** Chief messages waiting to be read: once their voice is ready, the one playing ends, or your message went. */
+  /** Replies waiting to be read: once their voice is ready, the one playing ends, or your message went. */
   private final ArrayDeque<Held> held = new ArrayDeque<>();
   /**
    * A note for your next message; claimedBy is the number of the message on its way with it (0:
    * none): removed once that one is delivered, free again if it couldn't be sent.
    */
   private static final class Note {
-    final String text;
+    final long n;
+
+    /** The words you heard of it ("" none). */
+    final String upTo;
     int claimedBy;
 
-    Note(String text) {
-      this.text = text;
+    Note(long n, String upTo) {
+      this.n = n;
+      this.upTo = upTo;
     }
   }
 
   /** Notes about replies you didn't hear (their reading failed, or you talked over them). */
   private final List<Note> unheard = new ArrayList<>();
-  /** Replies dropped unplayed (their texts: you started a new turn), not yet noted in a delivered message. */
+  /** Replies dropped unplayed (you started a new turn), not yet told with a message that went. */
   private final List<Note> outdated = new ArrayList<>();
   /**
-   * Messages handed to the outbox so far (each one's number), the numbers on their way, the
-   * latest delivered, and each sent request's number. A reply to an older message than the
-   * latest handed over is dropped.
+   * Messages handed to the outbox so far (each one's number), and each request's number. A reply to
+   * an older message than the latest handed over is dropped.
    */
-  private int handedOff, latestSent;
+  private int handedOff;
+  /** The message whose answer you talked over: what else comes of that answer is dropped too. */
+  private int stoppedAnswer;
   /** When the latest message was handed over. */
   private volatile long handedAt = Long.MIN_VALUE / 2;
-  private final java.util.TreeSet<Integer> onTheWay = new java.util.TreeSet<>();
   private final java.util.Map<String, Integer> requestNumber = new java.util.HashMap<>();
   /** The latest decisions with their reasons, oldest first (under its own lock). */
   private final ArrayDeque<Reason> reasons = new ArrayDeque<>();
-  /** What the call's end tells the chief: replies still waiting, or cut off by the end (see endNote()). */
-  private volatile String endNote = "";
   private final List<String> requests = new ArrayList<>();
-  /** Request → {replies so far, sent at}: for "Chief is working". */
+  /** Messages whose answer is complete (or won't come), and those that brought text to insert. */
+  private final java.util.Set<String> finished = new java.util.HashSet<>(), inserts = new java.util.HashSet<>();
+  /** Request → {replies so far, sent at}, while its answer isn't complete. */
   private final java.util.Map<String, long[]> working = new java.util.HashMap<>();
   /** Checks of your turn (writing down, Jev) queued or running. */
   private final AtomicInteger transcribing = new AtomicInteger();
@@ -628,8 +634,6 @@ final class HandsFreeSession {
   private volatile boolean tailHeard;
   private int sinceCheck, sinceSaved;
   private static final int SAVE_FRAMES = 1000 / HandsFree.Segmenter.FRAME_MS;
-  /** When something last went on in the call (quietMs). */
-  private volatile long activeAt = Long.MIN_VALUE;
   private volatile java.util.function.Consumer<String> events = e -> {};
   /** Plays a sound, true if it did; HandsFreeService's are quiet and short, and may be off. */
   volatile java.util.function.Predicate<Cue> cues = c -> false;
@@ -780,7 +784,6 @@ final class HandsFreeSession {
               }
 
               public void started(double level, double background) {
-                activeAt = clock.getAsLong();
                 if (state == State.READING) { // Loud as speech; only words stop a reply.
                   log(String.format(java.util.Locale.ROOT, "a sound over the reply (level %.0f, background %.0f): it plays on unless %d words of yours are heard in it", level, background, BARGE_WORDS));
                   return;
@@ -869,7 +872,7 @@ final class HandsFreeSession {
     return state == State.READING && playing;
   }
 
-  /** Chief messages waiting to be read. */
+  /** Replies waiting to be read. */
   synchronized int held() {
     return held.size();
   }
@@ -898,7 +901,7 @@ final class HandsFreeSession {
     if (segmenter.speaking()) return Live.HEARING;
     if (now - deliveredAt < SENT_SHOWN_MS) return Live.SENT;
     synchronized (this) {
-      for (long[] w : working.values()) if (w[0] < 2 && now - w[1] < WORKING_MS) return Live.WAITING_CHIEF;
+      for (long[] w : working.values()) if (now - w[1] < WORKING_MS) return Live.WAITING_REPLY;
     }
     return Live.LISTENING;
   }
@@ -943,15 +946,36 @@ final class HandsFreeSession {
     return streaming();
   }
 
-  /** Why the assistant's answers can't be read, "" when they can: on the call screen for as long as it lasts. */
-  private volatile String answersOff = "";
+  /** Who the call is with, for what is said and shown; set before the first frame. */
+  volatile String name = tr("your assistant");
 
-  void answersOff(String why) {
-    String before = answersOff;
-    answersOff = why;
-    if (before.isEmpty() && !why.isEmpty()) reason("Answers can't be read right now: %1$s", why);
-    if (!before.isEmpty() && why.isEmpty()) reason("Answers can be read again");
-    if (!before.equals(why)) listener.changed();
+  /** Why the connection to the assistant is gone, "" while it's there (or being made); why the assistant itself can't be reached. */
+  private volatile String gone = "", away = "";
+
+  /** The connection to the assistant is gone, for longer than a moment (why); back: "". Shown for as long as it lasts. */
+  void connectionGone(String why) {
+    String before = gone;
+    gone = why;
+    if (before.equals(why)) return;
+    if (before.isEmpty()) {
+      reason("The connection to %1$s is gone (%2$s). What you say is kept and goes once it's back.", name, why);
+      if (!offline) { // That was said already.
+        cue(Cue.FAILED);
+        notice(tr("The connection to %1$s is gone.", name));
+      }
+    } else if (why.isEmpty()) {
+      reason("The connection to %1$s is back", name);
+      if (!offline) notice(tr("The connection to %1$s is back", name));
+    }
+    listener.changed();
+  }
+
+  /** How far a message is on the other side: the assistant can't be reached just now (why), or "" again. */
+  void assistantAway(String why) {
+    if (away.equals(why)) return;
+    if (away.isEmpty()) reason("%1$s can't be reached right now: %2$s", name, why);
+    away = why;
+    listener.changed();
   }
 
   /** The phone's microphone was asked for, but Android gives the Bluetooth one: said once aloud (in a car nobody looks), and shown while it lasts. */
@@ -974,7 +998,8 @@ final class HandsFreeSession {
   String trouble() {
     if (sounds.failing()) return tr("What you say can't be stored: it's only in memory, and lost if the app stops");
     if (offline) return tr("No internet connection: what you say is kept, and goes once it's back");
-    if (!answersOff.isEmpty()) return tr("Answers can't be read right now: %1$s", answersOff);
+    if (!gone.isEmpty()) return tr("The connection to %1$s is gone (%2$s). What you say is kept and goes once it's back.", name, gone);
+    if (!away.isEmpty()) return tr("%1$s can't be reached right now: %2$s", name, away);
     if (catchUp && cut && catchUpFailed) return tr("Couldn't write down what you said: kept; tried again shortly, or press Send");
     if (catchUp) return tr("Live transcription is connecting again: what you say is kept and written down once it's back, or press Send");
     LiveText l = live;
@@ -993,7 +1018,8 @@ final class HandsFreeSession {
   String troubleShort() {
     if (sounds.failing()) return tr("Storage full · words in memory");
     if (offline) return tr("No internet connection");
-    if (!answersOff.isEmpty()) return tr("Answers can't be read right now");
+    if (!gone.isEmpty()) return tr("Connection gone · trying again");
+    if (!away.isEmpty()) return tr("%1$s can't be reached", name);
     if (catchUp && cut && catchUpFailed) return tr("Writing down failed · kept");
     if (catchUp) return tr("Live text away · words kept");
     LiveText l = live;
@@ -1085,126 +1111,17 @@ final class HandsFreeSession {
   }
 
   /**
-   * What the call's end tells the chief, after the end signal: the replies that never played
-   * (still waiting), or the one cut off by the end. "" when every reply was heard.
+   * After the end, once the messages on their way are settled: the items you didn't hear to their
+   * end that no message told of, and how far you heard them.
    */
-  String endNote() {
-    StringBuilder note = new StringBuilder(endNote);
-    List<String> notNoted = new ArrayList<>();
-    synchronized (this) {
-      endNoted = true; // A reply after this can't be noted any more.
-      // Notes no message took (a reply you talked over or that was outdated), once the messages
-      // on their way are settled (a failed one frees its notes).
-      for (Note n : unheard) if (n.claimedBy == 0) note.append("\n\n").append(n.text);
-      for (Note n : outdated) if (n.claimedBy == 0) notNoted.add(n.text);
-    }
-    if (!notNoted.isEmpty()) note.append("\n\n").append(missed(notNoted));
-    synchronized (this) {
-      note.append(unsentEnd);
-    }
-    return note.toString();
+  synchronized List<LinkClient.Missed> endMissed() {
+    List<LinkClient.Missed> out = new ArrayList<>();
+    for (Note n : unheard) if (n.claimedBy == 0) out.add(new LinkClient.Missed(n.n, n.upTo));
+    for (Note n : outdated) if (n.claimedBy == 0) out.add(new LinkClient.Missed(n.n, n.upTo));
+    return out;
   }
 
-  /** The call's end built its note (endNote); a message still in bb failing after this sends its words itself. */
-  private volatile boolean endNoted, settled;
-  private final java.util.concurrent.atomic.AtomicBoolean leftoverRunning = new java.util.concurrent.atomic.AtomicBoolean();
-
-  /** Tries of sendLeftover, LEFTOVER_RETRY_MS apart. */
-  static final int LEFTOVER_TRIES = 3;
-  static volatile long leftoverRetryMs = 2000;
-
-  /**
-   * After the call's end, once the messages on their way are settled: words a message that
-   * failed left behind are sent now (with the notes it carried), so they aren't stranded. Tried
-   * LEFTOVER_TRIES times, not past until (the clock's time). True when nothing is left.
-   */
-  boolean sendLeftover(long until) {
-    if (state != State.ENDED) return true;
-    settled = true;
-    while (true) {
-      if (!leftoverRunning.compareAndSet(false, true)) return false; // Another thread is at it.
-      boolean sent;
-      try {
-        sent = leftoverOnce(until);
-      } finally {
-        leftoverRunning.set(false);
-      }
-      if (!sent) return false;
-      // Words a message that failed meanwhile left (it saw this running): they go too.
-      synchronized (turnAudio) {
-        if (turnPrefix.trim().isEmpty()) return true;
-      }
-    }
-  }
-
-  /**
-   * Words left at the end, tried LEFTOVER_TRIES times. Given up, they go in the end line; if only
-   * the talker got them, in the chief's end line. False when given up.
-   */
-  private boolean leftoverOnce(long until) {
-    for (int tries = 0; ; tries++) {
-      String text;
-      synchronized (turnAudio) {
-        text = turnPrefix.trim();
-        turnPrefix = "";
-        if (!text.isEmpty()) carried.add(text);
-        kept();
-      }
-      if (text.isEmpty()) return true;
-      log("words a message couldn't take before the end: sending them now" + (tries > 0 ? " (try " + (tries + 1) + ")" : ""));
-      outgoing.incrementAndGet();
-      Handoff h = handOff(true);
-      Delivery d = deliver(text + h.notes(), text, "end of the call", h, clock.getAsLong());
-      if (d == Delivery.CHIEF_MISSED) {
-        // It counts as sent (the talker has them): the chief gets them with its end line.
-        synchronized (this) {
-          chiefOnlyEnd.append("\n\n").append(notSent(text));
-        }
-        log("the chief missed your last words: they go with its end of the call");
-        return true;
-      }
-      if (d == Delivery.SENT) return true;
-      // Not sent: deliver put them back in your turn, for the next try.
-      if (tries + 1 >= LEFTOVER_TRIES || clock.getAsLong() + leftoverRetryMs > until) {
-        String left;
-        synchronized (turnAudio) {
-          left = turnPrefix.trim();
-          turnPrefix = "";
-          endWordsLeft = (endWordsLeft + " " + left).trim();
-          kept();
-        }
-        synchronized (this) {
-          if (!left.isEmpty()) unsentEnd.append("\n\n").append(notSent(left));
-        }
-        log("words left at the call's end couldn't be sent: they go with the end of the call");
-        return false;
-      }
-      try {
-        Thread.sleep(leftoverRetryMs);
-      } catch (InterruptedException ex) {
-        return false;
-      }
-    }
-  }
-
-  /** Words that never reached a thread, for the end line. */
-  static String notSent(String words) {
-    return "[my last words, not sent before the end: \"" + words.trim() + "\"]";
-  }
-
-  /** Last words for both threads' end line (sending failed), and for the chief's only (the talker got them). */
-  private final StringBuilder unsentEnd = new StringBuilder(), chiefOnlyEnd = new StringBuilder();
-
-  /** The chief's end line: endNote() and the last words only the talker got. */
-  String endNoteForChief() {
-    String both = endNote();
-    synchronized (this) {
-      return both + chiefOnlyEnd;
-    }
-  }
-
-
-  /** Chief messages that couldn't be read, not yet noted in a message. */
+  /** Replies that couldn't be read, not yet noted in a message. */
   synchronized int unheard() {
     return unheard.size();
   }
@@ -1215,7 +1132,7 @@ final class HandsFreeSession {
   }
 
   Floor floor() {
-    if (state == State.READING) return Floor.CHIEF;
+    if (state == State.READING) return Floor.ASSISTANT;
     return floorIsYours() ? Floor.YOU : Floor.OPEN;
   }
 
@@ -1225,7 +1142,7 @@ final class HandsFreeSession {
     if (floorIsYours()) return Phase.LISTENING;
     long now = clock.getAsLong();
     synchronized (this) {
-      for (long[] w : working.values()) if (w[0] < 2 && now - w[1] < WORKING_MS) return Phase.WORKING;
+      for (long[] w : working.values()) if (now - w[1] < WORKING_MS) return Phase.WORKING;
     }
     return Phase.LISTENING;
   }
@@ -1481,7 +1398,7 @@ final class HandsFreeSession {
   /**
    * You talk over the reply (BARGE_WORDS words of yours heard): it stops at once and the rest of
    * it is dropped (you've said something new; it no longer fits). Your next message tells the
-   * chief how far you heard; what you said over it is your turn.
+   * assistant how far you heard; what you said over it is your turn.
    */
   private void bargeIn(int token, String heard, int own) {
     int at = speaker.heardChars();
@@ -1493,7 +1410,7 @@ final class HandsFreeSession {
     String text = was.text;
     int speech = segmenter.voicedMs();
     long since = clock.getAsLong();
-    String note = heardUpTo(text, at), rest = resumeFrom(text, at);
+    boolean whole = at >= text.length(); // You talked over its very last bit: heard.
     // What you said over it, from the start of that stretch.
     byte[] said = segmenter.stretchAudio();
     boolean fed = overLive;
@@ -1521,56 +1438,43 @@ final class HandsFreeSession {
     }
     log(String.format(java.util.Locale.ROOT, "barge-in: %d word(s) of yours heard over the reply (\"%s\")", own, tail(heard)));
     takeFloor("you talked over the reply");
-    Held r = null;
-    boolean waits = false;
-    if (!rest.isEmpty())
-      synchronized (this) {
-        unheard.add(new Note(note));
+    if (whole) sender.heard(was.n);
+    synchronized (this) {
+      if (!whole) unheard.add(new Note(was.n, heardWords(text, at)));
+      if (!was.news) stoppedAnswer = was.answers;
+      // Pieces of that answer that wait already.
+      for (java.util.Iterator<Held> it = held.iterator(); it.hasNext(); ) {
+        Held w = it.next();
+        if (!stopped(w)) continue;
+        it.remove();
+        w.dropped = true;
+        letGo.add(w);
+        outdated.add(new Note(w.n, ""));
       }
+    }
+    for (Held w : takeLetGo()) speaker.drop(w.prepared);
     for (int i = 0; i < parts.size(); i++) addPart(parts.get(i), i > parts.size() - same, false);
     // What ended already is checked now; a sound going on is, once it ends.
     boolean going = segmenter.candidate();
     if (!parts.isEmpty() || !going) check("pause");
     bargeUnchecked = going;
-    log(String.format(java.util.Locale.ROOT, "barge-in: paused (sound %d ms by level, stopped in %d ms, at character %d of %d)%s", speech, clock.getAsLong() - since, at, text.length(),
-        waits ? "; it plays on from \"" + firstWords(rest, MISSED_WORDS) + "\" if your turn comes to nothing, dropped once your message goes" : ""));
-    reason("Reply stopped: you talked over it. Your next message tells the chief how far you heard");
+    log(String.format(java.util.Locale.ROOT, "barge-in: stopped (sound %d ms by level, stopped in %d ms, at character %d of %d)", speech, clock.getAsLong() - since, at, text.length()));
+    reason("Reply stopped: you talked over it. Your next message says how far you heard");
   }
 
-  /**
-   * Where a reply you talked over at heardChars plays on from: the start of the sentence it
-   * stopped in ("" when it was heard to its end).
-   */
-  static String resumeFrom(String reply, int heardChars) {
-    int at = Math.max(0, Math.min(heardChars, reply.length()));
-    if (at >= reply.length()) return "";
-    int start = 0;
-    for (int i = at - 1; i > 0; i--)
-      if (Character.isWhitespace(reply.charAt(i)) && ".!?…\n".indexOf(reply.charAt(i - 1)) >= 0) {
-        start = i;
-        break;
-      } else if (reply.charAt(i) == '\n') {
-        start = i;
-        break;
-      }
-    return reply.substring(start).trim();
+  /** A piece of the answer you talked over (under this object's lock). */
+  private boolean stopped(Held h) {
+    return !h.news && h.answers > 0 && h.answers == stoppedAnswer;
   }
 
-  /** The note for a reply you interrupted: its last words you heard (or that you heard none). */
-  static String heardUpTo(String reply, int heardChars) {
+  /** All the words of a reply you heard when it stopped at heardChars, from its beginning; "" when it was hardly begun. */
+  static String heardWords(String reply, int heardChars) {
     String part = reply.substring(0, Math.max(0, Math.min(heardChars, reply.length()))).trim();
     // A word cut in the middle wasn't heard.
     if (heardChars < reply.length() && heardChars > 0 && Character.isLetterOrDigit(reply.charAt(heardChars))
         && Character.isLetterOrDigit(reply.charAt(heardChars - 1)))
       part = part.replaceAll("\\S+$", "").trim();
-    String[] w = part.isEmpty() ? new String[0] : part.split("\\s+");
-    if (w.length < 2) return missed(reply);
-    StringBuilder last = new StringBuilder();
-    for (int i = Math.max(0, w.length - 8); i < w.length; i++) last.append(last.length() == 0 ? "" : " ").append(w[i]);
-    String heard = "[heard up to: \"" + (w.length > 8 ? "…" : "") + last + "\"]";
-    // What wasn't played, from where it was cut: its first words.
-    String rest = reply.substring(Math.min(reply.length(), reply.indexOf(part) + part.length())).trim();
-    return rest.isEmpty() ? heard : heard + " [not played from there: \"" + firstWords(rest, MISSED_WORDS) + "\"]";
+    return part.split("\\s+").length < 2 ? "" : part;
   }
 
   /** How long the call bar and screen say the voice model failed. */
@@ -1631,7 +1535,6 @@ final class HandsFreeSession {
     boolean late;
     long now = clock.getAsLong();
     liveCheck(now);
-    if (activeAt == Long.MIN_VALUE || working() || segmenter.speaking()) activeAt = now;
     sounds.tick();
     synchronized (this) {
       token = reading;
@@ -2129,7 +2032,7 @@ final class HandsFreeSession {
     log("new turn (" + why + ")" + (waiting == 0 ? "" : ": " + waiting + " reply(ies) wait; dropped once you say words"));
   }
 
-  /** The call's chief hasn't been reached yet (HandsFreeService.reach): the call bar says so. */
+  /** The connection for this call is still being made: the call bar says so. */
   private volatile boolean reaching;
 
   void reaching(boolean on) {
@@ -2175,28 +2078,23 @@ final class HandsFreeSession {
         segmenter.flush(!live);
       }
     int at = state == State.READING ? speaker.heardChars() : 0;
-    StringBuilder note = new StringBuilder();
     int waiting;
     List<Held> dropped;
     synchronized (this) {
       if (state == State.ENDED) return; // Ended once only (End and an end phrase at once).
-      // The chief hears once, with the call's end, which replies never reached you.
-      if (state == State.READING && current != null) note.append("\n\n").append(heardUpTo(current.text, at));
-      // Replies still waiting: noted with your last words if they go, else with the end (endNote).
+      // What never reached you is told with your last words if they go, else with the end (endMissed).
+      if (state == State.READING && current != null) unheard.add(new Note(current.n, heardWords(current.text, at)));
       for (Held h : held) {
-        if (h.note != null) unheard.add(new Note(h.note));
-        else outdated.add(new Note(h.text));
+        outdated.add(new Note(h.n, ""));
         h.dropped = true; // A voice still being fetched is let go when it comes.
       }
       dropped = new ArrayList<>(held);
       waiting = held.size();
-      // Notes no message takes are added by endNote(), once the messages on their way settled.
       held.clear();
       state = State.ENDED;
     }
     for (Held h : dropped) speaker.drop(h.prepared); // Not played: not fetched on.
-    endNote = note.toString();
-    if (waiting > 0) log("ended with " + waiting + " reply(ies) still waiting: the chief is told");
+    if (waiting > 0) log("ended with " + waiting + " reply(ies) still waiting: the end tells it");
     if (sendWords) sendUnsent(sound || restDue, faint);
     else
       synchronized (turnAudio) { // Let go: nothing goes after a silent end.
@@ -2226,28 +2124,18 @@ final class HandsFreeSession {
   }
 
   /**
-   * A spoken message from the chief: its audio is fetched right away, while the floor stays open;
-   * once ready it's read on an open floor, else held.
+   * A piece of an answer (or news), written at that time (unix ms, 0 unknown): its audio is fetched
+   * right away, while the floor stays open; once ready it's read on an open floor. News counts as
+   * coming with your latest message, also while that is on its way.
    */
-  void reply(String request, String text) {
-    reply(request, text, 0);
-  }
-
-  /** As above; published is when ntfy got it (unix ms, 0 if unknown), for the log's timings. */
-  void reply(String request, String text, long published) {
-    reply(request, text, published, false);
-  }
-
-  /**
-   * As above; untagged: an update without a request ID. Its request is then the latest
-   * one handed over (lastRequest), also while that message is on its way: it answers that one.
-   */
-  void reply(String request, String text, long published, boolean untagged) {
+  void reply(String to, String text, long at, long n, boolean news) {
+    String request = news ? lastRequest() : to;
     if (state == State.ENDED) {
       replyAfterEnd(request, text);
       return;
     }
-    Held h = new Held(request, text, clock.getAsLong());
+    assistantAway("");
+    Held h = new Held(request, text, n, news, clock.getAsLong());
     long since;
     boolean old;
     String dropped = null;
@@ -2260,28 +2148,27 @@ final class HandsFreeSession {
       long[] w = working.get(request);
       if (w != null) w[0]++;
       since = w == null ? -1 : clock.getAsLong() - w[1];
-      Integer n = requestNumber.get(request);
-      h.answers = n == null ? 0 : n;
+      Integer number = requestNumber.get(request);
+      h.answers = number == null ? 0 : number;
       // Not kept for later (its voice isn't even fetched): a reply for an older message, or one
       // arriving while you're saying something (words of yours this turn: dropsReplies).
       if (outdated(h)) dropped = "it answers an older message than your latest";
+      else if (stopped(h)) dropped = "you talked over this answer";
       else if (dropsReplies(yourTurn(clock.getAsLong(), speaking))) dropped = "it came during your turn";
       old = dropped != null;
-      if (old) outdated.add(new Note(text));
+      if (old) outdated.add(new Note(n, ""));
       else held.addLast(h);
     }
     if (old) {
-      log("chief message " + request + " dropped unplayed (" + text.length() + " characters): "
+      log("reply to " + request + " dropped unplayed (" + text.length() + " characters): "
           + dropped
           + "; your next message says it didn't play");
-      reason("A reply wasn't played: you've said more since. Your next message tells the chief");
+      reason("A reply wasn't played: you've said more since. Your next message says so");
       listener.changed();
       return;
     }
-    // ntfy's time is in whole seconds (and the server's clock): about how long delivery took.
-    long ntfy = published <= 0 ? -1 : Math.max(0, System.currentTimeMillis() - published);
-    log("chief message " + request + (untagged ? " (untagged)" : "") + " (" + text.length() + " characters" + (since < 0 ? "" : ", " + since + " ms after your message went")
-        + (ntfy < 0 ? "" : ", ntfy delivered it ~" + ntfy / 1000 + " s after it was posted") + ")");
+    log("reply " + n + " to " + request + (news ? " (news)" : "") + " (" + text.length() + " characters" + (since < 0 ? "" : ", " + since + " ms after your message went")
+        + (at <= 0 ? "" : ", " + Math.max(0, System.currentTimeMillis() - at) + " ms after it was written") + ")");
     prepare(h);
     readNext(); // Says why it waits, if it does.
     listener.changed();
@@ -2298,18 +2185,74 @@ final class HandsFreeSession {
     return h.answers < handedOff;
   }
 
-  /**
-   * A reply after the call's end isn't played: noted with the end, while its note is still to be
-   * built; else only logged.
-   */
+  /** A reply after the call's end isn't played: the end tells of it, or it came too late even for that. */
   private void replyAfterEnd(String request, String text) {
-    boolean noted;
+    log("reply to " + request + " after the call's end (" + text.length() + " characters): not played");
+  }
+
+  /** The answer to this message is complete. Text to insert came with nothing to say: that is said. */
+  void done(String to) {
+    boolean quietly;
     synchronized (this) {
-      noted = !endNoted;
-      if (noted) unheard.add(new Note(missed(text)));
+      if (!requests.contains(to) || !finished.add(to)) return;
+      long[] w = working.remove(to);
+      quietly = inserts.contains(to) && (w == null || w[0] == 0) && state != State.ENDED;
     }
-    log("chief message " + request + " after the call's end (" + text.length() + " characters): "
-        + (noted ? "noted with the end" : "not played, and the end was already sent"));
+    assistantAway("");
+    if (quietly) {
+      reason("The text is ready, in your notes.");
+      notice(tr("The text is ready, in your notes."));
+    }
+    listener.changed();
+  }
+
+  /** Text to insert came for this message. */
+  synchronized void inserted(String to) {
+    inserts.add(to);
+  }
+
+  /** No (complete) answer comes to this message. */
+  void failed(String to, String why) {
+    synchronized (this) {
+      if (!requests.contains(to) || !finished.add(to) || state == State.ENDED) return;
+      working.remove(to);
+    }
+    assistantAway("");
+    cue(Cue.FAILED);
+    reason("No answer to your message: %1$s", why);
+    notice(tr("No answer to your message: %1$s", why));
+    listener.changed();
+  }
+
+  /** Messages that aren't there yet and go by themselves. */
+  private final java.util.Set<String> late = java.util.concurrent.ConcurrentHashMap.newKeySet(), lateOver = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+  /** Also once the call is over. */
+  boolean notThereYet() {
+    return !lateOver.containsAll(late);
+  }
+
+  /** A message that wasn't there yet arrived after all. */
+  void arrived(String request) {
+    lateOver.add(request);
+    synchronized (this) {
+      if (!requests.contains(request) || state == State.ENDED) return;
+      if (!finished.contains(request)) working.putIfAbsent(request, new long[] {0, clock.getAsLong()});
+    }
+    deliveredAt = clock.getAsLong();
+    log("sent " + request + " after all");
+    cue(Cue.SENT);
+    reason("Sent ✓");
+  }
+
+  void stays(String request, String why) {
+    lateOver.add(request);
+    synchronized (this) {
+      if (!requests.contains(request) || state == State.ENDED) return;
+    }
+    log("not sent " + request + ": " + why);
+    cue(Cue.FAILED);
+    reason("Not sent: %1$s. It's in your notes, to send yourself", why);
   }
 
   /** Fetches a reply's audio (on the voices queue); once ready it plays when it may. */
@@ -2354,8 +2297,7 @@ final class HandsFreeSession {
         held.clear();
         for (Held w : talkedOver) {
           w.dropped = true;
-          if (w.note != null) unheard.add(new Note(w.note));
-          else outdated.add(new Note(w.text));
+          outdated.add(new Note(w.n, ""));
         }
       } else if ("voice".equals(waits)) {
         // Shown from a second on (a voice is usually ready by then), and counted up each second.
@@ -2373,10 +2315,10 @@ final class HandsFreeSession {
     if (talkedOver != null) {
       for (Held w : talkedOver) {
         speaker.drop(w.prepared); // Let go when it comes, if it's still fetched.
-        log("chief message " + w.request + " dropped unplayed (" + w.text.length() + " characters): you're saying something (" + waits + "); your next message says it didn't play");
+        log("reply to " + w.request + " dropped unplayed (" + w.text.length() + " characters): you're saying something (" + waits + "); your next message says it didn't play");
       }
-      if (talkedOver.size() == 1) reason("A reply wasn't played: you were saying something. Your next message tells the chief");
-      else reason("%1$d replies weren't played: you were saying something. Your next message tells the chief", talkedOver.size());
+      if (talkedOver.size() == 1) reason("A reply wasn't played: you were saying something. Your next message says so");
+      else reason("%1$d replies weren't played: you were saying something. Your next message says so", talkedOver.size());
       listener.changed();
       return;
     }
@@ -2451,9 +2393,13 @@ final class HandsFreeSession {
       readingDeadline = readingSince + START_MS;
     }}
     status = "reading";
-    log("floor: chief, reading " + next.request);
+    log("floor: the assistant, reading " + next.request);
     noteTurn();
-    cue(Cue.REPLY);
+    // The next sentence of an answer goes on where the last one stopped: no sound between them.
+    boolean goesOn = !next.news && next.answers > 0 && next.answers == readAnswer && clock.getAsLong() - readUntil < GOES_ON_MS;
+    readAnswer = next.news ? 0 : next.answers;
+    if (!goesOn) cue(Cue.REPLY);
+    sender.reading(next.n);
     listener.changed();
     try {
       speaker.play(
@@ -2554,6 +2500,11 @@ final class HandsFreeSession {
     return null;
   }
 
+  /** The message whose answer was read last (its number), and when that reading ended. */
+  private volatile int readAnswer;
+  private volatile long readUntil = Long.MIN_VALUE / 2;
+  static final long GOES_ON_MS = 5_000;
+
   /** Whose turn it was when last logged: "yours (why)", "ours (a reply plays)" or "silence". */
   private String turnLogged = "silence";
 
@@ -2588,35 +2539,41 @@ final class HandsFreeSession {
    */
   private void finishReading(int token, boolean played, String why) {
     boolean heard, started;
-    Held failed;
+    Held failed, whole;
     synchronized (this) {
       if (token != reading || state != State.READING) return;
       started = playing;
       heard = played && playing;
       failed = heard ? null : current;
+      whole = heard ? current : null;
     }
-    String note = null;
+    Note note = null;
     Held again = null;
-    if (heard) log("reply played to the end");
+    readUntil = clock.getAsLong();
+    if (heard) {
+      log("reply played to the end");
+      Held was = whole;
+      if (was != null) sender.heard(was.n);
+    }
     else if (failed != null && started) {
       // Part of it was heard: not played again from its start; your next message says how far.
       int at = speaker.heardChars();
-      note = heardUpTo(failed.text, at);
-      log("reply stopped part-way (" + why + ", at character " + at + " of " + failed.text.length() + "): not played again; your next message says " + note);
+      note = new Note(failed.n, heardWords(failed.text, at));
+      log("reply stopped part-way (" + why + ", at character " + at + " of " + failed.text.length() + "): not played again; your next message says how far");
       cue(Cue.FAILED);
-      reason("Reply stopped part-way (%1$s): your next message tells the chief how far you heard", why);
+      reason("Reply stopped part-way (%1$s): your next message says how far you heard", why);
     } else if (failed != null && failed.failures < RETRIES) {
       // Never given up at once: its voice is fetched again (the voice model, else Android's).
-      again = new Held(failed.request, failed.text, clock.getAsLong());
+      again = new Held(failed.request, failed.text, failed.n, failed.news, clock.getAsLong());
       again.failures = failed.failures + 1;
       again.answers = failed.answers; // Still the answer to the same message: not taken for outdated.
       log("reply not played (" + why + "): trying again (" + again.failures + " of " + RETRIES + ")");
       reason("Reply couldn't be played (%1$s): trying again", why);
     } else {
-      note = failed == null ? null : missed(failed.text);
+      note = failed == null ? null : new Note(failed.n, "");
       log("reply not heard: noted in your next message");
       cue(Cue.FAILED);
-      reason("Reply couldn't be played: %1$s. Your next message tells the chief", why);
+      reason("Reply couldn't be played: %1$s. Your next message says so", why);
     }
     if (!endReading(token, note, true, false)) return;
     if (again != null) {
@@ -2636,11 +2593,11 @@ final class HandsFreeSession {
    * microphone a moment and forgets what it heard during the reply. Not when you talked over it:
    * then your speech goes on, as your turn. False if it had ended.
    */
-  private boolean endReading(int token, String note, boolean tail, boolean barge) {
+  private boolean endReading(int token, Note note, boolean tail, boolean barge) {
     boolean wasLive;
     synchronized (segmenter) { synchronized (this) { // In that order: it's reset in one step with the turn.
       if (token != reading || state != State.READING) return false;
-      if (note != null) unheard.add(new Note(note));
+      if (note != null) unheard.add(note);
       // You started talking over its last words: they're kept, the microphone stays on.
       if (tail && segmenter.candidate()) tail = false;
       wasLive = overLive && overHeard;
@@ -2687,7 +2644,7 @@ final class HandsFreeSession {
 
   /**
    * The call ended with words of yours not sent yet: they go now (written down first, if they
-   * weren't), on the outbox, so before the chief hears the call ended. liveMore: live transcription
+   * weren't), on the outbox, so before the call's end goes. liveMore: live transcription
    * may have words of yours that no part stands for. faint: a last sound that didn't count as speech,
    * written down if live transcription can't say whether it was a word (null: none).
    */
@@ -2838,7 +2795,7 @@ final class HandsFreeSession {
             return;
           }
           Handoff h = handOff(true);
-          deliver(text + h.notes(), text, "end of the call", h, queued);
+          deliver(text, "end of the call", h, queued, true);
         };
     try {
       outbox.execute(last);
@@ -2880,7 +2837,7 @@ final class HandsFreeSession {
     return bytes;
   }
 
-  /** Under turnAudio's lock, after your turn changed: what is kept is what hasn't reached the chief. */
+  /** Under turnAudio's lock, after your turn changed: what is kept is what hasn't reached the assistant. */
   private void kept() {
     List<Sound> all = new ArrayList<>(turnAudio);
     all.addAll(endAudio);
@@ -2889,10 +2846,10 @@ final class HandsFreeSession {
     if (taken != null) all.removeAll(taken.audio); // Its words are kept instead.
     StringBuilder words = new StringBuilder();
     for (String t : carried) words.append(t.trim()).append(' ');
-    sounds.keep(all, (words + endWordsLeft + " " + turnPrefix + (taken == null ? "" : " " + taken.words())).trim());
+    sounds.keep(all, (words + " " + turnPrefix + (taken == null ? "" : " " + taken.words())).trim());
   }
 
-  /** Where what you say is kept until the chief has it (before the first frame). */
+  /** Where what you say is kept until the assistant has it (before the first frame). */
   void keepIn(CallSounds where) {
     where.onTrouble(
         why -> {
@@ -2913,7 +2870,7 @@ final class HandsFreeSession {
     long until = System.nanoTime() + ms * 1_000_000;
     if (!awaitDelivered(ms)) return false;
     try {
-      while (outgoing.get() > 0 || leftoverRunning.get()) {
+      while (outgoing.get() > 0) {
         if (System.nanoTime() > until) return false;
         Thread.sleep(200);
       }
@@ -2938,34 +2895,7 @@ final class HandsFreeSession {
     unstoredSaid = 0;
   }
 
-  /** The end line, with any words left for it, was told (or not: then they stay for a note). */
-  void endTold(boolean told) {
-    synchronized (turnAudio) {
-      if (told) endWordsLeft = "";
-      kept();
-    }
-  }
-
-  /**
-   * How long the call has been quiet: nobody talked, nothing was played, written down or sent, and
-   * no reply is waited for. 0 while something goes on.
-   */
-  long quietMs() {
-    if (activeAt == Long.MIN_VALUE || working() || segmenter.speaking()) return 0;
-    return Math.max(0, clock.getAsLong() - activeAt);
-  }
-
-  /** A message is being written down or sent, or a reply to it is waited for, fetched or played. */
-  boolean working() {
-    return onItsWay() || transcribing.get() > 0;
-  }
-
-  /** A message is being sent, or a reply to it is waited for, fetched or played (not sound that's only being written down). */
-  boolean onItsWay() {
-    return state == State.READING || held() > 0 || outgoing.get() > 0 || sendPressed || waitsForReply();
-  }
-
-  /** Sent, and the chief's reply hasn't come yet. */
+  /** Sent, and the assistant's reply hasn't come yet. */
   private boolean waitsForReply() {
     long now = clock.getAsLong();
     synchronized (this) {
@@ -4284,7 +4214,7 @@ final class HandsFreeSession {
     listener.changed();
   }
 
-  /** Your turn came to nothing: the floor opens, and a waiting chief message is read. */
+  /** Your turn came to nothing: the floor opens, and a waiting reply is read. */
   private void giveUpTurn(String why, boolean forget, List<Sound> checked) {
     log("your turn ended without a message (" + why + ")");
     endTurn(forget, checked);
@@ -4363,7 +4293,7 @@ final class HandsFreeSession {
     sentAt = clock.getAsLong();
     listener.changed();
     long queued = clock.getAsLong();
-    Runnable delivery = () -> deliver(text.trim() + h.notes(), text, why, h, queued);
+    Runnable delivery = () -> deliver(text, why, h, queued, false);
     try {
       outbox.execute(delivery);
     } catch (java.util.concurrent.RejectedExecutionException ended) {
@@ -4371,16 +4301,12 @@ final class HandsFreeSession {
     }
   }
 
-  /**
-   * Delivers a message to the chief (on the outbox): in order, without holding up what you say
-   * next. The log says how long it waited for earlier messages and how long bb took.
-   */
-  /** A message handed over: its number, its request ID and the notes it carries ("" none). */
-  record Handoff(int number, String request, String notes) {}
+  /** A message handed over: its number, its ID and what it tells you didn't hear. */
+  record Handoff(int number, String request, List<LinkClient.Missed> missed) {}
 
   /**
    * Hands a message over (under the lock end() takes): numbers it, registers its request ID (a
-   * reply to it is ours from now on, also before bb is done), and claims the notes no message on
+   * reply to it is ours from now on, also before it is there), and claims the notes no message on
    * its way carries yet. Null once the call ended, unless last (your last words, after the end).
    */
   private synchronized Handoff handOff(boolean last) {
@@ -4394,7 +4320,6 @@ final class HandsFreeSession {
     handedAt = clock.getAsLong();
     consume.run();
     int number = ++handedOff;
-    onTheWay.add(number);
     String request = sender.newRequest();
     requests.add(request);
     requestNumber.put(request, number);
@@ -4410,23 +4335,16 @@ final class HandsFreeSession {
       it.remove();
       w.dropped = true;
       letGo.add(w);
-      if (w.note != null) unheard.add(new Note(w.note));
-      else outdated.add(new Note(w.text));
+      outdated.add(new Note(w.n, ""));
     }
-    StringBuilder notes = new StringBuilder();
-    for (Note n : unheard)
-      if (n.claimedBy == 0) {
-        n.claimedBy = number;
-        notes.append("\n\n").append(n.text);
-      }
-    List<String> missedNow = new ArrayList<>();
-    for (Note n : outdated)
-      if (n.claimedBy == 0) {
-        n.claimedBy = number;
-        missedNow.add(n.text);
-      }
-    if (!missedNow.isEmpty()) notes.append("\n\n").append(missed(missedNow));
-    return new Handoff(number, request, notes.toString());
+    List<LinkClient.Missed> missed = new ArrayList<>();
+    for (List<Note> notes : List.of(unheard, outdated))
+      for (Note n : notes)
+        if (n.claimedBy == 0) {
+          n.claimedBy = number;
+          missed.add(new LinkClient.Missed(n.n, n.upTo));
+        }
+    return new Handoff(number, request, missed);
   }
 
   /** Replies handOff dropped, their voices to let go (outside its lock). */
@@ -4434,19 +4352,21 @@ final class HandsFreeSession {
 
   /** Lets go of the replies the last handover dropped, and says so. */
   private void letGo() {
-    List<Held> dropped;
-    synchronized (this) {
-      dropped = new ArrayList<>(letGo);
-      letGo.clear();
-    }
+    List<Held> dropped = takeLetGo();
     if (dropped.isEmpty()) return;
     for (Held w : dropped) {
       speaker.drop(w.prepared); // Let go when it comes, if it's still fetched.
-      log("chief message " + w.request + " dropped unplayed (" + w.text.length() + " characters): your new message went; it says it didn't play");
+      log("reply to " + w.request + " dropped unplayed (" + w.text.length() + " characters): your new message went; it says it didn't play");
     }
-    if (dropped.size() == 1) reason("A reply wasn't played: your new message went. It tells the chief");
-    else reason("%1$d replies weren't played: your new message went. It tells the chief", dropped.size());
+    if (dropped.size() == 1) reason("A reply wasn't played: your new message went. It says so");
+    else reason("%1$d replies weren't played: your new message went. It says so", dropped.size());
     listener.changed();
+  }
+
+  private synchronized List<Held> takeLetGo() {
+    List<Held> dropped = new ArrayList<>(letGo);
+    letGo.clear();
+    return dropped;
   }
 
   /** The notes message number carries are free again: for the next message or the call's end. */
@@ -4455,107 +4375,96 @@ final class HandsFreeSession {
     for (Note n : outdated) if (n.claimedBy == number) n.claimedBy = 0;
   }
 
-  /** How a message went: to bb (both), to the talker only (the chief missed it), or not at all. */
-  enum Delivery {
-    SENT,
-    CHIEF_MISSED,
-    FAILED
-  }
-
-  private Delivery deliver(String said, String text, String why, Handoff h, long queued) {
+  /**
+   * Delivers a message (on the outbox): in order, without holding up what you say next. Once it's
+   * stored to go by itself its words are no longer the turn's. The log says how long it waited for
+   * earlier messages and how long it took.
+   */
+  private void deliver(String text, String why, Handoff h, long queued, boolean last) {
     long start = clock.getAsLong();
     int number = h.number();
     String request = h.request();
+    Message m = new Message(request, text.trim(), h.missed(), last);
+    boolean kept = false;
     try {
-      PartlySent partly = null;
+      kept = sender.keep(m);
+      if (kept) letWordsGo(text);
+      boolean later = false;
       try {
-        sender.send(said, request);
-      } catch (PartlySent p) {
-        partly = p;
+        sender.send(m);
+      } catch (LinkClient.Later ex) {
+        if (!kept) throw ex;
+        later = true;
+        late.add(request);
+        log(String.format(java.util.Locale.ROOT, "not there yet: %s (%s) after %d ms: %s; it goes by itself", request, why, clock.getAsLong() - start, ex.getMessage()));
       }
       long done = clock.getAsLong();
       List<Held> old = new ArrayList<>();
-      boolean chiefMissed = partly != null && partly.chiefMissed;
       synchronized (this) {
-        working.put(request, new long[] {0, done});
-        // Its notes reached the chief: done. The chief missed it: they go again.
-        if (chiefMissed) unclaim(number);
-        else {
-          unheard.removeIf(n -> n.claimedBy == number);
-          outdated.removeIf(n -> n.claimedBy == number);
-        }
-        onTheWay.remove(number);
-        latestSent = Math.max(latestSent, number);
+        if (!later && !finished.contains(request)) working.putIfAbsent(request, new long[] {0, done});
+        unheard.removeIf(n -> n.claimedBy == number);
+        outdated.removeIf(n -> n.claimedBy == number);
         // Replies waiting that are for an earlier turn (answering an older message, or you're
         // talking again): never played; your next message, or the call's end, says so.
         for (java.util.Iterator<Held> it = held.iterator(); it.hasNext(); ) {
-            Held w = it.next();
-            if (!outdated(w)) continue;
-            it.remove();
-            w.dropped = true;
-            old.add(w);
-            if (w.note != null) unheard.add(new Note(w.note));
-            else outdated.add(new Note(w.text));
-          }
+          Held w = it.next();
+          if (!outdated(w)) continue;
+          it.remove();
+          w.dropped = true;
+          old.add(w);
+          outdated.add(new Note(w.n, ""));
+        }
       }
       for (Held w : old) {
         speaker.drop(w.prepared); // Its voice no longer fetched on (let go when it comes).
-        log("chief message " + w.request + " dropped unplayed (" + w.text.length() + " characters): it was waiting when your newer message " + request + " went; your next message says it didn't play");
+        log("reply " + w.n + " to " + w.request + " dropped unplayed (" + w.text.length() + " characters): it was waiting when your newer message " + request + " went; your next message says it didn't play");
       }
-      if (old.size() == 1) reason("A reply wasn't played: you've said more since. Your next message tells the chief");
-      else if (old.size() > 1) reason("%1$d replies weren't played: you've said more since. Your next message tells the chief", old.size());
+      if (old.size() == 1) reason("A reply wasn't played: you've said more since. Your next message says so");
+      else if (old.size() > 1) reason("%1$d replies weren't played: you've said more since. Your next message says so", old.size());
+      if (later) {
+        status = "not sent yet (" + why + ")";
+        cue(Cue.FAILED);
+        reason("Not sent yet: the connection to %1$s is gone. It goes by itself once it's back.", name);
+        return;
+      }
       sent++;
       sentAt = done;
       deliveredAt = done;
       status = "sent (" + why + ")";
       error = "";
-      log(String.format(java.util.Locale.ROOT, "sent %s (%s, %d characters; bb took %d ms, waited %d ms%s)", request, why, said.length(), done - start, start - queued,
+      log(String.format(java.util.Locale.ROOT, "sent %s (%s, %d characters; there after %d ms, waited %d ms%s)", request, why, text.length(), done - start, start - queued,
           why.equals("send phrase") || why.equals("end phrase") ? "; " + (done - keywordAt) + " ms after the phrase was heard" : ""));
-      cue(partly != null && partly.chiefMissed ? Cue.FAILED : Cue.SENT);
-      if (partly != null) {
-        if (partly.chiefMissed) reason("Sent to the talker only. The chief didn't get it: %1$s", partly.getMessage());
-        else reason("Sent ✓ to the chief. The talker didn't get it: %1$s", partly.getMessage());
-      } else switch (why) {
+      cue(Cue.SENT);
+      switch (why) {
         case "send word at a pause", "send phrase" -> reason("Sent ✓");
         case "end phrase", "end of the call" -> reason("Sent ✓ before the call ended");
         default -> reason("Sent ✓ by the Send button");
       }
-      synchronized (turnAudio) {
-        carried.remove(text);
-        if (chiefMissed && why.equals("end of the call")) endWordsLeft = (endWordsLeft + " " + text).trim();
-        kept();
-      }
-      return chiefMissed ? Delivery.CHIEF_MISSED : Delivery.SENT;
+      letWordsGo(text);
     } catch (Exception ex) {
-      // Its notes go with the next message (or the call's end). Its request stays ours: nobody
-      // got it, so no reply to it comes.
+      // What it told of replies goes with the next message (or the call's end). Its request stays
+      // ours: nobody got it, so no reply to it comes.
       synchronized (this) {
-        onTheWay.remove(number);
         unclaim(number);
         long over = overAt(request);
         missedSince = missedSince > 0 ? Math.min(missedSince, over) : over;
         missedTries = Math.max(missedTries, tries(request));
       }
-      // Kept, before whatever you said since, so the next check or Send tries again.
-      synchronized (turnAudio) {
-        carried.remove(text);
-        turnPrefix = (text + " " + turnPrefix).trim();
-        turnVersion++;
-        kept();
-      }
-      pending = pending.isEmpty() ? text : text + " " + pending;
-      takenByYou = true;
       status = "not sent: " + ex.getMessage();
       error = "Not sent: " + ex.getMessage();
       log(String.format(java.util.Locale.ROOT, "not sent (%s) after %d ms: %s", why, clock.getAsLong() - start, ex.getMessage()));
       cue(Cue.FAILED);
-      reason("Not sent: %1$s. Your words are kept; send again", ex.getMessage());
-      // After the call's end settled (a message still in bb then failed): its words go now.
-      if (state == State.ENDED && settled && !leftoverRunning.get()) {
-        log("a message failed after the call's end: its words are sent now");
-        new Thread(() -> sendLeftover(clock.getAsLong() + 20_000), "leftover").start();
+      if (putBack(text, kept)) {
+        sender.back(request);
+        pending = pending.isEmpty() ? text : text + " " + pending;
+        takenByYou = true;
+        reason("Not sent: %1$s. Your words are kept; send again", ex.getMessage());
+      } else {
+        // The call is over: no turn takes them any more. The sender makes a note of what it
+        // stored; what it couldn't store is among what the call keeps, which becomes one.
+        sender.leave(request);
+        reason("Not sent: %1$s. It's in your notes, to send yourself", ex.getMessage());
       }
-      return Delivery.FAILED;
     } finally {
       outgoing.decrementAndGet();
       listener.changed();
@@ -4563,37 +4472,32 @@ final class HandsFreeSession {
     }
   }
 
-  /** Waits (at most ms) until every message of the call is delivered: before telling the chief it ended. */
+  /** Words that are stored elsewhere now, or there: the call needn't keep them. */
+  private void letWordsGo(String text) {
+    synchronized (turnAudio) {
+      carried.remove(text);
+      kept();
+    }
+  }
+
+  /** Words that weren't taken start your turn again, before whatever you said since; false once the end took it. */
+  private boolean putBack(String text, boolean stored) {
+    synchronized (turnAudio) {
+      if (endTook) return false;
+      if (!stored) carried.remove(text);
+      turnPrefix = (text + " " + turnPrefix).trim();
+      turnVersion++;
+      kept();
+      return true;
+    }
+  }
+
+  /** Waits (at most ms) until every message of the call is delivered: before its end goes. */
   boolean awaitDelivered(long ms) {
     try {
       return outbox.awaitTermination(ms, java.util.concurrent.TimeUnit.MILLISECONDS);
     } catch (InterruptedException ex) {
       return false;
     }
-  }
-
-  /** The note about replies that didn't play: one note per reply, each as missed(reply). */
-  static String missed(List<String> replies) {
-    StringBuilder all = new StringBuilder();
-    for (String r : replies) all.append(all.length() == 0 ? "" : "\n").append(missed(r));
-    return all.toString();
-  }
-
-  /**
-   * The note in your message about a chief message you didn't hear at all (dropped when you
-   * talked, or its voice failed): its first words, so the chief knows which.
-   */
-  static String missed(String reply) {
-    return "[not played: \"" + firstWords(reply, MISSED_WORDS) + "\"]";
-  }
-
-  /** How many of a reply's first words a note quotes. */
-  static final int MISSED_WORDS = 12;
-
-  private static String firstWords(String text, int n) {
-    String[] words = text.trim().split("\\s+");
-    StringBuilder first = new StringBuilder();
-    for (int i = 0; i < Math.min(n, words.length); i++) first.append(i == 0 ? "" : " ").append(words[i]);
-    return first + (words.length > n ? "…" : "");
   }
 }
