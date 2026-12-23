@@ -150,12 +150,21 @@ final class ChiefSkills {
   record Installed(JSONObject skills, JSONObject revisions, List<String> changed) {}
 
   static Installed installed(BbBridge bb) throws Exception {
-    JSONObject ids = bb.read(listSnippet()), contents = new JSONObject();
+    JSONObject ids = readTwice(bb, listSnippet()), contents = new JSONObject();
     for (var i = ids.keys(); i.hasNext(); ) {
       String name = i.next();
-      contents.put(name, bb.read(contentSnippet(ids.getString(name))).optString("content"));
+      contents.put(name, readTwice(bb, contentSnippet(ids.getString(name))).optString("content"));
     }
     return installed(contents);
+  }
+
+  /** One short read of bb, tried once more when it fails: a single hiccup shouldn't fail the whole check. */
+  private static JSONObject readTwice(BbBridge bb, String snippet) throws Exception {
+    try {
+      return bb.read(snippet);
+    } catch (IOException e) {
+      return bb.read(snippet);
+    }
   }
 
   static Installed installed(JSONObject contents) throws org.json.JSONException {
@@ -174,11 +183,12 @@ final class ChiefSkills {
     return new Installed(skills, revisions, changed);
   }
 
-  /** Still what an app wrote: the text before its marker line has the marker's hash. */
+  /** Still what an app wrote: the marker line comes last and holds the hash of the text before it. */
   static boolean untouched(String content) {
-    Matcher m = MARKER.matcher(content.replace("\r\n", "\n"));
-    if (!m.find()) return false;
-    String before = content.replace("\r\n", "\n").substring(0, m.start());
+    String text = content.replace("\r\n", "\n");
+    Matcher m = MARKER.matcher(text);
+    if (!m.find() || !text.substring(m.end()).isBlank()) return false;
+    String before = text.substring(0, m.start());
     return before.endsWith("\n") && hash(before.substring(0, before.length() - 1)).equals(m.group(2)) || hash(before).equals(m.group(2));
   }
 
