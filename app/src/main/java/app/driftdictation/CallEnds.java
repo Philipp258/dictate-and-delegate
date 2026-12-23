@@ -12,7 +12,8 @@ import org.json.JSONObject;
  * The end of a call always reaches the assistant. Without it the assistant takes the call for going
  * on, and what it writes for the user reaches nobody. So a call is written down before its start
  * goes, and crossed out once its end was told. What is left (the app was killed in the call, or
- * there was no network after hanging up) goes with the outbox, as soon as bb can be reached.
+ * there was no network after hanging up) goes with the outbox, as soon as bb can be reached, and
+ * says "[told late: …]", so that what came up in between isn't taken for heard.
  */
 final class CallEnds {
   private CallEnds() {}
@@ -59,7 +60,7 @@ final class CallEnds {
     JSONObject o = open(c, assistant);
     if (o == null || !o.optString("call").equals(call)) return; // The next call has started: that says it too.
     try {
-      save(c, assistant, o.put("end", withoutLastWords(end)).put("next", System.currentTimeMillis() + AGAIN_MS[0]));
+      save(c, assistant, o.put("end", withoutLastWords(end) + "\n\n[told late: the call ended at " + java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS) + "]").put("next", System.currentTimeMillis() + AGAIN_MS[0]));
     } catch (JSONException impossible) {
       throw new IllegalStateException(impossible);
     }
@@ -98,7 +99,7 @@ final class CallEnds {
     String end = o.optString("end");
     if (end.isEmpty()) { // The app was killed in the call.
       List<String> unheard = new ArrayList<>(Answers.openSince(c, assistant, o.optLong("at")));
-      end = HandsFree.CALL_ENDED + ChatAnswers.unanswered(unheard);
+      end = HandsFree.CALL_ENDED + ChatAnswers.unanswered(unheard) + "\n\n[told late: the app was stopped during the call]";
     }
     try {
       new BbBridge(c, assistant).tell(o.getString("chat"), end, List.of());
