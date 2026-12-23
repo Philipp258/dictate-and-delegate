@@ -158,7 +158,8 @@ final class Telemetry {
 
   // ------------------------------------------------------------------ on the phone
 
-  private static final String PREFS = "telemetry", ON = "telemetryOn", DEVICE = "device", DROPPED = "dropped", LAST_OK = "lastOk", LAST_TRY = "lastTry",
+  static final String ON = "telemetryOn";
+  private static final String PREFS = "telemetry", DEVICE = "device", DROPPED = "dropped", LAST_OK = "lastOk", LAST_TRY = "lastTry",
       LAST_ERROR = "lastError", TRIES = "tries", UNSUPPORTED = "unsupported", DUE = "due", ALIVE = "alive", OPEN = "open", VERSION = "version";
 
   private static final Object LOCK = new Object();

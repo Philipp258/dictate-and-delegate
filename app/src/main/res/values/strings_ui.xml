@@ -8,6 +8,7 @@
     <string name="t_0122be9a" formatted="false">Connect your assistant</string>
     <string name="t_013994e3" formatted="false">Each note shows what it cost, as OpenRouter reports it. A minute of speech with the default model costs about $0.002.</string>
     <string name="t_013b2650" formatted="false">Not sent: %1$s. It\'s in your notes, to send yourself</string>
+    <string name="t_01a4fac4" formatted="false">This file is from a newer version of the app. Update this one first.</string>
     <string name="t_01ae3989" formatted="false">%1$s wasn\'t taken: HTTP %2$d</string>
     <string name="t_01e4f1a8" formatted="false">Delete everything</string>
     <string name="t_01ec5bfb" formatted="false">Not sent to %1$s: waits for you</string>
@@ -20,6 +21,7 @@
     <string name="t_035b4948" formatted="false">Words that hadn\'t been sent yet couldn\'t be stored either.</string>
     <string name="t_03748cab" formatted="false">The model is busy or rate-limited (%1$s).</string>
     <string name="t_039fff92" formatted="false">it isn\'t signed with this app\'s key</string>
+    <string name="t_04422c9a" formatted="false">Open</string>
     <string name="t_04528f67" formatted="false">Android gave no file to write to.</string>
     <string name="t_04577256" formatted="false">The speech model heard no words: your turn ends</string>
     <string name="t_04a21121" formatted="false">Add your AssemblyAI key first: Settings → Hands-free → Live transcription model.</string>
@@ -143,7 +145,6 @@
     <string name="t_200afc5b" formatted="false">Edit template</string>
     <string name="t_202538d9" formatted="false">Report a problem</string>
     <string name="t_2041c79d" formatted="false">Sent to %1$s</string>
-    <string name="t_2045100f" formatted="false">A new meeting page came, but it couldn\'t be saved: %1$s</string>
     <string name="t_208b7103" formatted="false">Recording stops and this transcript is kept. The next Start begins a new transcript.</string>
     <string name="t_215d7d37" formatted="false">Replaced with the refined text</string>
     <string name="t_215dce16" formatted="false">The connection to AssemblyAI ended (%1$s)</string>
@@ -153,6 +154,7 @@
     <string name="t_22747cc0" formatted="false">Messages</string>
     <string name="t_22a3ef54" formatted="false">Legal</string>
     <string name="t_22d5fbd9" formatted="false">Add context to this dictation</string>
+    <string name="t_22d89a04" formatted="false">Settings on another device</string>
     <string name="t_233065a4" formatted="false">Reply coming…</string>
     <string name="t_236a5def" formatted="false">What you said</string>
     <string name="t_237de5f1" formatted="false">no secure connection</string>
@@ -209,6 +211,10 @@
     <string name="t_2f79a315" formatted="false">Dear Mr. Weber,\n\nI would like to let you know that the bathroom tap has been dripping since Monday.</string>
     <string name="t_2fa2161a" formatted="false">Allow Dictate &amp; Delegate to install updates, then tap Update again.</string>
     <string name="t_2fc562b8" formatted="false">Note not found</string>
+    <string name="t_2fd00faf_few" formatted="false">Imported %1$d settings.</string>
+    <string name="t_2fd00faf_many" formatted="false">Imported %1$d settings.</string>
+    <string name="t_2fd00faf_one" formatted="false">Imported %1$d setting.</string>
+    <string name="t_2fd00faf_other" formatted="false">Imported %1$d settings.</string>
     <string name="t_3017cfb9" formatted="false">not passed on: %1$s</string>
     <string name="t_30a4185d" formatted="false">Spent</string>
     <string name="t_30a98a26" formatted="false">Could not update history.</string>
@@ -302,6 +308,7 @@
     <string name="t_45a0c8fa" formatted="false">Refined through OpenRouter instead of Anthropic: %1$s</string>
     <string name="t_45d08313" formatted="false">OpenRouter couldn\'t run this request (HTTP %1$d).</string>
     <string name="t_46202182" formatted="false">No speech recognized. Ready to try again.</string>
+    <string name="t_464c2b12" formatted="false">The new meeting page couldn\'t be fetched: %1$s. It is tried again by itself.</string>
     <string name="t_46713b89" formatted="false">Insert · Accessibility permission</string>
     <string name="t_467f1c34" formatted="false">Stop recording</string>
     <string name="t_46a7dfd5" formatted="false">Send to %1$s again</string>
@@ -315,6 +322,7 @@
     <string name="t_49d66dde" formatted="false">Mic: a sound, not counted as speech</string>
     <string name="t_49db38fb" formatted="false">Live off · no %1$s key</string>
     <string name="t_49dec42b" formatted="false">no words yet</string>
+    <string name="t_4a14f028" formatted="false">Skipped, as they had unexpected values: %1$s.</string>
     <string name="t_4a347160" formatted="false">It wasn\'t taken: %1$s.</string>
     <string name="t_4a3ec5f2" formatted="false">Storage full · words in memory</string>
     <string name="t_4a473e6c" formatted="false">Could not load saved data. Your data has not been removed.</string>
@@ -325,6 +333,7 @@
     <string name="t_4c0014e2" formatted="false">Refine goes through OpenRouter again.</string>
     <string name="t_4c2540de" formatted="false">Anthropic couldn\'t run this request (HTTP %1$d): %2$s</string>
     <string name="t_4c8985b5" formatted="false">What each month cost</string>
+    <string name="t_4cd1d740" formatted="false">Export settings</string>
     <string name="t_4ce23855" formatted="false">What it decided, and why</string>
     <string name="t_4cefd8ac_few" formatted="false">%1$d recordings weren\'t written down. Their audio is kept: open each under Needs you to retry it.</string>
     <string name="t_4cefd8ac_many" formatted="false">%1$d recordings weren\'t written down. Their audio is kept: open each under Needs you to retry it.</string>
@@ -355,6 +364,7 @@
     <string name="t_51e2da14" formatted="false">%1$d min ago</string>
     <string name="t_51ec3385" formatted="false">Live transcription failed: %1$s</string>
     <string name="t_51f78db3" formatted="false">%1$s, so it doesn\'t go by itself. Open it to read it, then Send or Don\'t send.</string>
+    <string name="t_51fdfe54" formatted="false">Exported to %1$s</string>
     <string name="t_5207dc5b" formatted="false">on try %1$d</string>
     <string name="t_525e2e9d" formatted="false">Previous month</string>
     <string name="t_5265d3ae" formatted="false">Most accurate</string>
@@ -392,6 +402,7 @@
     <string name="t_5853ed37" formatted="false">You can also add Dictate &amp; Delegate using the Quick Settings edit button.</string>
     <string name="t_589ed2ac" formatted="false">Send technical data</string>
     <string name="t_58ac449a" formatted="false">Storage doesn\'t respond: %1$d s of their recording are in your notes, to retry; %2$d s couldn\'t be stored</string>
+    <string name="t_5924e9f3" formatted="false">From a file exported on a phone or Mac</string>
     <string name="t_592f4b0e" formatted="false">It doesn\'t go by itself any more.</string>
     <string name="t_5945bfc8" formatted="false">Microphone does not support 16 kHz audio.</string>
     <string name="t_597ec35a" formatted="false">✓  Added</string>
@@ -409,6 +420,7 @@
     <string name="t_5b08232c" formatted="false">Voice-to-text</string>
     <string name="t_5b2b135d" formatted="false">Words from a call not sent</string>
     <string name="t_5b8f8bf6" formatted="false">A recording that wasn\'t written down, or a note that didn\'t reach your assistant.</string>
+    <string name="t_5b973709" formatted="false">The settings file is damaged.</string>
     <string name="t_5bc4deda" formatted="false">$%1$s per million characters</string>
     <string name="t_5c4323d8" formatted="false">Couldn\'t start the call: %1$s. Nothing was sent.</string>
     <string name="t_5c43660e" formatted="false">The last try failed: %1$s</string>
@@ -419,6 +431,10 @@
     <string name="t_5d08e4c2" formatted="false">Heard you, sent, reply coming, something failed</string>
     <string name="t_5d3efd7d" formatted="false">Couldn\'t ask whether you\'re done (%1$s): not sent; say %2$s or press Send</string>
     <string name="t_5da707be" formatted="false">Next month</string>
+    <string name="t_5de4f68b_few" formatted="false">%1$d characters</string>
+    <string name="t_5de4f68b_many" formatted="false">%1$d characters</string>
+    <string name="t_5de4f68b_one" formatted="false">%1$d character</string>
+    <string name="t_5de4f68b_other" formatted="false">%1$d characters</string>
     <string name="t_5de4f7e7" formatted="false">Couldn\'t refine: %1$s</string>
     <string name="t_5df8705e" formatted="false">Open settings</string>
     <string name="t_5e26e280" formatted="false">Storage is full: %1$d s of their recording are in your notes, to retry; %2$d s couldn\'t be stored</string>
@@ -438,9 +454,11 @@
     <string name="t_620fcc73" formatted="false">the model provider had a problem (HTTP %1$d)</string>
     <string name="t_62e4540e" formatted="false">Not sent: %1$s. Your words are kept; send again</string>
     <string name="t_62f3e7de" formatted="false">Recording log</string>
+    <string name="t_62f808a2" formatted="false">Open this link in the browser?</string>
     <string name="t_6324a2ec" formatted="false">Android didn\'t let the recording start: %1$s</string>
     <string name="t_63398e80" formatted="false">You can tap Refine or 🧑‍💼 while you\'re still talking. Nothing goes anywhere by itself: you choose. Name a template in the same breath (“use my apartment application”) and Refine uses it when you tap it.</string>
     <string name="t_633eed3f" formatted="false">You cancelled the update.</string>
+    <string name="t_63414dd0" formatted="false">The keys in the file were left out: enter them by hand.</string>
     <string name="t_6358935d" formatted="false">Key saved</string>
     <string name="t_63db1307" formatted="false">No assistant is connected.</string>
     <string name="t_63f3d623" formatted="false">Not sent yet: %1$s It\'s tried again by itself for a few minutes; the note says how it stands.</string>
@@ -545,6 +563,7 @@
     <string name="t_7ff6f04f" formatted="false">Something went wrong with the last part for %1$s: %2$s. It goes again with the next one.</string>
     <string name="t_80254deb" formatted="false">not written down: the recording was cut off without Stop. The audio is kept.</string>
     <string name="t_803a9d47" formatted="false">When something is slow or doesn\'t work</string>
+    <string name="t_804b16db" formatted="false">Your settings here are replaced by those in the file. Templates and words are added to yours. Keys, assistants, notes and recordings stay as they are.</string>
     <string name="t_808810aa" formatted="false">No connection to %1$s right now</string>
     <string name="t_808a4ee8" formatted="false">Send report to %1$s</string>
     <string name="t_8108fc2e" formatted="false">No connection to Anthropic.</string>
@@ -637,6 +656,7 @@
     <string name="t_9a9143e3" formatted="false">Another device or app uses this link now.</string>
     <string name="t_9abe419b" formatted="false">Your assistant needs a new link. What you said is kept as a note.</string>
     <string name="t_9ad491e2" formatted="false">End this transcript?</string>
+    <string name="t_9ae2cb2b" formatted="false">Import</string>
     <string name="t_9ae57457" formatted="false">Check for updates</string>
     <string name="t_9aefa862" formatted="false">Get a key on openrouter.ai</string>
     <string name="t_9b24e22d" formatted="false">Internet connection back</string>
@@ -658,6 +678,7 @@
     <string name="t_9cc96167" formatted="false">Work notes</string>
     <string name="t_9cd8f163" formatted="false">Text from %1$s</string>
     <string name="t_9d13a0f5" formatted="false">%1$s offers no page to open.</string>
+    <string name="t_9d4f9551" formatted="false">All settings as a file, for another phone or Mac. Without keys, assistants, notes or recordings.</string>
     <string name="t_9e365b0a" formatted="false">No fallback: a busy model is tried 5 times over about a minute, then the recording waits for Retry.</string>
     <string name="t_9e4d5639" formatted="false">About you, your words and the template you name are added automatically.</string>
     <string name="t_9e68ce65" formatted="false">%1$s couldn\'t finish the meeting: %2$s.</string>
@@ -676,6 +697,7 @@
     <string name="t_a1360028" formatted="false">The meeting isn\'t finished</string>
     <string name="t_a1b47f25" formatted="false">Dictate &amp; Delegate can\'t dictate until you add a key again.</string>
     <string name="t_a23585a4" formatted="false">Read aloud</string>
+    <string name="t_a25bd8f3" formatted="false">This file isn\'t a Dictate &amp; Delegate settings file.</string>
     <string name="t_a26731c2" formatted="false">Every note\'s steps: which model did what, how long it took and what it cost. Kept on this device with your notes; times include the connection.</string>
     <string name="t_a27a6ec9" formatted="false">No internet connection.</string>
     <string name="t_a2878767" formatted="false">Choose a model first.</string>
@@ -683,6 +705,7 @@
     <string name="t_a2e6cadf" formatted="false">Android asks you to confirm the update.</string>
     <string name="t_a385a418" formatted="false">Your own</string>
     <string name="t_a3c82a2d" formatted="false">offline, free</string>
+    <string name="t_a3d4fc08" formatted="false">A new meeting page came, but it couldn\'t be saved: %1$s. It is tried again by itself.</string>
     <string name="t_a42608c9" formatted="false">unfinished</string>
     <string name="t_a43d1375" formatted="false">Keep texts you write again and again, like an application for an apartment. Then dictate which one you want and what\'s different this time.</string>
     <string name="t_a47dbae1" formatted="false">This note already used the most accurate model.</string>
@@ -736,6 +759,7 @@
     <string name="t_af9e0ed9" formatted="false">Notes, audio, templates, keys, your assistant\'s link and settings</string>
     <string name="t_afc09e73" formatted="false">request %1$s</string>
     <string name="t_afc3ac20" formatted="false">The connection to %1$s is gone (%2$s). What you say is kept and goes once it\'s back.</string>
+    <string name="t_afc8f31b" formatted="false">This phone has no app to choose a file with.</string>
     <string name="t_b01f4f95" formatted="false">Done</string>
     <string name="t_b085f3f0" formatted="false">Stop dictation</string>
     <string name="t_b0ad5840" formatted="false">No templates yet.</string>
@@ -812,6 +836,7 @@
     <string name="t_c1829c8e_other" formatted="false">%1$d words</string>
     <string name="t_c21bafca" formatted="false">✨ Refine goes through OpenRouter to the model you pick here. Add an Anthropic key under Models &amp; providers to use Claude on your Anthropic credits.</string>
     <string name="t_c2230b29" formatted="false">Listening · not sent yet</string>
+    <string name="t_c233a0fb" formatted="false">Import settings?</string>
     <string name="t_c2609bc3" formatted="false">Insert</string>
     <string name="t_c270dc39" formatted="false">Recording not written down</string>
     <string name="t_c278bb3d" formatted="false">What hasn\'t been sent yet couldn\'t be kept as notes. Check available storage, then retry.</string>
@@ -984,6 +1009,7 @@
     <string name="t_eaa82cf9" formatted="false">No speech recognized. Ready to record again.</string>
     <string name="t_eb150f22" formatted="false">Could not complete this action. Check microphone permission, available storage and your saved key, then retry.</string>
     <string name="t_eb154b0a" formatted="false">Could not start: %1$s</string>
+    <string name="t_eb352ca5" formatted="false">Import settings</string>
     <string name="t_eb410b59" formatted="false">Speaker %1$s</string>
     <string name="t_eb4bdc9c" formatted="false">Call with %1$s</string>
     <string name="t_eb874704" formatted="false">Not sent: %1$s</string>

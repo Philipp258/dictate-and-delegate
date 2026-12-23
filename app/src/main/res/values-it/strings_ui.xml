@@ -8,6 +8,7 @@
     <string name="t_0122be9a" formatted="false">Collega il tuo assistente</string>
     <string name="t_013994e3" formatted="false">Ogni nota mostra quanto è costata, come riportato da OpenRouter. Un minuto di parlato con il modello predefinito costa circa 0,002 $.</string>
     <string name="t_013b2650" formatted="false">Non inviato: %1$s. È nelle tue note, da inviare tu</string>
+    <string name="t_01a4fac4" formatted="false">Questo file proviene da una versione più recente dell\'app. Aggiorna prima questa.</string>
     <string name="t_01ae3989" formatted="false">%1$s non è stato accettato: HTTP %2$d</string>
     <string name="t_01e4f1a8" formatted="false">Elimina tutto</string>
     <string name="t_01ec5bfb" formatted="false">Non partita per %1$s: aspetta te</string>
@@ -20,6 +21,7 @@
     <string name="t_035b4948" formatted="false">Anche parole non ancora inviate non sono state salvate.</string>
     <string name="t_03748cab" formatted="false">Il modello è occupato o limitato (%1$s).</string>
     <string name="t_039fff92" formatted="false">non è firmata con la chiave di questa app</string>
+    <string name="t_04422c9a" formatted="false">Apri</string>
     <string name="t_04528f67" formatted="false">Android non ha fornito un file in cui scrivere.</string>
     <string name="t_04577256" formatted="false">Il modello vocale non ha rilevato parole: il tuo turno termina</string>
     <string name="t_04a21121" formatted="false">Aggiungi prima la tua chiave AssemblyAI: Impostazioni → Vivavoce → Modello di trascrizione live.</string>
@@ -143,7 +145,6 @@
     <string name="t_200afc5b" formatted="false">Modifica modello</string>
     <string name="t_202538d9" formatted="false">Segnala un problema</string>
     <string name="t_2041c79d" formatted="false">Inviato a %1$s</string>
-    <string name="t_2045100f" formatted="false">È arrivata una nuova pagina della riunione, ma non si è potuta salvare: %1$s</string>
     <string name="t_208b7103" formatted="false">La registrazione si ferma e questa trascrizione resta salvata. Il prossimo Avvia inizia una nuova trascrizione.</string>
     <string name="t_215d7d37" formatted="false">Sostituito con il testo perfezionato</string>
     <string name="t_215dce16" formatted="false">La connessione ad AssemblyAI si è chiusa (%1$s)</string>
@@ -153,6 +154,7 @@
     <string name="t_22747cc0" formatted="false">Messaggi</string>
     <string name="t_22a3ef54" formatted="false">Legale</string>
     <string name="t_22d5fbd9" formatted="false">Aggiungi contesto a questa dettatura</string>
+    <string name="t_22d89a04" formatted="false">Impostazioni su un altro dispositivo</string>
     <string name="t_233065a4" formatted="false">Risposta in arrivo…</string>
     <string name="t_236a5def" formatted="false">Quanto detto</string>
     <string name="t_237de5f1" formatted="false">nessuna connessione sicura</string>
@@ -209,6 +211,9 @@
     <string name="t_2f79a315" formatted="false">Gentile signor Weber,\n\ndesidero informarla che il rubinetto del bagno perde da lunedì.</string>
     <string name="t_2fa2161a" formatted="false">Consenti a Dictate &amp; Delegate di installare aggiornamenti, poi tocca di nuovo Aggiorna.</string>
     <string name="t_2fc562b8" formatted="false">Nota non trovata</string>
+    <string name="t_2fd00faf_many" formatted="false">%1$d di impostazioni importate.</string>
+    <string name="t_2fd00faf_one" formatted="false">%1$d impostazione importata.</string>
+    <string name="t_2fd00faf_other" formatted="false">%1$d impostazioni importate.</string>
     <string name="t_3017cfb9" formatted="false">non inoltrato: %1$s</string>
     <string name="t_30a4185d" formatted="false">Speso</string>
     <string name="t_30a98a26" formatted="false">Impossibile aggiornare la cronologia.</string>
@@ -301,6 +306,7 @@
     <string name="t_45a0c8fa" formatted="false">Perfezionato tramite OpenRouter invece di Anthropic: %1$s</string>
     <string name="t_45d08313" formatted="false">OpenRouter non ha potuto eseguire questa richiesta (HTTP %1$d).</string>
     <string name="t_46202182" formatted="false">Nessun parlato riconosciuto. Pronto a riprovare.</string>
+    <string name="t_464c2b12" formatted="false">Non è stato possibile scaricare la nuova pagina della riunione: %1$s. Si riprova automaticamente.</string>
     <string name="t_46713b89" formatted="false">Inserisci · Permesso di Accessibilità</string>
     <string name="t_467f1c34" formatted="false">Ferma registrazione</string>
     <string name="t_46a7dfd5" formatted="false">Invia di nuovo a %1$s</string>
@@ -314,6 +320,7 @@
     <string name="t_49d66dde" formatted="false">Microfono: un suono, non contato come parlato</string>
     <string name="t_49db38fb" formatted="false">Live non attiva · chiave %1$s assente</string>
     <string name="t_49dec42b" formatted="false">ancora nessuna parola</string>
+    <string name="t_4a14f028" formatted="false">Saltate perché avevano valori inattesi: %1$s.</string>
     <string name="t_4a347160" formatted="false">Non è stato accettato: %1$s.</string>
     <string name="t_4a3ec5f2" formatted="false">Spazio esaurito · parole in memoria</string>
     <string name="t_4a473e6c" formatted="false">Impossibile caricare i dati salvati. I tuoi dati non sono stati rimossi.</string>
@@ -324,6 +331,7 @@
     <string name="t_4c0014e2" formatted="false">Perfeziona passerà di nuovo attraverso OpenRouter.</string>
     <string name="t_4c2540de" formatted="false">Anthropic non ha potuto eseguire questa richiesta (HTTP %1$d): %2$s</string>
     <string name="t_4c8985b5" formatted="false">Costo mensile</string>
+    <string name="t_4cd1d740" formatted="false">Esporta impostazioni</string>
     <string name="t_4ce23855" formatted="false">Decisioni e motivazioni</string>
     <string name="t_4cefd8ac_many" formatted="false">%1$d registrazioni non sono state trascritte. Il loro audio è conservato: apri ciascuna in Tocca a te per riprovare.</string>
     <string name="t_4cefd8ac_one" formatted="false">%1$d registrazione non è stata trascritta. Il suo audio è conservato: aprila in Tocca a te per riprovare.</string>
@@ -353,6 +361,7 @@
     <string name="t_51e2da14" formatted="false">%1$d min fa</string>
     <string name="t_51ec3385" formatted="false">Trascrizione dal vivo non riuscita: %1$s</string>
     <string name="t_51f78db3" formatted="false">%1$s, quindi non parte da sola. Aprila per leggerla, poi Invia o Non inviare.</string>
+    <string name="t_51fdfe54" formatted="false">Esportato in %1$s</string>
     <string name="t_5207dc5b" formatted="false">al tentativo %1$d</string>
     <string name="t_525e2e9d" formatted="false">Mese precedente</string>
     <string name="t_5265d3ae" formatted="false">Più accurato</string>
@@ -390,6 +399,7 @@
     <string name="t_5853ed37" formatted="false">Puoi aggiungere Dictate &amp; Delegate anche usando il pulsante di modifica delle Impostazioni rapide.</string>
     <string name="t_589ed2ac" formatted="false">Invia dati tecnici</string>
     <string name="t_58ac449a" formatted="false">La memoria non risponde: %1$d s della registrazione sono nelle tue note, per riprovare; %2$d s non sono stati salvati</string>
+    <string name="t_5924e9f3" formatted="false">Da un file esportato su un telefono o un Mac</string>
     <string name="t_592f4b0e" formatted="false">Non parte più da sola.</string>
     <string name="t_5945bfc8" formatted="false">Il microfono non supporta audio a 16 kHz.</string>
     <string name="t_597ec35a" formatted="false">✓  Aggiunto</string>
@@ -407,6 +417,7 @@
     <string name="t_5b08232c" formatted="false">Da voce a testo</string>
     <string name="t_5b2b135d" formatted="false">Parole di una chiamata non inviate</string>
     <string name="t_5b8f8bf6" formatted="false">Una registrazione non trascritta, o una nota che non è arrivata al tuo assistente.</string>
+    <string name="t_5b973709" formatted="false">Il file delle impostazioni è danneggiato.</string>
     <string name="t_5bc4deda" formatted="false">%1$s $ per milione di caratteri</string>
     <string name="t_5c4323d8" formatted="false">Impossibile avviare la chiamata: %1$s. Non è stato inviato nulla.</string>
     <string name="t_5c43660e" formatted="false">L\'ultimo tentativo non è riuscito: %1$s</string>
@@ -417,6 +428,9 @@
     <string name="t_5d08e4c2" formatted="false">Ascoltato, inviato, risposta in arrivo, errore</string>
     <string name="t_5d3efd7d" formatted="false">Konnte nicht fragen, ob du fertig bist (%1$s): nicht gesendet; sag %2$s oder tippe auf Senden</string>
     <string name="t_5da707be" formatted="false">Mese successivo</string>
+    <string name="t_5de4f68b_many" formatted="false">%1$d di caratteri</string>
+    <string name="t_5de4f68b_one" formatted="false">%1$d carattere</string>
+    <string name="t_5de4f68b_other" formatted="false">%1$d caratteri</string>
     <string name="t_5de4f7e7" formatted="false">Impossibile perfezionare: %1$s</string>
     <string name="t_5df8705e" formatted="false">Apri impostazioni</string>
     <string name="t_5e26e280" formatted="false">Spazio esaurito: %1$d s della registrazione sono nelle tue note, per riprovare; %2$d s non sono stati salvati</string>
@@ -436,9 +450,11 @@
     <string name="t_620fcc73" formatted="false">il fornitore del modello ha riscontrato un problema (HTTP %1$d)</string>
     <string name="t_62e4540e" formatted="false">Non inviato: %1$s. Il testo è stato salvato; riprova a inviare</string>
     <string name="t_62f3e7de" formatted="false">Registro della registrazione</string>
+    <string name="t_62f808a2" formatted="false">Aprire questo link nel browser?</string>
     <string name="t_6324a2ec" formatted="false">Android non ha lasciato avviare la registrazione: %1$s</string>
     <string name="t_63398e80" formatted="false">Puoi toccare Rifinisci o 🧑‍💼 mentre stai ancora parlando. Niente va da nessuna parte da solo: scegli tu. Nomina un modello nella stessa frase («usa la mia candidatura per l\'appartamento») e Rifinisci lo usa quando lo tocchi.</string>
     <string name="t_633eed3f" formatted="false">Hai annullato l\'aggiornamento.</string>
+    <string name="t_63414dd0" formatted="false">Le chiavi nel file sono state tralasciate: inseriscile a mano.</string>
     <string name="t_6358935d" formatted="false">Chiave salvata</string>
     <string name="t_63db1307" formatted="false">Nessun assistente è collegato.</string>
     <string name="t_63f3d623" formatted="false">Non ancora inviata: %1$s Riprova da sola per qualche minuto; la nota dice a che punto è.</string>
@@ -542,6 +558,7 @@
     <string name="t_7ff6f04f" formatted="false">Qualcosa è andato storto con l\'ultima parte per %1$s: %2$s. Viene inviata di nuovo con la prossima.</string>
     <string name="t_80254deb" formatted="false">non trascritta: la registrazione si è interrotta senza Stop. L\'audio è conservato.</string>
     <string name="t_803a9d47" formatted="false">Quando qualcosa è lento o non funziona</string>
+    <string name="t_804b16db" formatted="false">Le tue impostazioni qui vengono sostituite da quelle del file. Modelli e parole si aggiungono ai tuoi. Chiavi, assistenti, note e registrazioni restano come sono.</string>
     <string name="t_808810aa" formatted="false">Nessuna connessione a %1$s in questo momento</string>
     <string name="t_808a4ee8" formatted="false">Invia rapporto a %1$s</string>
     <string name="t_8108fc2e" formatted="false">Nessuna connessione ad Anthropic.</string>
@@ -634,6 +651,7 @@
     <string name="t_9a9143e3" formatted="false">Un altro dispositivo o un\'altra app usa ora questo link.</string>
     <string name="t_9abe419b" formatted="false">Il tuo assistente ha bisogno di un nuovo link. Quello che hai detto resta come nota.</string>
     <string name="t_9ad491e2" formatted="false">Terminare questa trascrizione?</string>
+    <string name="t_9ae2cb2b" formatted="false">Importa</string>
     <string name="t_9ae57457" formatted="false">Cerca aggiornamenti</string>
     <string name="t_9aefa862" formatted="false">Ottieni una chiave su openrouter.ai</string>
     <string name="t_9b24e22d" formatted="false">Connessione a Internet tornata</string>
@@ -654,6 +672,7 @@
     <string name="t_9cc96167" formatted="false">Note di lavoro</string>
     <string name="t_9cd8f163" formatted="false">Testo da %1$s</string>
     <string name="t_9d13a0f5" formatted="false">%1$s non offre una pagina da aprire.</string>
+    <string name="t_9d4f9551" formatted="false">Tutte le impostazioni in un file, per un altro telefono o un Mac. Senza chiavi, assistenti, note né registrazioni.</string>
     <string name="t_9e365b0a" formatted="false">Nessun modello di riserva: un modello occupato viene provato 5 volte in circa un minuto, poi la registrazione aspetta Riprova.</string>
     <string name="t_9e4d5639" formatted="false">Le informazioni su di te, le tue parole e il modello specificato vengono aggiunti automaticamente.</string>
     <string name="t_9e68ce65" formatted="false">%1$s non è riuscito a concludere la riunione: %2$s.</string>
@@ -672,6 +691,7 @@
     <string name="t_a1360028" formatted="false">La riunione non è conclusa</string>
     <string name="t_a1b47f25" formatted="false">Dictate &amp; Delegate non può dettare finché non aggiungi nuovamente una chiave.</string>
     <string name="t_a23585a4" formatted="false">Leggi ad alta voce</string>
+    <string name="t_a25bd8f3" formatted="false">Questo file non è un file di impostazioni di Dictate &amp; Delegate.</string>
     <string name="t_a26731c2" formatted="false">I passaggi di ogni nota: quale modello è stato usato, quanto tempo ha richiesto e il costo. Dati salvati su questo dispositivo insieme alle tue note; i tempi includono la connessione.</string>
     <string name="t_a27a6ec9" formatted="false">Nessuna connessione a Internet.</string>
     <string name="t_a2878767" formatted="false">Prima scegli un modello.</string>
@@ -679,6 +699,7 @@
     <string name="t_a2e6cadf" formatted="false">Android ti chiede di confermare l\'aggiornamento.</string>
     <string name="t_a385a418" formatted="false">Personalizzate</string>
     <string name="t_a3c82a2d" formatted="false">offline, gratis</string>
+    <string name="t_a3d4fc08" formatted="false">È arrivata una nuova pagina della riunione, ma non si è potuta salvare: %1$s. Si riprova automaticamente.</string>
     <string name="t_a42608c9" formatted="false">incompleto</string>
     <string name="t_a43d1375" formatted="false">Salva i testi che scrivi spesso, come la richiesta per un appartamento. Poi detta quale vuoi usare e cosa cambia questa volta.</string>
     <string name="t_a47dbae1" formatted="false">Questa nota ha già usato il modello più accurato.</string>
@@ -732,6 +753,7 @@
     <string name="t_af9e0ed9" formatted="false">Note, audio, modelli, chiavi, il link del tuo assistente e impostazioni</string>
     <string name="t_afc09e73" formatted="false">richiesta %1$s</string>
     <string name="t_afc3ac20" formatted="false">La connessione a %1$s è caduta (%2$s). Quello che dici viene conservato e parte appena torna.</string>
+    <string name="t_afc8f31b" formatted="false">Questo telefono non ha un\'app per scegliere un file.</string>
     <string name="t_b01f4f95" formatted="false">Fine</string>
     <string name="t_b085f3f0" formatted="false">Interrompi dettatura</string>
     <string name="t_b0ad5840" formatted="false">Ancora nessun modello.</string>
@@ -806,6 +828,7 @@
     <string name="t_c1829c8e_other" formatted="false">%1$d parole</string>
     <string name="t_c21bafca" formatted="false">✨ Perfeziona passa da OpenRouter al modello che scegli qui. Aggiungi una chiave Anthropic in Modelli e provider per usare Claude con i tuoi crediti Anthropic.</string>
     <string name="t_c2230b29" formatted="false">In ascolto · non ancora inviato</string>
+    <string name="t_c233a0fb" formatted="false">Importare le impostazioni?</string>
     <string name="t_c2609bc3" formatted="false">Inserisci</string>
     <string name="t_c270dc39" formatted="false">Registrazione non trascritta</string>
     <string name="t_c278bb3d" formatted="false">Quello che non è ancora stato inviato non si è potuto conservare come note. Controlla lo spazio disponibile e riprova.</string>
@@ -977,6 +1000,7 @@
     <string name="t_eaa82cf9" formatted="false">Nessun parlato riconosciuto. Pronto a registrare di nuovo.</string>
     <string name="t_eb150f22" formatted="false">Impossibile completare l\'azione. Controlla il permesso del microfono, lo spazio disponibile e la chiave salvata, poi riprova.</string>
     <string name="t_eb154b0a" formatted="false">Impossibile avviare: %1$s</string>
+    <string name="t_eb352ca5" formatted="false">Importa impostazioni</string>
     <string name="t_eb410b59" formatted="false">Parlante %1$s</string>
     <string name="t_eb4bdc9c" formatted="false">Chiamata con %1$s</string>
     <string name="t_eb874704" formatted="false">Non inviata: %1$s</string>

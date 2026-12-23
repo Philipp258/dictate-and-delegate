@@ -8,6 +8,7 @@
     <string name="t_0122be9a" formatted="false">Assistenten verbinden</string>
     <string name="t_013994e3" formatted="false">Jede Notiz zeigt, was sie gekostet hat, so wie OpenRouter es meldet. Eine Minute Sprache kostet mit dem Standardmodell etwa 0,002 $.</string>
     <string name="t_013b2650" formatted="false">Nicht gesendet: %1$s. Es ist in deinen Notizen, zum Selbstsenden</string>
+    <string name="t_01a4fac4" formatted="false">Diese Datei stammt aus einer neueren Version der App. Aktualisiere zuerst diese hier.</string>
     <string name="t_01ae3989" formatted="false">%1$s wurde nicht angenommen: HTTP %2$d</string>
     <string name="t_01e4f1a8" formatted="false">Alles löschen</string>
     <string name="t_01ec5bfb" formatted="false">Nicht an %1$s gesendet: wartet auf dich</string>
@@ -20,6 +21,7 @@
     <string name="t_035b4948" formatted="false">Worte, die noch nicht gesendet waren, konnten auch nicht gespeichert werden.</string>
     <string name="t_03748cab" formatted="false">Das Modell ist ausgelastet oder begrenzt gerade Anfragen (%1$s).</string>
     <string name="t_039fff92" formatted="false">es ist nicht mit dem Schlüssel dieser App signiert</string>
+    <string name="t_04422c9a" formatted="false">Öffnen</string>
     <string name="t_04528f67" formatted="false">Android hat keine Datei zum Schreiben gegeben.</string>
     <string name="t_04577256" formatted="false">Keine Wörter erkannt: dein Zug endet</string>
     <string name="t_04a21121" formatted="false">Füge zuerst deinen AssemblyAI-Schlüssel hinzu: Einstellungen → Freisprechen → Live-Transkriptionsmodell.</string>
@@ -143,7 +145,6 @@
     <string name="t_200afc5b" formatted="false">Vorlage bearbeiten</string>
     <string name="t_202538d9" formatted="false">Problem melden</string>
     <string name="t_2041c79d" formatted="false">An %1$s gesendet</string>
-    <string name="t_2045100f" formatted="false">Eine neue Meeting-Seite kam an, konnte aber nicht gespeichert werden: %1$s</string>
     <string name="t_208b7103" formatted="false">Die Aufnahme endet und dieses Transkript bleibt erhalten. Der nächste Start beginnt ein neues Transkript.</string>
     <string name="t_215d7d37" formatted="false">Durch verfeinerten Text ersetzt</string>
     <string name="t_215dce16" formatted="false">Die Verbindung zu AssemblyAI ist beendet (%1$s)</string>
@@ -153,6 +154,7 @@
     <string name="t_22747cc0" formatted="false">Nachrichten</string>
     <string name="t_22a3ef54" formatted="false">Recht</string>
     <string name="t_22d5fbd9" formatted="false">Kontext zum Diktat hinzufügen</string>
+    <string name="t_22d89a04" formatted="false">Einstellungen auf einem anderen Gerät</string>
     <string name="t_233065a4" formatted="false">Antwort kommt…</string>
     <string name="t_236a5def" formatted="false">Was du gesagt hast</string>
     <string name="t_237de5f1" formatted="false">keine sichere Verbindung</string>
@@ -209,6 +211,8 @@
     <string name="t_2f79a315" formatted="false">Sehr geehrter Herr Weber,\n\nich möchte Ihnen mitteilen, dass der Wasserhahn im Badezimmer seit Montag tropft.</string>
     <string name="t_2fa2161a" formatted="false">Erlaube Dictate &amp; Delegate, Updates zu installieren, und tippe dann noch einmal auf Aktualisieren.</string>
     <string name="t_2fc562b8" formatted="false">Notiz nicht gefunden</string>
+    <string name="t_2fd00faf_one" formatted="false">%1$d Einstellung importiert.</string>
+    <string name="t_2fd00faf_other" formatted="false">%1$d Einstellungen importiert.</string>
     <string name="t_3017cfb9" formatted="false">nicht weitergeleitet: %1$s</string>
     <string name="t_30a4185d" formatted="false">Ausgegeben</string>
     <string name="t_30a98a26" formatted="false">Verlauf konnte nicht aktualisiert werden.</string>
@@ -300,6 +304,7 @@
     <string name="t_45a0c8fa" formatted="false">Über OpenRouter statt Anthropic verfeinert: %1$s</string>
     <string name="t_45d08313" formatted="false">OpenRouter konnte diese Anfrage nicht ausführen (HTTP %1$d).</string>
     <string name="t_46202182" formatted="false">Keine Sprache erkannt. Bereit für neuen Versuch.</string>
+    <string name="t_464c2b12" formatted="false">Die neue Meeting-Seite konnte nicht geladen werden: %1$s. Es wird von selbst erneut versucht.</string>
     <string name="t_46713b89" formatted="false">Einfügen · Bedienungshilfen-Berechtigung</string>
     <string name="t_467f1c34" formatted="false">Aufnahme stoppen</string>
     <string name="t_46a7dfd5" formatted="false">Erneut an %1$s senden</string>
@@ -313,6 +318,7 @@
     <string name="t_49d66dde" formatted="false">Mikro: ein Geräusch, zählt nicht als Sprache</string>
     <string name="t_49db38fb" formatted="false">Live aus · kein %1$s-Schlüssel</string>
     <string name="t_49dec42b" formatted="false">noch keine Wörter</string>
+    <string name="t_4a14f028" formatted="false">Übersprungen, weil die Werte unerwartet waren: %1$s.</string>
     <string name="t_4a347160" formatted="false">Es wurde nicht angenommen: %1$s.</string>
     <string name="t_4a3ec5f2" formatted="false">Speicher voll · Worte nur im RAM</string>
     <string name="t_4a473e6c" formatted="false">Gespeicherte Daten konnten nicht geladen werden. Deine Daten wurden nicht gelöscht.</string>
@@ -323,6 +329,7 @@
     <string name="t_4c0014e2" formatted="false">Verfeinern läuft wieder über OpenRouter.</string>
     <string name="t_4c2540de" formatted="false">Anthropic konnte die Anfrage nicht verarbeiten (HTTP %1$d): %2$s</string>
     <string name="t_4c8985b5" formatted="false">Monatliche Kosten</string>
+    <string name="t_4cd1d740" formatted="false">Einstellungen exportieren</string>
     <string name="t_4ce23855" formatted="false">Was entschieden wurde, und warum</string>
     <string name="t_4cefd8ac_one" formatted="false">%1$d Aufnahme wurde nicht aufgeschrieben. Ihr Audio bleibt erhalten: Öffne sie unter „Braucht dich“, um es erneut zu versuchen.</string>
     <string name="t_4cefd8ac_other" formatted="false">%1$d Aufnahmen wurden nicht aufgeschrieben. Ihr Audio bleibt erhalten: Öffne jede unter „Braucht dich“, um es erneut zu versuchen.</string>
@@ -351,6 +358,7 @@
     <string name="t_51e2da14" formatted="false">vor %1$d Min.</string>
     <string name="t_51ec3385" formatted="false">Live-Transkription fehlgeschlagen: %1$s</string>
     <string name="t_51f78db3" formatted="false">%1$s, darum geht sie nicht von selbst. Öffne sie, lies sie und tippe dann auf Senden oder Nicht senden.</string>
+    <string name="t_51fdfe54" formatted="false">Exportiert nach %1$s</string>
     <string name="t_5207dc5b" formatted="false">beim %1$d. Versuch</string>
     <string name="t_525e2e9d" formatted="false">Vorheriger Monat</string>
     <string name="t_5265d3ae" formatted="false">Am genauesten</string>
@@ -388,6 +396,7 @@
     <string name="t_5853ed37" formatted="false">Du kannst Dictate &amp; Delegate auch über das Stiftsymbol der Schnelleinstellungen hinzufügen.</string>
     <string name="t_589ed2ac" formatted="false">Technische Daten senden</string>
     <string name="t_58ac449a" formatted="false">Speicher reagiert nicht: %1$d s ihrer Aufnahme sind in deinen Notizen, zum erneuten Versuchen; %2$d s konnten nicht gespeichert werden</string>
+    <string name="t_5924e9f3" formatted="false">Aus einer Datei, die auf einem Handy oder Mac exportiert wurde</string>
     <string name="t_592f4b0e" formatted="false">Sie geht nicht mehr von selbst.</string>
     <string name="t_5945bfc8" formatted="false">Mikrofon unterstützt kein 16-kHz-Audio.</string>
     <string name="t_597ec35a" formatted="false">✓  Hinzugefügt</string>
@@ -405,6 +414,7 @@
     <string name="t_5b08232c" formatted="false">Spracherkennung</string>
     <string name="t_5b2b135d" formatted="false">Worte aus einem Anruf nicht gesendet</string>
     <string name="t_5b8f8bf6" formatted="false">Eine Aufnahme, die nicht aufgeschrieben wurde, oder eine Notiz, die deinen Assistenten nicht erreicht hat.</string>
+    <string name="t_5b973709" formatted="false">Die Einstellungsdatei ist beschädigt.</string>
     <string name="t_5bc4deda" formatted="false">%1$s $ pro Million Zeichen</string>
     <string name="t_5c4323d8" formatted="false">Der Anruf konnte nicht starten: %1$s. Nichts wurde gesendet.</string>
     <string name="t_5c43660e" formatted="false">Der letzte Versuch ist fehlgeschlagen: %1$s</string>
@@ -415,6 +425,8 @@
     <string name="t_5d08e4c2" formatted="false">Gehört, gesendet, Antwort kommt, Fehler aufgetreten</string>
     <string name="t_5d3efd7d" formatted="false">Konnte nicht fragen, ob du fertig bist (%1$s): nicht gesendet; sag %2$s oder tippe auf Senden</string>
     <string name="t_5da707be" formatted="false">Nächster Monat</string>
+    <string name="t_5de4f68b_one" formatted="false">%1$d Zeichen</string>
+    <string name="t_5de4f68b_other" formatted="false">%1$d Zeichen</string>
     <string name="t_5de4f7e7" formatted="false">Konnte nicht verfeinern: %1$s</string>
     <string name="t_5df8705e" formatted="false">Einstellungen öffnen</string>
     <string name="t_5e26e280" formatted="false">Speicher voll: %1$d s ihrer Aufnahme sind in deinen Notizen, zum erneuten Versuchen; %2$d s konnten nicht gespeichert werden</string>
@@ -434,9 +446,11 @@
     <string name="t_620fcc73" formatted="false">der Modellanbieter hatte ein Problem (HTTP %1$d)</string>
     <string name="t_62e4540e" formatted="false">Nicht gesendet: %1$s. Deine Worte bleiben erhalten; sende erneut</string>
     <string name="t_62f3e7de" formatted="false">Aufnahmeprotokoll</string>
+    <string name="t_62f808a2" formatted="false">Diesen Link im Browser öffnen?</string>
     <string name="t_6324a2ec" formatted="false">Android hat den Start der Aufnahme nicht zugelassen: %1$s</string>
     <string name="t_63398e80" formatted="false">Du kannst schon während des Sprechens auf Verfeinern oder 🧑‍💼 tippen. Nichts geht von selbst irgendwohin: Du entscheidest. Nennst du im selben Atemzug eine Vorlage („nimm meine Wohnungsbewerbung“), verwendet Verfeinern sie, wenn du darauf tippst.</string>
     <string name="t_633eed3f" formatted="false">Du hast das Update abgebrochen.</string>
+    <string name="t_63414dd0" formatted="false">Die Schlüssel in der Datei wurden weggelassen: Gib sie von Hand ein.</string>
     <string name="t_6358935d" formatted="false">Schlüssel gespeichert</string>
     <string name="t_63db1307" formatted="false">Kein Assistent ist verbunden.</string>
     <string name="t_63f3d623" formatted="false">Noch nicht gesendet: %1$s Es wird ein paar Minuten lang von selbst erneut versucht; die Notiz zeigt, wie es steht.</string>
@@ -539,6 +553,7 @@
     <string name="t_7ff6f04f" formatted="false">Mit dem letzten Teil für %1$s ging etwas schief: %2$s. Er geht mit dem nächsten noch einmal.</string>
     <string name="t_80254deb" formatted="false">nicht aufgeschrieben: Die Aufnahme wurde ohne Stopp abgebrochen. Das Audio bleibt erhalten.</string>
     <string name="t_803a9d47" formatted="false">Wenn etwas langsam ist oder nicht geht</string>
+    <string name="t_804b16db" formatted="false">Deine Einstellungen hier werden durch die aus der Datei ersetzt. Vorlagen und Wörter kommen zu deinen hinzu. Schlüssel, Assistenten, Notizen und Aufnahmen bleiben, wie sie sind.</string>
     <string name="t_808810aa" formatted="false">Gerade keine Verbindung zu %1$s</string>
     <string name="t_808a4ee8" formatted="false">Bericht an %1$s senden</string>
     <string name="t_8108fc2e" formatted="false">Keine Verbindung zu Anthropic.</string>
@@ -631,6 +646,7 @@
     <string name="t_9a9143e3" formatted="false">Ein anderes Gerät oder eine andere App nutzt diesen Link jetzt.</string>
     <string name="t_9abe419b" formatted="false">Dein Assistent braucht einen neuen Link. Was du gesagt hast, bleibt als Notiz.</string>
     <string name="t_9ad491e2" formatted="false">Dieses Transkript beenden?</string>
+    <string name="t_9ae2cb2b" formatted="false">Importieren</string>
     <string name="t_9ae57457" formatted="false">Nach Updates suchen</string>
     <string name="t_9aefa862" formatted="false">Schlüssel auf openrouter.ai holen</string>
     <string name="t_9b24e22d" formatted="false">Internetverbindung wieder da</string>
@@ -650,6 +666,7 @@
     <string name="t_9cc96167" formatted="false">Arbeitsnotizen</string>
     <string name="t_9cd8f163" formatted="false">Text von %1$s</string>
     <string name="t_9d13a0f5" formatted="false">%1$s bietet keine Seite zum Öffnen an.</string>
+    <string name="t_9d4f9551" formatted="false">Alle Einstellungen als Datei, für ein anderes Handy oder einen Mac. Ohne Schlüssel, Assistenten, Notizen und Aufnahmen.</string>
     <string name="t_9e365b0a" formatted="false">Kein Ausweichmodell: Ein ausgelastetes Modell wird etwa eine Minute lang 5-mal versucht, dann wartet die Aufnahme auf „Erneut versuchen“.</string>
     <string name="t_9e4d5639" formatted="false">Angaben über dich, deine Wörter und die genannte Vorlage werden automatisch ergänzt.</string>
     <string name="t_9e68ce65" formatted="false">%1$s konnte das Meeting nicht abschließen: %2$s.</string>
@@ -668,6 +685,7 @@
     <string name="t_a1360028" formatted="false">Das Meeting ist nicht abgeschlossen</string>
     <string name="t_a1b47f25" formatted="false">Dictate &amp; Delegate kann erst wieder diktieren, wenn du einen Key hinterlegst.</string>
     <string name="t_a23585a4" formatted="false">Vorlesen</string>
+    <string name="t_a25bd8f3" formatted="false">Diese Datei ist keine Einstellungsdatei von Dictate &amp; Delegate.</string>
     <string name="t_a26731c2" formatted="false">Die Schritte jeder Notiz: welches Modell was erledigt hat, wie lange es dauerte und was es kostete. Bleibt mit deinen Notizen auf diesem Gerät; die Zeiten schließen die Verbindung ein.</string>
     <string name="t_a27a6ec9" formatted="false">Keine Internetverbindung.</string>
     <string name="t_a2878767" formatted="false">Wähle zuerst ein Modell.</string>
@@ -675,6 +693,7 @@
     <string name="t_a2e6cadf" formatted="false">Android fragt nach einer Bestätigung für das Update.</string>
     <string name="t_a385a418" formatted="false">Eigene</string>
     <string name="t_a3c82a2d" formatted="false">offline, kostenlos</string>
+    <string name="t_a3d4fc08" formatted="false">Eine neue Meeting-Seite kam an, konnte aber nicht gespeichert werden: %1$s. Es wird von selbst erneut versucht.</string>
     <string name="t_a42608c9" formatted="false">unvollständig</string>
     <string name="t_a43d1375" formatted="false">Speichere Texte, die du immer wieder schreibst – z. B. eine Wohnungsbewerbung. Diktiere dann einfach, welche Vorlage du nutzen willst und was sich diesmal ändert.</string>
     <string name="t_a47dbae1" formatted="false">Diese Notiz hat bereits das genaueste Modell verwendet.</string>
@@ -728,6 +747,7 @@
     <string name="t_af9e0ed9" formatted="false">Notizen, Audio, Vorlagen, Schlüssel, der Link deines Assistenten und Einstellungen</string>
     <string name="t_afc09e73" formatted="false">Anfrage %1$s</string>
     <string name="t_afc3ac20" formatted="false">Die Verbindung zu %1$s ist weg (%2$s). Was du sagst, wird aufbewahrt und geht raus, sobald sie wieder da ist.</string>
+    <string name="t_afc8f31b" formatted="false">Auf diesem Handy gibt es keine App, mit der sich eine Datei auswählen lässt.</string>
     <string name="t_b01f4f95" formatted="false">Fertig</string>
     <string name="t_b085f3f0" formatted="false">Diktat stoppen</string>
     <string name="t_b0ad5840" formatted="false">Noch keine Vorlagen vorhanden.</string>
@@ -800,6 +820,7 @@
     <string name="t_c1829c8e_other" formatted="false">%1$d Wörter</string>
     <string name="t_c21bafca" formatted="false">✨ Verfeinern geht über OpenRouter an das Modell, das du hier wählst. Trag unter Modelle &amp; Anbieter einen Anthropic-Schlüssel ein, um Claude über dein Anthropic-Guthaben zu nutzen.</string>
     <string name="t_c2230b29" formatted="false">Höre zu · noch nicht gesendet</string>
+    <string name="t_c233a0fb" formatted="false">Einstellungen importieren?</string>
     <string name="t_c2609bc3" formatted="false">Einfügen</string>
     <string name="t_c270dc39" formatted="false">Aufnahme nicht aufgeschrieben</string>
     <string name="t_c278bb3d" formatted="false">Was noch nicht gesendet ist, konnte nicht als Notizen aufbewahrt werden. Prüfe den Speicherplatz und versuche es erneut.</string>
@@ -970,6 +991,7 @@
     <string name="t_eaa82cf9" formatted="false">Keine Sprache erkannt. Bereit für neue Aufnahme.</string>
     <string name="t_eb150f22" formatted="false">Aktion fehlgeschlagen. Prüfe Mikrofon-Berechtigung, Speicherplatz und deinen Schlüssel, dann versuche es erneut.</string>
     <string name="t_eb154b0a" formatted="false">Konnte nicht starten: %1$s</string>
+    <string name="t_eb352ca5" formatted="false">Einstellungen importieren</string>
     <string name="t_eb410b59" formatted="false">Sprecher %1$s</string>
     <string name="t_eb4bdc9c" formatted="false">Anruf mit %1$s</string>
     <string name="t_eb874704" formatted="false">Nicht gesendet: %1$s</string>

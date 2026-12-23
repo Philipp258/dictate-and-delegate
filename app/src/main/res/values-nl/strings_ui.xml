@@ -8,6 +8,7 @@
     <string name="t_0122be9a" formatted="false">Koppel je assistent</string>
     <string name="t_013994e3" formatted="false">Elke notitie toont wat ze kostte, zoals OpenRouter het meldt. Een minuut spraak met het standaardmodel kost ongeveer $0,002.</string>
     <string name="t_013b2650" formatted="false">Niet verzonden: %1$s. Het staat in je notities, om zelf te versturen</string>
+    <string name="t_01a4fac4" formatted="false">Dit bestand komt uit een nieuwere versie van de app. Werk deze eerst bij.</string>
     <string name="t_01ae3989" formatted="false">%1$s is niet aangenomen: HTTP %2$d</string>
     <string name="t_01e4f1a8" formatted="false">Alles verwijderen</string>
     <string name="t_01ec5bfb" formatted="false">Niet verzonden naar %1$s: wacht op jou</string>
@@ -20,6 +21,7 @@
     <string name="t_035b4948" formatted="false">Woorden die nog niet verstuurd waren, konden ook niet worden opgeslagen.</string>
     <string name="t_03748cab" formatted="false">Het model is overbelast of beperkt verzoeken (%1$s).</string>
     <string name="t_039fff92" formatted="false">hij is niet ondertekend met de sleutel van deze app</string>
+    <string name="t_04422c9a" formatted="false">Openen</string>
     <string name="t_04528f67" formatted="false">Android gaf geen bestand om in te schrijven.</string>
     <string name="t_04577256" formatted="false">Spraakmodel hoorde geen woorden: je beurt eindigt</string>
     <string name="t_04a21121" formatted="false">Voeg eerst je AssemblyAI-sleutel toe: Instellingen → Handsfree → Model voor live transcriptie.</string>
@@ -143,7 +145,6 @@
     <string name="t_200afc5b" formatted="false">Sjabloon bewerken</string>
     <string name="t_202538d9" formatted="false">Probleem melden</string>
     <string name="t_2041c79d" formatted="false">Verzonden naar %1$s</string>
-    <string name="t_2045100f" formatted="false">Er kwam een nieuwe vergaderpagina, maar die kon niet worden opgeslagen: %1$s</string>
     <string name="t_208b7103" formatted="false">De opname stopt en deze transcriptie blijft bewaard. De volgende Start begint een nieuwe transcriptie.</string>
     <string name="t_215d7d37" formatted="false">Vervangen door de verfijnde tekst</string>
     <string name="t_215dce16" formatted="false">De verbinding met AssemblyAI is gesloten (%1$s)</string>
@@ -153,6 +154,7 @@
     <string name="t_22747cc0" formatted="false">Berichten</string>
     <string name="t_22a3ef54" formatted="false">Juridisch</string>
     <string name="t_22d5fbd9" formatted="false">Context toevoegen aan dit dictaat</string>
+    <string name="t_22d89a04" formatted="false">Instellingen op een ander apparaat</string>
     <string name="t_233065a4" formatted="false">Antwoord komt eraan…</string>
     <string name="t_236a5def" formatted="false">Wat je zei</string>
     <string name="t_237de5f1" formatted="false">geen beveiligde verbinding</string>
@@ -209,6 +211,8 @@
     <string name="t_2f79a315" formatted="false">Geachte heer Weber,\n\nIk wil u laten weten dat de kraan in de badkamer sinds maandag lekt.</string>
     <string name="t_2fa2161a" formatted="false">Sta Dictate &amp; Delegate toe updates te installeren en tik dan opnieuw op Bijwerken.</string>
     <string name="t_2fc562b8" formatted="false">Notitie niet gevonden</string>
+    <string name="t_2fd00faf_one" formatted="false">%1$d instelling geïmporteerd.</string>
+    <string name="t_2fd00faf_other" formatted="false">%1$d instellingen geïmporteerd.</string>
     <string name="t_3017cfb9" formatted="false">niet doorgestuurd: %1$s</string>
     <string name="t_30a4185d" formatted="false">Besteed</string>
     <string name="t_30a98a26" formatted="false">Kon geschiedenis niet bijwerken.</string>
@@ -300,6 +304,7 @@
     <string name="t_45a0c8fa" formatted="false">Verfijnd via OpenRouter in plaats van Anthropic: %1$s</string>
     <string name="t_45d08313" formatted="false">OpenRouter kon dit verzoek niet uitvoeren (HTTP %1$d).</string>
     <string name="t_46202182" formatted="false">Geen spraak herkend. Klaar om opnieuw te proberen.</string>
+    <string name="t_464c2b12" formatted="false">De nieuwe vergaderpagina kon niet worden opgehaald: %1$s. Het wordt vanzelf opnieuw geprobeerd.</string>
     <string name="t_46713b89" formatted="false">Invoegen · Toegankelijkheidstoestemming</string>
     <string name="t_467f1c34" formatted="false">Opname stoppen</string>
     <string name="t_46a7dfd5" formatted="false">Opnieuw naar %1$s sturen</string>
@@ -313,6 +318,7 @@
     <string name="t_49d66dde" formatted="false">Microfoon: een geluid, telt niet als spraak</string>
     <string name="t_49db38fb" formatted="false">Live uit · geen %1$s-sleutel</string>
     <string name="t_49dec42b" formatted="false">nog geen woorden</string>
+    <string name="t_4a14f028" formatted="false">Overgeslagen, omdat ze onverwachte waarden hadden: %1$s.</string>
     <string name="t_4a347160" formatted="false">Het is niet aangenomen: %1$s.</string>
     <string name="t_4a3ec5f2" formatted="false">Opslag vol · woorden in geheugen</string>
     <string name="t_4a473e6c" formatted="false">Kon opgeslagen gegevens niet laden. Je gegevens zijn niet verwijderd.</string>
@@ -323,6 +329,7 @@
     <string name="t_4c0014e2" formatted="false">Verfijnen loopt weer via OpenRouter.</string>
     <string name="t_4c2540de" formatted="false">Anthropic kon dit verzoek niet uitvoeren (HTTP %1$d): %2$s</string>
     <string name="t_4c8985b5" formatted="false">Kosten per maand</string>
+    <string name="t_4cd1d740" formatted="false">Instellingen exporteren</string>
     <string name="t_4ce23855" formatted="false">Wat er is besloten en waarom</string>
     <string name="t_4cefd8ac_one" formatted="false">%1$d opname is niet uitgeschreven. De audio is bewaard: open hem onder Wacht op jou om het opnieuw te proberen.</string>
     <string name="t_4cefd8ac_other" formatted="false">%1$d opnames zijn niet uitgeschreven. De audio is bewaard: open ze elk onder Wacht op jou om het opnieuw te proberen.</string>
@@ -351,6 +358,7 @@
     <string name="t_51e2da14" formatted="false">%1$d min geleden</string>
     <string name="t_51ec3385" formatted="false">Live transcriptie mislukt: %1$s</string>
     <string name="t_51f78db3" formatted="false">%1$s, dus hij gaat niet vanzelf. Open hem om hem te lezen en tik dan op Verzenden of Niet verzenden.</string>
+    <string name="t_51fdfe54" formatted="false">Geëxporteerd naar %1$s</string>
     <string name="t_5207dc5b" formatted="false">bij poging %1$d</string>
     <string name="t_525e2e9d" formatted="false">Vorige maand</string>
     <string name="t_5265d3ae" formatted="false">Meest nauwkeurig</string>
@@ -388,6 +396,7 @@
     <string name="t_5853ed37" formatted="false">Je kunt Dictate &amp; Delegate ook toevoegen via de bewerkknop van Snelle instellingen.</string>
     <string name="t_589ed2ac" formatted="false">Technische gegevens sturen</string>
     <string name="t_58ac449a" formatted="false">Opslag reageert niet: %1$d s van de opname staan in je notities, om opnieuw te proberen; %2$d s konden niet worden opgeslagen</string>
+    <string name="t_5924e9f3" formatted="false">Uit een bestand dat op een telefoon of Mac is geëxporteerd</string>
     <string name="t_592f4b0e" formatted="false">Hij gaat niet meer vanzelf.</string>
     <string name="t_5945bfc8" formatted="false">Microfoon ondersteunt geen 16kHz-audio.</string>
     <string name="t_597ec35a" formatted="false">✓  Toegevoegd</string>
@@ -405,6 +414,7 @@
     <string name="t_5b08232c" formatted="false">Spraak-naar-tekst</string>
     <string name="t_5b2b135d" formatted="false">Woorden uit een gesprek niet verstuurd</string>
     <string name="t_5b8f8bf6" formatted="false">Een opname die niet is uitgeschreven, of een notitie die je assistent niet heeft bereikt.</string>
+    <string name="t_5b973709" formatted="false">Het instellingenbestand is beschadigd.</string>
     <string name="t_5bc4deda" formatted="false">$%1$s per miljoen tekens</string>
     <string name="t_5c4323d8" formatted="false">Het gesprek kon niet starten: %1$s. Er is niets verstuurd.</string>
     <string name="t_5c43660e" formatted="false">De laatste poging mislukte: %1$s</string>
@@ -415,6 +425,8 @@
     <string name="t_5d08e4c2" formatted="false">Gehoord, verzonden, antwoord komt, fout opgetreden</string>
     <string name="t_5d3efd7d" formatted="false">Konnte nicht fragen, ob du fertig bist (%1$s): nicht gesendet; sag %2$s oder tippe auf Senden</string>
     <string name="t_5da707be" formatted="false">Volgende maand</string>
+    <string name="t_5de4f68b_one" formatted="false">%1$d teken</string>
+    <string name="t_5de4f68b_other" formatted="false">%1$d tekens</string>
     <string name="t_5de4f7e7" formatted="false">Kon niet verfijnen: %1$s</string>
     <string name="t_5df8705e" formatted="false">Instellingen openen</string>
     <string name="t_5e26e280" formatted="false">Opslag vol: %1$d s van de opname staan in je notities, om opnieuw te proberen; %2$d s konden niet worden opgeslagen</string>
@@ -434,9 +446,11 @@
     <string name="t_620fcc73" formatted="false">er was een probleem bij de modelprovider (HTTP %1$d)</string>
     <string name="t_62e4540e" formatted="false">Niet verzonden: %1$s. Woorden bewaard; verzend opnieuw</string>
     <string name="t_62f3e7de" formatted="false">Opnamelog</string>
+    <string name="t_62f808a2" formatted="false">Deze link in de browser openen?</string>
     <string name="t_6324a2ec" formatted="false">Android liet de opname niet starten: %1$s</string>
     <string name="t_63398e80" formatted="false">Je kunt al op Verfijnen of 🧑‍💼 tikken terwijl je nog praat. Niets gaat vanzelf ergens heen: jij kiest. Noem in dezelfde adem een sjabloon (‘gebruik mijn woningaanvraag’) en Verfijnen gebruikt het als je erop tikt.</string>
     <string name="t_633eed3f" formatted="false">Je hebt de update geannuleerd.</string>
+    <string name="t_63414dd0" formatted="false">De sleutels in het bestand zijn weggelaten: vul ze met de hand in.</string>
     <string name="t_6358935d" formatted="false">Sleutel opgeslagen</string>
     <string name="t_63db1307" formatted="false">Er is geen assistent gekoppeld.</string>
     <string name="t_63f3d623" formatted="false">Nog niet verzonden: %1$s Er wordt een paar minuten lang vanzelf opnieuw geprobeerd; de notitie toont hoe het ervoor staat.</string>
@@ -539,6 +553,7 @@
     <string name="t_7ff6f04f" formatted="false">Er ging iets mis met het laatste deel voor %1$s: %2$s. Het gaat opnieuw mee met het volgende.</string>
     <string name="t_80254deb" formatted="false">niet uitgeschreven: de opname is afgebroken zonder Stop. De audio is bewaard.</string>
     <string name="t_803a9d47" formatted="false">Als iets traag is of niet werkt</string>
+    <string name="t_804b16db" formatted="false">Je instellingen hier worden vervangen door die uit het bestand. Sjablonen en woorden komen bij die van jou. Sleutels, assistenten, notities en opnamen blijven zoals ze zijn.</string>
     <string name="t_808810aa" formatted="false">Nu geen verbinding met %1$s</string>
     <string name="t_808a4ee8" formatted="false">Rapport naar %1$s sturen</string>
     <string name="t_8108fc2e" formatted="false">Geen verbinding met Anthropic.</string>
@@ -631,6 +646,7 @@
     <string name="t_9a9143e3" formatted="false">Een ander apparaat of een andere app gebruikt deze link nu.</string>
     <string name="t_9abe419b" formatted="false">Je assistent heeft een nieuwe link nodig. Wat je zei blijft als notitie bewaard.</string>
     <string name="t_9ad491e2" formatted="false">Deze transcriptie beëindigen?</string>
+    <string name="t_9ae2cb2b" formatted="false">Importeren</string>
     <string name="t_9ae57457" formatted="false">Zoeken naar updates</string>
     <string name="t_9aefa862" formatted="false">Haal een sleutel op openrouter.ai</string>
     <string name="t_9b24e22d" formatted="false">Internetverbinding terug</string>
@@ -650,6 +666,7 @@
     <string name="t_9cc96167" formatted="false">Werknotities</string>
     <string name="t_9cd8f163" formatted="false">Tekst van %1$s</string>
     <string name="t_9d13a0f5" formatted="false">%1$s biedt geen pagina om te openen.</string>
+    <string name="t_9d4f9551" formatted="false">Alle instellingen als bestand, voor een andere telefoon of een Mac. Zonder sleutels, assistenten, notities en opnamen.</string>
     <string name="t_9e365b0a" formatted="false">Geen uitwijkmodel: een overbelast model wordt in ongeveer een minuut 5 keer geprobeerd, daarna wacht de opname op Opnieuw proberen.</string>
     <string name="t_9e4d5639" formatted="false">Gegevens over jou, je woorden en het sjabloon dat je noemt worden automatisch toegevoegd.</string>
     <string name="t_9e68ce65" formatted="false">%1$s kon de vergadering niet afronden: %2$s.</string>
@@ -668,6 +685,7 @@
     <string name="t_a1360028" formatted="false">De vergadering is niet afgerond</string>
     <string name="t_a1b47f25" formatted="false">Dictate &amp; Delegate kan pas weer dicteren als je een sleutel toevoegt.</string>
     <string name="t_a23585a4" formatted="false">Voorlezen</string>
+    <string name="t_a25bd8f3" formatted="false">Dit bestand is geen instellingenbestand van Dictate &amp; Delegate.</string>
     <string name="t_a26731c2" formatted="false">De stappen van elke notitie: welk model wat deed, hoe lang het duurde en wat het kostte. Blijft op dit apparaat bij je notities; tijden zijn inclusief verbinding.</string>
     <string name="t_a27a6ec9" formatted="false">Geen internetverbinding.</string>
     <string name="t_a2878767" formatted="false">Kies eerst een model.</string>
@@ -675,6 +693,7 @@
     <string name="t_a2e6cadf" formatted="false">Android vraagt je de update te bevestigen.</string>
     <string name="t_a385a418" formatted="false">Eigen</string>
     <string name="t_a3c82a2d" formatted="false">offline, gratis</string>
+    <string name="t_a3d4fc08" formatted="false">Er kwam een nieuwe vergaderpagina, maar die kon niet worden opgeslagen: %1$s. Het wordt vanzelf opnieuw geprobeerd.</string>
     <string name="t_a42608c9" formatted="false">onvoltooid</string>
     <string name="t_a43d1375" formatted="false">Bewaar teksten die je vaak gebruikt, zoals een reactie op een woning. Dicteer vervolgens welke je wilt en wat er dit keer anders is.</string>
     <string name="t_a47dbae1" formatted="false">Deze notitie heeft al het meest nauwkeurige model gebruikt.</string>
@@ -728,6 +747,7 @@
     <string name="t_af9e0ed9" formatted="false">Notities, audio, sjablonen, sleutels, de link van je assistent en instellingen</string>
     <string name="t_afc09e73" formatted="false">verzoek %1$s</string>
     <string name="t_afc3ac20" formatted="false">De verbinding met %1$s is weg (%2$s). Wat je zegt wordt bewaard en gaat zodra die terug is.</string>
+    <string name="t_afc8f31b" formatted="false">Deze telefoon heeft geen app om een bestand mee te kiezen.</string>
     <string name="t_b01f4f95" formatted="false">Klaar</string>
     <string name="t_b085f3f0" formatted="false">Dicteren stoppen</string>
     <string name="t_b0ad5840" formatted="false">Nog geen sjablonen.</string>
@@ -800,6 +820,7 @@
     <string name="t_c1829c8e_other" formatted="false">%1$d woorden</string>
     <string name="t_c21bafca" formatted="false">✨ Verfijnen gaat via OpenRouter naar het model dat je hier kiest. Voeg onder Modellen en aanbieders een Anthropic-sleutel toe om Claude met je Anthropic-tegoed te gebruiken.</string>
     <string name="t_c2230b29" formatted="false">Luisteren · nog niet verzonden</string>
+    <string name="t_c233a0fb" formatted="false">Instellingen importeren?</string>
     <string name="t_c2609bc3" formatted="false">Invoegen</string>
     <string name="t_c270dc39" formatted="false">Opname niet uitgeschreven</string>
     <string name="t_c278bb3d" formatted="false">Wat nog niet verstuurd is, kon niet als notities worden bewaard. Controleer de beschikbare opslag en probeer het opnieuw.</string>
@@ -970,6 +991,7 @@
     <string name="t_eaa82cf9" formatted="false">Geen spraak herkend. Klaar om opnieuw op te nemen.</string>
     <string name="t_eb150f22" formatted="false">Kon actie niet voltooien. Controleer microfoontoegang, opslagruimte en je sleutel, en probeer opnieuw.</string>
     <string name="t_eb154b0a" formatted="false">Kon niet starten: %1$s</string>
+    <string name="t_eb352ca5" formatted="false">Instellingen importeren</string>
     <string name="t_eb410b59" formatted="false">Spreker %1$s</string>
     <string name="t_eb4bdc9c" formatted="false">Gesprek met %1$s</string>
     <string name="t_eb874704" formatted="false">Niet verzonden: %1$s</string>

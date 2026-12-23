@@ -2964,6 +2964,12 @@ public final class MainActivity extends Activity {
             }));
     problemsCard();
     // Dictate & Delegate has no server: everything it keeps is here, on the phone.
+    ui.add(content, ui.label(tr("Settings on another device")), 22);
+    LinearLayout file = ui.add(content, ui.card(Ui.BG, 0), 8);
+    file.setPadding(0, 0, 0, 0);
+    file.addView(ui.row(tr("Export settings"), tr("All settings as a file, for another phone or Mac. Without keys, assistants, notes or recordings."), null, v -> settingsFile(true)));
+    file.addView(ui.divider());
+    file.addView(ui.row(tr("Import settings"), tr("From a file exported on a phone or Mac"), null, v -> settingsFile(false)));
     ui.add(content, ui.label(tr("Data on this phone")), 22);
     LinearLayout data = ui.add(content, ui.card(Ui.BG, 0), 8);
     data.setPadding(0, 0, 0, 0);
@@ -3129,6 +3135,96 @@ public final class MainActivity extends Activity {
             },
             "everything")
         .start();
+  }
+
+  private static final int REQ_EXPORT = 21, REQ_IMPORT = 22;
+
+  /** Android's own file picker: where the settings go, or which file they come from. */
+  private void settingsFile(boolean export) {
+    Intent pick = new Intent(export ? Intent.ACTION_CREATE_DOCUMENT : Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE);
+    // Some apps hand a .json over as another type: any file can be picked, and is looked at.
+    if (export) pick.setType("application/json").putExtra(Intent.EXTRA_TITLE, SettingsFile.NAME);
+    else pick.setType("*/*");
+    try {
+      startActivityForResult(pick, export ? REQ_EXPORT : REQ_IMPORT);
+    } catch (ActivityNotFoundException ex) {
+      toast(tr("This phone has no app to choose a file with."));
+    }
+  }
+
+  @Override
+  protected void onActivityResult(int request, int result, Intent data) {
+    super.onActivityResult(request, result, data);
+    if (result != RESULT_OK || data == null || data.getData() == null || request != REQ_EXPORT && request != REQ_IMPORT) return;
+    Uri file = data.getData();
+    offMain(() -> {
+      if (request == REQ_EXPORT) {
+        byte[] all = SettingsFile.export(this).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        try (java.io.OutputStream out = getContentResolver().openOutputStream(file, "wt")) {
+          if (out == null) throw new java.io.IOException(tr("Android gave no file to write to."));
+          out.write(all);
+        }
+        String name = fileName(file);
+        main.post(() -> toast(tr("Exported to %1$s", name)));
+        return;
+      }
+      byte[] all;
+      try (java.io.InputStream in = getContentResolver().openInputStream(file)) {
+        if (in == null) throw new java.io.IOException(tr("This file isn't a Dictate & Delegate settings file."));
+        all = in.readNBytes(4 * SettingsFile.MAX); // Up to 4 bytes a character.
+      }
+      SettingsFile.Read read = SettingsFile.read(new String(all, java.nio.charset.StandardCharsets.UTF_8));
+      main.post(() -> confirmImport(read));
+    });
+  }
+
+  private void confirmImport(SettingsFile.Read file) {
+    if (isFinishing() || isDestroyed()) return;
+    new AlertDialog.Builder(this)
+        .setTitle(tr("Import settings?"))
+        .setMessage(tr("Your settings here are replaced by those in the file. Templates and words are added to yours. Keys, assistants, notes and recordings stay as they are."))
+        .setPositiveButton(tr("Import"), (d, w) -> offMain(() -> {
+          SettingsFile.apply(this, file);
+          String said = I18n.plural(file.values().size(), "Imported %1$d setting.", "Imported %1$d settings.") + (file.keys() ? " " + tr("The keys in the file were left out: enter them by hand.") : "") + (file.skipped().isEmpty() ? "" : " " + tr("Skipped, as they had unexpected values: %1$s.", String.join(", ", file.skipped())));
+          main.post(() -> {
+            if (isDestroyed()) return;
+            if (DictationService.instance != null) send(DictationService.CONFIGURE);
+            show(page);
+            new AlertDialog.Builder(this).setMessage(said).setPositiveButton(tr("OK"), null).show();
+          });
+        }))
+        .setNegativeButton(tr("Cancel"), null)
+        .show();
+  }
+
+  private interface Work {
+    void run() throws Exception;
+  }
+
+  /** Reads or writes a file, or the settings; what went wrong is said, and stays until he taps it away. */
+  private void offMain(Work work) {
+    new Thread(
+            () -> {
+              try {
+                work.run();
+              } catch (Exception ex) {
+                String why = ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage();
+                main.post(() -> {
+                  if (!isFinishing() && !isDestroyed()) new AlertDialog.Builder(this).setMessage(why).setPositiveButton(tr("OK"), null).show();
+                });
+              }
+            },
+            "settings-file")
+        .start();
+  }
+
+  private String fileName(Uri file) {
+    try (android.database.Cursor c = getContentResolver().query(file, new String[] {android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+      if (c != null && c.moveToFirst() && c.getString(0) != null) return c.getString(0);
+    } catch (RuntimeException ignored) {
+      /* Its usual name then. */
+    }
+    return SettingsFile.NAME;
   }
 
   private View keepAudioRow() {
