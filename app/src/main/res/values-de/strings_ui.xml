@@ -6,6 +6,7 @@
     <string name="t_009d9bd2" formatted="false">Freisprechen starten</string>
     <string name="t_00a11af1" formatted="false">Auf GitHub</string>
     <string name="t_00b0ff8c" formatted="false">„[meeting ended]“ ist nicht beim Meeting-Agenten angekommen</string>
+    <string name="t_00e00e2a" formatted="false">Nicht während eines Anrufs: Beende ihn zuerst.</string>
     <string name="t_00f987b3" formatted="false">Der Text deines Chiefs ist nicht mehr in deinem ntfy-Topic.</string>
     <string name="t_013994e3" formatted="false">Jede Notiz zeigt, was sie gekostet hat, so wie OpenRouter es meldet. Eine Minute Sprache kostet mit dem Standardmodell etwa 0,002 $.</string>
     <string name="t_0174ec90" formatted="false">Wer das Thema kennt, kann diese Benachrichtigungen lesen, deshalb ist es lang und zufällig. Behalte es für dich.</string>
@@ -38,6 +39,7 @@
     <string name="t_074e1bea" formatted="false">Sie ist noch nicht aufgeschrieben.</string>
     <string name="t_0751ac10" formatted="false">Hört zu… Wörter erscheinen hier, während sie gesprochen werden.</string>
     <string name="t_07b02a7c" formatted="false">Meeting-Agent</string>
+    <string name="t_07d7f2ff" formatted="false">Aus dem Chat in bb</string>
     <string name="t_07ee7593" formatted="false">Geht es um etwas Bestimmtes? Füge es hinzu, z. B. ein Angebot, auf das du antwortest.</string>
     <string name="t_07f59b6d" formatted="false">und</string>
     <string name="t_081617cf" formatted="false">Teilweiser Text und erfasste Kosten bleiben in den Notizen. Es wird nichts gesendet.</string>
@@ -91,10 +93,10 @@
     <string name="t_12a53da0" formatted="false">(in einer Antwort mit HTTP %1$d)</string>
     <string name="t_12e4c8a9" formatted="false">Stimme fehlgeschlagen · %1$s</string>
     <string name="t_13f11ba3" formatted="false">Aus</string>
-    <string name="t_14f38eda" formatted="false">Skills werden installiert und Thread in bb wird erstellt…</string>
     <string name="t_1515cfb6" formatted="false">Keine Treffer.</string>
     <string name="t_153bdc23" formatted="false">aufgenommen %1$s</string>
     <string name="t_156cdb08" formatted="false">%1$d Antworten wurden nicht abgespielt: deine neue Nachricht ist raus. Sie sagt es dem Chief</string>
+    <string name="t_15865d2f" formatted="false">Zurück zu ntfy</string>
     <string name="t_15f8ef12" formatted="false">Aktuell (%1$s)</string>
     <string name="t_16545ddd" formatted="false">Modell</string>
     <string name="t_165bbde9" formatted="false">Pause</string>
@@ -104,6 +106,7 @@
     <string name="t_174fc48a" formatted="false">nicht gesendet</string>
     <string name="t_1763fd97" formatted="false">sie lief viel zu lange</string>
     <string name="t_176867d3" formatted="false">ntfy-App holen</string>
+    <string name="t_18053f77" formatted="false">Antworten ohne ntfy</string>
     <string name="t_181bf8d8" formatted="false">Preise pro Million Tokens Eingabe / Ausgabe, von OpenRouter.</string>
     <string name="t_183236de" formatted="false">%1$d s von dem, was du in einem Anruf gesagt hast, konnten nicht gespeichert werden, der Speicher hat nicht reagiert: Sie sind verloren.</string>
     <string name="t_18962184" formatted="false">Nur Stille vom Mikro, nicht gesendet. Mikro in Schnelleinstellungen aus oder von anderer App belegt?</string>
@@ -133,7 +136,6 @@
     <string name="t_1d56e934" formatted="false">Live-Transkript</string>
     <string name="t_1dab1890" formatted="false">Länger als 5 Minuten, bleibt hier: %1$d</string>
     <string name="t_1dba215a" formatted="false">Update wird geladen…</string>
-    <string name="t_1e4ae9cd" formatted="false">Oder bestehenden Thread nutzen</string>
     <string name="t_1e4c249b" formatted="false">Mehr unter Alle Notizen</string>
     <string name="t_1e528165" formatted="false">%1$s.getbb.app hat mit HTTP %2$d geantwortet. Versuche es gleich noch einmal.</string>
     <string name="t_1e8f2a1c" formatted="false">Diese Adresse vergessen</string>
@@ -143,6 +145,7 @@
     <string name="t_1f0e3297" formatted="false">Sprachmodell</string>
     <string name="t_1f3603cf" formatted="false">Aus jeder App starten</string>
     <string name="t_1f79c5d2" formatted="false">Nicht senden</string>
+    <string name="t_1f7e90f7" formatted="false">Die App kann die Antworten deines Assistenten selbst aus seinem Chat in bb lesen: ohne ntfy-App und ohne etwas in bb zu installieren. Hier kannst du jederzeit zurück.</string>
     <string name="t_1f89d608" formatted="false">Nicht aufgeschrieben: %1$s Sie ist in deinen Notizen gespeichert; ↻ versucht es noch einmal.</string>
     <string name="t_1f8d5f9c" formatted="false">Optional. Mit deinem eigenen Anthropic-Schlüssel geht ✨ Verfeinern direkt an Claude und wird von deinem Anthropic-Guthaben bezahlt. Spracherkennung und Jev bleiben bei OpenRouter. Wenn Anthropic fehlschlägt, läuft Verfeinern stattdessen über OpenRouter.</string>
     <string name="t_1fde91b3" formatted="false">Dein Anthropic-Guthaben ist aufgebraucht.</string>
@@ -154,7 +157,6 @@
     <string name="t_215d7d37" formatted="false">Durch verfeinerten Text ersetzt</string>
     <string name="t_215dce16" formatted="false">Die Verbindung zu AssemblyAI ist beendet (%1$s)</string>
     <string name="t_2164aaf6" formatted="false">An %1$s gesendet ↗</string>
-    <string name="t_219bf282" formatted="false">Dein Chief of Staff benachrichtigt dich über ntfy; das Antippen einer Benachrichtigung öffnet den zugehörigen Thread in bb. Dictate &amp; Delegate selbst sendet keine. Installiere die ntfy-App und abonniere dein Topic.</string>
     <string name="t_21d6c31f" formatted="false">Was du sagst, kann nicht gespeichert werden (%1$s): Bis Platz ist, ist es nur im Arbeitsspeicher und geht verloren, wenn die App beendet wird</string>
     <string name="t_221ea6b4" formatted="false">Keine Verbindung zu AssemblyAI (%1$s)</string>
     <string name="t_22747cc0" formatted="false">Nachrichten</string>
@@ -186,6 +188,7 @@
     <string name="t_27a92292" formatted="false">bb hat die Anmeldung nicht erlaubt.</string>
     <string name="t_27c5b8ea" formatted="false">Schlüssel entfernen</string>
     <string name="t_27dba3d7" formatted="false">keine Antwort in %1$d s</string>
+    <string name="t_27f9f36a" formatted="false">Ein Chat in bb bekommt alles, was du per Sprache übergibst. Was der Agent dort damit macht, ist deine Sache und seine.</string>
     <string name="t_280e7831" formatted="false">Deine Auswahl konnte nicht in der Notiz gespeichert werden: %1$s</string>
     <string name="t_2893e4d7" formatted="false">Anweisungsprüfung</string>
     <string name="t_289c316d" formatted="false">Aufgeschrieben. Sie geht nicht von selbst an %1$s (%2$s): Lies sie in der Notiz und tippe dann auf Senden.</string>
@@ -223,6 +226,7 @@
     <string name="t_2fa2161a" formatted="false">Erlaube Dictate &amp; Delegate, Updates zu installieren, und tippe dann noch einmal auf Aktualisieren.</string>
     <string name="t_2fc562b8" formatted="false">Notiz nicht gefunden</string>
     <string name="t_3017cfb9" formatted="false">nicht weitergeleitet: %1$s</string>
+    <string name="t_301eed90" formatted="false">Die App schickt keine Benachrichtigungen über Antworten. Dein Agent oder bb kann das: bb hat eigene in seinen Einstellungen.</string>
     <string name="t_30a4185d" formatted="false">Ausgegeben</string>
     <string name="t_30a98a26" formatted="false">Verlauf konnte nicht aktualisiert werden.</string>
     <string name="t_315f471d" formatted="false">Wird aufgeschrieben… Du kannst währenddessen etwas Neues aufnehmen.</string>
@@ -249,6 +253,7 @@
     <string name="t_36138497" formatted="false">Nicht weiter versuchen: die Aufnahme bleibt in deinen Notizen, zum erneuten Versuchen</string>
     <string name="t_36633739" formatted="false">Schreibt Gesprochenes direkt während des Sprechens mit, damit ein Sendewort sofort sendet. Läuft mit deinem eigenen API-Schlüssel beim Anbieter, Abrechnung nach Hörzeit (schließt nach einer Minute ohne Sprache).</string>
     <string name="t_36a1e64d" formatted="false">Jetzt versuchen</string>
+    <string name="t_36a84232" formatted="false">Antworten kommen dann wieder über die ntfy-App, und diese App installiert ihre Skills in bb, falls sie fehlen.</string>
     <string name="t_36ab2407" formatted="false">Audio weg</string>
     <string name="t_36ab8c14" formatted="false">Senden ignoriert: Antwort läuft und du hast nichts Ungesendetes</string>
     <string name="t_36bb51ee" formatted="false">Als Markdown kopieren</string>
@@ -319,7 +324,6 @@
     <string name="t_45d08313" formatted="false">OpenRouter konnte diese Anfrage nicht ausführen (HTTP %1$d).</string>
     <string name="t_46202182" formatted="false">Keine Sprache erkannt. Bereit für neuen Versuch.</string>
     <string name="t_46713b89" formatted="false">Einfügen · Bedienungshilfen-Berechtigung</string>
-    <string name="t_46783a6e" formatted="false">Chief of Staff erstellen</string>
     <string name="t_467f1c34" formatted="false">Aufnahme stoppen</string>
     <string name="t_46a7dfd5" formatted="false">Erneut an %1$s senden</string>
     <string name="t_46e4fba1" formatted="false">%1$d s</string>
@@ -338,6 +342,7 @@
     <string name="t_4aea3d2d" formatted="false">Wenn es ausgelastet ist</string>
     <string name="t_4b2ded64" formatted="false">E-Mails</string>
     <string name="t_4c0014e2" formatted="false">Verfeinern läuft wieder über OpenRouter.</string>
+    <string name="t_4c14b4b3" formatted="false">Umstellen</string>
     <string name="t_4c2540de" formatted="false">Anthropic konnte die Anfrage nicht verarbeiten (HTTP %1$d): %2$s</string>
     <string name="t_4c8985b5" formatted="false">Monatliche Kosten</string>
     <string name="t_4ce23855" formatted="false">Was entschieden wurde, und warum</string>
@@ -357,6 +362,7 @@
     <string name="t_4f86c85b" formatted="false">In welchem bb:</string>
     <string name="t_4f95835a" formatted="false">Die Webadresse beginnt mit https://</string>
     <string name="t_4f95d631" formatted="false">Das war\'s schon! Funktioniert in jeder App genauso: starten, sprechen, stoppen, einfügen. Deine Notizen werden in Dictate &amp; Delegate gespeichert, wo du sie kopieren oder zum Original-Wortlaut zurückwechseln kannst.</string>
+    <string name="t_4fb80092" formatted="false">In bb geändert, deshalb lässt die App sie, wie sie sind: %1$s. Für den Text der App lösche den Skill in bb und prüfe noch einmal.</string>
     <string name="t_4fcbfdd0" formatted="false">Diese Datei ist zu groß (maximal 10 MB).</string>
     <string name="t_4feae27e" formatted="false">Erneut senden</string>
     <string name="t_50363eaa" formatted="false">Noch nicht an %1$s gesendet (%2$d× versucht): %3$s Nächster Versuch von selbst um %4$s.</string>
@@ -515,6 +521,7 @@
     <string name="t_76010d0f" formatted="false">Noch nichts da.</string>
     <string name="t_761ec5f5" formatted="false">du hast das Audio verworfen; nichts wurde aufgeschrieben oder gesendet.</string>
     <string name="t_76692d71" formatted="false">🎧 Freisprechen ist an</string>
+    <string name="t_769a5fe7" formatted="false">✓  %1$s (%2$s) wird verwendet.</string>
     <string name="t_77083f49" formatted="false">Was dein Smartphone verlässt</string>
     <string name="t_772ae93b" formatted="false">der Text liegt auch in der Zwischenablage</string>
     <string name="t_772f8ccc" formatted="false">Dein Name</string>
@@ -528,6 +535,7 @@
     <string name="t_783d9fbc" formatted="false">Bild konnte nicht gelesen werden.</string>
     <string name="t_78e66b38" formatted="false">Lokale Daten löschen?</string>
     <string name="t_79d13173" formatted="false">Deine letzten Worte in einem Anruf haben deinen Chief of Staff nicht erreicht. Öffne die Notiz, um sie zu lesen und zu senden.</string>
+    <string name="t_79ec9c4e" formatted="false">Antworten können gerade nicht gelesen werden: %1$s</string>
     <string name="t_7a213062" formatted="false">Das ist dein Chief of Staff. Der Talker muss ein anderer Thread sein.</string>
     <string name="t_7a328e49" formatted="false">Es hat ohne Grund aufgehört. Das Protokoll auf dem Transkript-Bildschirm (⋯ → Aufnahmeprotokoll) hat die Details.</string>
     <string name="t_7a8fe19e" formatted="false">Eine frühere Aufnahme wurde nicht aufgeschrieben: %1$s Sie ist in deinen Notizen gespeichert, zum erneuten Versuchen.</string>
@@ -587,7 +595,7 @@
     <string name="t_859034c6" formatted="false">Optional. Wenn Android das Aktivieren blockiert, öffne App-Info → ⋮ → Eingeschränkte Einstellungen zulassen und versuche es erneut.</string>
     <string name="t_863d2a86" formatted="false">🧑‍💼 Chief</string>
     <string name="t_86657af4" formatted="false">Geräusch direkt nach der Antwort ignoriert (Mikrofon pausiert)</string>
-    <string name="t_86889c2c" formatted="false">✓  %1$s (%2$s) erstellt.</string>
+    <string name="t_86ae63d0" formatted="false">Antworten können wieder gelesen werden</string>
     <string name="t_86c0d448" formatted="false">Verbinde mit deinem Chief…</string>
     <string name="t_874caa6a" formatted="false">Mikrofon nicht verfügbar.</string>
     <string name="t_87747dc3" formatted="false">Über Kachel oder Lautstärketaste starten; Einfügen setzt den Text an die Cursorposition.</string>
@@ -681,11 +689,13 @@
     <string name="t_9c9743f1" formatted="false">Nötig zur Wiederholung mit klügerem Modell</string>
     <string name="t_9cc7d7bb" formatted="false">Neuer Thread</string>
     <string name="t_9cc96167" formatted="false">Arbeitsnotizen</string>
+    <string name="t_9df7f8ab" formatted="false">Welcher Chat bekommt deine Nachrichten?</string>
     <string name="t_9e365b0a" formatted="false">Kein Ausweichmodell: Ein ausgelastetes Modell wird etwa eine Minute lang 5-mal versucht, dann wartet die Aufnahme auf „Erneut versuchen“.</string>
     <string name="t_9e4d5639" formatted="false">Angaben über dich, deine Wörter und die genannte Vorlage werden automatisch ergänzt.</string>
     <string name="t_9ed229fb" formatted="false">Was OpenRouter für jeden Aufruf berechnet hat. Für einige Aufrufe wurden keine Kosten gemeldet, daher liegt der tatsächliche Gesamtbetrag etwas höher.</string>
     <string name="t_9f5725c1" formatted="false">Transkripte</string>
     <string name="t_9f58abd6" formatted="false">bb ist nicht verbunden. Verbinde es unter Einstellungen → bb.</string>
+    <string name="t_9f6dff9a" formatted="false">Antworten</string>
     <string name="t_9f89304e" formatted="false">Aktualisieren</string>
     <string name="t_9fb3497d" formatted="false">Probleme beim Live-Transkript</string>
     <string name="t_9fe04fd9" formatted="false">nächster Versuch innerhalb von 15 s</string>
@@ -694,6 +704,7 @@
     <string name="t_a035c0e5" formatted="false">Wörter %1$s  Tempo %2$s</string>
     <string name="t_a07ff1f4" formatted="false">Lautstärketaste gedrückt halten</string>
     <string name="t_a0d36cf7" formatted="false">Der Anmeldeserver von bb hat mit HTTP %1$d geantwortet: %2$s</string>
+    <string name="t_a0dff07e" formatted="false">Deine Nachricht ist noch nicht beantwortet: Der Assistent wurde unterbrochen.</string>
     <string name="t_a1b47f25" formatted="false">Dictate &amp; Delegate kann erst wieder diktieren, wenn du einen Key hinterlegst.</string>
     <string name="t_a23585a4" formatted="false">Vorlesen</string>
     <string name="t_a26731c2" formatted="false">Die Schritte jeder Notiz: welches Modell was erledigt hat, wie lange es dauerte und was es kostete. Bleibt mit deinen Notizen auf diesem Gerät; die Zeiten schließen die Verbindung ein.</string>
@@ -731,6 +742,7 @@
     <string name="t_a85cd08a" formatted="false">integriertes Mikrofon</string>
     <string name="t_a8dca956" formatted="false">Nicht an %1$s gesendet: %2$s, darum wartet sie auf dich. Lies sie und tippe dann auf Senden oder Nicht senden.</string>
     <string name="t_aa539260" formatted="false">Wird aufgeschrieben… %1$d s</string>
+    <string name="t_aa6140e8" formatted="false">In einem Anruf liest die App die Antworten vor, direkt aus dem Chat in bb. Nach einem Diktat bietet sie Text zum Einfügen an, solange ihr Panel offen ist.</string>
     <string name="t_aacba6c9" formatted="false">Schlüssel holen</string>
     <string name="t_aad98ab5" formatted="false">Gesendet ✓ vor Anrufende</string>
     <string name="t_aadc023e" formatted="false">Mikrofon konnte nicht gestartet werden.</string>
@@ -741,13 +753,13 @@
     <string name="t_ab3ced86" formatted="false">Wird getrennt…</string>
     <string name="t_ab7143b8" formatted="false">Berechtigungen</string>
     <string name="t_ab754703" formatted="false">Höre dich</string>
+    <string name="t_ab7c259d" formatted="false">Jeder Chat in bb geht. Leg dort einen für deinen Agenten an, falls du noch keinen hast, kopiere dann seinen Link und füge ihn hier ein.</string>
     <string name="t_ab93f81c" formatted="false">das Release hat keine Prüfsumme</string>
     <string name="t_abfd3b0d" formatted="false">Talker verwenden</string>
     <string name="t_ac224344" formatted="false">Gespeichert, verschlüsselt · Sprache, Entscheidungen und Verfeinern</string>
     <string name="t_ac5e3616" formatted="false">Dictate &amp; Delegate nutzt die Bedienungshilfen-Berechtigung von Android ausschließlich für zwei Dinge: um deinen Text beim Tippen auf „Einfügen“ direkt am Cursor einzufügen und um das Halten der gewählten Lautstärketaste zu erkennen. Es fragt keine Bedienungshilfen-Ereignisse ab und liest nichts auf deinem Bildschirm; das Textfeld wird erst beim Antippen von „Einfügen“ abgefragt. Dictate &amp; Delegate ist Open Source, du kannst den Code jederzeit prüfen.</string>
     <string name="t_ac66579e" formatted="false">bb konnte nicht erreicht werden. Versuche es erneut.</string>
     <string name="t_acdb2a77" formatted="false">Modell fürs Verfeinern</string>
-    <string name="t_ad007023" formatted="false">Installiert bei Bedarf die Skills des Chiefs in bb und erstellt dann einen Thread namens „Chief of staff“ unter Persönlich (kein Projekt), der sie verwendet.</string>
     <string name="t_ad0affb8" formatted="false">die Stimme brach ab</string>
     <string name="t_ad1918c4" formatted="false">● Nimmt auf</string>
     <string name="t_ad36a70e" formatted="false">Sendewörter</string>
@@ -830,6 +842,7 @@
     <string name="t_be6e9475" formatted="false">Netzwerkprotokoll anzeigen</string>
     <string name="t_be7f9242" formatted="false">Verlauf konnte nicht gespeichert werden.</string>
     <string name="t_bed11d96" formatted="false">Text deines Chiefs kopiert</string>
+    <string name="t_bf645e29" formatted="false">Die Antworten deines Assistenten kommen über ntfy, mit Skills, die die App in bb installiert.</string>
     <string name="t_c002f56c" formatted="false">Das Audio dieser Aufnahme verwerfen?</string>
     <string name="t_c0d15569" formatted="false">Stimme fehlgeschlagen (%1$s): Keine andere Stimme auf diesem Smartphone verfügbar</string>
     <string name="t_c0da8988" formatted="false">Notizen</string>
@@ -900,7 +913,6 @@
     <string name="t_cd0cedae" formatted="false">Das Audio der nicht aufgeschriebenen Aufnahmen verwerfen?</string>
     <string name="t_cd1464c6" formatted="false">Mikro: deine Stimme · Worte kommen live</string>
     <string name="t_cd782109" formatted="false">Füge zuerst deinen Schlüssel ein</string>
-    <string name="t_cd7cb0fd" formatted="false">Ein einzelner bb-Thread empfängt jede per Sprache übergebene Aufgabe. Er erledigt Kleinigkeiten selbst, startet Unter-Threads für Größeres und benachrichtigt dich per ntfy, wenn er fertig ist oder dich braucht.</string>
     <string name="t_cd8737fa" formatted="false">Artikel</string>
     <string name="t_cde29a07" formatted="false">%1$d Antworten wurden nicht abgespielt: Du hast seitdem mehr gesagt. Deine nächste Nachricht sagt es dem Chief</string>
     <string name="t_cdfc6e09" formatted="false">Zurück</string>
@@ -912,6 +924,7 @@
     <string name="t_cf584634" formatted="false">Diktat</string>
     <string name="t_cf684db1" formatted="false">OpenRouter konnte diese Anfrage nicht ausführen (HTTP %1$d): %2$s</string>
     <string name="t_cf8ea063" formatted="false">Es wurde gerade gesendet, es kann also noch ankommen.</string>
+    <string name="t_cfa079b4" formatted="false">Zurück zu ntfy?</string>
     <string name="t_cfd7960b" formatted="false">Test von Dictate &amp; Delegate. Benachrichtigungen deines Chief of Staff kommen so an.</string>
     <string name="t_d024ef7f" formatted="false">Schwebendes Fenster</string>
     <string name="t_d0fac387" formatted="false">An %1$s gesendet um %2$s</string>
@@ -924,7 +937,6 @@
     <string name="t_d2be46f0" formatted="false">Diese Notiz hat %1$s gekostet.</string>
     <string name="t_d2c0aec0" formatted="false">Schließen</string>
     <string name="t_d2e26bc1" formatted="false">Wird transkribiert… Du kannst andere Apps weiternutzen oder etwas Neues aufnehmen.</string>
-    <string name="t_d37efb26" formatted="false">Benachrichtigungen</string>
     <string name="t_d3c7fe72" formatted="false">🧑‍💼 Senden…</string>
     <string name="t_d3d608f4" formatted="false">Prüfe, ob du fertig bist…</string>
     <string name="t_d427e0ec" formatted="false">%1$d min</string>
@@ -966,6 +978,7 @@
     <string name="t_dce1cb9b" formatted="false">Nur das Sende-Wort gehört: nichts zu senden</string>
     <string name="t_dcf3340b" formatted="false">aktuell</string>
     <string name="t_dcf39d20" formatted="false">Übergibt es an deinen Chief of Staff in bb, falls eingerichtet. Dann: Chat öffnen ↗.</string>
+    <string name="t_dd67233a" formatted="false">Dein Chief of Staff nutzt den Skill dictate-and-delegate in bb: wie er dich benachrichtigt und Text zurückschickt. Dictate &amp; Delegate installiert und aktualisiert ihn über einen kurzen Thread.</string>
     <string name="t_dd6fa894" formatted="false">Texte und Kosten bleiben. Notizen können nicht mehr neu verarbeitet werden.</string>
     <string name="t_ddbd4754" formatted="false">bb Connect · %1$s.getbb.app</string>
     <string name="t_ddca8a00" formatted="false">Chief of Staff</string>
@@ -1079,7 +1092,6 @@
     <string name="t_f08ccc4e" formatted="false">Suche nach Updates nicht möglich: %1$s</string>
     <string name="t_f09ac247" formatted="false">das Modell ist ausgelastet (HTTP 429)</string>
     <string name="t_f0d83244" formatted="false">Das Sprachmodell hat kein Transkript zurückgegeben. Die Aufnahme bleibt erhalten; versuche es erneut.</string>
-    <string name="t_f13b16c1" formatted="false">Dein Chief of Staff nutzt zwei Skills in bb (chief-of-staff und dictate-and-delegate): wie Aufgaben für dich erledigt werden und wie Benachrichtigungen sowie Text zurückgesendet werden. Dictate &amp; Delegate installiert und aktualisiert diese in bb über einen kurzen Thread.</string>
     <string name="t_f157fddc" formatted="false">Füge den Text so ein oder tippe ihn so, wie du ihn senden würdest.</string>
     <string name="t_f176a68e" formatted="false">Geht an %1$s ✓</string>
     <string name="t_f1a961a8" formatted="false">bb hat eine unerwartete Antwort gesendet. Aktualisiere bb und versuche es erneut.</string>

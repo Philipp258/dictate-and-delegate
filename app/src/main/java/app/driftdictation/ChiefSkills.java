@@ -20,16 +20,16 @@ import org.json.JSONObject;
 final class ChiefSkills {
   private ChiefSkills() {}
 
-  static final String CHIEF = "chief-of-staff", ROUTER = "dictate-and-delegate", TALKER = "dictate-and-delegate-talker";
+  static final String ROUTER = "dictate-and-delegate", TALKER = "dictate-and-delegate-talker";
 
   /** The second skill's name before the rename (3.1.0): the install removes it. */
   static final String OLD_ROUTER = "talk-router";
-  static final String[] NAMES = {CHIEF, ROUTER, TALKER};
+  static final String[] NAMES = {ROUTER, TALKER};
 
   static final String INSTALL_TITLE = "Dictate & Delegate: install skills";
 
   /** The line a chief gets when it's created or adopted, and an older chief once. */
-  static final String START = "You're my chief of staff. Use the chief-of-staff and dictate-and-delegate skills.";
+  static final String START = "Messages from Dictate & Delegate, my voice app, come to this chat. Use the dictate-and-delegate skill for them.";
 
   /** The line a talker gets once, when it's set and whenever its skill changed. */
   static final String TALKER_START =
@@ -131,26 +131,61 @@ final class ChiefSkills {
 
   // ------------------------------------------------------------------ bb snippets
 
-  /** Reads the markers of the installed user skills: {"skills": {name: hash, "" missing, "old" unmarked}}. */
-  static String checkSnippet() {
+  /** The IDs of the installed user skills of the app: {name: id}, without the missing ones. */
+  static String listSnippet() {
     return "const l = await bb.json([\"skill\",\"list\"]);\n"
-        + "const out = {}, revisions = {};\n"
-        + "for (const name of [\"" + CHIEF + "\",\"" + ROUTER + "\",\"" + TALKER + "\",\"" + OLD_ROUTER + "\"]) {\n"
+        + "const out = {};\n"
+        + "for (const name of [\"" + ROUTER + "\",\"" + TALKER + "\",\"" + OLD_ROUTER + "\"]) {\n"
         + "  const s = (l.skills || []).find(x => x.name === name && x.scope === \"bb-user\");\n"
-        + "  if (!s) { out[name] = \"\"; continue; }\n"
-        + "  const f = await bb.json([\"skill\",\"show\",s.id]);\n"
-        + "  const m = /<!-- [a-z-]+-skill: ([0-9a-f]+) -->/.exec(f.content || \"\");\n"
-        + "  out[name] = m ? m[1] : \"old\";\n"
-        + "  const n = /<!-- dd-skills: (\\d+) -->/.exec(f.content || \"\");\n"
-        + "  revisions[name] = n ? Number(n[1]) : 0;\n"
+        + "  if (s) out[name] = s.id;\n"
         + "}\n"
-        + "return {skills: out, revisions};";
+        + "return out;";
+  }
+
+  static String contentSnippet(String id) {
+    return "const f = await bb.json([\"skill\",\"show\"," + BbBridge.js(id) + "]);\nreturn {content: f.content || \"\"};";
+  }
+
+  /** What bb has: per skill its marker ("" missing, "old" unmarked) and revision, and which were changed after the app wrote them. */
+  record Installed(JSONObject skills, JSONObject revisions, List<String> changed) {}
+
+  static Installed installed(BbBridge bb) throws Exception {
+    JSONObject ids = bb.read(listSnippet()), contents = new JSONObject();
+    for (var i = ids.keys(); i.hasNext(); ) {
+      String name = i.next();
+      contents.put(name, bb.read(contentSnippet(ids.getString(name))).optString("content"));
+    }
+    return installed(contents);
+  }
+
+  static Installed installed(JSONObject contents) throws org.json.JSONException {
+    JSONObject skills = new JSONObject(), revisions = new JSONObject();
+    List<String> changed = new ArrayList<>();
+    for (String name : new String[] {ROUTER, TALKER, OLD_ROUTER}) {
+      if (!contents.has(name)) {
+        skills.put(name, "");
+        continue;
+      }
+      String content = contents.getString(name), marker = marker(content);
+      skills.put(name, marker.isEmpty() ? "old" : marker);
+      revisions.put(name, revision(content));
+      if (!name.equals(OLD_ROUTER) && !untouched(content)) changed.add(name);
+    }
+    return new Installed(skills, revisions, changed);
+  }
+
+  /** Still what an app wrote: the text before its marker line has the marker's hash. */
+  static boolean untouched(String content) {
+    Matcher m = MARKER.matcher(content.replace("\r\n", "\n"));
+    if (!m.find()) return false;
+    String before = content.replace("\r\n", "\n").substring(0, m.start());
+    return before.endsWith("\n") && hash(before.substring(0, before.length() - 1)).equals(m.group(2)) || hash(before).equals(m.group(2));
   }
 
   /**
    * The install thread's brief, for a capable colleague: what the skills are for, where bb reads
    * them, what done looks like, and the files; it may fix what obviously wouldn't load. The app
-   * never needs the files byte for byte: it only reads each file's marker line (checkSnippet,
+   * never needs the files byte for byte: it only reads each file's marker line (installed,
    * marker), so a file the thread fixed still counts as current, and after the thread is done the
    * app checks bb itself (both skills listed, talk-router gone) before it says "Installed".
    */
@@ -171,7 +206,7 @@ final class ChiefSkills {
                 + about(files.keySet())
                 + " Install exactly what's below; other skills of the app that bb has already aren't part of this and stay as they are.\n\n"
                 + "bb loads user skills only from its data folder on the bb server (`<data folder>/skills/<name>/SKILL.md`), which isn't always `~/.bb/skills`: a copy anywhere else isn't loaded. For a skill bb already lists as a user skill (`bb skill list --json`), replace it through bb: save the file to a temporary path, then run `bb skill update <id> --file <path> --revision <revision>` with the revision from `bb skill show <id> --json`. For one bb doesn't list yet, create `<folder>/<name>/SKILL.md`, where `<folder>` is the folder holding the other user skills (from their `filePath`), or `$BB_DATA_DIR/skills` if there are none. Each file ends with a line like `<!-- dictate-and-delegate-skill: 3f2a9c1b04de -->`: the app reads that line to tell whether the installed skill is current, so keep it as it is. If something in a file wouldn't load (bb skips a skill whose front matter isn't valid YAML, for example), fix it the way the author obviously meant, and keep the meaning.\n\n"
-                + "The second skill used to be called `"
+                + "`dictate-and-delegate` used to be called `"
                 + OLD_ROUTER
                 + "`; if bb lists it, remove it (`bb skill delete <id>`).\n\n"
                 + "You're done when `bb skill list` shows each skill below as a user skill, `bb skill show` of each ends with the marker line of its file below, and there's no `"
@@ -191,7 +226,6 @@ final class ChiefSkills {
   /** What each skill is for, only the ones in this brief: one named without its text was reported as missing. */
   private static String about(java.util.Set<String> names) {
     List<String> out = new ArrayList<>();
-    if (names.contains(CHIEF)) out.add("`chief-of-staff` describes the role of the user's chief of staff.");
     if (names.contains(ROUTER)) out.add("`dictate-and-delegate` explains the messages the app sends and how to notify the user or send text back through ntfy.");
     if (names.contains(TALKER)) out.add("`dictate-and-delegate-talker` is for the talker, the thread that does the talking in the user's hands-free calls.");
     return String.join(" ", out);
@@ -303,7 +337,8 @@ final class ChiefSkills {
    */
   static synchronized void sync(Context context, int assistant, boolean force) {
     Context app = context.getApplicationContext();
-    if (running[assistant] || !new BbBridge(app, assistant).connected()) return;
+    // Answers from the chat need no skills: nothing is installed or changed in bb then.
+    if (running[assistant] || !new BbBridge(app, assistant).connected() || new BbBridge(app, assistant).fromChat()) return;
     SharedPreferences prefs = app.getSharedPreferences("settings", Context.MODE_PRIVATE);
     Map<String, String> files;
     try {
@@ -355,15 +390,20 @@ final class ChiefSkills {
   static List<String> ensure(Context app, int assistant, Map<String, String> files) throws Exception {
     BbBridge bb = new BbBridge(app, assistant);
     states[assistant] = State.CHECKING;
-    JSONObject checked = bb.read(checkSnippet()), installed = checked.optJSONObject("skills");
-    // Newer texts from the user's other device stay.
-    List<String> newer = newer(files, checked.optJSONObject("revisions"));
-    notes[assistant] = newer.isEmpty() ? "" : tr("bb has newer texts from another device (%1$s); they stay. Update this app to match.", String.join(", ", newer));
-    if (!newer.isEmpty()) {
+    Installed has = installed(bb);
+    // Newer texts from the user's other device stay, and so does one somebody changed in bb: it's theirs now.
+    List<String> newer = newer(files, has.revisions), changed = new ArrayList<>(has.changed);
+    Map<String, String> wanted = files;
+    changed.removeIf(n -> !wanted.containsKey(n) || newer.contains(n) || marker(wanted.get(n)).equals(has.skills.optString(n)));
+    notes[assistant] =
+        (newer.isEmpty() ? "" : tr("bb has newer texts from another device (%1$s); they stay. Update this app to match.", String.join(", ", newer)))
+            + (changed.isEmpty() ? "" : (newer.isEmpty() ? "" : "\n") + tr("Changed in bb, so the app leaves them as they are: %1$s. To get the app's own text back, delete the skill in bb and check again.", String.join(", ", changed)));
+    if (!newer.isEmpty() || !changed.isEmpty()) {
       files = new LinkedHashMap<>(files);
       for (String n : newer) files.remove(n);
+      for (String n : changed) files.remove(n);
     }
-    List<String> outdated = outdated(files, installed == null ? new JSONObject() : installed);
+    List<String> outdated = outdated(files, has.skills);
     // Nothing of this app's to install (bb's are all newer): the newer app takes the old one away.
     if (outdated.isEmpty() || files.isEmpty()) return List.of();
     states[assistant] = State.INSTALLING;
@@ -376,10 +416,10 @@ final class ChiefSkills {
       long until = SystemClock.elapsedRealtime() + installWaitMs, talkerSince = 0;
       while (true) {
         Thread.sleep(pollMs);
-        JSONObject skills = bb.read(checkSnippet()).optJSONObject("skills");
-        List<String> left = skills == null ? List.of(files.keySet().iterator().next()) : outdated(files, skills);
+        JSONObject skills = installed(bb).skills;
+        List<String> left = outdated(files, skills);
         if (left.isEmpty()) return List.of();
-        if (!left.contains(CHIEF) && !left.contains(ROUTER) && !left.contains(OLD_ROUTER)) {
+        if (!left.contains(ROUTER) && !left.contains(OLD_ROUTER)) {
           // The chief's are in: the talker's gets a little longer (written last), then it's said apart.
           if (talkerSince == 0) talkerSince = SystemClock.elapsedRealtime();
           if (SystemClock.elapsedRealtime() - talkerSince > talkerGraceMs) return left;

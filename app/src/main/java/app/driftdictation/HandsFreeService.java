@@ -435,8 +435,28 @@ public final class HandsFreeService extends Service {
       }
     }
     try {
+      if (bb.fromChat())
+        Answers.ear(
+            this,
+            callAssistant,
+            new Answers.Ear() {
+              @Override
+              public void say(String request, String text, long at) {
+                HandsFreeSession s = session;
+                String to = s == null ? "" : request.isEmpty() ? s.lastRequest() : request;
+                if (s != null && (request.isEmpty() || s.ours(to))) s.reply(to, text, at, request.isEmpty());
+              }
+
+              @Override
+              public void trouble(String why) {
+                HandsFreeSession s = session;
+                if (s == null) return;
+                if (why.isEmpty()) s.reason("Answers can be read again");
+                else s.reason("Answers can't be read right now: %1$s", why);
+              }
+            });
       // Only this assistant's topic: another assistant's replies never reach this call.
-      replies =
+      else replies =
           new ChiefText.Replies(
               bb.ntfyServer(),
               bb.ntfyTopic(),
@@ -451,7 +471,7 @@ public final class HandsFreeService extends Service {
                 HandsFreeSession s = session;
                 if (s != null) s.reply(request, text, published, untagged);
               });
-      replies.start();
+      if (replies != null) replies.start();
     } catch (Exception ex) {
       /* No topic: replies can't be read aloud; messages still go. */
     }
@@ -797,6 +817,12 @@ public final class HandsFreeService extends Service {
                 after.sendLeftover(after.clock.getAsLong() + LEFTOVER_MS - (android.os.SystemClock.elapsedRealtime() - start));
                 said = line + after.endNote();
                 chiefSaid = line + after.endNoteForChief(); // With last words only the talker got.
+                if (bb.fromChat()) {
+                  // Answers still to come, or written in the moment of hanging up: the agent then sees to it that they aren't lost.
+                  java.util.List<String> open = Answers.open(this, callAssistant);
+                  open.removeIf(r -> !after.ours(r));
+                  chiefSaid += ChatAnswers.unanswered(open);
+                }
               }
               // The call start names the talker for the chief; the talker learns it's the talker
               // (told to use its skill first, if it wasn't told yet).
@@ -1350,6 +1376,7 @@ public final class HandsFreeService extends Service {
     Thread ended = noEnd ? null : signal(new BbBridge(this, assistant), HandsFree.CALL_ENDED, discard ? null : s);
     if (s != null) keepLeftovers(s, ended);
     if (replies != null) replies.finish();
+    Answers.ear(this, assistant, null);
     unwatchNetwork();
     if (voice != null) voice.shutdown();
     if (cues != null) cues.release();

@@ -349,10 +349,9 @@ public final class MainActivity extends Activity {
       case "try1" -> tryPage();
       case "bb1" -> bbPage(true);
       case "chief1" -> chiefPage(true);
-      case "ntfy1" -> ntfyPage(true);
       case "bb" -> bbPage(false);
       case "chief" -> chiefPage(false);
-      case "ntfy" -> ntfyPage(false);
+      case "ntfy" -> ntfyPage();
       case "setup" -> setupPage();
       case "notes" -> notesPage();
       case "note" -> notePage();
@@ -392,7 +391,7 @@ public final class MainActivity extends Activity {
 
   /** Setup pages in order, after the welcome page; the last three (bb) are optional. */
   private static final List<String> SETUP =
-      List.of("key1", "allow1", "how1", "start1", "insert1", "try1", "bb1", "chief1", "ntfy1");
+      List.of("key1", "allow1", "how1", "start1", "insert1", "try1", "bb1", "chief1");
 
   /** Progress dots for the setup page shown now, and an optional Skip to the next page. */
   private void steps(boolean skippable) {
@@ -1163,8 +1162,8 @@ public final class MainActivity extends Activity {
       card.addView(ui.divider());
       card.addView(
           ui.row(
-              tr("Notifications"),
-              "ntfy · " + bb.ntfyServer().replaceFirst("^https?://", ""),
+              tr("Answers"),
+              bb.fromChat() ? tr("From the chat in bb") : "ntfy · " + bb.ntfyServer().replaceFirst("^https?://", ""),
               null,
               v -> openAssistantPage("ntfy", assistant)));
     }
@@ -1351,11 +1350,12 @@ public final class MainActivity extends Activity {
    * asks for the name the chief calls you.
    */
   private void skillsCard() {
-    ui.add(content, ui.strong(tr("Your chief's skills"), 16), 24);
-    ui.add(
+    BbBridge bb = new BbBridge(this, bbShown);
+    if (!bb.fromChat()) ui.add(content, ui.strong(tr("Your chief's skills"), 16), 24);
+    if (!bb.fromChat()) ui.add(
         content,
         ui.text(
-            tr("Your chief of staff follows two skills in bb, chief-of-staff and dictate-and-delegate: how to work for you, and how to notify you and send text back. Dictate & Delegate installs and updates them in bb through a short thread."),
+            tr("Your chief of staff follows the skill dictate-and-delegate in bb: how to notify you and send text back. Dictate & Delegate installs and updates it through a short thread."),
             13,
             Ui.MUTED),
         4);
@@ -1371,9 +1371,9 @@ public final class MainActivity extends Activity {
           main.removeCallbacks(skillsAfterName);
           main.postDelayed(skillsAfterName, 1500);
         });
-    skillsLine = ui.add(content, ui.text("", 14, Ui.MUTED), 12);
     int assistant = bbShown;
-    ui.add(content, ui.button(tr("Check the skills in bb"), Ui.Kind.QUIET, v -> ChiefSkills.sync(this, assistant, true)), 4);
+    if (!bb.fromChat()) skillsLine = ui.add(content, ui.text("", 14, Ui.MUTED), 12);
+    if (!bb.fromChat()) ui.add(content, ui.button(tr("Check the skills in bb"), Ui.Kind.QUIET, v -> ChiefSkills.sync(this, assistant, true)), 4);
     ui.add(content, copyNetworkLog(), 4);
     ChiefSkills.sync(this, assistant, false);
     renderSkills();
@@ -1634,7 +1634,7 @@ public final class MainActivity extends Activity {
     heading(
         onboarding ? null : tr("Settings"),
         tr("Chief of staff"),
-        tr("One bb thread gets every task you hand over by voice. It does small things itself, starts child threads for bigger work, and notifies you through ntfy when it's done or needs you."));
+        tr("One chat in bb gets everything you hand over by voice. What the agent there does with it is up to you and it."));
     if (!onboarding) assistantHeader();
     if (!bb.connected()) {
       ui.add(content, ui.text(tr("Connect bb first."), 15, Ui.WARN), 16);
@@ -1670,32 +1670,11 @@ public final class MainActivity extends Activity {
     }
     TextView result = bbResultLine();
     if (id.isEmpty() || changingChief) {
-      Button[] create = {null};
-      create[0] =
-          ui.add(
-              content,
-              ui.button(
-                  tr("Create chief of staff"),
-                  id.isEmpty() ? Ui.Kind.PRIMARY : Ui.Kind.OUTLINE,
-                  v ->
-                      bbAction(
-                          create[0],
-                          result,
-                          tr("Installing the skills and creating the thread in bb…"),
-                          () -> {
-                            BbBridge.ThreadInfo t = bb.createChief();
-                            changingChief = false;
-                            return tr("✓  Created %1$s (%2$s).", t.title(), t.id());
-                          })),
-              14);
+      ui.add(content, ui.strong(tr("Which chat gets your messages?"), 15), 20);
       ui.add(
           content,
-          ui.text(
-              tr("Installs the chief's skills in bb if needed, then creates a thread called “Chief of staff” in Personal (no project) that uses them."),
-              13,
-              Ui.MUTED),
+          ui.text(tr("Any chat in bb works. Make one there for your agent if you have none yet, then copy its link and paste it here."), 13, Ui.MUTED),
           4);
-      ui.add(content, ui.strong(tr("Or use a thread you have"), 15), 20);
       EditText existing = ui.input("", tr("Thread link or id (thr_…)"), false);
       existing.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
       ui.add(content, existing, 8);
@@ -1711,10 +1690,11 @@ public final class MainActivity extends Activity {
                     bbAction(
                         use[0],
                         result,
-                        tr("Checking the thread and the skills in bb…"),
+                        bb.fromChat() ? tr("Asking bb…") : tr("Checking the thread and the skills in bb…"),
                         () -> {
                           BbBridge.ThreadInfo t = bb.useExistingChief(input);
                           changingChief = false;
+                          if (bb.fromChat()) return tr("✓  Using %1$s (%2$s).", t.title().isEmpty() ? t.id() : t.title(), t.id());
                           return tr("✓  Using %1$s (%2$s). It was told to use the skills.", t.title().isEmpty() ? t.id() : t.title(), t.id());
                         });
                   }),
@@ -1729,16 +1709,16 @@ public final class MainActivity extends Activity {
   }
 
   /** ntfy: where the chief's notifications go, with a link to subscribe and a test. */
-  private void ntfyPage(boolean onboarding) {
-    if (onboarding) bbShown = 0;
+  private void ntfyPage() {
     BbBridge bb = new BbBridge(this, bbShown);
-    if (onboarding) steps(false);
-    heading(
-        onboarding ? null : tr("Settings"),
-        tr("Notifications"),
-        tr("Your chief of staff notifies you through ntfy; tapping a notification opens its thread in bb. Dictate & Delegate itself sends none. Install the ntfy app and subscribe to your topic."));
-    if (!onboarding) assistantHeader();
-    if (!onboarding && bbShown > 0)
+    if (bb.fromChat()) {
+      answersPage(bb);
+      return;
+    }
+    heading(tr("Settings"), tr("Answers"), tr("Your assistant's answers come through ntfy, with skills the app installs in bb."));
+    switchCard(bb);
+    assistantHeader();
+    if (bbShown > 0)
       ui.add(
           content,
           ui.text(
@@ -1815,10 +1795,42 @@ public final class MainActivity extends Activity {
                       });
                 }),
             4);
-    if (onboarding) {
-      spacer();
-      ui.add(content, ui.button(tr("Done"), Ui.Kind.PRIMARY, v -> finishSetup()), 24);
+  }
+
+  /** Offers the way without ntfy and skills, with what changes. */
+  private void switchCard(BbBridge bb) {
+    LinearLayout card = ui.add(content, ui.card(Ui.TEAL_TINT, Ui.BAR), 14);
+    card.addView(ui.strong(tr("Answers without ntfy"), 16));
+    ui.add(card, ui.text(tr("The app can read your assistant's answers from its chat in bb itself: no ntfy app, and nothing it installs in bb. You can go back here at any time."), 14, Ui.MUTED), 4);
+    ui.add(card, ui.button(tr("Switch over"), Ui.Kind.PRIMARY, v -> answersFromChat(bb, true)), 10);
+  }
+
+  private void answersFromChat(BbBridge bb, boolean chat) {
+    if (HandsFreeService.inCall()) {
+      toast(tr("Not during a call: end it first."));
+      return;
     }
+    bb.setFromChat(chat);
+    if (!chat) ChiefSkills.sync(this, bb.assistant, true); // Going back: that way needs its skills.
+    bbShown = bb.assistant;
+    if (page.equals("ntfy")) show(page);
+    else open("ntfy");
+  }
+
+  /** Answers read from the chat in bb: what the app does with them, what it doesn't, and the way back for a setup from before. */
+  private void answersPage(BbBridge bb) {
+    heading(tr("Settings"), tr("Answers"), tr("In a call the app reads the answers aloud, straight from the chat in bb. After a dictation it offers text to insert while its panel is open."));
+    assistantHeader();
+    String problem = Answers.problem(bb.assistant);
+    if (!problem.isEmpty()) ui.add(content, ui.text(tr("Answers can't be read right now: %1$s", problem), 14, Ui.WARN), 12);
+    ui.add(content, ui.text(tr("The app sends no notifications about answers. Your agent or bb can: bb has its own under its settings."), 14, Ui.MUTED), 14);
+    if (bb.hadNtfy())
+      ui.add(content, ui.button(tr("Go back to ntfy"), Ui.Kind.QUIET, v -> new AlertDialog.Builder(this)
+          .setTitle(tr("Go back to ntfy?"))
+          .setMessage(tr("Answers then come through the ntfy app again, and this app installs its skills in bb if they're missing."))
+          .setPositiveButton(tr("Go back to ntfy"), (d, w) -> answersFromChat(bb, false))
+          .setNegativeButton(tr("Cancel"), null)
+          .show()), 20);
   }
 
   /** Subscribes in the ntfy app; without it, where to get it. */
@@ -3937,7 +3949,7 @@ public final class MainActivity extends Activity {
     live.setOnCheckedChangeListener((b, on) -> prefs.edit().putBoolean(HandsFree.LIVE, on).apply());
     ui.add(content, ui.row(tr("Live transcription"), tr("Your words are written down as you speak, and a send word sends at once. Off, or without a key: written down at each pause."), live, null), 8);
     ui.add(content, ui.row(tr("Live transcription model"), liveLabel(), null, v -> open("live")), 8);
-    talkerSetting();
+    if (!new BbBridge(this, 0).fromChat()) talkerSetting(); // It needs its skill and ntfy.
     recentEvents();
   }
 
@@ -4793,6 +4805,7 @@ public final class MainActivity extends Activity {
   @Override
   protected void onResume() {
     super.onResume();
+    Answers.visible(this, true);
     if ("always".equals(prefs.getString("bubbleMode", "recording"))
         && Settings.canDrawOverlays(this)
         && DictationService.instance == null
@@ -4810,6 +4823,7 @@ public final class MainActivity extends Activity {
   @Override
   protected void onPause() {
     saveEdits();
+    Answers.visible(this, false);
     main.removeCallbacks(refresh);
     main.removeCallbacks(hfMeterTicker);
     super.onPause();

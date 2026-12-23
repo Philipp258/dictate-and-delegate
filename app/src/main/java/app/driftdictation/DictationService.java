@@ -852,6 +852,10 @@ public final class DictationService extends Service {
   private void listen(Session s, long sentAt) {
     stopListening();
     BbBridge bb = new BbBridge(this, s.assistant);
+    if (bb.fromChat()) {
+      Answers.wanting(this, new Answers.Wanting(s.assistant, s.request, text -> main.post(() -> offer(s, text))));
+      return;
+    }
     String topic;
     try {
       topic = bb.ntfyTopic();
@@ -868,19 +872,24 @@ public final class DictationService extends Service {
               keepReply(this, s.request, text);
               main.post(
                   () -> {
-                    if (session != s) return;
-                    s.reply = text;
-                    s.message = tr("Your chief of staff sent text to insert");
-                    listener = null;
-                    prefs.edit().putLong("historyRevision", System.nanoTime()).apply();
-                    renderBubble();
-                    touch();
+                    if (session == s) listener = null;
+                    offer(s, text);
                   });
             });
     listener.start();
   }
 
+  private void offer(Session s, String text) {
+    if (session != s) return;
+    s.reply = text;
+    s.message = tr("Your chief of staff sent text to insert");
+    prefs.edit().putLong("historyRevision", System.nanoTime()).apply();
+    renderBubble();
+    touch();
+  }
+
   private void stopListening() {
+    Answers.wanting(this, null);
     if (listener != null) {
       listener.finish();
       listener = null;

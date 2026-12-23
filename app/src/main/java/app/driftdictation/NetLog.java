@@ -123,6 +123,9 @@ final class NetLog {
     return new Call(what, method, target(url, secrets));
   }
 
+  /** On this thread only what fails is logged: looking for answers every few seconds would push everything else out. */
+  static final ThreadLocal<Boolean> ONLY_FAILURES = new ThreadLocal<>();
+
   /** One request: filled in as it goes, written once at end(). */
   static final class Call {
     final long started = clock.getAsLong();
@@ -198,6 +201,7 @@ final class NetLog {
         if (ended) return;
         ended = true;
       }
+      if (Boolean.TRUE.equals(ONLY_FAILURES.get()) && failure == null && status < 400) return;
       long ms = (System.nanoTime() - startNanos) / 1_000_000;
       String netAfter = net();
       String net = netAfter.equals(netBefore) ? netAfter : netBefore + " → " + netAfter;
