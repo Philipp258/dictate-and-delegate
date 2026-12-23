@@ -121,7 +121,7 @@ final class ChiefSkills {
     }
   }
 
-  /** "chief-of-staff:<hash>,dictate-and-delegate:<hash>": what's installed when all is current. */
+  /** "dictate-and-delegate:<hash>,dictate-and-delegate-talker:<hash>": what's installed when all is current. */
   static String summary(Map<String, String> files) {
     StringBuilder s = new StringBuilder();
     for (Map.Entry<String, String> e : files.entrySet())
