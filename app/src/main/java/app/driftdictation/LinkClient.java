@@ -60,8 +60,8 @@ final class LinkClient {
     /** Something of a meeting (by its ID) is there, or (why, else null) will not be ("": it waited too long). */
     void meeting(String id, String why);
 
-    /** The page of a meeting. */
-    void page(String meeting, String html, String open);
+    /** The page of a meeting changed: the file to fetch it from (download). */
+    void page(String meeting, String file, String open);
   }
 
   /** An address and its key, from the one link the user gets. */
@@ -486,6 +486,14 @@ final class LinkClient {
   synchronized boolean pending() {
     for (Frame f : frames.values()) if (f.refused == null) return true;
     return false;
+  }
+
+  /** What was said in this meeting isn't sent any more, as far as it hasn't gone (that it began and is over still is). */
+  void forgetWords(String meeting) {
+    synchronized (this) {
+      if (frames.values().removeIf(f -> f.meeting().equals(meeting) && f.json.optString("t").equals("transcript"))) change();
+    }
+    writeNow();
   }
 
   /** Something of this meeting is still on its way. */
@@ -1011,7 +1019,7 @@ final class LinkClient {
       case "say" -> listener.say(n, to, of, m.optString("text"), m.optLong("at"), late);
       case "insert" -> kept = insert(m);
       case "done" -> listener.done(to);
-      case "page" -> listener.page(str(m, "meeting"), str(m, "html"), str(m, "open"));
+      case "page" -> listener.page(str(m, "meeting"), str(m, "file"), str(m, "open"));
       default -> listener.failed(to, str(m, "why"), m.optBoolean("again"));
     }
     synchronized (this) {
@@ -1430,7 +1438,35 @@ final class LinkClient {
         });
   }
 
-  /** The other side answered, but didn't take a file. */
+  /** Fetches a text file from the other side, beside the connection. One larger than max comes cut off, just over it. */
+  String download(String id, int max) throws IOException {
+    if (!id.matches("[\\w-]+")) throw new IOException("not a file's ID");
+    return NetLog.request(
+        "link file", "GET", address.file(id),
+        net -> {
+          java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(address.file(id)).openConnection();
+          try {
+            c.setConnectTimeout(15_000);
+            c.setReadTimeout(30_000);
+            c.setInstanceFollowRedirects(false);
+            c.setRequestProperty("Authorization", "Bearer " + address.key());
+            int status = c.getResponseCode();
+            net.status(status);
+            if (status != 200) throw new FileRefused(status);
+            try (java.io.InputStream in = c.getInputStream()) {
+              byte[] all = in.readNBytes(max + 1);
+              net.received(all.length);
+              long said = c.getContentLengthLong();
+              if (all.length <= max && said >= 0 && all.length < said) throw new IOException("cut off");
+              return new String(all, java.nio.charset.StandardCharsets.UTF_8);
+            }
+          } finally {
+            c.disconnect();
+          }
+        });
+  }
+
+  /** The other side answered, but didn't take or give a file. */
   static final class FileRefused extends IOException {
     final int status;
 

@@ -38,8 +38,8 @@ final class FakeLink implements Closeable {
   final TreeMap<Long, JSONObject> items = new TreeMap<>();
   int connections;
   String box = "box-1", name = "Ada", open = "https://example.org/chat", key = KEY;
-  /** What goes out does so in pieces of 16 KB, with this between them. */
-  volatile int slowMs;
+  /** What a file is answered with instead, 0 for as it should be. */
+  volatile int fileStatus;
   /** Not empty: the key is an invitation; this one comes with the welcome and, once used, is the only one. */
   volatile String newKey = "";
   JSONArray accepts = new JSONArray().put("files").put("report").put("data").put("meeting");
@@ -52,6 +52,14 @@ final class FakeLink implements Closeable {
   volatile boolean mute, down;
   /** Called with each frame taken. */
   java.util.function.Consumer<JSONObject> onTaken = f -> {};
+
+  /** The page of a meeting changed: its file here, and the news of it. */
+  void page(String meeting, String file, String html, String open) {
+    synchronized (this) {
+      if (html != null) files.put(file, html.getBytes(StandardCharsets.UTF_8));
+    }
+    item(json("t", "page", "meeting", meeting, "file", file, "size", html == null ? 9 : html.length(), "open", open == null ? JSONObject.NULL : open));
+  }
 
   private final ServerSocket server;
   private long n;
@@ -227,6 +235,17 @@ final class FakeLink implements Closeable {
         out.write("HTTP/1.1 201 Created\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
         return;
       }
+      if (request[0].equals("GET") && request[1].startsWith("/v1/files/")) {
+        byte[] body;
+        synchronized (this) {
+          body = files.get(request[1].substring(10));
+        }
+        int status = fileStatus > 0 ? fileStatus : body == null ? 404 : 200;
+        out.write(("HTTP/1.1 " + status + " x\r\nContent-Type: text/html\r\nContent-Length: " + (status == 200 ? body.length : 0) + "\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+        if (status == 200) out.write(body);
+        out.flush();
+        return;
+      }
       if (!request[1].equals("/v1/ws")) {
         out.write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
         return;
@@ -275,12 +294,9 @@ final class FakeLink implements Closeable {
         }
         f.write(data);
         byte[] all = f.toByteArray();
-        for (int at = 0; at < all.length; at += 16_384) {
-          if (at > 0 && slowMs > 0) Thread.sleep(slowMs);
-          out.write(all, at, Math.min(16_384, all.length - at));
-          out.flush();
-        }
-      } catch (IOException | InterruptedException ignored) {
+        out.write(all);
+        out.flush();
+      } catch (IOException ignored) {
         /* It reconnects. */
       }
     }

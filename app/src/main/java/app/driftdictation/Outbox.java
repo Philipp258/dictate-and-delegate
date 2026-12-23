@@ -615,6 +615,7 @@ final class Outbox {
     next = Math.min(next, Everything.next(context));
     // The longer the newest of it waits, the rarer: an assistant that's off overnight costs no battery all night.
     if (Link.pending(context)) next = Math.min(next, now + Math.max(60_000, Math.min(3600_000, Link.waiting(context) / 4)));
+    if (Link.visits(context)) next = Math.min(next, now + 15 * 60_000L);
     if (next != Long.MAX_VALUE) schedule(context, Math.max(0, next - now));
   }
 
@@ -678,6 +679,7 @@ final class Outbox {
               () -> {
                 try {
                   flush(getApplicationContext(), false);
+                  Link.visit(getApplicationContext());
                 } finally {
                   jobFinished(params, false);
                 }

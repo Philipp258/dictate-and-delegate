@@ -80,6 +80,7 @@ public final class TranscriptActivity extends Activity {
   private EditText search;
   private android.widget.Switch phoneSwitch;
   private String shownPageFor = "";
+  private long shownPageAt;
   private int keepScroll = -1;
   /** Why the page can't be shown ("" when it can): until its next version, or another transcript. */
   private String pageBroken = "";
@@ -523,7 +524,7 @@ public final class TranscriptActivity extends Activity {
       boolean again = m != null && !m.again.isEmpty() && !m.followed();
       String missing = hub.feed.error(id);
       if (missing.isEmpty() && again) missing = hub.feed.unfinished(m);
-      if (!missing.isEmpty()) list.add(new Alert(missing, again ? tr("Send again") : null, () -> run(tr("Sending…"), () -> hub.feed.again(id)), false));
+      if (!missing.isEmpty()) list.add(new Alert(missing, again ? tr("Send again") : null, () -> run(tr("Sending…"), () -> hub.sendAgain(id)), false));
       if (liveView && !hub.recoverError.isEmpty()) list.add(new Alert(hub.recoverError, null, null, false));
     }
     StringBuilder key = new StringBuilder();
@@ -654,6 +655,23 @@ public final class TranscriptActivity extends Activity {
 
   // ------------------------------------------------------------------ the page
 
+  private void askToOpen(Uri u) {
+    if (isFinishing() || isDestroyed()) return;
+    String all = u.toString(), shown = all.length() > 300 ? all.substring(0, 300) + "… (" + I18n.plural(all.length(), "%1$d character", "%1$d characters") + ")" : all;
+    new AlertDialog.Builder(this)
+        .setTitle(tr("Open this link in the browser?"))
+        .setMessage(shown)
+        .setPositiveButton(tr("Open"), (d, w) -> {
+          try {
+            startActivity(new Intent(Intent.ACTION_VIEW, u));
+          } catch (RuntimeException ex) {
+            fail(tr("No app opens this link: %1$s", shown));
+          }
+        })
+        .setNegativeButton(tr("Cancel"), null)
+        .show();
+  }
+
   /** The page's view, made when there is a page to show. Throws where this phone has none that works. */
   private void makeWeb() {
     if (web != null) return;
@@ -671,15 +689,11 @@ public final class TranscriptActivity extends Activity {
         new WebViewClient() {
           @Override
           public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-            // A link on the page opens in the browser, not in place of the page.
+            // A link on the page opens in the browser, not in place of the page, and only when he
+            // has seen where it leads: a tap anywhere lets the page's scripts ask for one, and an
+            // address can carry what was said.
             Uri u = request.getUrl();
-            if (!request.hasGesture()) return true; // Only his tap leaves the page: its scripts can't send anything out that way.
-            if ("https".equals(u.getScheme()) || "http".equals(u.getScheme()))
-              try {
-                startActivity(new Intent(Intent.ACTION_VIEW, u));
-              } catch (RuntimeException ex) {
-                fail(tr("No app opens this link: %1$s", u.toString()));
-              }
+            if (request.hasGesture() && ("https".equals(u.getScheme()) || "http".equals(u.getScheme()))) askToOpen(u);
             return true;
           }
 
@@ -714,7 +728,8 @@ public final class TranscriptActivity extends Activity {
       shownPageFor = "";
       return;
     }
-    if (reload || !id.equals(shownPageFor)) {
+    if (reload || !id.equals(shownPageFor) || hub.pageAt(id) != shownPageAt) { // Also one that came while the screen was off.
+      shownPageAt = hub.pageAt(id);
       pageBroken = "";
       boolean same = id.equals(shownPageFor);
       shownPageFor = id;
@@ -736,7 +751,7 @@ public final class TranscriptActivity extends Activity {
       if (html.isEmpty()) throw new IllegalStateException(tr("it can't be read"));
       makeWeb();
       keepScroll = same ? web.getScrollY() : -1;
-      web.loadDataWithBaseURL(null, html, "text/html", "utf-8", null);
+      web.loadDataWithBaseURL(null, Meeting.alone(html), "text/html", "utf-8", null);
     } catch (RuntimeException ex) { // No WebView on this phone, or it is switched off.
       hub.log("meeting: the page can't be shown: " + ex);
       pageBroken = tr("The meeting page can't be shown on this phone: %1$s", String.valueOf(ex.getMessage()));

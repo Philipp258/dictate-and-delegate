@@ -24,7 +24,7 @@ import org.json.JSONObject;
  */
 final class Link implements LinkClient.Listener {
   /** The Vault's entry with the link, and the settings beside it, per assistant (Assistants.key). */
-  static final String ADDRESS = "linkAddress", HOST = "linkHost", NAME = "linkName", OPEN = "linkOpen", ACCEPTS = "linkAccepts";
+  static final String ADDRESS = "linkAddress", HOST = "linkHost", NAME = "linkName", OPEN = "linkOpen", ACCEPTS = "linkAccepts", SINCE = "linkSince";
 
   /** A message of a dictation is waited for this long: without a connection, and in all. */
   static final long GONE_MS = 8_000, WAIT_MS = 60_000;
@@ -83,6 +83,12 @@ final class Link implements LinkClient.Listener {
   /** The host behind the link, "" without one. */
   static String host(Context c, int assistant) {
     return settings(c).getString(Assistants.key(assistant, HOST), "");
+  }
+
+  /** Which link it is, "" without one: a new one from the same place is another (its side doesn't know what the old one began). */
+  static String identity(Context c, int assistant) {
+    String since = settings(c).getString(Assistants.key(assistant, SINCE), "");
+    return host(c, assistant) + (since.isEmpty() || host(c, assistant).isEmpty() ? "" : "#" + since);
   }
 
   /** The page where the conversation can be read, "" without one. */
@@ -184,7 +190,7 @@ final class Link implements LinkClient.Listener {
     synchronized (LINKS) {
       letGo(c, assistant);
       vault.put(Assistants.key(assistant, ADDRESS), a.base() + "/#" + key[0]);
-      SharedPreferences.Editor e = settings(c).edit().putString(Assistants.key(assistant, HOST), a.host());
+      SharedPreferences.Editor e = settings(c).edit().putString(Assistants.key(assistant, HOST), a.host()).putString(Assistants.key(assistant, SINCE), LinkClient.newId());
       e.putString(Assistants.key(assistant, NAME), name[0]).putString(Assistants.key(assistant, OPEN), name[1]).putString(Assistants.key(assistant, ACCEPTS), name[2]);
       if (!e.commit()) throw new IOException(tr("Could not save your changes"));
     }
@@ -255,7 +261,7 @@ final class Link implements LinkClient.Listener {
       letGo(c, assistant);
       new Vault(c).remove(Assistants.key(assistant, ADDRESS));
       SharedPreferences.Editor e = settings(c).edit();
-      for (String k : new String[] {HOST, NAME, OPEN, ACCEPTS}) e.remove(Assistants.key(assistant, k));
+      for (String k : new String[] {HOST, NAME, OPEN, ACCEPTS, SINCE, MEETING_OVER}) e.remove(Assistants.key(assistant, k));
       e.commit();
     }
     Outbox.forget(c, assistant);
@@ -341,7 +347,7 @@ final class Link implements LinkClient.Listener {
   static void look(Context c) {
     settle(c);
     each(c, l -> {
-      if (l.client.awaits() || l.client.pending()) l.client.hold("look", 60_000);
+      if (l.client.awaits() || l.client.pending() || meetingOver(c, l.assistant, LOOK_MS)) l.client.hold("look", 60_000);
     });
   }
 
@@ -501,11 +507,47 @@ final class Link implements LinkClient.Listener {
 
   // ------------------------------------------------------------------ a meeting
 
+  /** When a meeting with this assistant was last over (wall clock). */
+  private static final String MEETING_OVER = "meetingOver";
+
+  /** Its last page, or that it isn't finished, may still come: looked for every 15 minutes this long, and for a day whenever the app is opened. */
+  private static final long VISIT_MS = 2 * 60 * 60_000L, LOOK_MS = 24 * 60 * 60_000L;
+
+  private static boolean meetingOver(Context c, int assistant, long within) {
+    long ago = System.currentTimeMillis() - settings(c).getLong(Assistants.key(assistant, MEETING_OVER), 0);
+    return ready(c, assistant) && ago >= 0 && ago < within;
+  }
+
+  static boolean visits(Context c) {
+    for (int a = 0; a < Assistants.COUNT; a++) if (meetingOver(c, a, VISIT_MS)) return true;
+    return false;
+  }
+
+  /** In the background after a meeting: connected for a moment, so what waits there comes. Takes up to 25 s. */
+  static void visit(Context c) {
+    for (int a = 0; a < Assistants.COUNT; a++) {
+      Link l = meetingOver(c, a, VISIT_MS) ? quietly(c, a) : null;
+      if (l == null || l.client.connected()) continue;
+      l.client.hold("visit", 30_000);
+      try {
+        for (int i = 0; i < 100 && !l.client.connected(); i++) Thread.sleep(200);
+        if (l.client.connected()) Thread.sleep(3_000);
+        for (int i = 0; i < 100 && Transcripts.get(c).fetching(); i++) Thread.sleep(200);
+      } catch (InterruptedException ex) {
+        return;
+      } finally {
+        l.client.release("visit");
+      }
+    }
+  }
+
   /** Something of a meeting: kept here until it's there. The connection stays for the page that follows it. */
   void meeting(JSONObject frame) throws IOException {
     client.meeting(frame);
     client.hold("meeting", Meeting.AFTER_MS);
-    if (frame.optString("state").equals("ended")) Outbox.soon(context, 5_000);
+    if (!frame.optString("state").equals("ended")) return;
+    settings(context).edit().putLong(Assistants.key(assistant, MEETING_OVER), System.currentTimeMillis()).apply();
+    Outbox.soon(context, 5_000);
   }
 
   // ------------------------------------------------------------------ what goes
@@ -613,6 +655,7 @@ final class Link implements LinkClient.Listener {
 
   @Override
   public void connection(boolean up, String why) {
+    if (up) Transcripts.get(context).online();
     HandsFreeSession s = call;
     if (s == null) return;
     s.reaching(false);
@@ -713,8 +756,8 @@ final class Link implements LinkClient.Listener {
   }
 
   @Override
-  public void page(String meeting, String html, String open) {
-    Transcripts.get(context).page(meeting, html, open);
+  public void page(String meeting, String file, String open) {
+    Transcripts.get(context).page(meeting, file, open);
   }
 
   @Override
@@ -886,6 +929,6 @@ final class Link implements LinkClient.Listener {
 
     public void meeting(String id, String why) {}
 
-    public void page(String meeting, String html, String open) {}
+    public void page(String meeting, String file, String open) {}
   }
 }

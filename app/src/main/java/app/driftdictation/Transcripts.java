@@ -55,6 +55,10 @@ final class Transcripts {
   private final List<java.util.function.Consumer<String>> pageListeners = new CopyOnWriteArrayList<>();
   private final ScheduledExecutorService ticker = Executors.newSingleThreadScheduledExecutor(r -> new Thread(r, "transcript-tick"));
 
+  /** Pages are fetched on a thread of their own: a slow line holds up nothing else. */
+  private final java.util.concurrent.ExecutorService fetcher = Executors.newSingleThreadExecutor(r -> new Thread(r, "meeting-page"));
+  private final Object toFetch = new Object();
+
   /** The transcript the screen shows ("" = the one recording), and whether the screen is open. */
   volatile String viewed = "";
   volatile boolean screenOpen;
@@ -116,7 +120,7 @@ final class Transcripts {
       }
 
       public String host(int assistant) {
-        return Link.host(app, assistant);
+        return Link.identity(app, assistant);
       }
 
       public boolean takesMeetings(int assistant) {
@@ -125,6 +129,15 @@ final class Transcripts {
 
       public void send(int assistant, org.json.JSONObject frame) throws IOException {
         Link.need(app, assistant).meeting(frame);
+      }
+
+      public String page(int assistant, String file) throws IOException {
+        try {
+          return Link.need(app, assistant).client.download(file, Meeting.PAGE_MAX);
+        } catch (LinkClient.FileRefused no) {
+          if (no.status == 404) return null;
+          throw no;
+        }
       }
 
       public boolean going(int assistant, String meeting) {
@@ -339,6 +352,14 @@ final class Transcripts {
       }
   }
 
+  private Meeting.Kept meetingOf(String id) {
+    try {
+      return load(id).meeting;
+    } catch (IOException unreadable) {
+      return null; // It can be deleted all the same.
+    }
+  }
+
   void remove(String id) throws IOException {
     LiveTranscript.Transcript t = live.transcript();
     if (t != null && t.id.equals(id)) throw new IOException(tr("This transcript is still the current one: press End first, then delete it."));
@@ -347,6 +368,9 @@ final class Transcripts {
       ended = null;
     }
     feed.forget(id);
+    Meeting.Kept m = meetingOf(id);
+    Link l = m == null ? null : Link.quietly(app, m.assistant);
+    if (l != null) l.client.forgetWords(m.id); // What was said and hasn't gone doesn't go any more.
     store.remove(id);
     //noinspection ResultOfMethodCallIgnored
     pageFile(id).delete();
@@ -374,6 +398,11 @@ final class Transcripts {
   File pageFile(String id) {
     if (!id.matches("[\\w-]+")) throw new IllegalArgumentException("Not a transcript: " + id);
     return new File(pages, id + ".html");
+  }
+
+  /** When the page of a transcript was stored, 0 before there is one. */
+  long pageAt(String id) {
+    return id.isEmpty() ? 0 : pageFile(id).lastModified();
   }
 
   boolean hasPage(String id) {
@@ -413,13 +442,55 @@ final class Transcripts {
         });
   }
 
-  /** A page came: kept before the link takes it for received. */
-  void page(String meeting, String html, String open) {
-    String id = feed.page(meeting, html, open);
-    if (!id.isEmpty())
-      main.post(() -> {
-        for (java.util.function.Consumer<String> l : pageListeners) l.accept(id);
-      });
+  /** The page changed: which file it is is kept before the link takes the news for received, then it's fetched. */
+  void page(String meeting, String file, String open) {
+    String id = feed.page(meeting, file, open);
+    if (id.isEmpty()) return;
+    synchronized (toFetch) {
+      java.util.Set<String> ids = new java.util.HashSet<>(state.getStringSet("pages", java.util.Set.of()));
+      if (ids.add(id)) state.edit().putStringSet("pages", ids).commit();
+    }
+    fetcher.execute(this::fetchPages);
+  }
+
+  /** A page is still to be fetched, also from before the app was stopped. */
+  boolean fetching() {
+    return !state.getStringSet("pages", java.util.Set.of()).isEmpty();
+  }
+
+  /** A link is connected again. */
+  void online() {
+    if (!fetching()) return;
+    feed.hurry();
+    fetcher.execute(this::fetchPages);
+  }
+
+  private void fetchPages() {
+    for (String id : new java.util.ArrayList<>(state.getStringSet("pages", java.util.Set.of())))
+      try {
+        if (feed.fetches(id, true)) {
+          if (feed.fetch(id))
+            main.post(() -> {
+              for (java.util.function.Consumer<String> l : pageListeners) l.accept(id);
+            });
+          if (feed.fetches(id, false)) ticker.schedule(() -> fetcher.execute(this::fetchPages), feed.fetchIn(id) + 50, TimeUnit.MILLISECONDS);
+        }
+        synchronized (toFetch) {
+          if (feed.fetches(id, false)) continue; // Again later.
+          java.util.Set<String> ids = new java.util.HashSet<>(state.getStringSet("pages", java.util.Set.of()));
+          ids.remove(id);
+          state.edit().putStringSet("pages", ids).apply();
+        }
+      } catch (RuntimeException ex) {
+        log("meeting: the page of " + id + ": " + ex);
+      }
+  }
+
+  /** The end of a meeting that isn't finished, once more; should the app be stopped meanwhile, at its next start. */
+  void sendAgain(String id) throws IOException {
+    state.edit().putString("ending", id).commit();
+    feed.again(id);
+    state.edit().remove("ending").apply();
   }
 
   /** The screen shows this transcript now ("" = the one recording): a page that waits is fetched at once. */
@@ -438,6 +509,7 @@ final class Transcripts {
 
   /** Sends what's new when it's due, and keeps the connection while a meeting is recorded or looked at. */
   private void tick() {
+    if (fetching()) fetcher.execute(this::fetchPages);
     LiveTranscript.Transcript t = live.transcript();
     boolean recording = live.state() == LiveTranscript.State.RECORDING;
     if (recording && Meeting.followed(t)) {
@@ -458,7 +530,7 @@ final class Transcripts {
         return;
       }
     if (shown == null || shown.meeting == null || shown.meeting.id.isEmpty()) return;
-    if (shown.meeting.host.equals(Link.host(app, shown.meeting.assistant))) connected(shown.meeting, 60_000);
+    if (shown.meeting.host.equals(Link.identity(app, shown.meeting.assistant))) connected(shown.meeting, 60_000);
     changed(); // Whether the connection is there.
   }
 

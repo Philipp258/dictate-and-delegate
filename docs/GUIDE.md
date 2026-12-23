@@ -85,7 +85,7 @@ Home → **📝 Live transcript** writes down what the microphone hears while it
 **Your assistant can follow it as a meeting**, if its side takes meetings (otherwise the screen says why nobody follows):
 
 - **Let … follow** starts it: what is said from then on goes there every 3 minutes, not what was said before. **Send now** (also in the notification) sends at once, with the words still being spoken, when you want something done about what was just said.
-- **Meeting page:** your assistant keeps a page of the meeting. It shows in a second tab, also full screen, and changes by itself; past meetings keep theirs. The page can't load anything from outside or read anything in the app; only a link you tap opens, in the browser. **⋯ → Open the page** opens it, or the conversation about it, in the browser, where the assistant gives an address.
+- **Meeting page:** your assistant keeps a page of the meeting. It shows in a second tab, also full screen, and changes by itself; past meetings keep theirs. The page can't load anything from outside or read anything in the app; a link on it opens in the browser, after you've seen where it leads. For two hours after a meeting the app looks every 15 minutes for its last version. **⋯ → Open the page** opens it, or the conversation about it, in the browser, where the assistant gives an address.
 - **End meeting** sends the rest and that it's over; **⋯ → Stop following** does the same and the transcript goes on.
 - Without a connection, everything waits on the phone and goes by itself, in order. A part that didn't get there is shown and goes again with the next. If the end isn't done with, a notification says so, and **Send again** is on that meeting.
 
@@ -114,6 +114,8 @@ Have Anthropic API credits? Settings → **Models & providers** → **Anthropic 
 ## Data
 
 Dictate & Delegate has no server, so everything it keeps is on the phone, in its private storage, which other apps can't read and which isn't backed up. Live transcripts and meeting pages stay there until you delete them. Your keys and your assistants' links are also encrypted with a key in Android's Keystore; notes, templates and the last transcript are not, so the app opens quickly however many notes you have. Settings → **Data on this phone**: **Keep audio for 7 days** (on by default) keeps recordings for redos, at most 100 MB, and **Delete saved audio** keeps text and costs. **Delete local data** removes notes, audio, templates, words, About you, both keys, your assistants' links and settings from the phone; your accounts at OpenRouter and Anthropic and what your assistants already have stay as they are. Dictate & Delegate's own language follows the system or Settings → **Using Dictate & Delegate** → **Language**.
+
+**Settings on another device:** **Export settings** in Settings writes all settings, with your templates and words, to one file; **Import settings** reads it on another phone or on the Mac, and the other way round. The settings there are replaced, templates and words are added. The file has no keys, assistants' links, notes or recordings: enter those there.
 
 **Technical data:** if your (first) assistant's side takes it, the app sends times, sizes, models and error kinds of its requests, notes and calls there by itself, so whoever looks after it sees its speed and problems. Never text, audio, names, keys, addresses or error messages. It waits in the app while there's no network (at most 1,000 events, 14 days). Settings → Problems and speed shows when it last went and why not, says what is sent, and has the switch.
 

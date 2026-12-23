@@ -51,8 +51,10 @@ final class Meeting {
    * and a restart. Changed only by the Feed; read by anyone, at any time.
    */
   static final class Kept {
-    /** The meeting's ID on the link ("" for one of an app before 4.0: its page still shows), and whose link it is. */
+    /** The meeting's ID on the link ("" for one of an app before 4.0: its page still shows), and which link it is. */
     final String id, host;
+    /** The frames that said it began and that it's over. */
+    volatile String start = "", end = "";
     final int assistant;
     /** Since when it's followed. */
     final long at;
@@ -62,6 +64,8 @@ final class Meeting {
     volatile List<Part> parts = List.of();
     /** Where the page can be read outside the app, "" for nowhere. */
     volatile String open = "";
+    /** The newest page, while it isn't fetched yet: its file on the other side. */
+    volatile String file = "";
     /** Why its end isn't done with, "" when it is. */
     volatile String again = "";
 
@@ -76,7 +80,7 @@ final class Meeting {
       JSONArray p = new JSONArray();
       for (Part x : parts) p.put(new JSONObject().put("id", x.id()).put("turns", new JSONArray(x.turns())).put("now", x.now()).put("again", x.again()));
       return new JSONObject().put("id", id).put("host", host).put("assistant", assistant).put("at", at).put("part", part).put("sent", sent).put("sentAt", sentAt)
-          .put("endedAt", endedAt).put("parts", p).put("open", open).put("again", again);
+          .put("endedAt", endedAt).put("parts", p).put("open", open).put("file", file).put("again", again).put("start", start).put("end", end);
     }
 
     static Kept from(JSONObject o) {
@@ -86,7 +90,10 @@ final class Meeting {
       k.sentAt = o.optLong("sentAt");
       k.endedAt = o.optLong("endedAt");
       k.open = o.optString("open", o.optString("artifact"));
+      k.file = o.optString("file");
       k.again = o.optString("again");
+      k.start = o.optString("start");
+      k.end = o.optString("end");
       List<Part> parts = new ArrayList<>();
       JSONArray p = o.optJSONArray("parts");
       for (int i = 0; p != null && i < p.length(); i++) {
@@ -104,6 +111,16 @@ final class Meeting {
     boolean followed() {
       return !id.isEmpty() && endedAt == 0;
     }
+  }
+
+  /** The page with what keeps it to itself, besides the view's own settings: it loads nothing and connects to nothing. */
+  static String alone(String html) {
+    Matcher type = Pattern.compile("(?is)^\\s*(?:<!--.*?-->\\s*)*<!doctype[^>]*>").matcher(html);
+    int at = type.find() ? type.end() : 0;
+    return html.substring(0, at)
+        + "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; form-action 'none'; base-uri 'none'; webrtc 'block'\">"
+        + "<meta http-equiv=\"x-dns-prefetch-control\" content=\"off\"><script>for (const n of ['RTCPeerConnection', 'webkitRTCPeerConnection']) try { Object.defineProperty(window, n, { value: undefined }); } catch (e) {}</script>"
+        + html.substring(at);
   }
 
   static boolean followed(LiveTranscript.Transcript t) {
@@ -156,13 +173,16 @@ final class Meeting {
   interface Ends {
     String name(int assistant);
 
-    /** The host behind the link, "" without one. */
+    /** Which link it is, "" without one: another from the same place is another. */
     String host(int assistant);
 
     boolean takesMeetings(int assistant);
 
     /** Kept until it's there; what becomes of it comes back by its ID (arrived, lost). */
     void send(int assistant, JSONObject frame) throws IOException;
+
+    /** A page's file, null when it isn't there any more (a newer one is on its way). Takes as long as the line needs. */
+    String page(int assistant, String file) throws IOException;
 
     /** Something of this meeting is still on its way. */
     boolean going(int assistant, String meeting);
@@ -202,7 +222,9 @@ final class Meeting {
     }
 
     String error(String id) {
-      return errors.getOrDefault(id, "");
+      String error = errors.getOrDefault(id, "");
+      Fetch f = fetches.get(id);
+      return error.isEmpty() && f != null ? f.why() : error;
     }
 
     boolean sending(Kept m) {
@@ -220,9 +242,15 @@ final class Meeting {
       Kept before = t.meeting, m = new Kept(t.id + "-" + LinkClient.newId(), ends.host(assistant), assistant, clock.getAsLong());
       m.sent = t.count();
       m.sentAt = m.at;
+      // Followed again: what of before didn't get there (or turns out not to have) goes with the first part.
+      if (before != null && before.host.equals(m.host) && before.assistant == assistant) {
+        m.parts = before.parts;
+        m.file = before.file;
+      }
+      m.start = t.id + "-" + LinkClient.newId();
       t.meeting = m;
       try {
-        frame(m, LinkClient.newId(), t.id, new JSONObject().put("t", "meeting").put("state", "started").put("at", m.at).put("title", title(t.startedAt)).put("user", JSONObject.NULL));
+        frame(m, m.start, new JSONObject().put("t", "meeting").put("state", "started").put("at", m.at).put("title", title(t.startedAt)).put("user", JSONObject.NULL));
       } catch (JSONException impossible) {
         throw new IllegalStateException(impossible);
       } catch (IOException ex) {
@@ -259,16 +287,16 @@ final class Meeting {
       for (Part p : m.parts)
         if (!p.lost()) parts.add(p);
         else urgent |= p.now();
-      String part = LinkClient.newId();
+      String part = t.id + "-" + LinkClient.newId();
       try {
-        frame(m, part, t.id, new JSONObject().put("t", "transcript").put("part", m.part + 1).put("text", words(turns, partial, at)).put("now", urgent).put("at", at));
+        frame(m, part, new JSONObject().put("t", "transcript").put("part", m.part + 1).put("text", words(turns, partial, at)).put("now", urgent).put("at", at));
       } catch (JSONException impossible) {
         throw new IllegalStateException(impossible);
       } catch (IOException ex) {
         fault(t.id, tr("The last part couldn't be stored on this phone: %1$s", String.valueOf(ex.getMessage())));
         throw ex;
       }
-      parts.add(new Part(t.id + "-" + part, numbers, urgent, ""));
+      parts.add(new Part(part, numbers, urgent, ""));
       m.parts = parts;
       m.part++;
       m.sent = Math.max(m.sent, numbers.isEmpty() ? 0 : numbers.get(numbers.size() - 1) + 1);
@@ -280,16 +308,22 @@ final class Meeting {
 
     /** It's over: the rest goes, then the end. */
     synchronized void end(String id) throws IOException {
-      LiveTranscript.Transcript t = store.load(id);
+      end(store.load(id));
+    }
+
+    private void end(LiveTranscript.Transcript t) throws IOException {
+      String id = t.id;
       if (!followed(t) || changed(t)) return;
       Kept m = t.meeting;
       if (missing(m) || !pending(t).isEmpty()) part(t, false, null);
       long at = clock.getAsLong();
+      String end = id + "-" + LinkClient.newId();
       try {
-        frame(m, LinkClient.newId(), id, new JSONObject().put("t", "meeting").put("state", "ended").put("at", at));
+        frame(m, end, new JSONObject().put("t", "meeting").put("state", "ended").put("at", at));
       } catch (JSONException impossible) {
         throw new IllegalStateException(impossible);
       }
+      m.end = end;
       m.endedAt = at;
       log.accept("meeting: " + id + " ended");
       store.save(t);
@@ -299,11 +333,21 @@ final class Meeting {
     synchronized void again(String id) throws IOException {
       LiveTranscript.Transcript t = store.load(id);
       if (t.meeting == null || t.meeting.again.isEmpty()) return;
-      t.meeting.endedAt = 0;
-      t.meeting.again = "";
-      errors.remove(id);
-      store.save(t);
-      end(id);
+      Kept m = t.meeting;
+      long endedAt = m.endedAt;
+      String why = m.again;
+      m.endedAt = 0;
+      m.again = "";
+      try {
+        end(t);
+      } catch (IOException ex) { // It couldn't be stored: it stays unfinished, to be sent again.
+        m.endedAt = endedAt;
+        m.again = why;
+        store.save(t);
+        throw ex;
+      }
+      if (m.again.isEmpty() && !missing(m) && t.meeting.host.equals(ends.host(m.assistant))) errors.remove(id);
+      onChange.run();
     }
 
     /** The link was changed: whoever followed is gone. */
@@ -316,8 +360,8 @@ final class Meeting {
       return true;
     }
 
-    private void frame(Kept m, String id, String transcript, JSONObject f) throws IOException, JSONException {
-      ends.send(m.assistant, f.put("id", transcript + "-" + id).put("meeting", m.id));
+    private void frame(Kept m, String id, JSONObject f) throws IOException, JSONException {
+      ends.send(m.assistant, f.put("id", id).put("meeting", m.id));
     }
 
     /** One of our frames is there. */
@@ -342,6 +386,7 @@ final class Meeting {
         part |= it;
         parts.add(it ? new Part(p.id(), p.turns(), p.now(), reason) : p);
       }
+      if (!part && !frame.equals(m.start) && !frame.equals(m.end)) return; // Of an earlier meeting with this transcript.
       m.parts = parts;
       String name = ends.name(m.assistant);
       boolean tell = false;
@@ -381,8 +426,19 @@ final class Meeting {
       return tr("%1$s couldn't finish the meeting: %2$s.", ends.name(m.assistant), m.again);
     }
 
-    /** The assistant's page of a meeting. Returns its transcript, "" when it isn't shown anywhere. */
-    synchronized String page(String meeting, String html, String open) {
+    /** How the newest page of a transcript stands: tried how often, when again, and what he sees of it ("" while it may just be the line). */
+    private record Fetch(String file, int tries, long next, String why) {}
+
+    private final Map<String, Fetch> fetches = new ConcurrentHashMap<>();
+
+    /** Between two tries to fetch a page; the last one goes on. */
+    private static final long[] FETCH_AGAIN_MS = {2_000, 5_000, 15_000, 60_000, 5 * 60_000};
+
+    /** From this try on he sees that a page can't be fetched. */
+    private static final int FETCH_TOLD = 3;
+
+    /** The assistant's page of a meeting changed: noted, to be fetched. Returns its transcript, "" when it isn't shown anywhere. */
+    synchronized String page(String meeting, String file, String open) {
       String id = transcriptOf(meeting);
       LiveTranscript.Transcript t = of(id);
       if (t == null || t.meeting == null || !t.meeting.id.equals(meeting)) {
@@ -390,21 +446,99 @@ final class Meeting {
         return "";
       }
       t.meeting.open = open.startsWith("https://") ? open : "";
-      if (html.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > PAGE_MAX) fault(id, tr("A new meeting page came, but it is larger than 2 MB, so the last one stays."));
-      else
-        try {
-          store.page(id, html);
-        } catch (IOException ex) {
-          log.accept("meeting: " + ex.getMessage());
-          fault(id, tr("A new meeting page came, but it couldn't be saved: %1$s", String.valueOf(ex.getMessage())));
-        }
+      t.meeting.file = file;
       store.save(t);
       onChange.run();
       return id;
     }
 
+    /** The connection is back: what couldn't be fetched is due at once. */
+    synchronized void hurry() {
+      fetches.replaceAll((id, f) -> new Fetch(f.file(), f.tries(), 0, f.why()));
+    }
+
+    /** Whether a page of this transcript is still to be fetched; now: at once. */
+    synchronized boolean fetches(String id, boolean now) {
+      LiveTranscript.Transcript t = of(id);
+      if (t == null || t.meeting == null || t.meeting.file.isEmpty()) return false;
+      Fetch f = fetches.get(id);
+      return !now || f == null || !f.file().equals(t.meeting.file) || clock.getAsLong() >= f.next();
+    }
+
+    /** How long until a page that failed is tried again. */
+    long fetchIn(String id) {
+      Fetch f = fetches.get(id);
+      return f == null ? 0 : Math.max(0, f.next() - clock.getAsLong());
+    }
+
+    /** Fetches the newest page and stores it. No lock is held while it comes. Returns whether there's a new one to show. */
+    boolean fetch(String id) {
+      Kept m;
+      String file, html = null, why = "";
+      synchronized (this) {
+        LiveTranscript.Transcript t = of(id);
+        if (t == null || t.meeting == null || t.meeting.file.isEmpty()) return false;
+        m = t.meeting;
+        file = m.file;
+        if (!m.host.equals(ends.host(m.assistant))) { // Another link: its side doesn't have it.
+          fetched(t, id);
+          return false;
+        }
+      }
+      boolean came = false;
+      try {
+        html = ends.page(m.assistant, file);
+        came = true;
+      } catch (IOException ex) {
+        why = String.valueOf(ex.getMessage());
+      }
+      synchronized (this) {
+        LiveTranscript.Transcript t = of(id);
+        if (t == null || t.meeting == null || !t.meeting.id.equals(m.id)) return false;
+        boolean newest = t.meeting.file.equals(file), stored = false;
+        if (!came) {
+          log.accept("meeting: the page of " + id + " couldn't be fetched: " + why);
+          if (newest) retry(id, file, why, false);
+        } else if (html == null) {
+          log.accept("meeting: a page of " + id + " is gone: a newer one is on its way");
+          if (newest) fetched(t, id);
+        } else if (html.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > PAGE_MAX) {
+          if (newest) {
+            fetched(t, id);
+            fetches.put(id, new Fetch(file, 0, 0, tr("A new meeting page came, but it is larger than 2 MB, so the last one stays.")));
+          }
+        } else
+          try {
+            store.page(id, html);
+            stored = true;
+            if (newest) fetched(t, id);
+          } catch (IOException ex) {
+            log.accept("meeting: " + ex.getMessage());
+            if (newest) retry(id, file, String.valueOf(ex.getMessage()), true);
+          }
+        onChange.run();
+        return stored;
+      }
+    }
+
+    /** Nothing is to be fetched any more. */
+    private void fetched(LiveTranscript.Transcript t, String id) {
+      t.meeting.file = "";
+      fetches.remove(id);
+      store.save(t);
+    }
+
+    private void retry(String id, String file, String why, boolean storing) {
+      Fetch f = fetches.get(id);
+      // Counted on when a newer one takes its place: a line that fails for all of them is shown too.
+      int tries = f == null ? 1 : f.tries() + 1;
+      String shown = storing ? tr("A new meeting page came, but it couldn't be saved: %1$s. It is tried again by itself.", why) : tries >= FETCH_TOLD ? tr("The new meeting page couldn't be fetched: %1$s. It is tried again by itself.", why) : "";
+      fetches.put(id, new Fetch(file, tries, clock.getAsLong() + FETCH_AGAIN_MS[Math.min(tries, FETCH_AGAIN_MS.length) - 1], shown));
+    }
+
     void forget(String id) {
       errors.remove(id);
+      fetches.remove(id);
     }
 
     private LiveTranscript.Transcript of(String id) {
