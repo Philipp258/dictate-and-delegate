@@ -41,9 +41,11 @@ final class CallEnds {
 
   /** Before a call's start goes: an end still owed for an earlier one goes first. */
   static synchronized void starting(Context c, int assistant, String chat, String call) {
-    if (open(c, assistant) != null) send(c, assistant);
+    JSONObject earlier = open(c, assistant);
+    if (earlier != null && owes(earlier)) send(c, assistant);
     try {
-      save(c, assistant, new JSONObject().put("chat", chat).put("call", call).put("at", System.currentTimeMillis()));
+      // Not told even now: it waits behind this call, since told during it, it would end this one.
+      save(c, assistant, new JSONObject().put("chat", chat).put("call", call).put("at", System.currentTimeMillis()).putOpt("before", open(c, assistant)));
     } catch (JSONException impossible) {
       throw new IllegalStateException(impossible);
     }
@@ -52,18 +54,33 @@ final class CallEnds {
   /** The end was told, or the start never arrived: nothing is owed for this call. */
   static synchronized void settled(Context c, int assistant, String call) {
     JSONObject o = open(c, assistant);
-    if (o != null && o.optString("call").equals(call)) save(c, assistant, null);
+    if (o == null) return;
+    if (o.optString("call").equals(call)) done(c, assistant, o);
+    else if (o.has("before") && o.optJSONObject("before").optString("call").equals(call)) {
+      o.remove("before"); // Told while the next call began.
+      save(c, assistant, o);
+    }
+  }
+
+  /** Nothing is owed for this call; an earlier one whose end still waits is next. */
+  private static void done(Context c, int assistant, JSONObject o) {
+    JSONObject before = o.optJSONObject("before");
+    save(c, assistant, before);
+    if (before != null) Outbox.schedule(c, 5_000);
   }
 
   /** The end couldn't be told now: the outbox goes on trying. */
   static synchronized void owed(Context c, int assistant, String call, String end, long hungUp) {
     JSONObject o = open(c, assistant);
-    if (o == null || !o.optString("call").equals(call)) return; // The next call has started: that says it too.
+    if (o == null) return;
+    JSONObject of = o.optString("call").equals(call) ? o : o.optJSONObject("before"); // The next call may have started.
+    if (of == null || !of.optString("call").equals(call)) return;
     try {
-      save(c, assistant, o.put("end", withoutLastWords(end) + "\n\n[told late: the call ended at " + java.time.Instant.ofEpochSecond(hungUp / 1000) + "]").put("next", System.currentTimeMillis() + AGAIN_MS[0]));
+      of.put("end", withoutLastWords(end) + "\n\n[told late: the call ended at " + java.time.Instant.ofEpochSecond(hungUp / 1000) + "]").put("next", System.currentTimeMillis() + AGAIN_MS[0]);
     } catch (JSONException impossible) {
       throw new IllegalStateException(impossible);
     }
+    save(c, assistant, o);
     Outbox.schedule(c, AGAIN_MS[0]);
   }
 
@@ -104,7 +121,7 @@ final class CallEnds {
     try {
       new BbBridge(c, assistant).tell(o.getString("chat"), end, List.of());
       NetLog.event("a call's end, told late", "", "ok", "", "");
-      save(c, assistant, null);
+      done(c, assistant, o);
     } catch (Exception ex) {
       int tries = o.optInt("tries");
       NetLog.event("a call's end, told late", "", DictationService.friendly(ex), "", "");

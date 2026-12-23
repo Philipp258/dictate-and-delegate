@@ -18,7 +18,7 @@ final class CallLeftovers {
   private CallLeftovers() {}
 
   /** The calls going on (or still being ended): their folders are theirs. */
-  private static final Set<String> LIVE = ConcurrentHashMap.newKeySet();
+  static final Set<String> LIVE = ConcurrentHashMap.newKeySet();
 
   static File root(Context c) {
     return new File(c.getNoBackupFilesDir(), "call-sounds");
