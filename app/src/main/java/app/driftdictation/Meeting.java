@@ -113,14 +113,15 @@ final class Meeting {
     }
   }
 
-  /** The page with what keeps it to itself, besides the view's own settings: it loads nothing and connects to nothing. */
+  /** The page with what keeps it to itself, besides the view's own settings: it loads nothing and connects to nothing.
+   * It comes before anything of the page, so nothing there can run first (the page's own doctype is then passed over).
+   * Known limit: a script can get at WebRTC again through a frame it makes; Android has no switch for that.
+   */
   static String alone(String html) {
-    Matcher type = Pattern.compile("(?is)^\\s*(?:<!--.*?-->\\s*)*<!doctype[^>]*>").matcher(html);
-    int at = type.find() ? type.end() : 0;
-    return html.substring(0, at)
-        + "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; form-action 'none'; base-uri 'none'; webrtc 'block'\">"
+    return "<!DOCTYPE html>"
+        + "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; form-action 'none'; base-uri 'none'\">"
         + "<meta http-equiv=\"x-dns-prefetch-control\" content=\"off\"><script>for (const n of ['RTCPeerConnection', 'webkitRTCPeerConnection']) try { Object.defineProperty(window, n, { value: undefined }); } catch (e) {}</script>"
-        + html.substring(at);
+        + html;
   }
 
   static boolean followed(LiveTranscript.Transcript t) {
@@ -431,6 +432,26 @@ final class Meeting {
 
     private final Map<String, Fetch> fetches = new ConcurrentHashMap<>();
 
+    /** Of each page to be fetched, what came with its news: also here, as on a full disk it can't be noted in the transcript. */
+    private record News(String meeting, String file, String open) {}
+
+    private final Map<String, News> news = new ConcurrentHashMap<>();
+
+    /** The last page each transcript has: done with, also when that couldn't be noted. */
+    private final Map<String, String> done = new ConcurrentHashMap<>();
+
+    /** The transcript with the newest page there is to fetch, null when it's gone or there is none. */
+    private LiveTranscript.Transcript waiting(String id) {
+      LiveTranscript.Transcript t = of(id);
+      if (t == null || t.meeting == null) return null;
+      News n = news.get(id);
+      if (n != null && n.meeting().equals(t.meeting.id)) {
+        t.meeting.file = n.file();
+        t.meeting.open = n.open();
+      }
+      return t.meeting.file.isEmpty() || t.meeting.file.equals(done.get(id)) ? null : t;
+    }
+
     /** Between two tries to fetch a page; the last one goes on. */
     private static final long[] FETCH_AGAIN_MS = {2_000, 5_000, 15_000, 60_000, 5 * 60_000};
 
@@ -447,6 +468,7 @@ final class Meeting {
       }
       t.meeting.open = open.startsWith("https://") ? open : "";
       t.meeting.file = file;
+      news.put(id, new News(meeting, file, t.meeting.open));
       store.save(t);
       onChange.run();
       return id;
@@ -459,8 +481,8 @@ final class Meeting {
 
     /** Whether a page of this transcript is still to be fetched; now: at once. */
     synchronized boolean fetches(String id, boolean now) {
-      LiveTranscript.Transcript t = of(id);
-      if (t == null || t.meeting == null || t.meeting.file.isEmpty()) return false;
+      LiveTranscript.Transcript t = waiting(id);
+      if (t == null) return false;
       Fetch f = fetches.get(id);
       return !now || f == null || !f.file().equals(t.meeting.file) || clock.getAsLong() >= f.next();
     }
@@ -476,8 +498,8 @@ final class Meeting {
       Kept m;
       String file, html = null, why = "";
       synchronized (this) {
-        LiveTranscript.Transcript t = of(id);
-        if (t == null || t.meeting == null || t.meeting.file.isEmpty()) return false;
+        LiveTranscript.Transcript t = waiting(id);
+        if (t == null) return false;
         m = t.meeting;
         file = m.file;
         if (!m.host.equals(ends.host(m.assistant))) { // Another link: its side doesn't have it.
@@ -493,8 +515,8 @@ final class Meeting {
         why = String.valueOf(ex.getMessage());
       }
       synchronized (this) {
-        LiveTranscript.Transcript t = of(id);
-        if (t == null || t.meeting == null || !t.meeting.id.equals(m.id)) return false;
+        LiveTranscript.Transcript t = waiting(id);
+        if (t == null || !t.meeting.id.equals(m.id)) return false;
         boolean newest = t.meeting.file.equals(file), stored = false;
         if (!came) {
           log.accept("meeting: the page of " + id + " couldn't be fetched: " + why);
@@ -523,6 +545,8 @@ final class Meeting {
 
     /** Nothing is to be fetched any more. */
     private void fetched(LiveTranscript.Transcript t, String id) {
+      done.put(id, t.meeting.file);
+      news.remove(id);
       t.meeting.file = "";
       fetches.remove(id);
       store.save(t);
@@ -536,9 +560,17 @@ final class Meeting {
       fetches.put(id, new Fetch(file, tries, clock.getAsLong() + FETCH_AGAIN_MS[Math.min(tries, FETCH_AGAIN_MS.length) - 1], shown));
     }
 
-    void forget(String id) {
+    /** A transcript is deleted: with the feed held, or what is just being noted in it would bring it back. */
+    synchronized void delete(String id, Deletion files) throws IOException {
+      files.run();
       errors.remove(id);
       fetches.remove(id);
+      news.remove(id);
+      done.remove(id);
+    }
+
+    interface Deletion {
+      void run() throws IOException;
     }
 
     private LiveTranscript.Transcript of(String id) {

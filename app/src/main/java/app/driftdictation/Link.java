@@ -749,6 +749,9 @@ final class Link implements LinkClient.Listener {
   @Override
   public void meeting(String id, String cause) {
     String why = cause == null || !cause.isEmpty() ? cause : tr("it couldn't be sent for %1$d days", (int) (LinkClient.GONE_FOR_GOOD_MS / 86_400_000));
+    // Told only now that it's over (there was no connection): what comes last is looked for from now on.
+    String over = Assistants.key(assistant, MEETING_OVER);
+    if (why == null && settings(context).getLong(over, 0) > 0) settings(context).edit().putLong(over, System.currentTimeMillis()).apply();
     Transcripts.get(context).came(feed -> {
       if (why == null) feed.arrived(id);
       else feed.lost(id, why);

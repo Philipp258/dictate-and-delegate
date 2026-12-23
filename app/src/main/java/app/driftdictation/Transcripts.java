@@ -57,7 +57,8 @@ final class Transcripts {
 
   /** Pages are fetched on a thread of their own: a slow line holds up nothing else. */
   private final java.util.concurrent.ExecutorService fetcher = Executors.newSingleThreadExecutor(r -> new Thread(r, "meeting-page"));
-  private final Object toFetch = new Object();
+  /** Held while one of the lists in state is changed. */
+  private final Object lists = new Object();
 
   /** The transcript the screen shows ("" = the one recording), and whether the screen is open. */
   volatile String viewed = "";
@@ -88,8 +89,7 @@ final class Transcripts {
     live = new LiveTranscript(null, store, this::log, this::changed);
     feed = new Meeting.Feed(ends(), files(), this::log, System::currentTimeMillis, this::changed, why -> notifyProblem(tr("The meeting isn't finished"), why + " " + tr("Live transcript → this meeting → Send again.")));
     recover();
-    String ending = state.getString("ending", "");
-    if (!ending.isEmpty()) came(f -> end(ending)); // The app was stopped while it told that a meeting is over.
+    for (String ending : state.getStringSet("endings", java.util.Set.of())) came(f -> end(ending)); // The app was stopped while it told that a meeting is over.
     ticker.scheduleWithFixedDelay(this::tickQuietly, TICK_MS, TICK_MS, TimeUnit.MILLISECONDS);
   }
 
@@ -300,12 +300,11 @@ final class Transcripts {
     long until = System.currentTimeMillis() + 3_500;
     while (followed && live.closing() && System.currentTimeMillis() < until) android.os.SystemClock.sleep(50);
     LiveTranscript.Transcript t = live.transcript();
-    SharedPreferences.Editor e = state.edit().remove("recording").remove("current");
     if (followed) {
       ended = t;
-      e.putString("ending", t.id);
+      ending(t.id, true);
     }
-    e.commit();
+    state.edit().remove("recording").remove("current").commit();
     live.finish();
     audioWarning = phoneNote = "";
     if (followed) end(t.id);
@@ -315,10 +314,10 @@ final class Transcripts {
   private void end(String id) {
     try {
       feed.end(id);
-      state.edit().remove("ending").apply();
+      ending(id, false);
     } catch (IOException ex) {
       log("meeting: the end of " + id + " couldn't be told: " + ex.getMessage());
-      if (!store.exists(id)) state.edit().remove("ending").apply();
+      if (!store.exists(id)) ending(id, false);
       else notifyProblem(tr("The meeting isn't finished"), String.valueOf(ex.getMessage()));
     }
   }
@@ -367,13 +366,14 @@ final class Transcripts {
     if (e != null && e.id.equals(id)) {
       ended = null;
     }
-    feed.forget(id);
     Meeting.Kept m = meetingOf(id);
     Link l = m == null ? null : Link.quietly(app, m.assistant);
     if (l != null) l.client.forgetWords(m.id); // What was said and hasn't gone doesn't go any more.
-    store.remove(id);
-    //noinspection ResultOfMethodCallIgnored
-    pageFile(id).delete();
+    feed.delete(id, () -> {
+      store.remove(id);
+      //noinspection ResultOfMethodCallIgnored
+      pageFile(id).delete();
+    });
     log("live transcript: deleted " + id);
   }
 
@@ -446,7 +446,7 @@ final class Transcripts {
   void page(String meeting, String file, String open) {
     String id = feed.page(meeting, file, open);
     if (id.isEmpty()) return;
-    synchronized (toFetch) {
+    synchronized (lists) {
       java.util.Set<String> ids = new java.util.HashSet<>(state.getStringSet("pages", java.util.Set.of()));
       if (ids.add(id)) state.edit().putStringSet("pages", ids).commit();
     }
@@ -475,7 +475,7 @@ final class Transcripts {
             });
           if (feed.fetches(id, false)) ticker.schedule(() -> fetcher.execute(this::fetchPages), feed.fetchIn(id) + 50, TimeUnit.MILLISECONDS);
         }
-        synchronized (toFetch) {
+        synchronized (lists) {
           if (feed.fetches(id, false)) continue; // Again later.
           java.util.Set<String> ids = new java.util.HashSet<>(state.getStringSet("pages", java.util.Set.of()));
           ids.remove(id);
@@ -488,9 +488,17 @@ final class Transcripts {
 
   /** The end of a meeting that isn't finished, once more; should the app be stopped meanwhile, at its next start. */
   void sendAgain(String id) throws IOException {
-    state.edit().putString("ending", id).commit();
+    ending(id, true);
     feed.again(id);
-    state.edit().remove("ending").apply();
+    ending(id, false);
+  }
+
+  /** Notes that this meeting's end is still to be told (on: before it's tried), so it isn't lost with the app. */
+  private void ending(String id, boolean on) {
+    synchronized (lists) {
+      java.util.Set<String> ids = new java.util.HashSet<>(state.getStringSet("endings", java.util.Set.of()));
+      if (on ? ids.add(id) : ids.remove(id)) state.edit().putStringSet("endings", ids).commit();
+    }
   }
 
   /** The screen shows this transcript now ("" = the one recording): a page that waits is fetched at once. */

@@ -678,8 +678,8 @@ final class Outbox {
       new Thread(
               () -> {
                 try {
+                  Link.visit(getApplicationContext()); // First: flush sets the next time, and Android stops the running job then.
                   flush(getApplicationContext(), false);
-                  Link.visit(getApplicationContext());
                 } finally {
                   jobFinished(params, false);
                 }
