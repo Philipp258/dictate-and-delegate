@@ -138,7 +138,7 @@ final class LinkClient {
   /** The slowest line that still counts as one: 4 KB a second. */
   static final int SLOW_BYTES_PER_MS = 4;
 
-  /** A text that couldn't be kept is tried again after this. */
+  /** What couldn't be kept is tried again after this. */
   static volatile long KEEP_AGAIN_MS = 60_000;
 
   /** The other side keeps nothing longer than this: nobody needs to hear then what became of it. */
@@ -567,7 +567,8 @@ final class LinkClient {
         next = Math.min(next, now + (wanted(now) ? 30_000 : Long.MAX_VALUE / 4));
         for (JSONObject x : unkept.values()) if (x != null) next = Math.min(next, Math.max(now + 1, keepAgain));
         for (Frame f : frames.values()) if (f.notBefore > wallNow()) next = Math.min(next, now + f.notBefore - wallNow());
-        if (start == null && tell == null && changed <= tried) {
+        for (Frame f : frames.values()) if (f.keptUntil > wallNow()) next = Math.min(next, now + f.keptUntil - wallNow());
+        if (start == null && tell == null && changed <= tried && tooOld().isEmpty()) {
           notifyAll(); // Its writer: a ping may be due.
           try {
             wait(Math.max(1, next - now));
@@ -617,7 +618,7 @@ final class LinkClient {
     boolean taken = listener.stays(f.json, f.made, f.refused != null ? String.valueOf(f.refused.getMessage()) : reason);
     synchronized (this) {
       if (!taken) {
-        f.keptUntil = wallNow() + 60_000;
+        f.keptUntil = wallNow() + KEEP_AGAIN_MS;
         return;
       }
       frames.remove(f.id);

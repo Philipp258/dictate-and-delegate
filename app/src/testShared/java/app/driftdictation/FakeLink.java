@@ -31,10 +31,10 @@ final class FakeLink implements Closeable {
   static final String KEY = "test-key";
 
   /** What came, in order, each once (by its ID), and every frame as it came. */
-  final List<JSONObject> taken = new ArrayList<>(), frames = new ArrayList<>();
+  final List<JSONObject> taken = new java.util.concurrent.CopyOnWriteArrayList<>(), frames = new java.util.concurrent.CopyOnWriteArrayList<>();
   final Map<String, byte[]> files = new LinkedHashMap<>();
   /** Whatever broke the protocol. */
-  final List<String> wrong = new ArrayList<>();
+  final List<String> wrong = new java.util.concurrent.CopyOnWriteArrayList<>();
   final TreeMap<Long, JSONObject> items = new TreeMap<>();
   int connections;
   String box = "box-1", name = "Ada", open = "https://example.org/chat", key = KEY;
