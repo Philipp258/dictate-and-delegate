@@ -112,7 +112,7 @@ final class Link implements LinkClient.Listener {
   }
 
   /** The same for what can do without: null when there is none or it can't be used (logged). */
-  private static Link quietly(Context c, int assistant) {
+  static Link quietly(Context c, int assistant) {
     try {
       return of(c, assistant);
     } catch (IOException ex) {
@@ -395,6 +395,15 @@ final class Link implements LinkClient.Listener {
     } : "";
   }
 
+  // ------------------------------------------------------------------ a meeting
+
+  /** Something of a meeting: kept here until it's there. The connection stays for the page that follows it. */
+  void meeting(JSONObject frame) throws IOException {
+    client.meeting(frame);
+    client.hold("meeting", Meeting.AFTER_MS);
+    if (frame.optString("state").equals("ended")) Outbox.soon(context, 5_000);
+  }
+
   // ------------------------------------------------------------------ what goes
 
   /** What became of the files of a message: how many went, and the names of those that weren't taken. */
@@ -544,7 +553,24 @@ final class Link implements LinkClient.Listener {
   }
 
   @Override
+  public void meeting(String id, String why) {
+    Transcripts.get(context).came(feed -> {
+      if (why == null) feed.arrived(id);
+      else feed.lost(id, why);
+    });
+  }
+
+  @Override
+  public void page(String meeting, String html, String open) {
+    Transcripts.get(context).page(meeting, html, open);
+  }
+
+  @Override
   public void failed(String to, String why, boolean again) {
+    if (!Meeting.transcriptOf(to).isEmpty()) {
+      meeting(to, why);
+      return;
+    }
     try {
       DictationService.changeByRequest(
           context,
@@ -567,6 +593,10 @@ final class Link implements LinkClient.Listener {
 
   @Override
   public void state(String to, String what, String why) {
+    if (!Meeting.transcriptOf(to).isEmpty()) {
+      if (what.equals("delivered")) Transcripts.get(context).came(feed -> feed.goesOn(to));
+      return;
+    }
     String away = what.equals("waiting") ? (why.isEmpty() ? tr("no answer") : why) : "";
     HandsFreeSession s = call;
     if (s != null && s.ours(to)) s.assistantAway(away);
@@ -688,5 +718,9 @@ final class Link implements LinkClient.Listener {
     public boolean stays(JSONObject said, long made, String why) {
       return true;
     }
+
+    public void meeting(String id, String why) {}
+
+    public void page(String meeting, String html, String open) {}
   }
 }

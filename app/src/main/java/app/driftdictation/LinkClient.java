@@ -53,6 +53,12 @@ final class LinkClient {
 
     /** A message kept here that doesn't go by itself any more: refused, or too old. False: it couldn't be kept elsewhere. */
     boolean stays(JSONObject said, long made, String why);
+
+    /** Something of a meeting (by its ID) is there, or (why, else null) will not be. */
+    void meeting(String id, String why);
+
+    /** The page of a meeting. */
+    void page(String meeting, String html, String open);
   }
 
   /** An address and its key, from the one link the user gets. */
@@ -183,6 +189,11 @@ final class LinkClient {
 
     boolean said() {
       return json.optString("t").equals("said");
+    }
+
+    /** The meeting it belongs to, "" for none. */
+    String meeting() {
+      return json.optString("meeting");
     }
   }
 
@@ -356,6 +367,12 @@ final class LinkClient {
   /** Something kept here hasn't arrived yet. */
   synchronized boolean pending() {
     for (Frame f : frames.values()) if (f.refused == null) return true;
+    return false;
+  }
+
+  /** Something of this meeting is still on its way. */
+  synchronized boolean going(String meeting) {
+    for (Frame f : frames.values()) if (f.meeting().equals(meeting)) return true;
     return false;
   }
 
@@ -610,7 +627,7 @@ final class LinkClient {
         case "got" -> got(m.optString("id"));
         case "refused" -> refused(this, m);
         case "state" -> listener.state(str(m, "to"), m.optString("what"), str(m, "why"));
-        case "say", "insert", "done", "failed" -> item(this, m);
+        case "say", "insert", "done", "failed", "page" -> item(this, m);
         default -> NetLog.event("link: unknown", "", Telemetry.code(m.optString("t")), "", "");
       }
     }
@@ -687,6 +704,7 @@ final class LinkClient {
     }
     sent(f, "there");
     if (!waited && f.said()) listener.arrived(f.json, f.made);
+    if (!f.meeting().isEmpty()) listener.meeting(id, null);
   }
 
   /** What became of something sent, in the technical log: its kind, ID and time, never its words. */
@@ -696,7 +714,7 @@ final class LinkClient {
 
   private void refused(Conn c, JSONObject m) {
     String id = str(m, "id"), reason = str(m, "why");
-    boolean again = m.optBoolean("again");
+    boolean again = m.optBoolean("again"), lost;
     synchronized (this) {
       if (id.isEmpty()) { // Not a message: this app as it is. Its close follows.
         if (!again) block = Block.VERSION;
@@ -707,7 +725,8 @@ final class LinkClient {
       Frame f = frames.get(id);
       if (f == null) return;
       sent(f, "refused" + (reason.isEmpty() ? "" : ": " + reason));
-      boolean retry = again && !f.said() && f.keep;
+      // What was said in a meeting goes again with its next part, not by itself.
+      boolean retry = again && !f.said() && f.keep && !f.json.optString("t").equals("transcript");
       if (retry) {
         f.notBefore = System.currentTimeMillis() + 30_000;
         c.out.remove(id);
@@ -717,8 +736,10 @@ final class LinkClient {
         else f.went = false;
         saveNow();
       }
+      lost = !retry && !f.meeting().isEmpty();
       notifyAll();
     }
+    if (lost) listener.meeting(id, reason.isEmpty() ? "refused" : reason);
   }
 
   private void item(Conn c, JSONObject m) {
@@ -747,6 +768,7 @@ final class LinkClient {
         }
       }
       case "done" -> listener.done(to);
+      case "page" -> listener.page(str(m, "meeting"), str(m, "html"), str(m, "open"));
       default -> listener.failed(to, str(m, "why"), m.optBoolean("again"));
     }
     synchronized (this) {
@@ -768,7 +790,7 @@ final class LinkClient {
     frames.put(f.id, f);
     if (f.keep)
       try {
-        save(f.said());
+        save(f.said() || f.json.optString("t").equals("transcript"));
       } catch (IOException ex) {
         frames.remove(f.id);
         throw ex;
@@ -836,6 +858,11 @@ final class LinkClient {
     } catch (JSONException impossible) {
       throw new IllegalStateException(impossible);
     }
+  }
+
+  /** Something of a meeting (it has its ID already): kept until the other side has it. */
+  synchronized void meeting(JSONObject frame) throws IOException {
+    put(new Frame(frame, System.currentTimeMillis(), true));
   }
 
   /** The hold a call has on the connection. */
@@ -993,11 +1020,13 @@ final class LinkClient {
   }
 
   boolean giveUp(String reason) {
-    List<Frame> left = new ArrayList<>();
+    List<Frame> left = new ArrayList<>(), meetings = new ArrayList<>();
     synchronized (this) {
       for (Frame f : frames.values()) if (f.keep && f.said()) left.add(f);
+        else if (!f.meeting().isEmpty()) meetings.add(f);
     }
     for (Frame f : left) leave(f, reason);
+    for (Frame f : meetings) listener.meeting(f.id, reason);
     synchronized (this) {
       for (Frame f : left) if (frames.containsKey(f.id)) return false;
     }

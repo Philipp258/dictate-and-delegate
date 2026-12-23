@@ -20,6 +20,10 @@ import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -36,13 +40,14 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * The live transcript's screen: the transcript being recorded or a past one, Start, Pause and End,
- * the list of transcripts with search, and Copy, Save as Markdown and Delete. The transcript
- * follows new words only while you're at the bottom; scrolled up, it stays put and offers
- * "↓ Latest".
+ * The live transcript's screen (the Mac's transcript window, on a phone): the transcript being
+ * recorded or a past one, Start, Pause and End (the Mac's New), the assistant that
+ * follows it, with Send now, the page of the meeting as a second tab (also full screen), the list of
+ * transcripts with search, and Copy, Save as Markdown and Delete. The transcript follows new words
+ * only while you're at the bottom; scrolled up, it stays put and offers "↓ Latest".
  *
  * <p>The state changes up to ten times a second while words come in: the cards with buttons are
- * built again only when what they show changed, so a tap isn't lost.
+ * built again only when what they show changed, so a tap or a pasted link isn't lost.
  */
 public final class TranscriptActivity extends Activity {
   private static final int REQ_PROJECTION = 1, REQ_MIC = 2, REQ_SAVE = 3, REQ_NOTIFY = 4;
@@ -55,9 +60,9 @@ public final class TranscriptActivity extends Activity {
   private final ExecutorService io = Executors.newSingleThreadExecutor(r -> new Thread(r, "transcript-ui"));
   private final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
 
-  /** Which transcript is shown ("" = the one recording), or the list instead. */
+  /** Which transcript is shown ("" = the one recording), the list instead, the page tab, full screen. */
   private String viewing = "";
-  private boolean listing;
+  private boolean listing, pageTab, full;
   private LiveTranscript.Transcript shown; // A past transcript, loaded.
   private String callError = "", callFixLabel;
   private Runnable callFix;
@@ -66,15 +71,18 @@ public final class TranscriptActivity extends Activity {
   private String savingId = "";
 
   // Views
-  private LinearLayout root, top, controls, alerts, listPane, listBox, sourceRow;
-  private TextView titleView, statusView, timerView, subView, noteView, footer, emptyView;
-  private Button startButton, pauseButton, endButton, latest;
+  private LinearLayout root, top, controls, alerts, meetingBar, tabs, listPane, listBox, sourceRow, pagePane, fullBar;
+  private TextView titleView, statusView, timerView, subView, noteView, footer, nopage, emptyView, fullText;
+  private Button startButton, pauseButton, endButton, latest, fullSend;
   private ScrollView scroller;
   private LinearLayout turnsBox;
+  private WebView web;
   private EditText search;
   private android.widget.Switch phoneSwitch;
-  /** What the alerts were built from: built again only when it changes. */
-  private String alertsKey = "";
+  private String shownPageFor = "";
+  private int keepScroll = -1;
+  /** What each card was built from: built again only when it changes. */
+  private String alertsKey = "", meetingKey = "", tabsKey = "";
 
   /** What's drawn of the transcript: which, how many turns, the last speaker, the partial's view. */
   private String renderedId;
@@ -82,7 +90,11 @@ public final class TranscriptActivity extends Activity {
   private String renderedSpeaker;
   private View partialView;
 
-  private final Runnable onChange = this::render;
+  private final Runnable onChange = this::changed;
+  private final java.util.concurrent.atomic.AtomicBoolean reloading = new java.util.concurrent.atomic.AtomicBoolean();
+  private final java.util.function.Consumer<String> onPage = id -> {
+    if (id.equals(currentId())) showPage(true);
+  };
   private final Runnable timer =
       new Runnable() {
         public void run() {
@@ -105,7 +117,10 @@ public final class TranscriptActivity extends Activity {
   @Override
   protected void onResume() {
     super.onResume();
+    hub.screenOpen = true;
     hub.listen(onChange);
+    hub.listenPages(onPage);
+    hub.view(viewing);
     main.post(timer);
     if (listing) loadList();
     render();
@@ -114,18 +129,22 @@ public final class TranscriptActivity extends Activity {
   @Override
   protected void onPause() {
     super.onPause();
+    hub.screenOpen = false;
     hub.unlisten(onChange);
+    hub.unlistenPages(onPage);
     main.removeCallbacks(timer);
   }
 
   @Override
   protected void onDestroy() {
     io.shutdown();
+    if (web != null) web.destroy();
     super.onDestroy();
   }
 
   private void back() {
-    if (listing) {
+    if (full) setFull(false);
+    else if (listing) {
       listing = false;
       render();
     } else if (!viewing.isEmpty()) view("");
@@ -168,7 +187,7 @@ public final class TranscriptActivity extends Activity {
     root.setOnApplyWindowInsetsListener(
         (v, insets) -> {
           var i = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime());
-          v.setPadding(i.left, i.top, i.right, i.bottom);
+          v.setPadding(i.left, full ? 0 : i.top, i.right, full ? 0 : i.bottom);
           return insets;
         });
     int pad = ui.dp(16);
@@ -231,6 +250,31 @@ public final class TranscriptActivity extends Activity {
     alerts.setPadding(pad, 0, pad, 0);
     root.addView(alerts);
 
+    meetingBar = ui.vertical();
+    meetingBar.setPadding(pad, 0, pad, 0);
+    root.addView(meetingBar);
+
+    tabs = ui.horizontal();
+    tabs.setPadding(pad, ui.dp(4), ui.dp(4), 0);
+    root.addView(tabs);
+
+    // In full screen: one strip with the recording's state (or its first problem); tap to leave.
+    fullBar = ui.horizontal();
+    fullBar.setBackgroundColor(Ui.INK);
+    fullBar.setPadding(ui.dp(12), 0, ui.dp(4), 0);
+    fullText = ui.text("", 13, Ui.BG);
+    fullText.setSingleLine(true);
+    fullText.setEllipsize(android.text.TextUtils.TruncateAt.END);
+    fullBar.addView(fullText, new LinearLayout.LayoutParams(0, -2, 1));
+    fullSend = small(tr("Send now"), Ui.Kind.PRIMARY, v -> sendNow());
+    fullBar.addView(fullSend);
+    TextView exit = icon("✕", tr("Show the transcript"), v -> setFull(false));
+    exit.setTextColor(Ui.BG);
+    fullBar.addView(exit);
+    fullBar.setOnClickListener(v -> setFull(false));
+    fullBar.setVisibility(View.GONE);
+    root.addView(fullBar);
+
     FrameLayout body = new FrameLayout(this);
     scroller = new ScrollView(this);
     turnsBox = ui.vertical();
@@ -241,6 +285,47 @@ public final class TranscriptActivity extends Activity {
       if (nearBottom()) latest.setVisibility(View.GONE);
     });
     body.addView(scroller, new FrameLayout.LayoutParams(-1, -1));
+
+    pagePane = ui.vertical();
+    web = new WebView(this);
+    WebSettings s = web.getSettings();
+    // The page of the meeting: its own scripts run, but it reads nothing on the phone and loads nothing
+    // from outside (it is one self-contained file).
+    s.setJavaScriptEnabled(true);
+    s.setAllowFileAccess(false);
+    s.setAllowContentAccess(false);
+    s.setBlockNetworkLoads(true);
+    s.setDomStorageEnabled(false);
+    s.setAlgorithmicDarkeningAllowed(false);
+    web.setWebViewClient(
+        new WebViewClient() {
+          @Override
+          public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+            // A link on the page opens in the browser, not in place of the page.
+            Uri u = request.getUrl();
+            if ("https".equals(u.getScheme()) || "http".equals(u.getScheme()))
+              try {
+                startActivity(new Intent(Intent.ACTION_VIEW, u));
+              } catch (RuntimeException ex) {
+                fail(tr("No app opens this link: %1$s", u.toString()));
+              }
+            return true;
+          }
+
+          @Override
+          public void onPageFinished(WebView view, String url) {
+            if (keepScroll > 0) {
+              int y = keepScroll;
+              view.postDelayed(() -> view.scrollTo(0, y), 100);
+            }
+            keepScroll = -1;
+          }
+        });
+    pagePane.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
+    body.addView(pagePane, new FrameLayout.LayoutParams(-1, -1));
+    nopage = ui.text(tr("The meeting page appears here once there is one, a few minutes into the meeting."), 15, Ui.MUTED);
+    nopage.setPadding(pad, ui.dp(24), pad, pad);
+    body.addView(nopage, new FrameLayout.LayoutParams(-1, -2));
 
     listPane = ui.vertical();
     listPane.setPadding(pad, ui.dp(4), pad, 0);
@@ -290,15 +375,40 @@ public final class TranscriptActivity extends Activity {
     return viewing.isEmpty() ? hub.live.snapshot().id() : viewing;
   }
 
+  /** A past meeting changes too, while its end is on its way or its page comes. */
+  private void changed() {
+    render();
+    String id = viewing;
+    if (id.isEmpty() || shown == null || shown.meeting == null || io.isShutdown() || !reloading.compareAndSet(false, true)) return;
+    io.execute(
+        () -> {
+          LiveTranscript.Transcript now = null;
+          try {
+            now = hub.load(id);
+          } catch (java.io.IOException deleted) {
+            /* Shown as it was. */
+          }
+          LiveTranscript.Transcript t = now;
+          main.post(() -> {
+            reloading.set(false);
+            if (t == null || !id.equals(viewing)) return;
+            shown = t;
+            render();
+          });
+        });
+  }
+
   private void render() {
     if (isFinishing() || isDestroyed()) return;
     LiveTranscript.Snapshot s = hub.live.snapshot();
     boolean liveView = viewing.isEmpty();
+    Meeting.Kept m = liveView ? s.meeting() : shown == null ? null : shown.meeting;
     boolean recording = s.state() == LiveTranscript.State.RECORDING;
 
     titleView.setText(listing ? tr("Transcripts") : liveView ? tr("Live transcript") : Transcripts.when(shown == null ? 0 : shown.startedAt));
-    controls.setVisibility(!listing && liveView ? View.VISIBLE : View.GONE);
-    footer.setVisibility(!listing && liveView && s.state() == LiveTranscript.State.IDLE ? View.VISIBLE : View.GONE);
+    controls.setVisibility(!listing && liveView && !full ? View.VISIBLE : View.GONE);
+    top.setVisibility(full ? View.GONE : View.VISIBLE);
+    footer.setVisibility(!full && !listing && liveView && s.state() == LiveTranscript.State.IDLE ? View.VISIBLE : View.GONE);
 
     statusView.setText(statusLine(s));
     statusView.setTextColor(recording ? s.connection() == LiveTranscript.Connection.OPEN ? Ui.REC : Ui.WARN : Ui.INK);
@@ -306,7 +416,7 @@ public final class TranscriptActivity extends Activity {
     startButton.setText(s.state() == LiveTranscript.State.PAUSED ? tr("● Resume") : tr("● Start"));
     pauseButton.setVisibility(recording ? View.VISIBLE : View.GONE);
     endButton.setVisibility(s.state() == LiveTranscript.State.IDLE ? View.GONE : View.VISIBLE);
-    endButton.setText(tr("End"));
+    endButton.setText(s.meeting() != null && s.meeting().followed() ? tr("End meeting") : tr("End"));
     for (Button b : new Button[] {startButton, pauseButton, endButton}) b.setEnabled(busy.isEmpty());
     sourceRow.setVisibility(recording ? View.GONE : View.VISIBLE);
     noteView.setText(hub.phoneNote);
@@ -314,10 +424,62 @@ public final class TranscriptActivity extends Activity {
     renderTimer();
 
     renderAlerts(s, liveView);
-    scroller.setVisibility(!listing ? View.VISIBLE : View.GONE);
+    renderMeeting(s, m, liveView);
+
+    String id = currentId();
+    boolean hasPage = m != null || !hub.page(id).isEmpty();
+    if (!hasPage) pageTab = false;
+    String tk = listing + "|" + hasPage + "|" + full + "|" + pageTab;
+    if (!tk.equals(tabsKey)) {
+      tabsKey = tk;
+      tabs.removeAllViews();
+      if (!listing && hasPage && !full) {
+        tabs.addView(tab(tr("Transcript"), !pageTab, false));
+        View gap = new View(this);
+        tabs.addView(gap, new LinearLayout.LayoutParams(ui.dp(8), 1));
+        tabs.addView(tab(tr("Meeting page"), pageTab, true));
+        tabs.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+        if (pageTab) tabs.addView(icon("⤢", tr("Full screen"), v -> setFull(true)));
+      }
+    }
+    tabs.setVisibility(tabs.getChildCount() > 0 ? View.VISIBLE : View.GONE);
+
+    fullBar.setVisibility(full ? View.VISIBLE : View.GONE);
+    if (full) {
+      String problem = firstProblem(s);
+      fullText.setText(problem.isEmpty() ? statusLine(s) + (s.id().isEmpty() ? "" : " " + duration(s.recordedMs())) : "⚠ " + problem);
+      fullText.setTextColor(problem.isEmpty() ? Ui.BG : 0xffffb4a8);
+      fullSend.setVisibility(liveView && m != null && m.followed() ? View.VISIBLE : View.GONE);
+      fullSend.setEnabled(busy.isEmpty());
+    }
+
+    boolean showPage = !listing && (pageTab || full);
+    scroller.setVisibility(!listing && !showPage ? View.VISIBLE : View.GONE);
     listPane.setVisibility(listing ? View.VISIBLE : View.GONE);
-    if (listing) latest.setVisibility(View.GONE);
-    if (!listing) renderTranscript(s);
+    if (listing || showPage) latest.setVisibility(View.GONE);
+    if (showPage) showPage(false);
+    else {
+      pagePane.setVisibility(View.GONE);
+      nopage.setVisibility(View.GONE);
+    }
+    if (!listing && !showPage) renderTranscript(s);
+  }
+
+  private TextView tab(String label, boolean on, boolean page) {
+    TextView t = ui.chip(label, on, v -> {
+      pageTab = page;
+      render();
+    });
+    t.setMinHeight(ui.dp(40));
+    t.setGravity(Gravity.CENTER);
+    return t;
+  }
+
+  /** The first thing wrong with the recording now ("" when nothing): for full screen. */
+  private String firstProblem(LiveTranscript.Snapshot s) {
+    for (String w : new String[] {s.error(), s.state() == LiveTranscript.State.RECORDING ? hub.audioWarning : "", hub.feed.error(s.id())})
+      if (w != null && !w.isEmpty()) return w;
+    return "";
   }
 
   private void renderTimer() {
@@ -332,6 +494,10 @@ public final class TranscriptActivity extends Activity {
     } else if (s.state() == LiveTranscript.State.PAUSED) sub = tr("Nothing is recorded or billed while paused.");
     subView.setText(sub);
     subView.setVisibility(sub.isEmpty() ? View.GONE : View.VISIBLE);
+    if (full) {
+      String problem = firstProblem(s);
+      if (problem.isEmpty()) fullText.setText(statusLine(s) + (s.id().isEmpty() ? "" : " " + duration(s.recordedMs())));
+    }
   }
 
   /** "12 s ago", "3 min ago". */
@@ -358,13 +524,24 @@ public final class TranscriptActivity extends Activity {
     return h > 0 ? String.format(Locale.ROOT, "%d:%02d:%02d", h, m, x) : String.format(Locale.ROOT, "%d:%02d", m, x);
   }
 
+  /** "Sent up to 14:05 · next around 14:08", "Sending…", "Not there yet (no answer); it goes by itself". */
+  static String sentLine(Meeting.Kept m, Meeting.Feed feed, boolean recording, int turns) {
+    String trouble = feed.sending(m) ? feed.trouble(m) : "";
+    String sent = !trouble.isEmpty() ? tr("Not there yet (%1$s); it goes by itself", trouble) : feed.sending(m) ? tr("Sending…") : m.part > 0 || m.id.isEmpty() ? tr("Sent up to %1$s", LiveTranscript.clockTime(m.sentAt)) : tr("Nothing sent yet");
+    if (recording && m.followed()) {
+      String next = LiveTranscript.clockTime(m.sentAt + Meeting.EVERY_MS);
+      sent += " · " + (turns > m.sent ? tr("next around %1$s", next) : tr("next around %1$s if anything is said", next));
+    } else if (m.endedAt > 0) sent += " · " + tr("ended %1$s", LiveTranscript.clockTime(m.endedAt));
+    return sent;
+  }
+
   // ------------------------------------------------------------------ alerts
 
   private record Alert(String text, String fixLabel, Runnable fix, boolean neutral) {}
 
   private void renderAlerts(LiveTranscript.Snapshot s, boolean liveView) {
     List<Alert> list = new ArrayList<>();
-    if (!listing) {
+    if (!listing && !full) {
       if (!busy.isEmpty()) list.add(new Alert(busy, null, null, true));
       if (!callError.isEmpty()) list.add(new Alert(callError, callFixLabel, callFix, false));
       if (liveView) {
@@ -374,6 +551,12 @@ public final class TranscriptActivity extends Activity {
         if (s.state() != LiveTranscript.State.IDLE && !notificationsOn())
           list.add(new Alert(tr("Notifications are off for Dictate & Delegate: if the recording stops while you're in another app or the screen is off, only this screen says so."), tr("Open Android settings"), this::openNotificationSettings, false));
       }
+      String id = currentId();
+      Meeting.Kept m = liveView ? s.meeting() : shown == null ? null : shown.meeting;
+      boolean again = m != null && m.again;
+      String missing = hub.feed.error(id);
+      if (missing.isEmpty() && again) missing = tr("Not all of this meeting arrived.");
+      if (!missing.isEmpty()) list.add(new Alert(missing, again ? tr("Send again") : null, () -> run(tr("Sending…"), () -> hub.feed.again(id)), false));
       if (liveView && !hub.recoverError.isEmpty()) list.add(new Alert(hub.recoverError, null, null, false));
     }
     StringBuilder key = new StringBuilder();
@@ -409,6 +592,126 @@ public final class TranscriptActivity extends Activity {
     } catch (RuntimeException ex) {
       fail(tr("Android's notification settings didn't open: %1$s", String.valueOf(ex.getMessage())));
     }
+  }
+
+  // ------------------------------------------------------------------ the meeting bar
+
+  private void renderMeeting(LiveTranscript.Snapshot s, Meeting.Kept m, boolean liveView) {
+    String id = currentId();
+    boolean recording = liveView && s.state() == LiveTranscript.State.RECORDING, followed = m != null && m.followed();
+    List<Integer> ready = Assistants.ready(this), willing = new ArrayList<>();
+    for (int a : ready) if (Link.accepts(this, a, "meeting")) willing.add(a);
+    String sent = m == null ? "" : sentLine(m, hub.feed, recording, liveView ? s.turns().size() : 0);
+    StringBuilder key = new StringBuilder(listing + "|" + full + "|" + id + "|" + liveView + "|" + s.state() + "|" + busy.isEmpty() + "|" + willing);
+    for (int a : ready) key.append("|").append(Assistants.name(this, a));
+    if (m != null) key.append("|").append(m.id).append(m.open).append(m.endedAt).append(sent);
+    if (key.toString().equals(meetingKey)) return;
+    meetingKey = key.toString();
+    meetingBar.removeAllViews();
+    if (listing || full || id.isEmpty() || m == null && !liveView) return; // A past transcript nobody followed.
+    LinearLayout card = ui.add(meetingBar, ui.card(Ui.PANEL, 0), 6);
+    card.setPadding(ui.dp(14), ui.dp(6), ui.dp(4), ui.dp(8));
+    if (m != null) {
+      LinearLayout head = ui.horizontal();
+      TextView title = ui.strong(followed ? tr("%1$s is following", Assistants.name(this, m.assistant)) : tr("Meeting"), 15);
+      title.setSingleLine(true);
+      title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+      head.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+      if (followed || m.open.startsWith("https://")) head.addView(icon("⋯", tr("Meeting options"), v -> meetingMenu(v, id, m)));
+      card.addView(head);
+      LinearLayout line = ui.horizontal();
+      TextView sentView = ui.text(sent, 13, Ui.MUTED);
+      line.addView(sentView, new LinearLayout.LayoutParams(0, -2, 1));
+      if (liveView && followed) {
+        Button send = small(tr("Send now"), Ui.Kind.PRIMARY, v -> sendNow());
+        send.setEnabled(busy.isEmpty());
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-2, -2);
+        sp.rightMargin = ui.dp(10);
+        line.addView(send, sp);
+      }
+      card.addView(line);
+    }
+    if (followed || !liveView) return;
+    String what =
+        ready.isEmpty() ? tr("Nobody follows this transcript: no assistant is connected.")
+            : willing.isEmpty() ? tr("Nobody follows this transcript: %1$s doesn't take meetings.", Assistants.name(this, ready.get(0)))
+            : tr("Nobody follows this transcript. If an assistant does, what is said from then on goes there every 3 minutes, or at once with Send now, and a page of the meeting comes back.");
+    TextView whatView = ui.text(what, 13, Ui.MUTED);
+    whatView.setPadding(0, 0, ui.dp(10), 0);
+    card.addView(whatView);
+    if (ready.isEmpty()) {
+      Button connect = small(tr("Open settings"), Ui.Kind.QUIET, v -> startActivity(new Intent(this, MainActivity.class).putExtra("open", "handsfree")));
+      connect.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+      connect.setPadding(0, 0, 0, 0);
+      card.addView(connect);
+      return;
+    }
+    LinearLayout row = ui.horizontal();
+    row.setPadding(0, 0, ui.dp(10), 0);
+    for (int a : willing) {
+      Button follow = ui.addWeighted(row, small(tr("Let %1$s follow", Assistants.name(this, a)), Ui.Kind.PRIMARY, v -> run(tr("Sending…"), () -> hub.follow(a))), row.getChildCount() == 0 ? 0 : 8);
+      follow.setEnabled(busy.isEmpty());
+    }
+    if (!willing.isEmpty()) ui.add(card, row, 6);
+  }
+
+  private void sendNow() {
+    run(tr("Sending…"), hub::sendNow);
+  }
+
+  private void meetingMenu(View anchor, String id, Meeting.Kept m) {
+    PopupMenu p = new PopupMenu(this, anchor);
+    if (m.open.startsWith("https://")) p.getMenu().add(0, 1, 0, tr("Open the page ↗"));
+    if (m.followed()) p.getMenu().add(0, 2, 0, tr("Stop following"));
+    p.setOnMenuItemClickListener(
+        item -> {
+          if (item.getItemId() == 1) open(m.open);
+          else run(tr("Sending…"), () -> hub.feed.end(id));
+          return true;
+        });
+    p.show();
+  }
+
+  private void open(String link) {
+    try {
+      startActivity(Link.view(link));
+    } catch (RuntimeException ex) {
+      fail(tr("No app opens this link: %1$s", link));
+    }
+  }
+
+  // ------------------------------------------------------------------ the page
+
+  /** Shows the page of the meeting (reload: it changed), or that there's none yet. */
+  private void showPage(boolean reload) {
+    String id = currentId();
+    String html = hub.page(id);
+    boolean visible = !listing && (pageTab || full);
+    if (!visible) {
+      shownPageFor = "";
+      return;
+    }
+    pagePane.setVisibility(html.isEmpty() ? View.GONE : View.VISIBLE);
+    nopage.setVisibility(html.isEmpty() ? View.VISIBLE : View.GONE);
+    if (!html.isEmpty() && (reload || !id.equals(shownPageFor))) {
+      keepScroll = id.equals(shownPageFor) ? web.getScrollY() : -1;
+      shownPageFor = id;
+      web.loadDataWithBaseURL(null, html, "text/html", "utf-8", null);
+    }
+  }
+
+  private void setFull(boolean on) {
+    full = on;
+    if (on) pageTab = true;
+    android.view.WindowInsetsController c = getWindow().getInsetsController();
+    if (c != null) {
+      if (on) {
+        c.hide(WindowInsets.Type.systemBars());
+        c.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+      } else c.show(WindowInsets.Type.systemBars());
+    }
+    root.requestApplyInsets();
+    render();
   }
 
   // ------------------------------------------------------------------ the transcript
@@ -469,7 +772,7 @@ public final class TranscriptActivity extends Activity {
       if (!liveView) text = tr("Nothing was said in this transcript.");
       else if (s.state() == LiveTranscript.State.RECORDING)
         text = s.connection() == LiveTranscript.Connection.OPEN ? tr("Listening… Words appear here as they are spoken.") : tr("Connecting to AssemblyAI…");
-      else text = tr("Press Start. What the microphone hears (the room, or a meeting on another device's speaker) is written down live, and the speakers told apart.");
+      else text = tr("Press Start. What the microphone hears (the room, or a meeting on another device's speaker) is written down live, and the speakers told apart. After Start, an assistant can follow it as a meeting.");
       emptyView.setText(text);
       turnsBox.addView(emptyView);
     } else turnsBox.removeView(emptyView);
@@ -478,7 +781,7 @@ public final class TranscriptActivity extends Activity {
     else if (grew && liveView) latest.setVisibility(View.VISIBLE);
   }
 
-  /** The gap line in the phone's language (the saved text is English). */
+  /** The gap line in the phone's language (the saved text is English, for the assistant). */
   private static String gapLine(LiveTranscript.Turn t) {
     java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d\\d:\\d\\d)–(\\d\\d:\\d\\d)").matcher(t.text());
     return m.find() ? tr("No connection %1$s–%2$s: words said then may be missing.", m.group(1), m.group(2)) : t.text();
@@ -509,6 +812,7 @@ public final class TranscriptActivity extends Activity {
 
   private void showList() {
     listing = true;
+    pageTab = false;
     render();
     loadList();
   }
@@ -543,7 +847,7 @@ public final class TranscriptActivity extends Activity {
       head.addView(ui.strong(day, 15), new LinearLayout.LayoutParams(0, -2, 1));
       if (now) head.addView(ui.text(recording ? tr("● now") : tr("current"), 13, recording ? Ui.REC : Ui.TEAL));
       item.addView(head);
-      String meta = duration(x.recordedMs()) + " · " + I18n.plural(x.words(), "%1$d word", "%1$d words");
+      String meta = duration(x.recordedMs()) + " · " + I18n.plural(x.words(), "%1$d word", "%1$d words") + (x.meeting() ? " · " + tr("Meeting") : "");
       TextView metaView = ui.text(meta, 13, Ui.MUTED);
       metaView.setSingleLine(true);
       metaView.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -565,6 +869,8 @@ public final class TranscriptActivity extends Activity {
     if (id.isEmpty()) {
       viewing = "";
       shown = null;
+      pageTab = false;
+      hub.view("");
       render();
       return;
     }
@@ -575,7 +881,9 @@ public final class TranscriptActivity extends Activity {
             main.post(() -> {
               viewing = id;
               shown = t;
+              pageTab = false;
               listing = false;
+              hub.view(id);
               render();
             });
           } catch (Exception ex) {
@@ -647,7 +955,7 @@ public final class TranscriptActivity extends Activity {
       return;
     }
     if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED && !prefs.getBoolean("askedTranscriptNotifications", false)) {
-      // The recording's notification (with Pause) and a paused recording's warning.
+      // The recording's notification (with Pause and Send now) and a paused recording's warning.
       prefs.edit().putBoolean("askedTranscriptNotifications", true).apply();
       requestPermissions(new String[] {android.Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFY);
       return;
@@ -679,10 +987,21 @@ public final class TranscriptActivity extends Activity {
   }
 
   private void endTapped() {
+    LiveTranscript.Snapshot s = hub.live.snapshot();
+    String id = s.id();
+    boolean meeting = s.meeting() != null && s.meeting().followed();
+    String msg = meeting ? tr("Recording stops and this transcript is kept. %1$s gets what wasn't sent yet, and that it's over. The next Start begins a new transcript.", Assistants.name(this, s.meeting().assistant)) : tr("Recording stops and this transcript is kept. The next Start begins a new transcript.");
     new AlertDialog.Builder(this)
-        .setTitle(tr("End this transcript?"))
-        .setMessage(tr("Recording stops and this transcript is kept. The next Start begins a new transcript."))
-        .setPositiveButton(tr("End it"), (d, w) -> run(tr("Ending…"), hub::newTranscript))
+        .setTitle(meeting ? tr("End the meeting?") : tr("End this transcript?"))
+        .setMessage(msg)
+        .setPositiveButton(tr("End it"), (d, w) -> {
+          pageTab = false;
+          run(tr("Ending…"), () -> {
+            hub.newTranscript();
+            // The ended meeting stays on screen: its last page arrives there.
+            if (meeting) main.post(() -> view(id));
+          });
+        })
         .setNegativeButton(tr("Cancel"), null)
         .show();
   }

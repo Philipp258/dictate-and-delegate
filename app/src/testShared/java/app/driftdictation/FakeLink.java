@@ -38,7 +38,7 @@ final class FakeLink implements Closeable {
   final TreeMap<Long, JSONObject> items = new TreeMap<>();
   int connections;
   String box = "box-1", name = "Ada", open = "https://example.org/chat", key = KEY;
-  JSONArray accepts = new JSONArray().put("files").put("report").put("data");
+  JSONArray accepts = new JSONArray().put("files").put("report").put("data").put("meeting");
 
   /** The connection is cut when this holds for a frame, before it's taken; or after it is, before its "got". */
   Predicate<JSONObject> cutBefore = f -> false, cutAfter = f -> false;
@@ -150,6 +150,8 @@ final class FakeLink implements Closeable {
         case "call" -> "call " + f.optString("state");
         case "said" -> "said " + f.optString("text");
         case "heard" -> "heard " + f.optJSONArray("ns");
+        case "meeting" -> "meeting " + f.optString("state");
+        case "transcript" -> "part " + f.optInt("part") + (f.optBoolean("now") ? " now" : "") + ": " + f.optString("text");
         default -> f.optString("t");
       });
     return out;

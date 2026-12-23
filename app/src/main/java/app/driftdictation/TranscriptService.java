@@ -18,12 +18,13 @@ import android.os.PowerManager;
 /**
  * Records the live transcript in the background: a foreground service with the microphone (and,
  * when the user allowed it, the phone's sound through a media projection), showing a notification
- * with the time, any warning and Pause. It runs only while
+ * with the time, who follows it, any warning, Pause and Send now. It runs only while
  * recording; Transcripts holds the transcript itself.
  */
 public final class TranscriptService extends Service {
   static final String START = "app.driftdictation.transcript.START",
-      PAUSE = "app.driftdictation.transcript.PAUSE";
+      PAUSE = "app.driftdictation.transcript.PAUSE",
+      SEND_NOW = "app.driftdictation.transcript.SEND_NOW";
   /** The media projection consent (Activity result code and data), absent for the microphone only. */
   static final String RESULT_CODE = "resultCode", RESULT_DATA = "resultData";
   static final String CHANNEL = "transcript";
@@ -82,6 +83,17 @@ public final class TranscriptService extends Service {
     switch (action) {
       case START -> begin(intent, hub);
       case PAUSE -> hub.pause();
+      case SEND_NOW ->
+          new Thread(
+                  () -> {
+                    try {
+                      hub.sendNow();
+                    } catch (java.io.IOException ex) {
+                      main(() -> android.widget.Toast.makeText(this, String.valueOf(ex.getMessage()), android.widget.Toast.LENGTH_LONG).show());
+                    }
+                  },
+                  "transcript-send-now")
+              .start();
       default -> {
         // Started again by Android without a recording (it isn't sticky, but just in case): ends.
         if (audio == null) stopSelf();
@@ -234,7 +246,9 @@ public final class TranscriptService extends Service {
     // Folded, the notification shows one line: a warning goes first, so it isn't hidden.
     String folded = line;
     StringBuilder more = new StringBuilder(line);
-    for (String w : new String[] {s.error(), hub.audioWarning, hub.phoneNote})
+    boolean followed = s.meeting() != null && s.meeting().followed();
+    if (followed) more.append("\n").append(tr("%1$s is following", Assistants.name(this, s.meeting().assistant))).append(" · ").append(TranscriptActivity.sentLine(s.meeting(), hub.feed, true, s.turns().size()));
+    for (String w : new String[] {s.error(), hub.feed.error(s.id()), hub.audioWarning, hub.phoneNote})
       if (w != null && !w.isEmpty()) {
         more.append("\n⚠ ").append(w);
         if (folded == line) folded = "⚠ " + w;
@@ -253,6 +267,7 @@ public final class TranscriptService extends Service {
             .setOnlyAlertOnce(true)
             .setContentIntent(PendingIntent.getActivity(this, 0, new Intent(this, TranscriptActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE))
             .addAction(new Notification.Action.Builder(null, tr("Pause"), action(PAUSE, 1)).build());
+    if (followed && s.state() == LiveTranscript.State.RECORDING) b.addAction(new Notification.Action.Builder(null, tr("Send now"), action(SEND_NOW, 2)).build());
     return b.build();
   }
 }
