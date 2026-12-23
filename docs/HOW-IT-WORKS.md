@@ -11,9 +11,9 @@ The short version is in the [README](../README.md). This page has the details: e
 | **✨ Refine** | One call to Claude Sonnet 5.5 (or the model you pick) works out what the text is for (message, email, note, reply), follows what you asked, fills in a template you named, and keeps your language and facts. **Insert refined** then replaces the raw transcript in place, if you haven't changed it. Runs through OpenRouter, or through Anthropic directly with your own Anthropic key. |
 | **Templates** | Texts you write again and again (an application, a standard reply). Say "use my apartment application for…", tap ✨ Refine, and it fills it in. |
 | **📎 Attach** | Talking about something, like a listing you're replying to? While you record, add what you copied, an image or a PDF. Refine reads it, and the chief gets it too. |
-| **🧑‍💼 Chief of staff** | Sends what you said, plus anything you attached with 📎 (copied text, images, PDFs), to a bb thread on your computer that acts for you: small things itself, bigger work in parallel child threads. It notifies you through [ntfy](https://ntfy.sh) when it's done or needs you. |
-| **Two assistants** | A second bb with its own sign-in, chief, ntfy topic and skills, say "Personal" and "Work". The panel then has one round button for each, its initial in its colour (tap: send to it, hold while recording: call it), so it stays one row; holding the other volume key starts a dictation for the second (it only puts its buttons first). Calls, notes and failure reports stay with their assistant. |
-| **Text back** | When the chief writes something for you to paste, **Insert from chief** appears on the panel (or **Copy** on the notification). |
+| **🧑‍💼 Chief of staff** | Sends what you said, plus anything you attached with 📎 (copied text, images, PDFs), to a bb thread on your computer that acts for you: small things itself, bigger work in parallel child threads. In a call it reads the answers aloud; outside one, telling you is up to your agent. |
+| **Two assistants** | A second bb with its own sign-in and chief, say "Personal" and "Work". The panel then has one round button for each, its initial in its colour (tap: send to it, hold while recording: call it), so it stays one row; holding the other volume key starts a dictation for the second (it only puts its buttons first). Calls, notes and failure reports stay with their assistant. |
+| **Text back** | When the chief writes something for you to paste, **Insert from chief** appears on the panel, and the note keeps it. |
 | **Costs in view** | Every note shows what it cost, usually a fraction of a cent. Activity shows which model did what and how long it took. |
 | **Notes** | Every dictation is kept on the phone, in the app's private storage: what you said and the refined version. Redo a note with a more accurate speech model. |
 
@@ -31,7 +31,7 @@ flowchart LR
     panel -->|"📥 Insert"| t["📝 Transcript<br/>at the cursor"]
     panel -->|"✨ Refine"| x["✍️ Refined text<br/>Claude Sonnet 5.5<br/>→ Insert refined"]
     panel -->|"🧑‍💼 Chief"| c["🧑‍💼 Your chief<br/>a bb thread on your computer<br/>→ Open chat ↗"]
-    c -.->|"text to paste,<br/>via ntfy"| back["📥 Insert from chief"]
+    c -.->|"text to insert,<br/>from the chat"| back["📥 Insert from chief"]
 ```
 
 You choose where the transcript goes: nothing is refined or sent because of what you said (saying your chief's name sent a dictation there by itself until 3.7.0). If you have templates, Jev (about 0.3 s, a tiny fraction of a cent) answers one question after the transcript: which template does it name? A Refine you tap then uses it; if Jev fails, Refine runs without one. With two assistants, the panel has a button for each (its initial), and the dictation goes to the one you tap.
@@ -44,37 +44,30 @@ There is no Dictate & Delegate server. The phone talks directly to the services 
 flowchart TB
     subgraph phone["📱 Your phone"]
         app["Dictate & Delegate"]
-        ntfyapp["ntfy app"]
         pwa["bb in the browser"]
     end
     subgraph cloud["Internet"]
         or["OpenRouter<br/>speech, Jev, Refine"]
         an["Anthropic (optional)<br/>Refine with your own key"]
         connect["bb Connect<br/>&lt;handle&gt;.getbb.app"]
-        ntfy["ntfy.sh<br/>(or your own ntfy server)"]
     end
     subgraph mac["💻 Your computer"]
         mcp["bb's MCP server<br/>(bb--mcp plugin)"]
-        skills["Skills: chief-of-staff,<br/>dictate-and-delegate"]
         chief["Chief-of-staff thread"]
         kids["Child threads"]
     end
     app -- "audio & text,<br/>your OpenRouter key" --> or
     app -. "Refine text,<br/>your Anthropic key" .-> an
     app -- "MCP over HTTPS,<br/>your bb sign-in" --> connect --> mcp
-    mcp -- "installs, keeps up to date" --> skills
     mcp -- "bb thread tell" --> chief
-    skills -. "instructions" .-> chief
     chief -- "bb thread spawn" --> kids
-    chief -- "curl: summary + link,<br/>text to paste" --> ntfy --> ntfyapp
-    ntfy -- "text to paste" --> app
-    ntfyapp -- "tap" --> pwa
+    chief -- "answers, text to insert" --> mcp
 ```
 
 - **OpenRouter** runs speech, Jev and Refine. You pay OpenRouter directly for what you use; a one-minute note usually costs well under a cent. With your own **Anthropic** key, Refine goes to Anthropic directly on your Anthropic credits, with OpenRouter as the fallback.
-- **bb** is an agentic IDE that runs coding agents (Claude Code, Codex, …) on your own computer. Dictate & Delegate uses bb's built-in MCP server to create the chief-of-staff thread and send it your dictations. The chief's instructions are two bb skills that Dictate & Delegate installs and keeps up to date by itself: **chief-of-staff** (how to work for you: small things itself, bigger work split into child threads with context, intent and what done looks like) and **dictate-and-delegate** (how to read dictations, notify you and send text back).
-- **ntfy** carries the chief's notification (one per request, with a summary and a link to the thread) and text meant for you to paste. Your topic is a long random name only you know. Dictate & Delegate itself sends no notifications.
-- **A second assistant** is a second copy of the bb part: its own bb (another computer, or the same with another handle), sign-in, chief-of-staff thread, the same skills filled with its own topic and links, and its own ntfy topic. A hands-free call reads only the topic of the assistant it's with, so the other's replies are never read out in it.
+- **bb** is an agentic IDE that runs coding agents (Claude Code, Codex, …) on your own computer. Dictate & Delegate uses bb's built-in MCP server to send what you say to the chat you picked, and to read the answers there: during a call, and after a dictation while the panel or the app is open. It installs nothing in bb. The little an agent has to know (how to give back text to insert, how to write for a call) comes with the messages.
+- **Notifications** aren't the app's job: your agent or bb tells you when something is done while you aren't with the app.
+- **A second assistant** is a second copy of the bb part: its own bb (another computer, or the same with another handle), sign-in and chat. A hands-free call reads only the chat of the assistant it's with.
 
 ## Handing off a task
 
@@ -85,7 +78,6 @@ sequenceDiagram
     participant OR as OpenRouter
     participant BB as bb (MCP)
     participant CoS as Chief of staff
-    participant N as ntfy
     You->>TR: "Find three Italian places near the office", tap 🧑‍💼
     TR->>OR: transcribe
     OR-->>TR: the transcript
@@ -94,12 +86,12 @@ sequenceDiagram
     TR-->>You: panel: "Open chat ↗"
     CoS->>CoS: works, maybe with child threads
     opt text for you to paste
-        CoS->>N: message tagged req-k3x9qa
-        N-->>TR: panel open: "Insert from chief"
+        CoS->>BB: answer with the text marked to insert
+        TR->>BB: panel open: reads the chat
+        BB-->>TR: "Insert from chief"
     end
-    CoS->>N: one notification: summary + link to the thread
-    N-->>You: notification on your phone
-    You->>BB: tap → the thread opens in bb
+    CoS->>BB: the answer, in the chat
+    You->>BB: "Open chat ↗"
 ```
 
 Every note keeps its own journey, saved on the note, never only in memory: what it's for (just a dictation, or a request to your chief of staff, saved the moment you tap the assistant's button, also while recording), and two steps, writing it down and sending it, each with its state, every try, and the real error. Closing the panel, a retry, the app being stopped or a restart can't lose any of it. The note page says in one line where it is ("For Personal: not written down: … The audio is kept.", "Sent to Personal at 13:06 · request 7z8qzk"), **Details** under it shows every step and try with what the server answered, and the network log's lines for that note, to copy. Home lists what needs you under **Needs you**, one line each, and a phone notification says so too until it's resolved.
