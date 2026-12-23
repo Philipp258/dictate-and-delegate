@@ -813,6 +813,7 @@ final class LinkClient {
   /** Under the lock: from here on it goes by itself (keep: also after a restart). */
   private void put(Frame f) throws IOException {
     frames.put(f.id, f);
+    if (conn != null) conn.out.remove(f.id); // Refused or given up before, on this very connection: it goes again.
     if (f.keep)
       try {
         save(f.said());

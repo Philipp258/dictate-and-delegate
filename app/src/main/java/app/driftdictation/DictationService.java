@@ -1085,7 +1085,7 @@ public final class DictationService extends Service {
 
   /**
    * Who asks for a send, which decides whether it may go (NoteFlow): AUTO only a fresh note that is
-   * due (the flow by itself), NOW also one waiting for its next try (bb just took something), USER
+   * due (the flow by itself), NOW also one waiting for its next try (the assistant just took something), USER
    * any (the user tapped Send or the assistant button now: it's meant for the assistant from now on).
    */
   enum Send {

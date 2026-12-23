@@ -27,7 +27,7 @@ import org.json.JSONObject;
  *       waits in {@link Delivery#NEEDS_OK}, visible, until the user reads it and taps Send (or
  *       Don't send). So an old note never goes out hours or days later by itself.
  *   <li>Each note goes once: its request ID is saved before the first try, every try uses it, and
- *       a try after one whose outcome is unknown checks bb first.
+ *       a try after one whose outcome is unknown goes with the same id, so it arrives once.
  *   <li>Every try of either step is logged on the note ({@link #log}), with its real error.
  * </ul>
  *
@@ -266,7 +266,7 @@ final class NoteFlow {
   // ------------------------------------------------------------------ the note's log
 
   /**
-   * One try of a step, on the note: when, which step ("speech", "bb"), what it went to (a model,
+   * One try of a step, on the note: when, which step ("speech", "link"), what it went to (a model,
    * "assistant"), how long, and the result: "ok", or the error in plain words with the technical
    * detail (HTTP status, the provider's message). Kept on the note for good, unlike the network
    * log, which keeps a week.
