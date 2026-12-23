@@ -19,10 +19,13 @@ const telemetry = require('./telemetry');
 
 /** Reading starts this long before the call or the message: a turn already going on, clocks that differ. */
 const BACK_MS = 5 * 60_000;
-/** An answer is looked for closely this long after its message went; then about every 17 s. */
+/** An answer is looked for closely this long after its message went: each look costs bb about a second of processor time. */
 const AWAIT_MS = 10 * 60_000;
-/** One held request, in seconds: bb stops a snippet after 25, starting its commands included. */
+/** One held request of those, in seconds: bb stops a snippet after 25, starting its commands included. */
 const HOLD_S = 17;
+/** Otherwise one short look this often: in a call (for what is marked for the user), and outside one. */
+const CALL_MS = 4_000;
+const SELDOM_MS = 30_000;
 /** A look without an answer for this long has failed (bb takes 25 s at most). */
 const TIMEOUT_MS = 30_000;
 /** The waits after a failed look; in a call never longer than the second. */
@@ -50,9 +53,9 @@ class ChatReader {
    * bb: the BbBridge; state: a small store of its own (FilePrefs); there() → is the app's window
    * open; keep(request, text) keeps text to insert with its note; onStatus(): status() changed.
    */
-  constructor({ bb, state, there = () => false, keep = () => {}, onStatus = () => {}, log = () => {}, clock = () => Date.now(), timers = { setTimeout: (f, ms) => setTimeout(f, ms), clearTimeout: (t) => clearTimeout(t) }, holdS = HOLD_S, againMs = AGAIN_MS }) {
-    Object.assign(this, { bb, state, there, keep, onStatus, log, clock, timers, holdS, againMs });
-    this.ear = null; // The call going on: { say(request, text, at) → taken, trouble(why | null), since }.
+  constructor({ bb, state, there = () => false, keep = () => {}, onStatus = () => {}, log = () => {}, clock = () => Date.now(), timers = { setTimeout: (f, ms) => setTimeout(f, ms), clearTimeout: (t) => clearTimeout(t) }, holdS = HOLD_S, callMs = CALL_MS, seldomMs = SELDOM_MS, againMs = AGAIN_MS }) {
+    Object.assign(this, { bb, state, there, keep, onStatus, log, clock, timers, holdS, callMs, seldomMs, againMs });
+    this.ear = null; // The call going on: { ours(request), say(request, text, at) → taken, trouble(why | null), since }.
     this.wants = null; // The open panel: { request, found(text) }.
     this.problem = '';
     this.failures = 0;
@@ -78,12 +81,12 @@ class ChatReader {
     return this.running || Promise.resolve();
   }
 
-  /** A message is about to go: its answer is this Mac's, however soon it comes. */
-  sending(request) {
+  /** A message is about to go: its answer is this Mac's, however soon it comes. inCall: the call going on sends it. */
+  sending(request, inCall = false) {
     if (!request) return;
     if (!this.outstanding()) this.state.set('notes', this.here());
     const own = { ...this.state.get('own', {}) };
-    own[request] = { ...own[request], at: this.clock(), chat: this.bb.chiefId() };
+    own[request] = { ...own[request], at: this.clock(), chat: this.bb.chiefId(), ...(inCall && { call: true }) };
     delete own[request].done; // Tried again.
     const ids = Object.keys(own);
     for (const id of ids.slice(0, Math.max(0, ids.length - OWN_MAX))) delete own[id];
@@ -109,6 +112,19 @@ class ChatReader {
     return requests.filter((id) => own[id] && !own[id].done);
   }
 
+  /** Of these messages, those whose answer was read to its end. */
+  answered(requests) {
+    const own = this.state.get('own', {});
+    return requests.filter((id) => own[id] && own[id].done);
+  }
+
+  /** A call's messages to this chat since then without an answer read to its end (the app stopped during the call). */
+  openSince(chatId, since) {
+    return Object.entries(this.state.get('own', {}))
+      .filter(([, o]) => o.call && o.went && !o.done && o.chat === chatId && o.at >= since)
+      .map(([id]) => id);
+  }
+
   /** The explanation goes along when this chat hasn't had it for a while. */
   noteDue(id) {
     const last = this.state.get('noted', {});
@@ -127,6 +143,7 @@ class ChatReader {
     const older = this.outstanding() > 0; // From before the call: its place stays where it is.
     const ear = {
       since: this.clock(),
+      ours,
       explainedTo: '', // The chat that got the call's explanation (BbBridge.tell).
       say: (request, text, at) => {
         const to = request || untagged();
@@ -142,6 +159,7 @@ class ChatReader {
     this.hurry(true);
     return {
       unanswered: (requests) => this.unanswered(requests),
+      answered: (requests) => this.answered(requests),
       close: () => {
         if (this.ear !== ear) return;
         this.ear = null;
@@ -177,7 +195,7 @@ class ChatReader {
     this.hurry(true);
   }
 
-  /** Looks now: wakes a pause and takes the place of an idle look; all: also of a close one. */
+  /** Looks now: wakes a pause and takes the place of a short look; all: also of a close one. */
   hurry(all = false) {
     this.hurried = true;
     if (this.wake_) this.wake_();
@@ -204,8 +222,9 @@ class ChatReader {
     return this.problem ? { ok: false, text: tr("The answers couldn't be read the last time: %1$s", this.problem) } : { ok: true, text: '' };
   }
 
+  /** Is an answer due any moment? Then it looks closely, else seldom: also in a call where nothing is waited for. */
   eager() {
-    return this.ear !== null || this.outstanding(AWAIT_MS) > 0;
+    return this.outstanding(AWAIT_MS) > 0;
   }
 
   /** Where a new reading begins: where the last one stopped a moment ago, else BACK_MS back, which bb is asked for. */
@@ -222,40 +241,44 @@ class ChatReader {
     if (this.hurried || this.stopped) return Promise.resolve();
     return new Promise((resolve) => {
       let timer = null;
-      this.wake_ = () => {
-        this.wake_ = null;
+      const wake = () => {
+        if (this.wake_ === wake) this.wake_ = null;
         if (timer) this.timers.clearTimeout(timer);
         resolve();
       };
+      this.wake_ = wake;
       if (ms !== Infinity) {
-        timer = this.timers.setTimeout(() => this.wake_ && this.wake_(), ms);
+        timer = this.timers.setTimeout(wake, ms);
         if (timer && typeof timer.unref === 'function') timer.unref();
       }
     });
   }
 
   async run() {
-    for (let now = true; !this.stopped; ) {
+    while (!this.stopped) {
       this.hurried = false;
+      if (this.ear && !this.bb.connected()) {
+        // Said, and looked at again soon: the sign-in may come back at any time.
+        this.trouble(tr('bb no longer accepts this sign-in. Sign in again in Settings → bb.'), true);
+        await this.pause(this.againMs[0]);
+        continue;
+      }
       if (!this.reads()) {
         await this.pause(Infinity);
-        now = true;
         continue;
       }
       // After a failed look a short one: that bb is back is known at once.
       const look = { eager: this.eager() && this.failures === 0, controller: new AbortController() };
       this.look = look;
-      const hold = now ? 0 : this.holdS;
       const began = this.clock();
       try {
-        const did = await this.once(hold, look);
-        now = did.more;
+        const did = await this.once(look);
         this.fine();
-        if (hold === 0 && !look.eager && this.eager()) now = true; // Back to looking closely.
+        if (did.more) continue;
+        if (!this.eager()) await this.pause(this.ear ? this.callMs : this.seldomMs);
         // A bb that doesn't hold the request as asked isn't asked without a break.
-        if (!now && !did.news && (hold > 0 || look.eager) && this.clock() - began < this.holdS * 500) await this.pause(this.holdS * 1000);
+        else if (look.eager && !did.news && this.clock() - began < this.holdS * 500) await this.pause(this.holdS * 1000);
       } catch (ex) {
-        now = true;
         if (look.controller.signal.aborted) continue; // Taken by a closer look, or the app is quitting.
         await this.failed((ex && ex.message) || String(ex), this.clock() - began > 20_000);
       } finally {
@@ -275,16 +298,21 @@ class ChatReader {
 
   async failed(why, long) {
     const n = this.failures++;
+    // One failed look is made up for three seconds later; from the second on the call says so, or
+    // at once when it took long (a connection that hangs).
+    this.trouble(why, n >= 1 || long);
+    await this.pause(this.againMs[Math.min(n, this.ear ? 1 : this.againMs.length - 1)]);
+  }
+
+  /** Answers can't be read: for Settings, and with say for the call. */
+  trouble(why, say) {
     if (this.problem !== why) {
       if (!this.problem) netLog.event('answers', '', "can't be read", '', why);
       this.log("answers: can't be read (" + why + ')');
       this.problem = why;
       this.onStatus();
     }
-    // One failed look is made up for three seconds later; from the second on the call says so, or
-    // at once when it took long (a connection that hangs).
-    if ((n >= 1 || long) && this.ear) this.safely(() => this.ear.trouble(why));
-    await this.pause(this.againMs[Math.min(n, this.ear ? 1 : this.againMs.length - 1)]);
+    if (say && this.ear) this.safely(() => this.ear.trouble(why));
   }
 
   safely(fn) {
@@ -297,7 +325,7 @@ class ChatReader {
   }
 
   /** One look; more: there's more to read at once, news: something had been written. */
-  async once(holdS, { eager, controller: { signal } }) {
+  async once({ eager, controller: { signal } }) {
     const { bb, state } = this;
     const ask = (code) => bb.read(code, { quiet: true, once: true, signal, timeoutMs: TIMEOUT_MS });
     const ear = this.ear;
@@ -314,7 +342,7 @@ class ChatReader {
       return { more: true, news: true };
     }
     const began = this.clock();
-    const r = (await ask(chat.read(s.chat, s.seq, eager ? this.holdS : holdS, eager))) || {};
+    const r = (await ask(chat.read(s.chat, s.seq, eager ? this.holdS : 0, eager))) || {};
     if (typeof r.last !== 'number' || !Array.isArray(r.out)) throw odd();
     if (!current()) return { more: true, news: true };
     const news = r.last !== s.seq;
@@ -350,11 +378,13 @@ class ChatReader {
         const taken = !!this.safely(() => ear.say(own, plain(text), at));
         netLog.event('answer from the chat', '', taken ? 'to the call' : 'not for this call', own, text.length + ' characters' + this.late(at));
       },
-      insert: (own, text) => {
+      insert: (own, text, alone) => {
         const w = this.wants && this.wants.request === own ? this.wants : null;
         netLog.event('text to insert from the chat', '', w ? 'to the panel and its note' : 'to its note', own, text.length + ' characters' + this.late(this.at));
         this.safely(() => this.keep(own, text));
         if (w) this.safely(() => w.found(text));
+        // Nothing else to say came with it: a call says that it's there.
+        if (alone && ear) this.safely(() => ear.say(own, tr('The text is ready, in your notes.'), 0));
       },
       broke: (own, why) => {
         netLog.event('answer from the chat', '', 'its turn broke off', own, why);
@@ -374,4 +404,4 @@ class ChatReader {
   }
 }
 
-module.exports = { ChatReader, plain, BACK_MS, AWAIT_MS, HOLD_S, AGAIN_MS, OUTSTANDING_MS };
+module.exports = { ChatReader, plain, BACK_MS, AWAIT_MS, HOLD_S, CALL_MS, SELDOM_MS, AGAIN_MS, OUTSTANDING_MS };
