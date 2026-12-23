@@ -424,22 +424,7 @@ class HandsFreeCall {
       ),
     );
     if (this.talker) this.event('talker ' + this.talker + ': every message goes to it and to the chief');
-    // Kept: the call's end is told only after it (see signal).
-    this.startTold = this.signal(HandsFree.CALL_STARTED);
-    this.startSettled = false;
-    if (this.startTold) {
-      const told = this.startTold;
-      told.then(() => {
-        if (this.startTold === told) this.startSettled = true;
-      });
-    }
-    if (seed != null && seed.length) {
-      try {
-        session.seed(Buffer.from(seed));
-      } catch (ex) {
-        this.event('couldn\'t take over the dictation: ' + (ex && ex.message));
-      }
-    }
+    // Listening first: the chat's getting the call's start counts for this call (BbBridge.tell).
     if (opts.replies) {
       try {
         const handle = (this.repliesHandle = opts.replies({
@@ -465,6 +450,22 @@ class HandsFreeCall {
         if (handle && handle.unanswered) this.unanswered = handle.unanswered;
       } catch {
         /* No topic: replies can't be read aloud; messages still go. */
+      }
+    }
+    // Kept: the call's end is told only after it (see signal).
+    this.startTold = this.signal(HandsFree.CALL_STARTED);
+    this.startSettled = false;
+    if (this.startTold) {
+      const told = this.startTold;
+      told.then(() => {
+        if (this.startTold === told) this.startSettled = true;
+      });
+    }
+    if (seed != null && seed.length) {
+      try {
+        session.seed(Buffer.from(seed));
+      } catch (ex) {
+        this.event('couldn\'t take over the dictation: ' + (ex && ex.message));
       }
     }
     if (openAudio) this.event(voice.callOpen ? 'audio: kept open for the call' : 'audio: couldn\'t be kept open: each reply opens its own');
