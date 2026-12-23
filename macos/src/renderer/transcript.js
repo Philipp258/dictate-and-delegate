@@ -294,7 +294,7 @@ function renderMeeting() {
   $('agent').textContent = followed ? feed.who + ' is following' : 'Meeting';
   const f = t.feed || {};
   const unsent = m.id ? t.turns.length - m.sent : 0;
-  let sent = f.waiting ? 'Not there yet (' + f.waiting + '); it goes by itself' : f.sending ? 'Sending…' : m.part || m.threadId ? 'Sent up to ' + clock(m.sentAt) : 'Nothing sent yet';
+  let sent = m.again && !followed ? 'Not all of it arrived' : f.waiting ? 'Not there yet (' + f.waiting + '); it goes by itself' : f.sending ? 'Sending…' : m.part || m.threadId ? 'Sent up to ' + clock(m.sentAt) : 'Nothing sent yet';
   if (followed && viewing === '' && live.state === 'recording') sent += ' · next around ' + clock(m.sentAt + feed.everyMs) + (unsent ? '' : ' if anything is said');
   else if (m.endedAt) sent += ' · ended ' + clock(m.endedAt);
   $('sent').textContent = sent;

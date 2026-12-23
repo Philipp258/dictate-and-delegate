@@ -22,10 +22,7 @@ const EVERY_MS = 3 * 60_000;
 /** The connection stays this long after the last thing sent: the page follows it. */
 const AFTER_MS = 10 * 60_000;
 /** The largest page taken. */
-const PAGE_MAX = 2_000_000;
-
-/** A Send now with nothing said since the last part. */
-const NOTHING_NEW = '(Nothing new was said since the last part.)';
+const PAGE_MAX = 2 * 1024 * 1024;
 
 /** "Meeting, Wed 16 Dec, 14:05" (English, like everything the assistant gets from the app itself). */
 function title(startedAt) {
@@ -35,11 +32,11 @@ function title(startedAt) {
   return 'Meeting, ' + days[d.getDay()] + ' ' + d.getDate() + ' ' + months[d.getMonth()] + ', ' + clockTime(startedAt);
 }
 
-/** One paragraph per turn; partial: the words still being spoken. */
+/** One paragraph per turn; partial: the words still being spoken. '' when nothing was said since the last part. */
 function words(turns, partial, now) {
   const lines = turns.map((x) => `${speakerName(x.speaker)}, ${clockTime(x.at)}: ${x.text}`);
   if (partial && partial.text) lines.push(`${speakerName(partial.speaker)}, ${clockTime(now)} (still speaking): ${partial.text}`);
-  return lines.join('\n\n') || NOTHING_NEW;
+  return lines.join('\n\n');
 }
 
 /** The transcript a frame's or a meeting's id belongs to, '' for none. */
@@ -171,7 +168,8 @@ class MeetingFeed {
     this.wantedTill = this.clock() + AFTER_MS;
     this.keepConnected();
     const sent = this.link.send(frame, { keep: true }).then(
-      () => void this.errors.delete(id),
+      // What still has to go again stays said.
+      () => void (t.meeting.again || t.meeting.parts.some((p) => p.again) || this.errors.delete(id)),
       (ex) => this.lost(frame.id, ex.message),
     );
     this.onChange();
@@ -244,4 +242,4 @@ class MeetingFeed {
   }
 }
 
-module.exports = { MeetingFeed, title, words, followed, pending, transcriptOf, EVERY_MS, AFTER_MS, NOTHING_NEW };
+module.exports = { MeetingFeed, title, words, followed, pending, transcriptOf, EVERY_MS, AFTER_MS };
