@@ -943,6 +943,17 @@ final class HandsFreeSession {
     return streaming();
   }
 
+  /** Why the assistant's answers can't be read, "" when they can: on the call screen for as long as it lasts. */
+  private volatile String answersOff = "";
+
+  void answersOff(String why) {
+    String before = answersOff;
+    answersOff = why;
+    if (before.isEmpty() && !why.isEmpty()) reason("Answers can't be read right now: %1$s", why);
+    if (!before.isEmpty() && why.isEmpty()) reason("Answers can be read again");
+    if (!before.equals(why)) listener.changed();
+  }
+
   /**
    * Why your words may not be coming through, in a few words, or "": live transcription failed or
    * has no key (the whole call), or it brought no words for NO_WORDS_MS of your speech.
@@ -950,6 +961,7 @@ final class HandsFreeSession {
   String trouble() {
     if (sounds.failing()) return tr("What you say can't be stored: it's only in memory, and lost if the app stops");
     if (offline) return tr("No internet connection: what you say is kept, and goes once it's back");
+    if (!answersOff.isEmpty()) return tr("Answers can't be read right now: %1$s", answersOff);
     if (catchUp && cut && catchUpFailed) return tr("Couldn't write down what you said: kept; tried again shortly, or press Send");
     if (catchUp) return tr("Live transcription is connecting again: what you say is kept and written down once it's back, or press Send");
     LiveText l = live;
@@ -967,6 +979,7 @@ final class HandsFreeSession {
   String troubleShort() {
     if (sounds.failing()) return tr("Storage full · words in memory");
     if (offline) return tr("No internet connection");
+    if (!answersOff.isEmpty()) return tr("Answers can't be read right now");
     if (catchUp && cut && catchUpFailed) return tr("Writing down failed · kept");
     if (catchUp) return tr("Live text away · words kept");
     LiveText l = live;

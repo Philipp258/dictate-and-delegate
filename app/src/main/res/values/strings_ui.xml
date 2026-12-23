@@ -195,6 +195,7 @@
     <string name="t_289c316d" formatted="false">Written down. It doesn\'t go to %1$s by itself (%2$s): read it in the note, then Send.</string>
     <string name="t_289e6c64" formatted="false">Mic paused after the reply</string>
     <string name="t_28b3b2a4" formatted="false">Writing down took %1$.1f s (the speech model was slow)</string>
+    <string name="t_28fa69bc" formatted="false">Answers can\'t be read right now</string>
     <string name="t_296a5e55" formatted="false">Optional · Refine on your Anthropic credits</string>
     <string name="t_296a6921" formatted="false">The model took too long. The recording is kept; try again.</string>
     <string name="t_2994b473" formatted="false">‹ Earlier</string>
@@ -654,6 +655,7 @@
     <string name="t_91d100de" formatted="false">Attached</string>
     <string name="t_92084019" formatted="false">Mic: your voice (it pauses the reply)</string>
     <string name="t_92773fbb" formatted="false">%1$s It\'s kept in your notes; ↻ writes it down.</string>
+    <string name="t_92811c0a" formatted="false">The app reads your assistant\'s answers there, during a hands-free call and for text to insert. It no longer needs ntfy. What it installed in bb stays there, so your assistant may still notify you through ntfy.</string>
     <string name="t_92824f24" formatted="false">the voice failed (%1$s)</string>
     <string name="t_92ba6376" formatted="false">Android didn\'t hand over the phone\'s sound. Only the microphone is recorded.</string>
     <string name="t_9336bc3b" formatted="false">End meeting</string>
@@ -743,6 +745,7 @@
     <string name="t_a6448af5" formatted="false">Sent ✓ by the Send button</string>
     <string name="t_a64714a0" formatted="false">Dictate &amp; Delegate uses this model for every note.</string>
     <string name="t_a6715524" formatted="false">📝 Live transcript stopped: open it to see why</string>
+    <string name="t_a673a097" formatted="false">Answers now come straight from the chat in bb</string>
     <string name="t_a6a5d215" formatted="false">Open Android settings → Accessibility → Dictate &amp; Delegate.</string>
     <string name="t_a6ab7640" formatted="false">You\'re signed out of bb. Sign in again in Settings → bb.</string>
     <string name="t_a6dc173d" formatted="false">Sent up to %1$s</string>

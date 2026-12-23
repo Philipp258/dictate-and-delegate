@@ -450,9 +450,7 @@ public final class HandsFreeService extends Service {
               @Override
               public void trouble(String why) {
                 HandsFreeSession s = session;
-                if (s == null) return;
-                if (why.isEmpty()) s.reason("Answers can be read again");
-                else s.reason("Answers can't be read right now: %1$s", why);
+                if (s != null) s.answersOff(why);
               }
             });
       // Only this assistant's topic: another assistant's replies never reach this call.

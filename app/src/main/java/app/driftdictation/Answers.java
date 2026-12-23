@@ -214,17 +214,16 @@ final class Answers {
           try {
             // In a call an awaited answer is looked for all the time, else every few seconds.
             boolean more = read(new BbBridge(c, assistant), call && closely);
-            if (failures > 1) trouble("");
+            trouble("");
             failures = 0;
             problem = "";
             if (!more && !(call && closely)) pause(call ? 4_000 : closely ? 5_000 : 30_000);
           } catch (Exception ex) {
             if (ex instanceof InterruptedException stop) throw stop;
             problem = DictationService.friendly(ex);
-            if (++failures == 2) {
-              NetLog.event("answers: can't be read", "", problem, "", "");
-              trouble(problem);
-            }
+            // Each time, not only once: a call may have started meanwhile. One failed look alone says nothing.
+            if (++failures == 2) NetLog.event("answers: can't be read", "", problem, "", "");
+            if (failures >= 2) trouble(problem);
             pause(AGAIN_MS[Math.min(failures, AGAIN_MS.length) - 1]);
           }
         }

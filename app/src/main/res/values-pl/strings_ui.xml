@@ -195,6 +195,7 @@
     <string name="t_289c316d" formatted="false">Przetranskrybowano. Nie wyśle się samo do: %1$s (%2$s). Przeczytaj je w notatce i dotknij Wyślij.</string>
     <string name="t_289e6c64" formatted="false">Mikrofon wstrzymany po odpowiedzi</string>
     <string name="t_28b3b2a4" formatted="false">Zapisywanie zajęło %1$.1f s (model mowy działał wolno)</string>
+    <string name="t_28fa69bc" formatted="false">Nie można teraz odczytać odpowiedzi</string>
     <string name="t_296a5e55" formatted="false">Opcjonalnie · Dopracuj z Twoich środków w Anthropic</string>
     <string name="t_296a6921" formatted="false">Model odpowiadał zbyt długo. Nagranie zostało zachowane; spróbuj ponownie.</string>
     <string name="t_2994b473" formatted="false">‹ Wcześniej</string>
@@ -654,6 +655,7 @@
     <string name="t_91d100de" formatted="false">Załączono</string>
     <string name="t_92084019" formatted="false">Mikrofon: twój głos (wstrzymuje odpowiedź)</string>
     <string name="t_92773fbb" formatted="false">%1$s Jest zapisane w notatkach; ↻ je transkrybuje.</string>
+    <string name="t_92811c0a" formatted="false">Aplikacja odczytuje tam odpowiedzi asystenta, podczas rozmowy głośnomówiącej i gdy jest tekst do wstawienia. Nie potrzebuje już ntfy. To, co zainstalowała w bb, zostaje, więc asystent nadal może wysyłać ci powiadomienia przez ntfy.</string>
     <string name="t_92824f24" formatted="false">błąd głosu (%1$s)</string>
     <string name="t_92ba6376" formatted="false">Android nie dał dźwięku telefonu. Nagrywany jest tylko mikrofon.</string>
     <string name="t_9336bc3b" formatted="false">Zakończ spotkanie</string>
@@ -743,6 +745,7 @@
     <string name="t_a6448af5" formatted="false">Wysłano ✓ przyciskiem Wyślij</string>
     <string name="t_a64714a0" formatted="false">Dictate &amp; Delegate używa tego modelu do każdej notatki.</string>
     <string name="t_a6715524" formatted="false">📝 Transkrypcja na żywo zatrzymana: otwórz ją, aby zobaczyć dlaczego</string>
+    <string name="t_a673a097" formatted="false">Odpowiedzi pochodzą teraz bezpośrednio z czatu w bb</string>
     <string name="t_a6a5d215" formatted="false">Otwórz Ustawienia Androida → Ułatwienia dostępu → Dictate &amp; Delegate.</string>
     <string name="t_a6ab7640" formatted="false">Wylogowano z bb. Zaloguj się ponownie w Ustawienia → bb.</string>
     <string name="t_a6dc173d" formatted="false">Wysłano do %1$s</string>

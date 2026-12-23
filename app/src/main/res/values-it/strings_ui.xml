@@ -195,6 +195,7 @@
     <string name="t_289c316d" formatted="false">Trascritta. Non parte da sola per %1$s (%2$s): leggila nella nota, poi Invia.</string>
     <string name="t_289e6c64" formatted="false">Microfono in pausa dopo la risposta</string>
     <string name="t_28b3b2a4" formatted="false">La trascrizione ha richiesto %1$.1f s (il modello vocale era lento)</string>
+    <string name="t_28fa69bc" formatted="false">Risposte non leggibili al momento</string>
     <string name="t_296a5e55" formatted="false">Facoltativo · Perfeziona con i tuoi crediti Anthropic</string>
     <string name="t_296a6921" formatted="false">Il modello ha impiegato troppo tempo. Registrazione salvata; riprova.</string>
     <string name="t_2994b473" formatted="false">‹ Precedenti</string>
@@ -651,6 +652,7 @@
     <string name="t_91d100de" formatted="false">Allegato</string>
     <string name="t_92084019" formatted="false">Microfono: la tua voce (mette in pausa la risposta)</string>
     <string name="t_92773fbb" formatted="false">%1$s È salvata nelle tue note; ↻ la trascrive.</string>
+    <string name="t_92811c0a" formatted="false">L\'app legge lì le risposte del tuo assistente, durante una chiamata a mani libere e per il testo da inserire. Non ha più bisogno di ntfy. Ciò che ha installato in bb resta lì, quindi il tuo assistente può ancora avvisarti tramite ntfy.</string>
     <string name="t_92824f24" formatted="false">errore della voce (%1$s)</string>
     <string name="t_92ba6376" formatted="false">Android non ha fornito l\'audio del telefono. Viene registrato solo il microfono.</string>
     <string name="t_9336bc3b" formatted="false">Termina riunione</string>
@@ -739,6 +741,7 @@
     <string name="t_a6448af5" formatted="false">Inviato ✓ tramite pulsante Invia</string>
     <string name="t_a64714a0" formatted="false">Dictate &amp; Delegate usa questo modello per ogni nota.</string>
     <string name="t_a6715524" formatted="false">📝 Trascrizione live fermata: aprila per vedere perché</string>
+    <string name="t_a673a097" formatted="false">Le risposte ora arrivano direttamente dalla chat in bb</string>
     <string name="t_a6a5d215" formatted="false">Apri Impostazioni Android → Accessibilità → Dictate &amp; Delegate.</string>
     <string name="t_a6ab7640" formatted="false">Disconnesso da bb. Accedi di nuovo in Impostazioni → bb.</string>
     <string name="t_a6dc173d" formatted="false">Inviato fino alle %1$s</string>

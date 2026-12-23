@@ -195,6 +195,7 @@
     <string name="t_289c316d" formatted="false">Transcrita. No va sola a %1$s (%2$s): léela en la nota y luego toca Enviar.</string>
     <string name="t_289e6c64" formatted="false">Micrófono en pausa tras la respuesta</string>
     <string name="t_28b3b2a4" formatted="false">La transcripción tardó %1$.1f s (el modelo de voz fue lento)</string>
+    <string name="t_28fa69bc" formatted="false">Ahora no se pueden leer las respuestas</string>
     <string name="t_296a5e55" formatted="false">Opcional · Mejorar con tus créditos de Anthropic</string>
     <string name="t_296a6921" formatted="false">El modelo tardó demasiado. La grabación se ha guardado; vuelve a intentarlo.</string>
     <string name="t_2994b473" formatted="false">‹ Anteriores</string>
@@ -651,6 +652,7 @@
     <string name="t_91d100de" formatted="false">Adjuntado</string>
     <string name="t_92084019" formatted="false">Micro: tu voz (pausa la respuesta)</string>
     <string name="t_92773fbb" formatted="false">%1$s Está guardada en tus notas; ↻ la transcribe.</string>
+    <string name="t_92811c0a" formatted="false">La app lee allí las respuestas de tu asistente, durante una llamada manos libres y para el texto que quieras insertar. Ya no necesita ntfy. Lo que instaló en bb se queda allí, así que tu asistente aún puede avisarte por ntfy.</string>
     <string name="t_92824f24" formatted="false">falló la voz (%1$s)</string>
     <string name="t_92ba6376" formatted="false">Android no entregó el sonido del teléfono. Solo se graba el micrófono.</string>
     <string name="t_9336bc3b" formatted="false">Terminar reunión</string>
@@ -739,6 +741,7 @@
     <string name="t_a6448af5" formatted="false">Enviado ✓ con el botón Enviar</string>
     <string name="t_a64714a0" formatted="false">Dictate &amp; Delegate usa este modelo para cada nota.</string>
     <string name="t_a6715524" formatted="false">📝 Transcripción en vivo detenida: ábrela para ver por qué</string>
+    <string name="t_a673a097" formatted="false">Las respuestas ahora llegan directamente del chat en bb</string>
     <string name="t_a6a5d215" formatted="false">Abre Ajustes de Android → Accesibilidad → Dictate &amp; Delegate.</string>
     <string name="t_a6ab7640" formatted="false">Has cerrado sesión en bb. Inicia sesión de nuevo en Ajustes → bb.</string>
     <string name="t_a6dc173d" formatted="false">Enviado hasta las %1$s</string>
