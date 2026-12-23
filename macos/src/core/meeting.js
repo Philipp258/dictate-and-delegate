@@ -6,8 +6,9 @@
 // How it stands is in the transcript itself (t.meeting), so it survives Pause, Resume and a restart:
 // { id: the meeting's on the link, host: whose link it is, at: since when, part: the number of the
 // last part, sent: turns handed to the link so far, sentAt: when, parts: [{ id, turns: the numbers
-// of its turns, now, again }] (again: it didn't get there, its turns go with the next part), open: where the page can be read
-// outside the app, endedAt, again: something of its end didn't get there }. Transcripts of versions before 1.0 have { threadId, artifact } instead:
+// of its turns, now, again }] (again: why it
+// didn't get there, or the assistant stopped at it: its turns go with the next part), open: where the page can be read
+// outside the app, endedAt, again: why its end isn't done with }. Transcripts of versions before 1.0 have { threadId, artifact } instead:
 // their page still shows, and nobody follows them any more.
 //
 // The parts are frames the link keeps on disk until the service has them, in order, across cuts and
@@ -68,6 +69,7 @@ class MeetingFeed {
     this.wantedTill = 0;
     link.on('page', (m) => this.came(m));
     link.on('failed', (m) => this.lost(m.to, m.why));
+    link.on('progress', (m) => m.what === 'delivered' && this.goesOn(m.to));
     link.on('dropped', ({ frame }, why) => this.lost(frame.id, why));
   }
 
@@ -148,7 +150,7 @@ class MeetingFeed {
 
   again(t) {
     t.meeting.endedAt = 0;
-    t.meeting.again = false;
+    t.meeting.again = '';
     this.errors.delete(t.id);
     return this.end(t);
   }
@@ -167,9 +169,12 @@ class MeetingFeed {
     this.going.set(id, (this.going.get(id) || 0) + 1);
     this.wantedTill = this.clock() + AFTER_MS;
     this.keepConnected();
+    const before = this.errors.get(id);
     const sent = this.link.send(frame, { keep: true }).then(
-      // What still has to go again stays said.
-      () => void (t.meeting.again || t.meeting.parts.some((p) => p.again) || this.errors.delete(id)),
+      () => {
+        // An error from before is over, unless something still has to go again; one that came meanwhile stays.
+        if (!t.meeting.again && !t.meeting.parts.some((p) => p.again) && this.errors.get(id) === before) this.errors.delete(id);
+      },
       (ex) => this.lost(frame.id, ex.message),
     );
     this.onChange();
@@ -190,27 +195,55 @@ class MeetingFeed {
     }
   }
 
-  /** One of our frames didn't get to the assistant: a part's turns go with the next one. */
-  lost(frameId, why) {
+  /** The transcript one of our frames is of, null for none or a deleted one. */
+  of(frameId) {
     const id = transcriptOf(frameId);
-    if (!id) return;
-    let t;
     try {
-      t = this.load(id);
+      const t = id && this.load(id);
+      return t && t.meeting && t.meeting.id ? t : null;
     } catch {
-      return this.log('meeting: ' + frameId + " didn't arrive (" + why + '), and its transcript is deleted');
+      return null;
     }
+  }
+
+  /** One of our frames didn't get to the assistant, or it stopped before it was through with it: a part's turns go with the next one. */
+  lost(frameId, reason) {
+    const t = this.of(frameId);
+    if (!t) return transcriptOf(frameId) && this.log('meeting: ' + frameId + ' failed (' + reason + '), and its transcript is gone');
     const m = t.meeting;
-    if (!m || !m.id) return;
+    const why = String(reason || tr('no reason given')).replace(/\.$/, '');
     const part = m.parts.find((p) => p.id === frameId);
-    if (part) part.again = true;
-    this.log('meeting: ' + frameId + " didn't arrive: " + why);
-    if (!followed(t)) {
-      this.fault(t, part ? tr("The last part of the meeting didn't reach %1$s: %2$s", this.link.who(), why) : tr("The end of the meeting didn't reach %1$s: %2$s", this.link.who(), why));
-      this.problem({ title: tr('Meeting: not all of it arrived'), text: this.errors.get(id) + ' ' + tr('Live transcript → this meeting → Send again.') });
-      m.again = true;
-    } else this.fault(t, part ? tr("The last part didn't reach %1$s: %2$s. It goes again with the next one.", this.link.who(), why.replace(/\.$/, '')) : tr("The meeting's start didn't reach %1$s: %2$s", this.link.who(), why));
+    if (part) part.again = why;
+    this.log('meeting: ' + frameId + ' failed: ' + why);
+    const who = this.link.who();
+    if (followed(t)) this.fault(t, part ? tr('Something went wrong with the last part for %1$s: %2$s. It goes again with the next one.', who, why) : tr('Something went wrong with the start of the meeting for %1$s: %2$s.', who, why));
+    else {
+      const told = m.again === why; // A part and the end fail together: one notice.
+      m.again = why;
+      this.fault(t, this.unfinished(why));
+      if (!told) this.problem({ title: tr("The meeting isn't finished"), text: this.errors.get(t.id) + ' ' + tr('Live transcript → this meeting → Send again.') });
+    }
     this.save(t);
+  }
+
+  /** The assistant goes on after it stopped: the error is over, and with it what failed for the same reason. */
+  goesOn(frameId) {
+    const t = this.of(frameId);
+    if (!t) return;
+    const m = t.meeting;
+    const part = m.parts.find((p) => p.id === frameId);
+    const why = part ? part.again : m.again;
+    if (why) for (const p of m.parts) if (p.again === why) p.again = '';
+    // Another one that never got there still has to go.
+    if (m.again) m.again = (m.parts.find((p) => p.again) || {}).again || '';
+    if (m.again) this.fault(t, this.unfinished(m.again));
+    else if (this.errors.delete(t.id)) this.log('meeting: ' + t.id + ': the assistant goes on');
+    this.save(t);
+    this.onChange();
+  }
+
+  unfinished(why) {
+    return tr("%1$s couldn't finish the meeting: %2$s.", this.link.who(true), why);
   }
 
   fault(t, text) {
