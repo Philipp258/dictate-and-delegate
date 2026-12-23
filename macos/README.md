@@ -1,9 +1,8 @@
 # Dictate & Delegate for macOS
 
-The Android app's features on the Mac: an app with a global shortcut to dictate into any
-app, Refine, hand-off to your chief of staff in bb, hands-free calls with the chief, and the
-chief's notifications and text to paste. It uses the same providers, settings, bb skills and ntfy
-topic as the phone, with your own keys and no server of its own.
+The Android app's features on the Mac: a global shortcut to dictate into any app, Refine, and, with a
+link to your own assistant, sending it what you said, text it sends back to insert, and hands-free
+calls. It uses the same providers as the phone, with your own keys and no server of its own.
 
 Apple Silicon and Intel, macOS 12 or later.
 
@@ -23,10 +22,10 @@ The app is signed with its own certificate, not Apple's, so macOS asks once befo
    - **Accessibility** (System Settings → Privacy & Security → Accessibility → turn on
      Dictate & Delegate): lets Insert type into the app you're in with ⌘V. Without it, Insert
      copies and the panel says "Copied instead, paste with ⌘V".
-   - **Notifications**: allow them when the chief's first message arrives, so you see its
-     notifications and text to paste.
-   - **bb**: sign in with bb Connect (your bb handle, the part before .getbb.app); the browser hands you back
-     to the app. Then pick your chief (and, for calls, the talker).
+   - **Notifications**: allow them when macOS asks: they say what wasn't written down or sent, and
+     when there's an update. Answers don't notify you; your assistant's own app does that.
+   - **Your assistant** (optional): paste the link its service gave you for this Mac (it works once), or open that
+     link here. See below.
 
 Updates come from the app: it checks GitHub's releases at start (once the last check is a day
 old) and once a day, and Settings → About → **Check for updates** checks now. When there's a newer
@@ -35,7 +34,7 @@ downloads it, checks it (its SHA-256 from the release, its code signature with t
 certificate, the bundle and the version), replaces the app in place and starts it again. Settings,
 keys and notes stay. The checks are anonymous requests to GitHub's API; nothing else is sent. The
 app must be somewhere it can replace itself, like Applications. Every build is signed with the same
-certificate, so macOS keeps the microphone and Accessibility permissions. Keys and the bb sign-in
+certificate, so macOS keeps the microphone and Accessibility permissions. Keys and the link's key
 are kept in `secrets.json` in the app's data folder, readable only by your user account, not in
 the Keychain (since 0.5.9: the Keychain made macOS ask after every update, as the app has no Apple
 Team ID). The first start of 0.5.9 moves them out of the Keychain once: macOS asks one last time.
@@ -43,23 +42,12 @@ Team ID). The first start of 0.5.9 moves them out of the Keychain once: macOS as
 ## Use
 
 - **⌃⇧Space** (Settings → Start) starts dictating, **⌃⇧Space** again stops: like the Android
-  volume key. (Not ⌥Space: macOS 15 refuses global shortcuts with only ⌥ or ⌥⇧.) The floating panel then offers 📥 Insert, ✨ Refine, 🧑‍💼 Chief and ✕; tap ✨ or 🧑‍💼 while
+  volume key. (Not ⌥Space: macOS 15 refuses global shortcuts with only ⌥ or ⌥⇧.) The floating panel then offers 📥 Insert, ✨ Refine, 🧑‍💼 Send and ✕; tap ✨ or 🧑‍💼 while
   still talking to queue them. The panel never takes the focus, so Insert goes to the app you were
   typing in. **Insert automatically** (Settings → Start) inserts as soon as the text is ready.
 - **⌃⌥⇧Space** starts or ends a **hands-free call** (or 📞 on the panel while dictating; pressed
   while dictating, the call takes the dictation over). The call bar shows the state, Send now and
   the red hang-up; during a call ⌃⇧Space and the headset's play/pause button send.
-- **Remote dictation** (Settings → Start → "Let your assistant start a dictation", on by default;
-  Mac only): something outside, through your assistant, starts a dictation for the chief over ntfy,
-  on your topic with `-remote` added (so the phone never sees it). Requests are messages tagged
-  `dd-remote`, one of `dictate-start` / `dictate-stop` / `dictate-cancel`, and `session-<id>`
-  (`[A-Za-z0-9_-]{4,40}`); the title names who asks, and a start's message is context sent to the
-  chief after what was said, in a `<context from="…">` block. Requests more than 20 s old (ntfy's
-  `time`) do nothing. The Mac answers on the same topic (tags `dd-remote,dictate-state,session-<id>`,
-  priority min) with a JSON body `{session, state, text?, request?, error?, app, at}`, state one of
-  listening, transcribing, sent (the transcript and request ID), failed (why), cancelled, expired.
-  Without a stop within 2 minutes it stops; the note is written down but waits under Needs you.
-  Ending it on the Mac (shortcut, Stop, ✕, 📞) is told too. Code: `src/core/remote-dictation.js`.
 - The Dock icon opens the window with everything else: notes, settings, and the call.
 - **Live transcript** (Home → 📝 Live transcript of the mic and the Mac; Mac only): your microphone
   and everything the Mac plays (a meeting in the browser or an app, a video), mixed and written down
@@ -69,7 +57,7 @@ Team ID). The first start of 0.5.9 moves them out of the Keychain once: macOS as
   Save… export one as Markdown. Kept as JSON in the app's data folder (`transcripts/`). The first
   Start asks macOS to allow recording what the Mac plays (Privacy & Security → Screen & System
   Audio Recording). Code: `src/core/live-transcript.js`, `src/main/transcript.js`.
-- **Copy network log** (Settings → bb, Settings → Data, Hands-free → Recent events) copies a line
+- **Copy network log** (Settings → Data, Hands-free → Recent events) copies a line
   for every network request of the last 7 days (at most 1,000), to find out why something didn't
   arrive: the time with milliseconds and UTC offset, what it was for, the request ID, host and path,
   the HTTP status or kind of failure, how long it took, the retry and the network (Wi-Fi, Ethernet,
@@ -88,15 +76,8 @@ Team ID). The first start of 0.5.9 moves them out of the Keychain once: macOS as
   (not in browsers, Electron apps or terminals), so it's the optional "Type directly" method, which
   checks that it landed and pastes when it didn't. "Insert refined" replaces the transcript in
   place when Accessibility can find it unchanged before the cursor, else inserts at the cursor.
-- **Notifications**: the Mac has no ntfy app, so Dictate & Delegate shows the chief's ntfy messages
-  itself (Settings → bb → Notifications). A click on text to paste (or its Insert) puts it into
-  the field you're typing in, like a dictation; Copy copies it. Clicking a notification or the
-  floating panel never opens the window.
-- **The ntfy topic** is shared with the phone: "Take the topic and name from bb" (and a new Mac's
-  first connection) reads them from the skills the phone installed, so both apps fill the skills
-  the same way and don't reinstall them over each other.
 - **Settings import**: Android has no settings export, so the Mac takes keys by hand (or from a Mac
-  export file: Settings → Data). The topic and name come from bb as above.
+  export file: Settings → Data). The link isn't in the export: each device has its own.
 - **Voices**: "Android's voice" is the Mac's own voice (pick one under Text-to-speech). There's no
   audio focus/ducking of other apps' sound and no call-audio routing: macOS plays on the current
   output.
@@ -105,8 +86,24 @@ Team ID). The first start of 0.5.9 moves them out of the Keychain once: macOS as
 - Insert presses the key in the ⌘V position of a US layout (fine for QWERTY and QWERTZ; Dvorak
   needs the "Dvorak – QWERTY ⌘" layout).
 - English UI only for now (Android has eight languages); speech in any language as before.
-- Not ported (Android only): the Quick Settings tile, the volume-key service, a second assistant
-  (the Mac has one bb connection and chief).
+- Not ported (Android only): the Quick Settings tile, the volume-key service, a second assistant.
+
+## Your assistant
+
+Everything for your assistant goes over one connection (a WebSocket, and one upload address for
+files) to the address in the link, `https://<host>/#<key>`: what you dictate for it, calls, files,
+text to insert, failure reports and technical data. The app knows nothing about what is behind it;
+name and the address **Open ↗** opens come from there. The service and the protocol are a project of
+their own.
+
+- The connection is made when it's needed: when a recording for it starts, for a whole call, and
+  while an answer is awaited. It isn't open all day.
+- What you said is kept until the service says it has it. If the connection breaks in a call, the
+  call goes on, says so, and connects again by itself. Words that didn't get through within 15
+  minutes, with no call on, become a note under Needs you: nothing old goes by surprise.
+- What came too late for a call isn't read out later; the service is told what you did and didn't hear.
+- Code: `src/core/link.js` (the connection), `link-notes.js` (notes and text to insert),
+  `handsfree-call.js` (calls). `test/support/fake-link.js` is a small service for the tests.
 
 ## Build (on Linux or a Mac)
 

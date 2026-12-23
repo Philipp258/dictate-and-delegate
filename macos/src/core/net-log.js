@@ -3,7 +3,7 @@
 //
 // The network log (Copy network log): one line for every request the app makes, to find out why
 // something didn't arrive. Each line holds when the request started (local time with milliseconds
-// and the UTC offset, to match against bb's and ntfy's logs), what it was for, the request ID where
+// and the UTC offset, to match against the service's logs), what it was for, the request ID where
 // there is one, the method, host and path (secrets masked, no query values), the HTTP status or the
 // kind of failure, how long it took, the retry, the sizes and the network at that moment. Never a
 // token, key, cookie, message text or audio.
@@ -345,7 +345,7 @@ const PLAIN_QUERY = new Set(['since', 'poll', 'id', 'sample_rate', 'encoding', '
 const TOKEN = /^(?=.*[0-9])(?=.*[A-Za-z])[A-Za-z0-9_\-.~=+]{24,}$/;
 
 /**
- * host[:port]/path?keys, from a URL: no user info, secrets (e.g. the ntfy topic) and token-like
+ * host[:port]/path?keys, from a URL: no user info, secrets (the caller names them) and token-like
  * path segments as "***", query values masked except a few harmless ones.
  */
 function target(url, ...secrets) {
@@ -382,15 +382,6 @@ function target(url, ...secrets) {
 function secret(segment, secrets) {
   for (const x of secrets) if (x && segment.includes(x)) return true;
   return TOKEN.test(segment);
-}
-
-const REQUEST = /\[request: ([A-Za-z0-9_-]{1,40})\]/;
-
-/** The request ID in a message to the chief ("[request: abc123]"), "" without one. */
-function requestIn(text) {
-  if (text == null) return '';
-  const m = REQUEST.exec(String(text));
-  return m ? m[1] : '';
 }
 
 // ------------------------------------------------------------------ failures
@@ -551,7 +542,6 @@ module.exports = {
   line,
   size,
   target,
-  requestIn,
   classify,
   unreached,
   append,

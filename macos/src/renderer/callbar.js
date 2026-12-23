@@ -31,8 +31,8 @@ function render(s) {
   if (s.voiceError || /fail/i.test(s.shortLabel || '')) dot.classList.add('failed');
   else if (s.troubleShown || s.liveOff) dot.classList.add('busy'); // Your words may not be coming through.
   else if (['HEARING', 'WAITING_SEND', 'WRITING'].includes(live)) dot.classList.add('you');
-  else if (['PLAYING', 'REPLY_COMING', 'REPLY_WAITING'].includes(live)) dot.classList.add('chief');
-  else if (['SENDING', 'WAITING_CHIEF'].includes(live)) dot.classList.add('busy');
+  else if (['PLAYING', 'REPLY_COMING', 'REPLY_WAITING'].includes(live)) dot.classList.add('assistant');
+  else if (['SENDING', 'WAITING_ASSISTANT'].includes(live)) dot.classList.add('busy');
   meter(dot, s.meter, s.hearing);
   $('send').hidden = !s.canSend;
   $('end').disabled = !s.canEnd;

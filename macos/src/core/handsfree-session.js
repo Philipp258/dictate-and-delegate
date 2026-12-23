@@ -9,13 +9,13 @@ const crypto = require('crypto');
 const State = Object.freeze({ LISTENING: 'LISTENING', READING: 'READING', ENDED: 'ENDED' });
 
 /**
- * What the screen shows, and nothing else: you can talk, your message is on its way, the chief
- * has it, or a reply is read.
+ * What the screen shows, and nothing else: you can talk, your message is on its way, it's
+ * there and being answered, or a reply is read.
  */
 const Phase = Object.freeze({ LISTENING: 'LISTENING', SENDING: 'SENDING', WORKING: 'WORKING', READING: 'READING' });
 
 /** Who holds the turn. */
-const Floor = Object.freeze({ OPEN: 'OPEN', YOU: 'YOU', CHIEF: 'CHIEF' });
+const Floor = Object.freeze({ OPEN: 'OPEN', YOU: 'YOU', REPLY: 'REPLY' });
 
 /** What's happening right now, in more detail than Phase: the live line on screen. */
 const Live = Object.freeze({
@@ -25,7 +25,7 @@ const Live = Object.freeze({
   WAITING_SEND: 'WAITING_SEND',
   SENDING: 'SENDING',
   SENT: 'SENT',
-  WAITING_CHIEF: 'WAITING_CHIEF',
+  WAITING_REPLY: 'WAITING_REPLY',
   REPLY_WAITING: 'REPLY_WAITING',
   REPLY_COMING: 'REPLY_COMING',
   PLAYING: 'PLAYING',
@@ -42,30 +42,11 @@ const Cue = Object.freeze({ HEARD: 'HEARD', SENT: 'SENT', REPLY: 'REPLY', FAILED
  */
 const Hearing = Object.freeze({ QUIET: 'QUIET', SOUND: 'SOUND', VOICE: 'VOICE' });
 
-/** How a message went: to bb (both), to the talker only (the chief missed it), or not at all. */
-const Delivery = Object.freeze({ SENT: 'SENT', CHIEF_MISSED: 'CHIEF_MISSED', FAILED: 'FAILED' });
-
-/**
- * A message that reached one of the chief and the talker but not the other: it counts as sent
- * (sending it again would repeat it to the one that got it), and the reason says who missed it.
- */
-class PartlySent extends Error {
-  constructor(request, chiefMissed, why) {
-    super(why);
-    this.name = 'PartlySent';
-    this.request = request;
-    this.chiefMissed = chiefMissed;
-  }
-}
-
-/** PartlySent, also bb-bridge's own (the same shape). */
-const isPartlySent = (ex) => ex instanceof PartlySent || (ex instanceof Error && ex.name === 'PartlySent' && typeof ex.chiefMissed === 'boolean');
-
-/** A new request ID (ChiefText.requestId): six characters nobody misreads. */
+/** A new request ID: characters nobody misreads. */
 function requestId() {
   const alphabet = 'abcdefghijkmnpqrstuvwxyz23456789';
   let s = '';
-  for (let i = 0; i < 6; i++) s += alphabet[crypto.randomInt(alphabet.length)];
+  for (let i = 0; i < 12; i++) s += alphabet[crypto.randomInt(alphabet.length)];
   return s;
 }
 
@@ -122,11 +103,13 @@ const SILENCE = Buffer.alloc(640);
 const NOISE_TEXTS = new Set(['thanks for watching', 'thank you for watching', 'thank you', 'you', 'bye']);
 const FILLERS = new Set(['um', 'umm', 'uh', 'uhh', 'uhm', 'hm', 'hmm', 'mm', 'mmm', 'mhm', 'ah', 'ahh', 'oh', 'er', 'erm', 'eh', 'huh']);
 
-/** A chief message waiting to be read: being prepared until ready. */
+/** A reply waiting to be read: being prepared until ready. */
 class Held {
-  constructor(request, text, arrived) {
+  constructor(request, text, arrived, n) {
     this.request = request;
     this.text = text;
+    /** Its number, for what is told of it (0: the app's own words, nothing is told). */
+    this.n = n;
     this.prepared = null;
     this.ready = false;
     /** Why it waited was shown (once per reason): told, and the last reason shown. */
@@ -147,12 +130,14 @@ class Held {
 }
 
 /**
- * A note for your next message; claimedBy is the number of the message on its way with it (0:
- * none): removed once that one is delivered, free again if it couldn't be sent.
+ * A reply you didn't hear to its end (upTo: the words you heard of it), for your next message;
+ * claimedBy is the number of the message on its way with it (0: none): removed once that one is
+ * delivered, free again if it couldn't be sent.
  */
-class Note {
-  constructor(text) {
-    this.text = text;
+class Missed {
+  constructor(n, upTo) {
+    this.n = n;
+    this.upTo = upTo;
     this.claimedBy = 0;
   }
 }
@@ -207,12 +192,6 @@ const quote = (word) => '"' + word + '"';
 
 const isLetterOrDigit = (c) => /[\p{L}\p{N}]/u.test(c);
 
-/** A text's first n words, with "…" when there are more. */
-function firstWords(text, n) {
-  const words = text.trim().split(/\s+/);
-  return words.slice(0, Math.min(n, words.length)).join(' ') + (words.length > n ? '…' : '');
-}
-
 class HandsFreeSession {
   /**
    * options: { pauseMs, takeMs = DEFAULT_TAKE_MS, gate = DEFAULT_GATE,
@@ -244,8 +223,8 @@ class HandsFreeSession {
     this.clock = () => Date.now();
     /**
      * Two queues, so nothing waits on what it doesn't need: work writes down what you say (in
-     * order) and checks barge-ins; outbox delivers your messages to bb (in order), so writing down
-     * your next words never waits for bb and a message never waits for transcription of words
+     * order) and checks barge-ins; outbox hands your messages over (in order), so writing down
+     * your next words never waits for the network and a message never waits for transcription of words
      * that came after it. Voices (each reply's audio) and speech (the speech model, Jev) run at once.
      */
     const internal = (ex) => this.log('internal error: ' + (ex && ex.stack ? ex.stack : message(ex)));
@@ -338,9 +317,9 @@ class HandsFreeSession {
     this.stretchParts = [];
     /** After the end: the sound of your last words until their text is known. */
     this.endAudio = [];
-    /** The texts of messages on their way, until bb has them. */
+    /** The texts of messages on their way, until they can't be lost any more. */
     this.goingTexts = [];
-    /** Words left for the end line: kept until it was told (endTold). */
+    /** Words that couldn't be sent at the end: a note is made of them. */
     this.endWordsLeft = '';
     this.sinceSaved = 0;
     /** When something last went on in the call (quietMs); null before the first tick. */
@@ -382,12 +361,14 @@ class HandsFreeSession {
     this.writingSince = 0;
     /** Messages handed to the outbox and not delivered yet. */
     this.outgoing = 0;
-    /** Chief messages waiting to be read: once their voice is ready, the one playing ends, or your message went. */
+    /** Of those, the ones the sender keeps itself (their numbers): the call needn't. */
+    this.keptBySender = new Set();
+    /** Replies waiting to be read: once their voice is ready, the one playing ends, or your message went. */
     this._held = [];
-    /** Notes about replies you didn't hear (their reading failed, or you talked over them). */
+    /** Replies you didn't hear to their end, not yet told in a delivered message. */
     this._unheard = [];
-    /** Replies dropped unplayed (their texts: you started a new turn), not yet noted in a delivered message. */
-    this.outdatedNotes = [];
+    /** Tells of replies heard to their end (their numbers). */
+    this.onHeard = () => {};
     /**
      * Messages handed to the outbox so far (each one's number), the numbers on their way, the
      * latest delivered, and each sent request's number. A reply to an older message than the
@@ -403,13 +384,10 @@ class HandsFreeSession {
     this._reasons = [];
     /** The English of the last reason shown. */
     this.lastReason = '';
-    /** What the call's end tells the chief: replies still waiting, or cut off by the end (see endNote()). */
-    this._endNote = '';
-    /** Replies are read from the chief's chat in bb, not from ntfy (for the log). */
-    this.fromChat = false;
     this.requests = [];
-    /** Request → [replies so far, sent at]: for "Chief is working". */
+    /** Request → when it was delivered, until its answer is complete (answered): for "waiting for the reply". */
     this.working = new Map();
+    this.answeredEarly = new Set();
     /** Checks of your turn (writing down, Jev) queued or running. */
     this.transcribing = 0;
     this._state = State.LISTENING;
@@ -440,13 +418,15 @@ class HandsFreeSession {
     this.say = () => {};
     /** No internet connection (connection()): what you say waits for it. */
     this.offline = false;
-    /** Why the chief's answers can't be read right now, for as long as it lasts (HandsFreeCall); "" they can. */
-    this.answersOff = '';
+    /** What keeps your messages from getting through, for as long as it lasts: { text, short } (HandsFreeCall), or null. */
+    this.away = null;
     /** Send was pressed while offline: it goes once the connection is back. */
     this.sendWhenOnline = false;
     /** The turn has audio kept while offline: live transcription never heard it. */
     this.keptOffline = false;
     this.reading = 0;
+    /** The reply read last: { request, at (when it ended) }. */
+    this.lastRead = null;
     /**
      * Sounds over the reply being read (BARGE_WORDS): overLive, they go to live transcription (its
      * text was empty as the reply began), else they're written down to check; overFed, the sound
@@ -473,13 +453,8 @@ class HandsFreeSession {
     this.playing = false;
     this.readingDeadline = 0;
     this.readingSince = 0;
-    /** The call's end built its note (endNote); a message still in bb failing after this sends its words itself. */
-    this.endNoted = false;
     this.settled = false;
     this.leftoverRunning = false;
-    /** Last words for both threads' end line (sending failed), and for the chief's only (the talker got them). */
-    this.unsentEnd = '';
-    this.chiefOnlyEnd = '';
     this._voiceError = '';
     this.voiceErrorAt = 0;
     this.liveOff = '';
@@ -706,7 +681,7 @@ class HandsFreeSession {
     return this._state === State.READING && this.playing;
   }
 
-  /** Chief messages waiting to be read. */
+  /** Replies waiting to be read. */
   held() {
     return this._held.length;
   }
@@ -731,7 +706,7 @@ class HandsFreeSession {
     if (unsent || this.hasTurn() || this._pending !== '') return Live.WAITING_SEND;
     if (this.segmenter.speaking()) return Live.HEARING;
     if (now - this.deliveredAt < HandsFreeSession.SENT_SHOWN_MS) return Live.SENT;
-    for (const w of this.working.values()) if (w[0] < 2 && now - w[1] < HandsFreeSession.WORKING_MS) return Live.WAITING_CHIEF;
+    if (this.waitsForReply()) return Live.WAITING_REPLY;
     return Live.LISTENING;
   }
 
@@ -783,7 +758,7 @@ class HandsFreeSession {
   trouble() {
     if (this.sounds.failing()) return tr('What you say can\'t be stored: it\'s only in memory, and lost if the app stops');
     if (this.offline) return tr('No internet connection: what you say is kept, and goes once it\'s back');
-    if (this.answersOff) return tr("Your chief's answers can't be read right now, it keeps trying: %1$s", this.answersOff);
+    if (this.away) return this.away.text;
     if (this.catchUp && this.cut && this.catchUpFailed) return tr('Couldn\'t write down what you said: kept; tried again shortly, or press Send');
     if (this.catchUp) return tr('Live transcription is connecting again: what you say is kept and written down once it\'s back, or press Send');
     const l = this.live;
@@ -801,7 +776,7 @@ class HandsFreeSession {
   troubleShort() {
     if (this.sounds.failing()) return tr('Storage full · words in memory');
     if (this.offline) return tr('No internet connection');
-    if (this.answersOff) return tr("Answers can't be read right now");
+    if (this.away) return this.away.short;
     if (this.catchUp && this.cut && this.catchUpFailed) return tr('Writing down failed · kept');
     if (this.catchUp) return tr('Live text away · words kept');
     const l = this.live;
@@ -885,27 +860,15 @@ class HandsFreeSession {
     return this.clock() < this.cueUntil;
   }
 
-  /**
-   * What the call's end tells the chief, after the end signal: the replies that never played
-   * (still waiting), or the one cut off by the end. "" when every reply was heard.
-   */
-  endNote() {
-    let note = this._endNote;
-    const notNoted = [];
-    this.endNoted = true; // A reply after this can't be noted any more.
-    // Notes no message took (a reply you talked over or that was outdated), once the messages
-    // on their way are settled (a failed one frees its notes).
-    for (const n of this._unheard) if (n.claimedBy === 0) note += '\n\n' + n.text;
-    for (const n of this.outdatedNotes) if (n.claimedBy === 0) notNoted.push(n.text);
-    if (notNoted.length) note += '\n\n' + HandsFreeSession.missed(notNoted);
-    note += this.unsentEnd;
-    return note;
+  /** For the call's end: the replies you didn't hear to their end and no message told of, [{ n, upTo }]. */
+  missedAtEnd() {
+    return this._unheard.filter((m) => m.claimedBy === 0).map(({ n, upTo }) => ({ n, upTo }));
   }
 
   /**
-   * After the call's end, once the messages on their way are settled: words a message that
-   * failed left behind are sent now (with the notes it carried), so they aren't stranded. Tried
-   * LEFTOVER_TRIES times, not past until (the clock's time). Resolves true when nothing is left.
+   * After the call's end, once the messages before it are handed over: words a message that failed
+   * left behind are sent now, so they aren't stranded. Tried LEFTOVER_TRIES times, not past until
+   * (the clock's time). Resolves true when nothing is left. The first try is handed over at once.
    */
   async sendLeftover(until) {
     if (this._state !== State.ENDED) return true;
@@ -925,10 +888,7 @@ class HandsFreeSession {
     }
   }
 
-  /**
-   * Words left at the end, tried LEFTOVER_TRIES times. Given up, they go in the end line; if only
-   * the talker got them, in the chief's end line. False when given up.
-   */
+  /** Words left at the end, tried LEFTOVER_TRIES times. Given up (false), they stay in what the call left: a note. */
   async leftoverOnce(until) {
     for (let tries = 0; ; tries++) {
       const text = this.turnPrefix.trim();
@@ -939,39 +899,22 @@ class HandsFreeSession {
       this.log('words a message couldn\'t take before the end: sending them now' + (tries > 0 ? ' (try ' + (tries + 1) + ')' : ''));
       this.outgoing++;
       const h = this.handOff(true);
-      const d = await this.deliver(text + h.notes, text, 'end of the call', h, this.clock(), this.waiting(0));
-      if (d === Delivery.CHIEF_MISSED) {
-        // It counts as sent (the talker has them): the chief gets them with its end line.
-        this.chiefOnlyEnd += '\n\n' + HandsFreeSession.notSent(text);
-        this.log('the chief missed your last words: they go with its end of the call');
-        return true;
-      }
-      if (d === Delivery.SENT) return true;
+      const gone = await this.deliver(text, 'end of the call', h, this.clock(), this.waiting(0));
+      if (gone) return true;
       // Not sent: deliver put them back in your turn, for the next try.
       if (tries + 1 >= HandsFreeSession.LEFTOVER_TRIES || this.clock() + HandsFreeSession.leftoverRetryMs > until) {
         const left = this.turnPrefix.trim();
         this.turnPrefix = '';
         this.endWordsLeft = (this.endWordsLeft + ' ' + left).trim();
         this.keepSounds();
-        if (left !== '') this.unsentEnd += '\n\n' + HandsFreeSession.notSent(left);
-        this.log('words left at the call\'s end couldn\'t be sent: they go with the end of the call');
+        this.log('words left at the call\'s end couldn\'t be sent: they\'re kept as a note');
         return false;
       }
       await sleep(HandsFreeSession.leftoverRetryMs);
     }
   }
 
-  /** Words that never reached a thread, for the end line. */
-  static notSent(words) {
-    return '[my last words, not sent before the end: "' + words.trim() + '"]';
-  }
-
-  /** The chief's end line: endNote() and the last words only the talker got. */
-  endNoteForChief() {
-    return this.endNote() + this.chiefOnlyEnd;
-  }
-
-  /** Chief messages that couldn't be read, not yet noted in a message. */
+  /** Replies not heard to their end, not yet told in a message. */
   unheard() {
     return this._unheard.length;
   }
@@ -982,7 +925,7 @@ class HandsFreeSession {
   }
 
   floor() {
-    if (this._state === State.READING) return Floor.CHIEF;
+    if (this._state === State.READING) return Floor.REPLY;
     return this.floorIsYours() ? Floor.YOU : Floor.OPEN;
   }
 
@@ -990,9 +933,7 @@ class HandsFreeSession {
     if (this._state === State.READING) return Phase.READING;
     if (this.outgoing > 0 || this.sendPressed) return Phase.SENDING;
     if (this.floorIsYours()) return Phase.LISTENING;
-    const now = this.clock();
-    for (const w of this.working.values()) if (w[0] < 2 && now - w[1] < HandsFreeSession.WORKING_MS) return Phase.WORKING;
-    return Phase.LISTENING;
+    return this.waitsForReply() ? Phase.WORKING : Phase.LISTENING;
   }
 
   /** Each thing that happens, for the hands-free log (what went wrong in a turn). */
@@ -1289,13 +1230,13 @@ class HandsFreeSession {
     const text = this.current.text;
     const speech = this.segmenter.voicedMs();
     const since = this.clock();
-    const note = HandsFreeSession.heardUpTo(text, at);
+    const h = this.current;
     const rest = HandsFreeSession.resumeFrom(text, at);
     // What you said over it, from the start of that stretch.
     const said = this.segmenter.stretchAudio();
     const fed = this.overLive;
     this.bargeUnchecked = true; // Before the reply ends: a sound ending as noise right after checks your turn.
-    if (!this.endReading(token, null, false, true)) {
+    if (!this.endReading(token, false, true)) {
       this.bargeUnchecked = false;
       return;
     }
@@ -1311,7 +1252,7 @@ class HandsFreeSession {
       for (const p of [...parts, said]) for (let i = 0; i + 640 <= p.length; i += 640) l.audio(p.subarray(i, i + 640));
     this.log(format('barge-in: %d word(s) of yours heard over the reply ("%s")', own, tail(heard)));
     this.takeFloor('you talked over the reply');
-    if (rest !== '') this._unheard.push(new Note(note));
+    this.heardOf(h, rest === '' ? null : HandsFreeSession.heardUpTo(text, at));
     parts.forEach((p, i) => this.addPart(p, i > parts.length - same, false));
     // What ended already is checked now; a sound going on is, once it ends.
     const going = this.segmenter.candidate();
@@ -1326,7 +1267,7 @@ class HandsFreeSession {
         text.length,
       ),
     );
-    this.reason('Reply stopped: you talked over it. Your next message tells the chief how far you heard');
+    this.reason('Reply stopped: you talked over it. Your next message says how far you heard');
   }
 
   /**
@@ -1357,19 +1298,20 @@ class HandsFreeSession {
     if (typeof this.speaker.drop === 'function') this.speaker.drop(prepared);
   }
 
-  /** The note for a reply you interrupted: its last words you heard (or that you heard none). */
+  /** All words you heard of a reply you interrupted, from its beginning; "" for hardly any. */
   static heardUpTo(reply, heardChars) {
     let part = reply.substring(0, Math.max(0, Math.min(heardChars, reply.length))).trim();
     // A word cut in the middle wasn't heard.
     if (heardChars < reply.length && heardChars > 0 && isLetterOrDigit(reply.charAt(heardChars)) && isLetterOrDigit(reply.charAt(heardChars - 1)))
       part = part.replace(/\S+$/, '').trim();
-    const w = part === '' ? [] : part.split(/\s+/);
-    if (w.length < 2) return HandsFreeSession.missed(reply);
-    const last = w.slice(Math.max(0, w.length - 8)).join(' ');
-    const heard = '[heard up to: "' + (w.length > 8 ? '…' : '') + last + '"]';
-    // What wasn't played, from where it was cut: its first words.
-    const rest = reply.substring(Math.min(reply.length, reply.indexOf(part) + part.length)).trim();
-    return rest === '' ? heard : heard + ' [not played from there: "' + firstWords(rest, HandsFreeSession.MISSED_WORDS) + '"]';
+    return part.split(/\s+/).length < 2 ? '' : part;
+  }
+
+  /** What you heard of a reply: all of it (null), or up to there ("" nothing): your next message, or the call's end, says so. */
+  heardOf(h, upTo) {
+    if (!h.n) return;
+    if (upTo == null) this.onHeard(h.n);
+    else this._unheard.push(new Missed(h.n, upTo));
   }
 
   /**
@@ -1704,23 +1646,19 @@ class HandsFreeSession {
       this.segmenter.flush(!live);
     }
     const at = this._state === State.READING ? this.heardChars() : 0;
-    let note = '';
     if (this._state === State.ENDED) return; // Ended once only (End and an end phrase at once).
-    // The chief hears once, with the call's end, which replies never reached you.
-    if (this._state === State.READING && this.current != null) note += '\n\n' + HandsFreeSession.heardUpTo(this.current.text, at);
-    // Replies still waiting: noted with your last words if they go, else with the end (endNote).
+    // Which replies never reached you goes with your last words, or with the call's end.
+    if (this._state === State.READING && this.current != null) this.heardOf(this.current, at >= this.current.text.length ? null : HandsFreeSession.heardUpTo(this.current.text, at));
     for (const h of this._held) {
-      this.outdatedNotes.push(new Note(h.text));
+      this.heardOf(h, '');
       h.dropped = true; // A voice still being fetched is let go when it comes.
     }
     const dropped = this._held.slice();
     const waiting = this._held.length;
-    // Notes no message takes are added by endNote(), once the messages on their way settled.
     this._held = [];
     this._state = State.ENDED;
     for (const h of dropped) this.speakerDrop(h.prepared); // Not played: not fetched on.
-    this._endNote = note;
-    if (waiting > 0) this.log('ended with ' + waiting + ' reply(ies) still waiting: the chief is told');
+    if (waiting > 0) this.log('ended with ' + waiting + ' reply(ies) still waiting');
     if (sendWords) this.sendUnsent(sound || this.restDue, faint);
     else {
       // Let go: nothing goes after a silent end.
@@ -1748,50 +1686,41 @@ class HandsFreeSession {
   }
 
   /**
-   * A spoken message from the chief: its audio is fetched right away, while the floor stays open;
-   * once ready it's read on an open floor, else held. published is when ntfy got it (unix ms, 0 if
-   * unknown), for the log's timings; untagged: an update without a request ID. Its
-   * request is then the latest one handed over (lastRequest), also while that message is on its
-   * way: it answers that one.
+   * Text to read aloud: its audio is fetched right away, while the floor stays open; once ready it's
+   * read on an open floor, else held. request: the message it answers; n: its number, by which what
+   * you heard of it is told (0: the app's own words).
    */
-  reply(request, text, published = 0, untagged = false) {
+  reply(request, text, n = 0) {
+    const h = new Held(request, text, this.clock(), n);
     if (this._state === State.ENDED) {
-      this.replyAfterEnd(request, text);
+      this.log('reply to ' + request + ' after the call\'s end (' + text.length + ' characters): not played');
+      this.heardOf(h, '');
       return;
     }
-    const h = new Held(request, text, this.clock());
-    const w = this.working.get(request);
-    if (w != null) w[0]++;
-    const since = w == null ? -1 : this.clock() - w[1];
-    const n = this.requestNumber.get(request);
-    h.answers = n == null ? 0 : n;
+    const sent = this.working.get(request);
+    const number = this.requestNumber.get(request);
+    h.answers = number == null ? 0 : number;
     // Not kept for later: a reply for an older message, or one arriving while you're saying
     // something (words of yours this turn: dropsReplies) is dropped at once.
     const dropped = this.outdated(h) ? 'it answers an older message than your latest' : this.dropsReplies(this.yourTurn(this.clock())) ? 'it came during your turn' : null;
     if (dropped != null) {
-      this.outdatedNotes.push(new Note(text));
-      this.log('chief message ' + request + ' dropped unplayed (' + text.length + ' characters): ' + dropped + '; your next message says it didn\'t play');
-      this.reason('A reply wasn\'t played: you\'ve said more since. Your next message tells the chief');
+      this.heardOf(h, '');
+      this.log('reply to ' + request + ' dropped unplayed (' + text.length + ' characters): ' + dropped + '; your next message says it didn\'t play');
+      this.reason('A reply wasn\'t played: you\'ve said more since. Your next message says so');
       this.changed();
       return;
     }
     this._held.push(h);
-    // ntfy's time is in whole seconds (and the server's clock): about how long delivery took.
-    const ntfy = published <= 0 ? -1 : Math.max(0, Date.now() - published);
-    this.log(
-      'chief message ' +
-        request +
-        (untagged ? ' (untagged)' : '') +
-        ' (' +
-        text.length +
-        ' characters' +
-        (since < 0 ? '' : ', ' + since + ' ms after your message went') +
-        (ntfy < 0 ? '' : ', ' + (this.fromChat ? 'read from the chat' : 'ntfy delivered it') + ' ~' + Math.trunc(ntfy / 1000) + ' s after it was ' + (this.fromChat ? 'written' : 'posted')) +
-        ')',
-    );
+    this.log('reply to ' + request + ' (' + text.length + ' characters' + (sent == null ? '' : ', ' + (this.clock() - sent) + ' ms after your message went') + ')');
     this.prepare(h);
     this.readNext(); // Says why it waits, if it does.
     this.changed();
+  }
+
+  /** The answer to this message is complete, or none will come: nothing more is waited for. */
+  answered(request) {
+    if (this.working.delete(request)) this.changed();
+    else if (this.requests.includes(request)) this.answeredEarly.add(request); // Before it counted as sent.
   }
 
   /**
@@ -1802,23 +1731,6 @@ class HandsFreeSession {
    */
   outdated(h) {
     return h.answers < this.handedOff;
-  }
-
-  /**
-   * A reply after the call's end isn't played: noted with the end, while its note is still to be
-   * built; else only logged.
-   */
-  replyAfterEnd(request, text) {
-    const noted = !this.endNoted;
-    if (noted) this._unheard.push(new Note(HandsFreeSession.missed(text)));
-    this.log(
-      'chief message ' +
-        request +
-        ' after the call\'s end (' +
-        text.length +
-        ' characters): ' +
-        (noted ? 'noted with the end' : 'not played, and the end was already sent'),
-    );
   }
 
   /** Fetches a reply's audio (in the background, each at once); once ready it plays when it may. */
@@ -1887,12 +1799,12 @@ class HandsFreeSession {
       const talkedOver = this._held.splice(0);
       for (const w of talkedOver) {
         w.dropped = true;
-        this.outdatedNotes.push(new Note(w.text));
+        this.heardOf(w, '');
         this.speakerDrop(w.prepared); // Let go when it comes, if it's still fetched.
-        this.log('chief message ' + w.request + ' dropped unplayed (' + w.text.length + ' characters): you\'re saying something (' + waits + '); your next message says it didn\'t play');
+        this.log('reply to ' + w.request + ' dropped unplayed (' + w.text.length + ' characters): you\'re saying something (' + waits + '); your next message says it didn\'t play');
       }
-      if (talkedOver.length === 1) this.reason('A reply wasn\'t played: you were saying something. Your next message tells the chief');
-      else this.reason('%1$d replies weren\'t played: you were saying something. Your next message tells the chief', talkedOver.length);
+      if (talkedOver.length === 1) this.reason('A reply wasn\'t played: you were saying something. Your next message says so');
+      else this.reason('%1$d replies weren\'t played: you were saying something. Your next message says so', talkedOver.length);
       this.changed();
       return;
     }
@@ -1978,9 +1890,10 @@ class HandsFreeSession {
     this.readingSince = this.clock();
     this.readingDeadline = this.readingSince + HandsFreeSession.START_MS;
     this._status = 'reading';
-    this.log('floor: chief, reading ' + next.request);
+    this.log('floor: a reply, reading ' + next.request);
     this.noteTurn();
-    this.cue(Cue.REPLY);
+    // One answer comes in pieces: only its first has the sound.
+    if (this.lastRead == null || this.lastRead.request !== next.request || this.readingSince - this.lastRead.at > HandsFreeSession.PIECE_MS) this.cue(Cue.REPLY);
     this.changed();
     const session = this;
     try {
@@ -2087,30 +2000,33 @@ class HandsFreeSession {
     const started = this.playing;
     const heard = played && this.playing;
     const failed = heard ? null : this.current;
-    let note = null;
+    let upTo = null; // How far you heard it, once it isn't tried again.
     let again = null;
     if (heard) this.log('reply played to the end');
     else if (failed != null && started) {
       // Part of it was heard: not played again from its start; your next message says how far.
       const at = this.heardChars();
-      note = HandsFreeSession.heardUpTo(failed.text, at);
-      this.log('reply stopped part-way (' + why + ', at character ' + at + ' of ' + failed.text.length + '): not played again; your next message says ' + note);
+      upTo = HandsFreeSession.heardUpTo(failed.text, at);
+      this.log('reply stopped part-way (' + why + ', at character ' + at + ' of ' + failed.text.length + '): not played again; your next message says how far');
       this.cue(Cue.FAILED);
-      this.reason('Reply stopped part-way (%1$s): your next message tells the chief how far you heard', why);
+      this.reason('Reply stopped part-way (%1$s): your next message says how far you heard', why);
     } else if (failed != null && failed.failures < HandsFreeSession.RETRIES) {
       // Never given up at once: its voice is fetched again (the voice model, else the system's).
-      again = new Held(failed.request, failed.text, this.clock());
+      again = new Held(failed.request, failed.text, this.clock(), failed.n);
       again.failures = failed.failures + 1;
       again.answers = failed.answers;
       this.log('reply not played (' + why + '): trying again (' + again.failures + ' of ' + HandsFreeSession.RETRIES + ')');
       this.reason('Reply couldn\'t be played (%1$s): trying again', why);
     } else {
-      note = failed == null ? null : HandsFreeSession.missed(failed.text);
-      this.log('reply not heard: noted in your next message');
+      upTo = '';
+      this.log('reply not heard: your next message says so');
       this.cue(Cue.FAILED);
-      this.reason('Reply couldn\'t be played: %1$s. Your next message tells the chief', why);
+      this.reason('Reply couldn\'t be played: %1$s. Your next message says so', why);
     }
-    if (!this.endReading(token, note, true, false)) return;
+    const read = this.current;
+    this.lastRead = { request: read.request, at: this.clock() };
+    if (!this.endReading(token, true, false)) return;
+    if (again == null) this.heardOf(read, upTo);
     if (again != null) {
       this._held.unshift(again);
       this.prepare(again);
@@ -2119,13 +2035,12 @@ class HandsFreeSession {
   }
 
   /**
-   * Ends reading number token: note (if any) goes with your next message; tail mutes the
+   * Ends reading number token: tail mutes the
    * microphone a moment and forgets what it heard during the reply. Not when you talked over it:
    * then your speech goes on, as your turn. False if it had ended.
    */
-  endReading(token, note, tailMute, barge) {
+  endReading(token, tailMute, barge) {
     if (token !== this.reading || this._state !== State.READING) return false;
-    if (note != null) this._unheard.push(new Note(note));
     // You started talking over its last words: they're kept, the microphone stays on.
     if (tailMute && this.segmenter.candidate()) tailMute = false;
     const wasLive = this.overLive && this.overHeard;
@@ -2167,7 +2082,7 @@ class HandsFreeSession {
 
   /**
    * The call ended with words of yours not sent yet: they go now (written down first, if they
-   * weren't), on the outbox, so before the chief hears the call ended.
+   * weren't), on the outbox, so before the call's end.
    */
   sendUnsent(liveMore, faint) {
     this.endTook = true; // From here on what you said is the end's to send, no check's.
@@ -2291,8 +2206,8 @@ class HandsFreeSession {
         this.outgoing--;
         return;
       }
-      const h = this.handOff(true);
-      await this.deliver(text + h.notes, text, 'end of the call', h, queued, wait);
+      // Handed over; the call's end goes behind it, without waiting for it to arrive.
+      this.deliver(text, 'end of the call', this.handOff(true), queued, wait);
     };
     if (!this.outbox.execute(last)) last().catch((ex) => this.log('internal error: ' + message(ex)));
   }
@@ -2315,7 +2230,7 @@ class HandsFreeSession {
     return part;
   }
 
-  /** After your turn changed: what is kept is what hasn't reached the chief. */
+  /** After your turn changed: what is kept is what isn't sent, or kept with a message, yet. */
   keepSounds() {
     const all = [...this.turnAudio, ...this.endAudio];
     const stay = new Set(all);
@@ -2331,7 +2246,7 @@ class HandsFreeSession {
     if (i >= 0) this.goingTexts.splice(i, 1);
   }
 
-  /** Where what you say is kept until the chief has it (before the first frame). */
+  /** Where what you say is kept until it's sent (before the first frame). */
   keepIn(where) {
     where.onTrouble((why) => {
       if (why == null) {
@@ -2349,10 +2264,11 @@ class HandsFreeSession {
   /** After the end: waits (at most ms) until nothing of this call is being written down or sent any more. */
   async awaitSettled(ms) {
     const until = Date.now() + ms;
-    if (!(await this.awaitDelivered(ms))) return false;
-    while (this.outgoing > 0 || this.leftoverRunning) {
+    if (!(await this.awaitHandedOver(ms))) return false;
+    // What the sender keeps itself needn't be waited for.
+    while (this.outgoing > this.keptBySender.size || (this.leftoverRunning && this.outgoing === 0)) {
       if (Date.now() > until) return false;
-      await sleep(200);
+      await sleep(50);
     }
     return true;
   }
@@ -2367,12 +2283,6 @@ class HandsFreeSession {
     if (lost === 0) this.reason('It could be stored after all: the recording of your last words is in your notes, to retry');
     else this.reason('Part of it could be stored after all: %1$d s of your recording couldn\'t, the rest is in your notes, to retry', secondsOf(lost));
     this.unstoredSaid = 0;
-  }
-
-  /** The end line, with any words left for it, was told (or not: then they stay for a note). */
-  endTold(told) {
-    if (told) this.endWordsLeft = '';
-    this.keepSounds();
   }
 
   /**
@@ -2394,10 +2304,10 @@ class HandsFreeSession {
     return this._state === State.READING || this.held() > 0 || this.outgoing > 0 || this.sendPressed || this.waitsForReply();
   }
 
-  /** Sent, and the chief's reply hasn't come yet. */
+  /** Sent, and its answer isn't complete yet. */
   waitsForReply() {
     const now = this.clock();
-    for (const w of this.working.values()) if (w[0] < 1 && now - w[1] < HandsFreeSession.WORKING_MS) return true;
+    for (const at of this.working.values()) if (now - at < HandsFreeSession.WORKING_MS) return true;
     return false;
   }
 
@@ -3791,7 +3701,7 @@ class HandsFreeSession {
     this.changed();
   }
 
-  /** Your turn came to nothing: the floor opens for the chief's next reply. */
+  /** Your turn came to nothing: the floor opens for the next reply. */
   giveUpTurn(why, forget, checked) {
     this.log('your turn ended without a message (' + why + ')');
     this.endTurn(forget, checked);
@@ -3867,16 +3777,16 @@ class HandsFreeSession {
     this.sentAt = this.clock();
     this.changed();
     const queued = this.clock();
-    const delivery = () => this.deliver(text.trim() + h.notes, text, why, h, queued, wait);
+    const delivery = () => void this.deliver(text, why, h, queued, wait); // The next one doesn't wait for it to arrive.
     // The call ended with this message (an end phrase): it still goes.
-    if (!this.outbox.execute(delivery)) delivery().catch((ex) => this.log('internal error: ' + message(ex)));
+    if (!this.outbox.execute(delivery)) delivery();
   }
 
   /**
    * Hands a message over: numbers it, registers its request ID (a reply to it is ours from now on,
-   * also before bb is done), and claims the notes no message on its way carries yet. Null once the
+   * also before it arrived), and claims the replies not heard that no message on its way tells of. Null once the
    * call ended, unless last (your last words, after the end). consume takes the message's words
-   * from your turn, at once with the handover. Returns { number, request, notes }.
+   * from your turn, at once with the handover. Returns { number, request, missed }.
    */
   handOff(last, consume = () => {}) {
     if (this._state === State.ENDED && !last) return null;
@@ -3893,23 +3803,16 @@ class HandsFreeSession {
       if (w.answers >= number) return true;
       w.dropped = true;
       this.letGoList.push(w);
-      this.outdatedNotes.push(new Note(w.text));
+      this.heardOf(w, '');
       return false;
     });
-    let notes = '';
-    for (const n of this._unheard)
-      if (n.claimedBy === 0) {
-        n.claimedBy = number;
-        notes += '\n\n' + n.text;
+    const missed = [];
+    for (const m of this._unheard)
+      if (m.claimedBy === 0) {
+        m.claimedBy = number;
+        missed.push({ n: m.n, upTo: m.upTo });
       }
-    const missedNow = [];
-    for (const n of this.outdatedNotes)
-      if (n.claimedBy === 0) {
-        n.claimedBy = number;
-        missedNow.push(n.text);
-      }
-    if (missedNow.length) notes += '\n\n' + HandsFreeSession.missed(missedNow);
-    return { number, request, notes };
+    return { number, request, missed };
   }
 
   /**
@@ -3931,70 +3834,54 @@ class HandsFreeSession {
     if (dropped.length === 0) return;
     for (const w of dropped) {
       this.speakerDrop(w.prepared); // Let go when it comes, if it's still fetched.
-      this.log('chief message ' + w.request + ' dropped unplayed (' + w.text.length + ' characters): your new message went; it says it didn\'t play');
+      this.log('reply to ' + w.request + ' dropped unplayed (' + w.text.length + ' characters): your new message went; it says it didn\'t play');
     }
-    if (dropped.length === 1) this.reason('A reply wasn\'t played: your new message went. It tells the chief');
-    else this.reason('%1$d replies weren\'t played: your new message went. It tells the chief', dropped.length);
+    if (dropped.length === 1) this.reason('A reply wasn\'t played: your new message went. It says so');
+    else this.reason('%1$d replies weren\'t played: your new message went. It says so', dropped.length);
     this.changed();
   }
 
-  /** The notes message number carries are free again: for the next message or the call's end. */
+  /** The replies message number told of are free again: for the next message or the call's end. */
   unclaim(number) {
-    for (const n of this._unheard) if (n.claimedBy === number) n.claimedBy = 0;
-    for (const n of this.outdatedNotes) if (n.claimedBy === number) n.claimedBy = 0;
+    for (const m of this._unheard) if (m.claimedBy === number) m.claimedBy = 0;
   }
 
   /**
-   * Delivers a message to the chief (on the outbox): in order, without holding up what you say
-   * next. The log says how long it waited for earlier messages and how long bb took.
+   * Hands a message to the sender (at once: what comes behind it goes behind it) and sees to what
+   * becomes of it. True once it arrived, or its words are in a note; false when it didn't: its words
+   * are your turn again.
    */
-  async deliver(said, text, why, h, queued, wait) {
+  async deliver(text, why, h, queued, wait) {
     const start = this.clock();
-    const number = h.number;
-    const request = h.request;
+    const { number, request } = h;
+    const kept = () => {
+      this.keptBySender.add(number);
+      this.notGoing(text);
+      this.keepSounds();
+    };
     try {
-      let partly = null;
-      try {
-        await this.sender.send(said, request, wait);
-      } catch (ex) {
-        if (!isPartlySent(ex)) throw ex;
-        partly = ex;
-      }
+      await this.sender.send(text.trim(), request, wait, { missed: h.missed, kept });
       const done = this.clock();
       const old = [];
-      const chiefMissed = partly != null && partly.chiefMissed;
-      this.working.set(request, [0, done]);
-      // Its notes reached the chief: done. The chief missed it: they go again.
-      if (chiefMissed) this.unclaim(number);
-      else {
-        this._unheard = this._unheard.filter((n) => n.claimedBy !== number);
-        this.outdatedNotes = this.outdatedNotes.filter((n) => n.claimedBy !== number);
-      }
+      if (!this.answeredEarly.delete(request)) this.working.set(request, done);
+      this._unheard = this._unheard.filter((m) => m.claimedBy !== number);
       this.onTheWay.delete(number);
       this.latestSent = Math.max(this.latestSent, number);
       // Replies waiting that are for an earlier turn (answering an older message, or you're
       // talking again): never played; your next message, or the call's end, says so.
       this._held = this._held.filter((w) => {
-          if (!this.outdated(w)) return true;
-          w.dropped = true;
-          old.push(w);
-          this.outdatedNotes.push(new Note(w.text));
-          return false;
-        });
+        if (!this.outdated(w)) return true;
+        w.dropped = true;
+        old.push(w);
+        this.heardOf(w, '');
+        return false;
+      });
       for (const w of old) {
         this.speakerDrop(w.prepared); // Its voice no longer fetched on (let go when it comes).
-        this.log(
-          'chief message ' +
-            w.request +
-            ' dropped unplayed (' +
-            w.text.length +
-            ' characters): it was waiting when your newer message ' +
-            request +
-            ' went; your next message says it didn\'t play',
-        );
+        this.log('reply to ' + w.request + ' dropped unplayed (' + w.text.length + ' characters): it was waiting when your newer message ' + request + ' went; your next message says it didn\'t play');
       }
-      if (old.length === 1) this.reason('A reply wasn\'t played: you\'ve said more since. Your next message tells the chief');
-      else if (old.length > 1) this.reason('%1$d replies weren\'t played: you\'ve said more since. Your next message tells the chief', old.length);
+      if (old.length === 1) this.reason('A reply wasn\'t played: you\'ve said more since. Your next message says so');
+      else if (old.length > 1) this.reason('%1$d replies weren\'t played: you\'ve said more since. Your next message says so', old.length);
       this._sent++;
       this.sentAt = done;
       this.deliveredAt = done;
@@ -4002,44 +3889,46 @@ class HandsFreeSession {
       this._error = '';
       this.log(
         format(
-          'sent %s (%s, %d characters; bb took %d ms, waited %d ms%s)',
+          'sent %s (%s, %d characters; took %d ms, waited %d ms%s)',
           request,
           why,
-          said.length,
+          text.length,
           done - start,
           start - queued,
           why === 'send phrase' || why === 'end phrase' ? '; ' + (done - this.keywordAt) + ' ms after the phrase was heard' : '',
         ),
       );
-      this.cue(partly != null && partly.chiefMissed ? Cue.FAILED : Cue.SENT);
-      if (partly != null) {
-        if (partly.chiefMissed) this.reason('Sent to the talker only. The chief didn\'t get it: %1$s', partly.message);
-        else this.reason('Sent ✓ to the chief. The talker didn\'t get it: %1$s', partly.message);
-      } else
-        switch (why) {
-          case 'send word at a pause':
-          case 'send phrase':
-            this.reason('Sent ✓');
-            break;
-          case 'end phrase':
-          case 'end of the call':
-            this.reason('Sent ✓ before the call ended');
-            break;
-          default:
-            this.reason('Sent ✓ by the Send button');
-        }
-      this.notGoing(text);
-      if (chiefMissed && why === 'end of the call') this.endWordsLeft = (this.endWordsLeft + ' ' + text).trim();
-      this.keepSounds();
-      return chiefMissed ? Delivery.CHIEF_MISSED : Delivery.SENT;
+      this.cue(Cue.SENT);
+      switch (why) {
+        case 'send word at a pause':
+        case 'send phrase':
+          this.reason('Sent ✓');
+          break;
+        case 'end phrase':
+        case 'end of the call':
+          this.reason('Sent ✓ before the call ended');
+          break;
+        default:
+          this.reason('Sent ✓ by the Send button');
+      }
+      if (!this.keptBySender.has(number)) kept();
+      return true;
     } catch (ex) {
       const m = message(ex);
-      // Its notes go with the next message (or the call's end). Its request stays ours: nobody
-      // got it, so no reply to it comes.
       this.onTheWay.delete(number);
-      this.unclaim(number);
+      this.unclaim(number); // For the next message, or the call's end.
+      // Its request stays ours: nobody got it, so no reply to it comes.
+      if (!this.keptBySender.has(number)) this.notGoing(text);
+      this._status = 'not sent: ' + m;
+      this._error = 'Not sent: ' + m;
+      this.log(format('not sent (%s) after %d ms: %s', why, this.clock() - start, m));
+      this.cue(Cue.FAILED);
+      if (ex && ex.withdrawn) {
+        this.keepSounds();
+        this.reason('Not sent: %1$s. Your words are in your notes', m);
+        return true;
+      }
       // Kept, before whatever you said since, so the next check or Send tries again.
-      this.notGoing(text);
       this.turnPrefix = (text + ' ' + this.turnPrefix).trim();
       this.keepSounds();
       const c = this.carried;
@@ -4047,18 +3936,15 @@ class HandsFreeSession {
       this.turnVersion++;
       this._pending = this._pending === '' ? text : text + ' ' + this._pending;
       this.takenByYou = true;
-      this._status = 'not sent: ' + m;
-      this._error = 'Not sent: ' + m;
-      this.log(format('not sent (%s) after %d ms: %s', why, this.clock() - start, m));
-      this.cue(Cue.FAILED);
       this.reason('Not sent: %1$s. Your words are kept; send again', m);
-      // After the call's end settled (a message still in bb then failed): its words go now.
+      // After the call's end settled (a message still on its way then failed): its words go now.
       if (this._state === State.ENDED && this.settled && !this.leftoverRunning) {
         this.log('a message failed after the call\'s end: its words are sent now');
         setImmediate(() => this.sendLeftover(this.clock() + 20_000).catch((e) => this.log('internal error: ' + message(e))));
       }
-      return Delivery.FAILED;
+      return false;
     } finally {
+      this.keptBySender.delete(number);
       this.outgoing--;
       this.changed();
       this.readNext();
@@ -4066,25 +3952,17 @@ class HandsFreeSession {
   }
 
   /**
-   * Waits (at most ms) until every message of the call is delivered: before telling the chief it
-   * ended. Resolves false if they weren't (or the call hasn't ended).
+   * After the end: waits (at most ms) until every message of the call, your last words too, is
+   * handed over: the call's end goes behind them. Resolves false if they weren't (or the call
+   * hasn't ended).
    */
-  async awaitDelivered(ms) {
+  async awaitHandedOver(ms) {
     const until = Date.now() + ms;
     for (;;) {
       if (this.outbox.terminated()) return true;
       if (Date.now() >= until) return false;
       await sleep(Math.min(5, Math.max(0, until - Date.now())));
     }
-  }
-
-  /**
-   * The note about replies that didn't play: for one (a string), its first words, so the chief
-   * knows which; for several (an array), one such note per reply.
-   */
-  static missed(replies) {
-    if (Array.isArray(replies)) return replies.map((r) => HandsFreeSession.missed(r)).join('\n');
-    return '[not played: "' + firstWords(replies, HandsFreeSession.MISSED_WORDS) + '"]';
   }
 }
 
@@ -4094,8 +3972,6 @@ Object.assign(HandsFreeSession, {
   Floor,
   Live,
   Cue,
-  Delivery,
-  PartlySent,
   Hearing,
   NO_WORDS_MS: 5000,
   /** The live line says it hears you while your voice stopped less than this long ago. */
@@ -4104,17 +3980,17 @@ Object.assign(HandsFreeSession, {
   METER_FALL: 0.9,
   /** How many of the last words the call bar shows. */
   HEARD_WORDS: 8,
-  /** How many of a reply's first words a note quotes. */
-  MISSED_WORDS: 12,
   /** How long the screen says Sent ✓ after a message went. */
   SENT_SHOWN_MS: 3000,
   /** While a sound plays (and a moment after) the microphone can't start your speech with it. */
   CUE_MS: 300,
   /** About how long a spoken notice ("No internet connection.") plays: its echo isn't your speech. */
   NOTICE_MS: 2000,
+  /** A piece of the same answer that starts this soon after the one before gets no sound of its own. */
+  PIECE_MS: 5000,
   /** How many reasons the screen keeps. */
   REASONS: 8,
-  /** A message counts as being worked on until the chief's second reply, or this long. */
+  /** A message counts as being worked on until its answer is complete, or this long. */
   WORKING_MS: 10 * 60_000,
   /** After a reply is read the microphone stays off this long, so its last word isn't caught. */
   TAIL_MS: 800,
@@ -4204,4 +4080,4 @@ Object.assign(HandsFreeSession, {
   phraseJudgeMs: 3500,
 });
 
-module.exports = { HandsFreeSession, State, Phase, Floor, Live, Cue, Hearing, Delivery, PartlySent, requestId, plain };
+module.exports = { HandsFreeSession, State, Phase, Floor, Live, Cue, Hearing, requestId, plain };

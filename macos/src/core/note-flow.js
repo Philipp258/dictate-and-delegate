@@ -2,29 +2,29 @@
 // Port of NoteFlow.java.
 //
 // A note's journey, kept on the note itself so nothing lives only in memory: what it is for (its
-// intent: just a dictation, or a request to the chief), and two steps that each keep their own
-// state, tries and last error: writing it down (transcription), then delivering it to the chief.
+// intent: just a dictation, or a request to the assistant), and two steps that each keep their own
+// state, tries and last error: writing it down (transcription), then delivering it to the assistant.
+// The assistant is stored as "chief" (its first name here), as are the delivery's fields
+// (chiefRequest and so on), so that every note there is stays readable.
 // Everything that moves a note on (the panel, the note page, Retry, the outbox's tries, the app
 // starting again) reads and writes this state, never a copy in memory.
 //
 // Rules:
-// - The intent is saved the moment it's chosen (the panel's Chief, also while recording), so ✕, a
+// - The intent is saved the moment it's chosen (the panel's button, also while recording), so ✕, a
 //   retry, quitting or a restart can't lose it. Choosing it again, or Don't send, are saved the same way.
-// - A note goes to the chief by itself only while it's fresh: within AUTO_MS of the recording
+// - A note goes to the assistant by itself only while it's fresh: within AUTO_MS of the recording
 //   ending, the intent being chosen, or the user tapping Send on it. After that it waits in
 //   NEEDS_OK, visible, until the user reads it and taps Send (or Don't send).
-// - Each note goes once: its request ID is saved before the first try, every try uses it, and a
-//   try after one whose outcome is unknown checks bb first.
+// - Each note goes once: its request ID is saved before the first try, every try uses it, and the
+//   service knows one it has already.
 // - Every try of either step is logged on the note (log), with its real error.
 //
 // Mac: one assistant, so `assistant` is always 0; the fields are the Android ones so notes read
-// the same. Mac only (remote dictation): `remote` says which app started it ({ session, by,
-// context, at }); `held` (why, in words) means it was stopped without going by itself, so it waits
-// for Send like one cut off without Stop.
+// the same.
 
 const { tr } = require('./util');
 
-/** A note goes to the chief by itself only this long after it was recorded, chosen or confirmed. */
+/** A note goes to the assistant by itself only this long after it was recorded, chosen or confirmed. */
 const AUTO_MS = 15 * 60_000;
 /** A try that started this long ago and never ended (the app quit) no longer counts as under way. */
 const SENDING_STALE_MS = 3 * 60_000;
@@ -36,8 +36,8 @@ const num = (v) => Number(v) || 0;
 
 // ------------------------------------------------------------------ intent
 
-/** The user chose to send this note to the chief (now). Nothing changes once it's sent. */
-function wantChief(n, now) {
+/** The user chose to send this note to the assistant (now). Nothing changes once it's sent. */
+function wantAssistant(n, now) {
   if (sent(n)) return;
   // since: the first choice; a tap to try again makes it fresh (at) but doesn't shorten the wait.
   const since = n.intent && typeof n.intent === 'object' ? num(n.intent.since) || num(n.intent.at) : 0;
@@ -47,7 +47,7 @@ function wantChief(n, now) {
 }
 
 /** Taken back (a second tap while it's only chosen, or Don't send). False once sent or under way. */
-function dropChief(n, now) {
+function dropAssistant(n, now) {
   if (sent(n) || sending(n, now)) return false;
   delete n.intent;
   n.intentDropped = now;
@@ -62,8 +62,8 @@ function confirm(n, now) {
   n.chiefOkAt = now;
 }
 
-/** Meant for the chief (chosen, or from before intents were saved: it was sent or tried). */
-function meantForChief(n) {
+/** Meant for the assistant (chosen, or from before intents were saved: it was sent or tried). */
+function meantForAssistant(n) {
   if (n.handsFree === true) return false;
   if (has(n, 'intentDropped') && !has(n, 'intent')) return false;
   if (n.intent && typeof n.intent === 'object') return n.intent.to === 'chief';
@@ -79,7 +79,7 @@ function recordedAt(n) {
   return num(n.created) + Math.round(num(n.duration) * 1000);
 }
 
-/** Since when the user waits for the chief to get it: the stop, or choosing the chief if that came later; 0 unknown. */
+/** Since when the user waits for the assistant to get it: the stop, or choosing to send it if that came later; 0 unknown. */
 function waitsSince(n) {
   if (!has(n, 'created')) return 0;
   const chosen = n.intent && typeof n.intent === 'object' ? num(n.intent.since) || num(n.intent.at) : 0;
@@ -91,13 +91,13 @@ function anchor(n) {
   return Math.max(recordedAt(n), chosenAt(n), num(n.chiefOkAt));
 }
 
-/** Whether it may still go to the chief by itself. */
+/** Whether it may still go to the assistant by itself. */
 function fresh(n, now) {
   const ok = num(n.chiefOkAt);
   // Cut off without Stop (the microphone, quitting): it may be half a sentence, so it waits for the user.
   if (n.interrupted === true && ok === 0) return false;
-  if (n.held && ok === 0) return false;
   if (num(n.stoppedAt) > ok) return false;
+  if (has(n, 'noLinkAt') && num(n.noLinkAt) >= ok) return false;
   return now - anchor(n) <= AUTO_MS;
 }
 
@@ -129,7 +129,7 @@ function transcribed(n) {
 function delivery(n, now) {
   if (n.handsFree === true) return has(n, 'chiefThread') ? Delivery.SENT : Delivery.NONE;
   if (sent(n)) return Delivery.SENT;
-  if (!meantForChief(n)) return Delivery.NONE;
+  if (!meantForAssistant(n)) return Delivery.NONE;
   if (!transcribed(n)) return Delivery.NEEDS_TRANSCRIPT;
   if (sending(n, now)) return Delivery.SENDING;
   if (!fresh(n, now)) return Delivery.NEEDS_OK;
@@ -171,11 +171,27 @@ function sendFailed(n, why, now) {
 }
 
 /** It got there. chiefTries and chiefFailedAt stay, to say it took a while. */
-function sendDone(n, chief, link, now) {
+function sendDone(n, host, link, now) {
   for (const k of ['chiefSending', 'chiefQueued', 'chiefNextTry', 'chiefFailed']) delete n[k];
-  n.chiefThread = chief;
+  n.chiefThread = host;
   n.chiefLink = link || '';
   n.chiefSent = now;
+}
+
+/** It got there, and no answer comes (why, in words): it waits for the user, whose Send is a new message. */
+function unanswered(n, why, now) {
+  for (const k of ['chiefThread', 'chiefSent', 'chiefRequest', 'chiefQueued', 'chiefNextTry', 'chiefSending', 'chiefMissed']) delete n[k];
+  Object.assign(n, { chiefFailed: why, chiefFailedAt: now, chiefLastTry: now, chiefTries: num(n.chiefTries) + 1 });
+  if (!meantForAssistant(n)) n.intent = { to: 'chief', assistant: 0, at: recordedAt(n) };
+  event(n, now, why);
+}
+
+function noLink(n, now) {
+  if (!meantForAssistant(n)) wantAssistant(n, now);
+  for (const k of ['chiefQueued', 'chiefNextTry', 'chiefSending']) delete n[k];
+  n.noLinkAt = now;
+  n.chiefAskedAt = now; // The app says so right there: no notification on top.
+  event(n, now, 'no link to the assistant: waits for you');
 }
 
 /** Notes from before 0.4.0 queued to go again for two days: now only fresh ones do. */
@@ -201,7 +217,7 @@ function speechDone(n) {
 
 // ------------------------------------------------------------------ the note's log
 
-/** One try of a step, on the note: when, which step ("speech", "bb"), what it went to, how long, the result. */
+/** One try of a step, on the note: when, which step ("speech", "link"), what it went to, how long, the result. */
 function log(n, at, step, target, ms, error) {
   if (!Array.isArray(n.log)) n.log = [];
   const e = { at, step, target: target || '', ms };
@@ -221,9 +237,9 @@ function event(n, at, what) {
 
 /** Fields this flow owns besides writing it down: a transcription's copy takes them from the saved note. */
 const OWNED = [
-  'intent', 'intentDropped', 'chiefOkAt', 'stoppedAt', 'route', 'assistant', 'chiefRequest', 'chiefSending', 'chiefTries',
+  'intent', 'intentDropped', 'chiefOkAt', 'stoppedAt', 'noLinkAt', 'route', 'assistant', 'chiefRequest', 'chiefSending', 'chiefTries',
   'chiefFailed', 'chiefFailedAt', 'chiefLastTry', 'chiefQueued', 'chiefNextTry', 'chiefThread', 'chiefLink', 'chiefSent',
-  'chiefReply', 'chiefReplyAt',
+  'chiefReply', 'chiefReplyAt', 'chiefReplyN', 'chiefReplyBox', 'chiefMissed',
 ];
 
 /** Takes over the OWNED fields (and log entries it lacks) from saved into mine. */
@@ -266,24 +282,24 @@ function when(ms, now) {
 function waitReason(n, now) {
   const ok = num(n.chiefOkAt);
   if (num(n.stoppedAt) > ok) return tr('you stopped it');
-  if (n.held && ok === 0) return String(n.held);
+  if (has(n, 'noLinkAt') && num(n.noLinkAt) >= ok) return tr('no link was connected');
   if (n.interrupted === true && ok === 0) return tr('the recording was cut off without Stop');
   return tr('it was recorded %1$s', when(recordedAt(n), now));
 }
 
-/** Where a note is, in one line, and whether it needs the user. to: "your chief of staff". */
+/** Where a note is, in one line, and whether it needs the user. to: "your assistant". */
 function status(n, now, transcribing, audioKept, to) {
   const state = String(n.status || '');
   const d = delivery(n, now);
   const failed = String(n.transcribeFailed || '');
-  const forChief = meantForChief(n);
+  const forAssistant = meantForAssistant(n);
   // A call's: which one, as nobody remembers recording it.
   const from = n.fromCall && !transcribed(n) ? tr('From a hands-free call (%1$s): ', when(recordedAt(n), now)) : '';
-  const prefix = from + (forChief && d !== Delivery.SENT ? tr('For %1$s: ', to) : '');
+  const prefix = from + (forAssistant && d !== Delivery.SENT ? tr('For %1$s: ', to) : '');
   if (transcribing) return { line: prefix + tr('being written down…'), problem: false };
   if (!transcribed(n)) {
     if (state === 'no speech' && n.silent) return { line: prefix + String(n.silent), problem: true };
-    if (state === 'no speech') return { line: prefix + tr('no speech was recognized, nothing to send.'), problem: forChief };
+    if (state === 'no speech') return { line: prefix + tr('no speech was recognized, nothing to send.'), problem: forAssistant };
     if (state === 'audio discarded') return { line: prefix + tr('you discarded the audio; nothing was written down or sent.'), problem: false };
     if (!audioKept) return { line: prefix + tr('not written down, and its audio is gone (%1$s).', state || '?'), problem: true };
     if (failed) {
@@ -294,7 +310,7 @@ function status(n, now, transcribing, audioKept, to) {
           (tries > 1
             ? tr('not written down (%1$d rounds of tries, last at %2$s): %3$s The audio is kept.', tries, clock(num(n.speechLastTry)), failed)
             : tr('not written down: %1$s The audio is kept.', failed)) +
-          (forChief ? ' ' + tr("It goes to %1$s once it's written down.", to) : ''),
+          (forAssistant ? ' ' + tr("It goes to %1$s once it's written down.", to) : ''),
         problem: true,
       };
     }
@@ -340,14 +356,13 @@ function status(n, now, transcribing, audioKept, to) {
 }
 
 /** A short badge for the notes list; null for a plain finished dictation. */
-function badge(n, now, transcribing, audioKept) {
+function badge(n, now, transcribing, audioKept, who) {
   if (transcribing) return tr('writing down');
   const state = String(n.status || '');
   if (!transcribed(n)) {
     if (state === 'no speech') return n.silent ? tr('only silence') : tr('no speech');
     return audioKept ? (has(n, 'transcribeFailed') ? tr('failed: writing down') : tr('unfinished')) : tr('audio gone');
   }
-  const who = tr('chief of staff');
   switch (delivery(n, now)) {
     case Delivery.NONE:
       return null;
@@ -374,26 +389,20 @@ function details(n, statusLine, netLines, app) {
   s +=
     'Meant for: ' +
     (n.intent
-      ? 'the chief, chosen ' + full(n.intent.at)
+      ? 'the assistant, chosen ' + full(n.intent.at)
       : has(n, 'intentDropped')
         ? 'nothing (choice taken back ' + full(n.intentDropped) + ')'
-        : meantForChief(n)
-          ? 'the chief (from before 0.4.0)'
+        : meantForAssistant(n)
+          ? 'the assistant (from before 0.4.0)'
           : 'just a dictation') +
     '\n';
-  if (n.remote && typeof n.remote === 'object')
-    s +=
-      'Started by: ' + (n.remote.by || '?') + ' (remote dictation, session ' + (n.remote.session || '?') + ', ' + full(n.remote.at) + ')' +
-      (n.remote.context ? ', context sent along: ' + String(n.remote.context).replace(/\s+/g, ' ') : ', no context') +
-      '\n';
-  if (n.held) s += "Doesn't go by itself: " + n.held + '\n';
   if (has(n, 'chiefOkAt')) s += 'Send tapped: ' + full(n.chiefOkAt) + '\n';
   s += 'Writing down: ' + (n.status || '');
   if (has(n, 'transcribeFailed')) s += ' · failed: ' + n.transcribeFailed;
   if (has(n, 'speechTries')) s += ' · ' + num(n.speechTries) + ' failed round(s)';
   if (has(n, 'fallbackUsed')) s += ' · written down by the fallback ' + n.fallbackUsed;
   s += '\n';
-  if (meantForChief(n) || has(n, 'chiefRequest')) {
+  if (meantForAssistant(n) || has(n, 'chiefRequest')) {
     s += 'Delivery: ' + delivery(n, Date.now()).toLowerCase().replace('_', ' ');
     if (has(n, 'chiefRequest')) s += ' · request ' + n.chiefRequest;
     if (has(n, 'chiefTries')) s += ' · ' + num(n.chiefTries) + ' failed tries';
@@ -411,7 +420,7 @@ function details(n, statusLine, netLines, app) {
     if (e.step === 'event') s += e.what;
     else
       s +=
-        (e.step === 'speech' ? 'writing down' : e.step === 'bb' ? 'to the chief' : e.step) +
+        (e.step === 'speech' ? 'writing down' : ['bb', 'link'].includes(e.step) ? 'to the assistant' : e.step) +
         ' | ' + (e.target || '') + ' | ' + num(e.ms) + ' ms | ' + (e.ok ? 'ok' : 'failed: ' + e.error);
     s += '\n';
   }
@@ -426,11 +435,11 @@ module.exports = {
   LOG_MAX,
   OWNED,
   Delivery,
-  wantChief,
+  wantAssistant,
   waitsSince,
-  dropChief,
+  dropAssistant,
   confirm,
-  meantForChief,
+  meantForAssistant,
   recordedAt,
   anchor,
   fresh,
@@ -442,6 +451,8 @@ module.exports = {
   delayMs,
   sendFailed,
   sendDone,
+  noLink,
+  unanswered,
   settle,
   speechFailed,
   speechDone,

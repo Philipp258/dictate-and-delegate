@@ -27,10 +27,8 @@ const ui = {
   refineOpenRouterTab: false,
   refineQuery: '',
   refineData: null,
-  bbModeShown: '',
-  changingChief: false,
   showOriginal: false,
-  bbNotice: null,
+  notice: null,
   beforeLeave: null,
   timers: [],
   callArea: null,
@@ -233,7 +231,7 @@ function btn(text, kind, onclick, extra = {}) {
 function back() {
   if (!ui.stack.length) return null;
   const prev = ui.stack[ui.stack.length - 1].page;
-  const names = { home: 'Home', settings: 'Settings', notes: 'Notes', handsfree: 'Hands-free', hfsettings: 'Hands-free', templates: 'Templates', activity: 'Activity', bb: 'bb', start: 'Start and insert' };
+  const names = { home: 'Home', settings: 'Settings', notes: 'Notes', handsfree: 'Hands-free', hfsettings: 'Hands-free', templates: 'Templates', activity: 'Activity', assistant: 'Assistant', start: 'Start and insert' };
   return h('button', { class: 'back', onclick: goBack }, '‹ ' + (names[prev] || 'Back'));
 }
 
@@ -304,10 +302,9 @@ function autosave(field, save, delay = 400) {
  */
 function resultLine(slot) {
   const el = h('div', { class: 'text gap-8 hidden', 'data-slot': slot });
-  if (ui.bbNotice && ui.bbNotice.slot === slot) {
-    el.textContent = ui.bbNotice.message;
-    el.className = 'text gap-8 ' + (ui.bbNotice.ok ? 'ok' : 'warn');
-    ui.bbNotice = null;
+  if (ui.notice && ui.notice.slot === slot) {
+    el.textContent = ui.notice.message;
+    el.className = 'text gap-8 ' + (ui.notice.ok ? 'ok' : 'warn');
   }
   return el;
 }
@@ -317,8 +314,11 @@ function showResult(el, r) {
   el.className = 'text gap-8 ' + (r.ok === false ? 'warn' : r.ok ? 'ok' : 'muted');
 }
 
-/** Runs a bb action that returns {ok, message}: "working…" meanwhile, then the page again with the outcome. */
-async function bbAction(button, resultEl, working, fn) {
+/**
+ * Runs an action that returns {ok, message}: "working…" meanwhile, then the page again with the
+ * outcome, which stays however often the page is drawn again, until he goes elsewhere (leave).
+ */
+async function linkAction(button, resultEl, working, fn) {
   const page = ui.page;
   if (button) button.disabled = true;
   showResult(resultEl, { message: working });
@@ -329,7 +329,7 @@ async function bbAction(button, resultEl, working, fn) {
     r = { ok: false, message: e.message };
   }
   if (page !== ui.page) return toast(r.message);
-  ui.bbNotice = { ...r, slot: resultEl.dataset.slot };
+  ui.notice = { ...r, slot: resultEl.dataset.slot };
   render();
 }
 
@@ -342,11 +342,11 @@ function example(root) {
 
 // ------------------------------------------------------------------ navigation
 
-const SETUP = ['key1', 'allow1', 'how1', 'start1', 'insert1', 'try1', 'bb1', 'chief1', 'ntfy1'];
+const SETUP = ['key1', 'allow1', 'how1', 'start1', 'insert1', 'try1', 'assistant1'];
 const SECTION = { home: 'home', usage: 'home', notes: 'notes', note: 'notes', handsfree: 'handsfree' };
 
 function leave() {
-  ui.noteShown = null;
+  ui.noteShown = ui.notice = null;
   for (const t of ui.timers) clearInterval(t);
   ui.timers = [];
   ui.callArea = null;
@@ -442,15 +442,13 @@ async function render(fresh = false) {
   document.body.classList.toggle('setup', page === 'welcome' || SETUP.includes(page));
   document.body.classList.toggle('soft', page === 'settings');
   const section = SECTION[page] || 'settings';
-  // A file dropped on the window must not replace the app with it.
-for (const type of ['dragover', 'drop']) document.addEventListener(type, (e) => e.preventDefault());
-
-for (const b of document.querySelectorAll('#sidebar .nav')) b.classList.toggle('on', b.dataset.section === section);
+  for (const b of document.querySelectorAll('#sidebar .nav')) b.classList.toggle('on', b.dataset.section === section);
   const foot = document.getElementById('sidebar-foot');
-  foot.replaceChildren(
+  foot.replaceChildren();
+  add(foot, [
     S && S.hotkey ? h('div', null, 'Dictate: ', h('kbd', null, accelLabel(S.hotkey))) : null,
-    S && S.callHotkey && S.bb && S.bb.ready ? h('div', { class: 'gap-4' }, 'Hands-free: ', h('kbd', null, accelLabel(S.callHotkey))) : null,
-  );
+    S && S.callHotkey && S.link && S.link.configured ? h('div', { class: 'gap-4' }, 'Hands-free: ', h('kbd', null, accelLabel(S.callHotkey))) : null,
+  ]);
 }
 
 /** Re-renders when nothing is being typed on the page (typing would lose its place). */
@@ -476,7 +474,7 @@ function pageWelcome(root) {
       h('div', { class: 'pill' }, '●   2:14    ■'),
     ),
     h('h1', { class: 'title big gap-24' }, 'Talk anywhere.'),
-    p('Start Dictate & Delegate, then keep using any app: read, look things up, switch. When you stop, your words are written down, ready to insert where you type. Then decide: ✨ Refine makes them the text you need, and your chief of staff takes on tasks.', 'muted gap-12'),
+    p('Start Dictate & Delegate, then keep using any app: read, look things up, switch. When you stop, your words are written down, ready to insert where you type. Then decide: ✨ Refine makes them the text you need, and your assistant, if you connect one, takes on tasks.', 'muted gap-12'),
     h('div', { class: 'grow' }),
     btn('Get started', 'primary', () => open(SETUP[0]), { block: true, tall: true }),
     p('Open source. Your own OpenRouter key, no Dictate & Delegate server in between.', 'muted small center gap-12'),
@@ -593,7 +591,7 @@ function dataCard() {
   return card(
     'tint gap-12',
     strong('What leaves your Mac'),
-    p("• Your notes, audio, words and templates stay on this Mac.\n• To write down what you said, your recording goes straight to OpenRouter with your key, and on to the speech model's provider. If you have templates, the text goes the same way to Jev, a fast model that picks the template you named, with your template names. When you refine it, it goes to the text model, with what you told Dictate & Delegate about you, your words, the template you named and what you attached.\n• If you connect bb, a task you hand to your chief of staff goes to your bb, with the text you pasted.\n• Dictate & Delegate has no server and collects nothing. OpenRouter and the model providers handle the data under their own policies.", 'body pre gap-8'),
+    p("• Your notes, audio, words and templates stay on this Mac.\n• To write down what you said, your recording goes straight to OpenRouter with your key, and on to the speech model's provider. If you have templates, the text goes the same way to Jev, a fast model that picks the template you named, with your template names. When you refine it, it goes to the text model, with what you told Dictate & Delegate about you, your words, the template you named and what you attached.\n• If you connect your assistant, what you say in a call or send to it goes to the address in its link, with what you attached.\n• Dictate & Delegate has no server and collects nothing. OpenRouter and the model providers handle the data under their own policies.", 'body pre gap-8'),
   );
 }
 
@@ -611,11 +609,11 @@ function pageHow(root) {
   const rows = [
     ['Insert', "Puts the text at the cursor, where you're typing."],
     ['✨ Refine', fmt('%1$s makes it the text you need: an email, a reply, a tidy note, your template. Then Insert refined.', S.labels.refineName)],
-    ['🧑‍💼 Chief', 'Hands it to your chief of staff in bb, if you set one up. Then Open chat ↗.'],
+    ['🧑‍💼 Send', 'Hands it to your assistant, if you connect one.'],
     ['✕', 'Closes the panel. The note stays in Dictate & Delegate.'],
   ];
   add(root, card('gap-16', rows.map(([t, s], i) => [strong(t, i ? 'gap-12' : ''), p(s, 'muted gap-4')])));
-  add(root, p('You can click Refine or Chief while you\'re still talking. Nothing is refined or sent to your chief unless you click it. Say what you want in the same breath (“make this an email”, “use my apartment application”) and Refine follows it.', 'body gap-16'));
+  add(root, p('You can click Refine or Send while you\'re still talking. Nothing is refined or sent unless you click it. Say what you want in the same breath (“make this an email”, “use my apartment application”) and Refine follows it.', 'body gap-16'));
   example(root);
   add(root, p("Each note shows what it cost, as OpenRouter reports it. Picking the template you named costs about $0.00002, a minute of speech with the default model about $0.002.", 'muted small gap-12'));
   continueButton(root);
@@ -696,7 +694,7 @@ function shortcutCard(title) {
 }
 
 function panelCard(title) {
-  return card('gap-12', strong(title), p('While you dictate, a small panel stays on top of other apps: click ■ to stop, then Insert, Refine or Chief. It never takes the focus, so the cursor stays where you type. Drag it anywhere.', 'muted gap-4'));
+  return card('gap-12', strong(title), p('While you dictate, a small panel stays on top of other apps: click ■ to stop, then Insert, Refine or Send. It never takes the focus, so the cursor stays where you type. Drag it anywhere.', 'muted gap-4'));
 }
 
 function pageStart1(root) {
@@ -753,7 +751,7 @@ function recordControls(root, startLabel) {
     await attempt(null, () => api('toggleDictation'));
   }, { block: true, tall: true, attrs: { id: 'record' } });
   const status = h('div', { class: 'record-hint', id: 'record-status' }, S.hotkey ? ['or press ', h('kbd', null, accelLabel(S.hotkey)), ' in any app'] : '');
-  const recovery = h('div', { class: 'btns gap-8 hidden', id: 'recovery' }, btn('Retry saved recording', 'outline', () => act(() => api('retryRecording'), null)), btn(S.profile.reportLabel || 'Send report to your chief', 'quiet', async (e) => {
+  const recovery = h('div', { class: 'btns gap-8 hidden', id: 'recovery' }, btn('Retry saved recording', 'outline', () => act(() => api('retryRecording'), null)), btn(S.profile.reportLabel, 'quiet', async (e) => {
     toast('Sending the report…');
     const r = await attempt(e.currentTarget, () => api('sendReport', ''));
     if (r) toast(r);
@@ -803,240 +801,55 @@ function pageTry(root) {
   add(root, [h('div', { class: 'gap-16' }, practice), done, h('div', { class: 'grow' }), finish, skip]);
 }
 
-// ------------------------------------------------------------------ bb
+// ------------------------------------------------------------------ the assistant
 
-function pageBb(root, onboarding) {
-  const bb = S.bb;
-  if (!ui.bbModeShown) ui.bbModeShown = bb.mode;
+const needsLinkText = () => [strong('Your assistant needs a new link'), p('Since this update the app reaches it over a link. Paste yours to go on.', 'small gap-4')];
+
+function needsLinkCard() {
+  if (!S.link.needsLink) return null;
+  return h('div', { class: 'card warncard gap-12', id: 'needs-link' }, needsLinkText(), h('div', { class: 'btns gap-8' }, btn('Paste the link', 'primary', () => open('assistant'))));
+}
+
+/** The link: what is behind it and how it stands, or the field to paste one. Also the last setup page. */
+function pageAssistant(root, onboarding) {
+  const l = S.link;
   if (onboarding) {
     steps(root, false);
-    heading(root, 'Connect bb', 'Optional. bb (getbb.app) runs coding agents on your own computer. Connected, Dictate & Delegate hands a task you speak to your chief-of-staff thread there. Without bb, Dictate & Delegate is a dictation app.');
-  } else heading(root, 'bb', "Dictate & Delegate reaches bb through bb's MCP server (plugin bb--mcp), which has to be on in bb.");
-  const connected = bb.connected && bb.mode === ui.bbModeShown;
-  add(root, h('div', { class: 'gap-12' }, chips([['connect', 'bb Connect'], ['custom', 'Custom address']], ui.bbModeShown, (m) => {
-    ui.bbModeShown = m;
-    render();
-  })));
-  if (ui.bbModeShown === 'connect') connectCard(root, connected);
-  else customCard(root, connected);
-  if (bb.connected && bb.answers === 'ntfy') skillsCard(root);
-  if (onboarding) {
-    add(root, h('div', { class: 'grow' }));
-    if (bb.connected) add(root, btn('Continue', 'primary', nextSetupPage, { block: true, tall: true }));
-    laterButton(root);
-  }
-}
-
-function connectCard(root, connected) {
-  const bb = S.bb;
-  if (connected) {
-    add(root, card('gap-16', strong(fmt('✓  Signed in to %1$s.getbb.app', bb.handle))));
-    const result = resultLine('connect');
-    const test = btn('Test connection', 'outline', () => bbAction(test, result, 'Asking bb…', () => api('bbTest')));
-    const out = btn('Sign out', 'quiet', () => bbAction(test, result, 'Signing out…', () => api('bbSignOut')), { danger: true });
-    add(root, [result, h('div', { class: 'btns gap-12' }, test, out)]);
-    return;
-  }
-  const handle = input({ value: bb.handle, placeholder: 'handle', id: 'bb-handle' });
-  const result = resultLine('connect');
-  const signIn = btn('Sign in with bb', 'primary', async () => {
-    const value = handle.value.trim();
-    if (!value) return toast('Enter your bb Connect handle');
-    signIn.disabled = true;
-    showResult(result, { message: 'Finding your bb…' });
-    const r = await api('bbConnect', value).catch((e) => ({ ok: false, message: e.message }));
-    signIn.disabled = false;
-    showResult(result, r.ok ? { message: r.message } : r);
-  });
-  handle.addEventListener('keydown', (e) => e.key === 'Enter' && signIn.click());
-  add(root, [
-    card('gap-16', strong('Your bb Connect handle'), p("The name in your bb address: <handle>.getbb.app. Your browser opens bb's account page; approve Dictate & Delegate there and you come back signed in.", 'muted gap-4'), h('div', { class: 'field-row gap-12' }, handle, h('span', { class: 'muted' }, '.getbb.app'))),
-    result,
-    h('div', { class: 'btns gap-12' }, signIn),
-  ]);
-}
-
-function customCard(root, connected) {
-  const bb = S.bb;
-  const url = input({ value: bb.mode === 'custom' ? bb.url : '', placeholder: 'https://…/mcp' });
-  const token = input({ type: 'password', placeholder: bb.hasToken ? 'Saved · paste a new token to replace it' : 'Sent as a bearer token' });
-  let tokenTouched = false;
-  token.addEventListener('input', () => (tokenTouched = true));
-  const links = input({ value: bb.linkBase, placeholder: 'https://<handle>.getbb.app' });
-  add(root, card(
-    'gap-16',
-    strong('MCP address'),
-    p("bb's local address is http://127.0.0.1:38886/api/v1/plugins/bb--mcp/http/mcp. If bb runs on another computer, reach it through your tailnet (Tailscale Serve, HTTPS). Plain HTTP is allowed only to 127.0.0.1.", 'muted small gap-4'),
-    h('div', { class: 'gap-8' }, url),
-    strong('Token (optional)', 'gap-12'),
-    h('div', { class: 'gap-8' }, token),
-    strong('bb web address for links', 'gap-12'),
-    p('Where thread links open, usually https://<handle>.getbb.app.', 'muted small gap-4'),
-    h('div', { class: 'gap-8' }, links),
-    connected ? p('✓  Saved', 'ok gap-8') : null,
-  ));
-  const result = resultLine('custom');
-  const save = btn('Save and test', connected ? 'outline' : 'primary', () => {
-    const address = url.value.trim();
-    const base = links.value.trim();
-    if (!/^https?:\/\/\S+$/i.test(address)) return toast('Enter the MCP address, starting with https:// or http://');
-    if (!plainHttpAllowed(address)) return toast(PLAIN_HTTP);
-    if (base && !/^https?:\/\/\S+$/i.test(base)) return toast('The web address starts with https://');
-    bbAction(save, result, 'Asking bb…', () => api('bbSaveCustom', address, tokenTouched || !bb.hasToken ? token.value : null, base));
-  });
-  const actions = h('div', { class: 'btns gap-12' }, save);
-  if (connected)
-    actions.append(btn('Forget this address', 'quiet', async () => {
-      act(() => api('bbForgetAddress'));
-    }, { danger: true }));
-  add(root, [result, actions]);
-}
-
-/** The chief's instructions live in bb skills: whether bb has the current ones, and the name it calls you. */
-function skillsCard(root) {
-  const name = input({ value: S.bb.userName, placeholder: 'Optional: what your chief calls you', maxlength: 40, id: 'user-name' });
-  const line = h('div', { class: 'text gap-12 ' + toneClass(S.skills.line.tone), id: 'skills-line' }, S.skills.line.text);
-  const result = resultLine('skills');
-  const adopt = btn('Take the topic and name from bb', 'quiet', () => bbAction(adopt, result, 'Reading the skills in bb…', () => api('adoptSkills')));
-  add(root, [
-    strong("Your chief's skills", 'gap-24'),
-    p("Your chief of staff follows a skill in bb, dictate-and-delegate: how to notify you and send text back. Dictate & Delegate installs and updates it in bb through a short thread.", 'muted small gap-4'),
-    strong('Your name', 'gap-16'),
-    h('div', { class: 'gap-8' }, autosave(name, (v) => api('setUserName', v))),
-    line,
-    h('div', { class: 'btns gap-8' }, btn('Check the skills in bb', 'quiet', () => act(() => api('checkSkills', true), null)), adopt, btn('Copy network log', 'quiet', () => act(() => api('copyNetworkLog'), toast))),
-    result,
-    p('Set bb up on your phone first? “Take the topic and name from bb” uses the ntfy topic, server and name the phone filled the skills with, so both get the same notifications.', 'muted small gap-4'),
-  ]);
-  api('checkSkills', false).catch(() => {});
-}
-
-/** Plain http:// only to this computer (api.js checks the same). */
-const PLAIN_HTTP = 'Plain HTTP is allowed only to 127.0.0.1. Use https://.';
-function plainHttpAllowed(url) {
-  if (!/^http:\/\//i.test(url)) return true;
-  try {
-    const host = new URL(url).hostname.replace(/^\[|\]$/g, '');
-    return host === '127.0.0.1' || host === 'localhost' || host === '::1';
-  } catch {
-    return false;
-  }
-}
-
-const toneClass = (tone) => (tone === 'ok' ? 'ok' : tone === 'warn' ? 'warn' : 'muted');
-
-function pageChief(root, onboarding) {
-  const bb = S.bb;
-  if (onboarding) steps(root, false);
-  const chat = bb.answers === 'chat';
-  heading(root, 'Chief of staff', chat
-    ? 'One bb thread gets every task you hand over by voice. In a hands-free call its answers are read aloud; text it writes for you to use comes with Insert.'
-    : "One bb thread gets every task you hand over by voice. It notifies you through ntfy when it's done or needs you.");
-  if (!bb.connected) {
-    add(root, [p('Connect bb first.', 'warn gap-16'), h('div', { class: 'btns gap-12' }, btn('Connect bb', 'outline', () => open(onboarding ? 'bb1' : 'bb')))]);
-    if (onboarding) {
-      add(root, h('div', { class: 'grow' }));
-      laterButton(root);
-    }
-    return;
-  }
-  const id = bb.chiefId;
-  if (id) {
-    add(root, card('tint gap-16', strong(bb.chiefTitle || 'Chief of staff'), h('div', { class: 'mono gap-4' }, id), bb.chiefLink ? h('div', { class: 'btns gap-8' }, btn('Open in bb ↗', 'quiet', () => openUrl(bb.chiefLink))) : null));
-    if (!ui.changingChief)
-      add(root, h('div', { class: 'btns gap-12' }, btn('Change', 'outline', () => {
-        ui.changingChief = true;
-        render();
-      }), btn('Forget this chief', 'quiet', async () => {
-        if (await confirmDialog({ title: 'Forget your chief of staff?', message: 'The thread stays in bb. Dictate & Delegate stops sending tasks to it until you set a chief again.', ok: 'Forget', cancel: 'Keep', danger: true })) {
-          act(() => api('forgetChief'));
-        }
-      }, { danger: true })));
-  }
-  const result = resultLine('chief');
-  root.append(result);
-  if (!id || ui.changingChief) {
-    const existing = input({ placeholder: 'Thread link or id (thr_…)' });
-    const use = btn('Use this thread', 'outline', () =>
-      bbAction(use, result, chat ? 'Checking the thread in bb…' : 'Checking the thread and the skill in bb…', async () => {
-        const r = await api('useChief', existing.value);
-        if (r.ok) ui.changingChief = false;
-        return r;
-      }));
+    heading(root, 'Connect your assistant', 'Optional. Without it, Dictate & Delegate is a dictation app.');
+  } else heading(root, 'Assistant');
+  if (l.why && ui.notice && ui.notice.ok) ui.notice = null; // Not true any more.
+  const result = resultLine('link');
+  if (l.configured) {
+    const test = btn('Test connection', 'outline', () => linkAction(test, result, 'Asking…', () => api('testLink')));
+    const forget = btn('Forget this link', 'quiet', async () => {
+      if (await confirmDialog({ title: 'Forget this link?', message: fmt("Calls and sending to %1$s stop until you paste a link again. Your notes stay.", l.who), ok: 'Forget', cancel: 'Keep', danger: true })) linkAction(forget, result, 'Forgetting…', () => api('forgetLink'));
+    }, { danger: true });
     add(root, [
-      strong('Use a thread you have', 'gap-24'),
-      h('div', { class: 'gap-8' }, existing),
-      h('div', { class: 'btns gap-8' }, use),
-      p(chat ? 'Nothing is installed in bb, and the thread gets nothing until your first message.' : "Installs the app's skill in bb if needed and tells the thread to use it.", 'muted small gap-4'),
+      card((l.why ? 'warncard' : 'tint') + ' gap-16', strong(l.why ? fmt('No connection to %1$s right now', l.who) : fmt('Connected through %1$s to %2$s', l.host, l.who)), l.why ? p(l.why, 'warn small gap-8') : null, l.open ? h('div', { class: 'btns gap-8' }, btn('Open ↗', 'quiet', () => openUrl(l.open))) : null),
+      result,
+      h('div', { class: 'btns gap-12' }, test, forget),
+      strong('Another link', 'gap-24'),
     ]);
   }
+  if (l.needsLink) add(root, h('div', { class: 'card warncard gap-16', id: 'needs-link' }, needsLinkText()));
+  const field = input({ type: 'password', placeholder: 'https://…/#…', id: 'link-input' });
+  const connect = btn('Connect', l.configured ? 'outline' : 'primary', () => {
+    const said = l.configured ? other : result;
+    linkAction(connect, said, 'Connecting…', () => api('connectLink', field.value));
+  });
+  const other = resultLine('other-link');
+  field.addEventListener('keydown', (e) => e.key === 'Enter' && connect.click());
+  add(root, [
+    p('Paste the link you were given for this device; it works once. Calls, dictations for your assistant, files, text to insert and failure reports then go over one connection to that address.', 'muted small ' + (l.configured ? 'gap-4' : 'gap-16')),
+    h('div', { class: 'gap-8' }, field),
+    l.configured ? other : result,
+    h('div', { class: 'btns gap-12' }, connect, l.needsLink && !onboarding ? btn('Go on without an assistant', 'quiet', () => act(() => api('withoutAssistant'))) : null),
+  ]);
   if (onboarding) {
     add(root, h('div', { class: 'grow' }));
-    if (id) add(root, btn('Continue', 'primary', nextSetupPage, { block: true, tall: true }));
-    laterButton(root);
+    if (l.configured) add(root, btn('Done', 'primary', finishSetup, { block: true, tall: true }));
+    else laterButton(root);
   }
-}
-
-async function switchAnswers(way) {
-  if (!(await confirmDialog(way === 'chat'
-    ? { title: 'Read answers from the chat?', message: "In a hands-free call, Dictate & Delegate reads what your chief of staff writes in its chat in bb. It no longer uses ntfy, and shows no notifications of answers. What it installed in bb stays there. Messages you sent before are still answered through ntfy for a day.", ok: 'Switch', cancel: 'Keep ntfy' }
-    : { title: 'Go back to ntfy?', message: "Dictate & Delegate installs or updates its skill in bb and tells your chief of staff to use it. From then on answers come through ntfy, also as notifications.", ok: 'Go back to ntfy', cancel: 'Cancel' }))) return;
-  const r = await attempt(null, () => api('setAnswers', way));
-  if (r) toast(r);
-  render();
-}
-
-/** Home, once, where answers came through ntfy before: what is different now. */
-function answersCard() {
-  if (!S.bb.answersChanged) return null;
-  return card('tint gap-12',
-    strong('Answers now come straight from the chat in bb'),
-    p("Dictate & Delegate reads your chief's answers in its chat, during a hands-free call and for text to insert. It no longer uses ntfy, so it shows no notifications of answers. What it installed in bb stays there.", 'muted small gap-4'),
-    h('div', { class: 'btns gap-8' }, btn('OK', 'primary', () => act(() => api('answersSeen'))), btn('Go back to ntfy', 'quiet', () => switchAnswers('ntfy'))));
-}
-
-/** Answers read from the chat: what the app does with them, and what it doesn't. */
-function pageAnswers(root, onboarding) {
-  heading(root, 'Answers', 'What your chief of staff answers stands in its chat in bb. Dictate & Delegate reads it there while you are with the app; nothing is installed for that.');
-  const status = S.bb.answersStatus || {};
-  add(root, [
-    card('gap-16',
-      strong('In a hands-free call'), p('Each answer is read aloud as soon as it is written.', 'muted small gap-4'),
-      strong('Text to insert', 'gap-12'), p('A text your chief wrote for you to use comes with Insert in the panel, and is kept in the note you sent. It is looked for while the panel or this window is open.', 'muted small gap-4'),
-      strong('Outside a call', 'gap-12'), p('Dictate & Delegate shows no notifications of answers. You get what your chief of staff, or bb, sends you.', 'muted small gap-4')),
-    status.text ? p(status.text, 'warn small gap-12') : null,
-    S.bb.ntfyOffered ? h('div', { class: 'btns gap-12' }, btn('Go back to ntfy', 'quiet', () => switchAnswers('ntfy'))) : null,
-  ]);
-  if (onboarding) add(root, [h('div', { class: 'grow' }), btn('Done', 'primary', finishSetup, { block: true, tall: true })]);
-}
-
-async function pageNtfy(root, onboarding) {
-  if (onboarding) steps(root, false);
-  if (S.bb.answers === 'chat') return pageAnswers(root, onboarding);
-  heading(root, 'Answers', 'Your chief of staff notifies you through ntfy when a task is done or needs you; clicking a notification opens its thread in bb. On this Mac, Dictate & Delegate shows them as notifications. On your phone, install the ntfy app and subscribe to your topic.');
-  add(root, h('div', { class: 'btns gap-12' }, btn('Read answers from the chat', 'outline', () => switchAnswers('chat'))));
-  const n = await api('ntfy').catch(() => ({ topic: '', server: S.bb.ntfyServer, web: '' }));
-  const states = { open: '✓  Listening for your chief', retrying: 'Connection lost, trying again', off: 'Off' };
-  add(root, [
-    card('gap-16', label('Your topic'), h('div', { class: 'mono pre', style: 'font-size:14px;color:var(--ink);user-select:text' }, n.topic || '—'), h('div', { class: 'mono gap-4' }, n.server), p("Anyone who knows the topic can read these notifications, so it's long and random. Keep it to yourself.", 'muted small gap-8')),
-    card('list gap-12', prefRow("Show the chief's notifications on this Mac", S.notifier ? states[S.notifier] || S.notifier : 'Text to paste comes with Insert and Copy', 'macNotifications', S.mac.macNotifications)),
-  ]);
-  const result = resultLine('ntfy');
-  const test = btn('Send test', 'outline', () => bbAction(test, result, 'Sending…', () => api('ntfyTest')));
-  add(root, [
-    h('div', { class: 'btns gap-16' }, btn('Open in the browser', 'primary', () => act(() => api('openNtfy'), null)), test, n.topic ? btn('Copy topic', 'quiet', () => act(() => api('copy', n.topic), toast)) : null),
-    result,
-  ]);
-  const server = input({ value: n.server, placeholder: S.bb.ntfyDefault });
-  const serverResult = resultLine('ntfy-server');
-  const save = btn('Save server', 'quiet', () => {
-    const v = server.value.trim();
-    if (v && !/^https?:\/\/\S+$/i.test(v)) return toast('The server address starts with https://');
-    if (v && !plainHttpAllowed(v)) return toast(PLAIN_HTTP);
-    bbAction(save, serverResult, 'Saving…', () => api('setNtfyServer', v));
-  });
-  add(root, [strong('ntfy server', 'gap-24'), p('ntfy.sh, or your own ntfy server.', 'muted small gap-4'), h('div', { class: 'field-row gap-8' }, server, save), serverResult]);
-  if (onboarding) add(root, [h('div', { class: 'grow' }), btn('Done', 'primary', finishSetup, { block: true, tall: true })]);
 }
 
 // ------------------------------------------------------------------ home and notes
@@ -1077,7 +890,7 @@ function updateLine() {
 async function pageHome(root) {
   add(root, h('h1', { class: 'title' }, 'Dictate & Delegate'));
   add(root, updateBanner());
-  add(root, answersCard());
+  add(root, needsLinkCard());
   if (!S.keys.openrouter) add(root, h('button', { class: 'card warncard clickable gap-12 btn block', style: 'height:auto;padding:14px 16px;justify-content:flex-start', onclick: () => open('key') }, strong('Add your OpenRouter key to start dictating')));
   else if (S.permissions.microphone === 'denied' || S.permissions.microphone === 'restricted')
     add(root, h('button', { class: 'card warncard clickable gap-12 btn block', style: 'height:auto;padding:14px 16px;justify-content:flex-start', onclick: () => open('start') }, strong('Finish setup to start dictating')));
@@ -1085,9 +898,9 @@ async function pageHome(root) {
   recordControls(rec, 'Start dictating');
   root.append(rec);
   add(root, h('div', { class: 'gap-12' }, btn('📝 Live transcript of the mic and the Mac', 'outline', () => act(() => api('openTranscript')), { block: true })));
-  if (S.bb.ready && S.handsFreeAvailable) {
+  if ((S.link.configured || S.link.needsLink) && S.handsFreeAvailable) {
     const snap = await api('call').catch(() => null);
-    add(root, h('div', { class: 'gap-12' }, btn(snap && snap.active ? '🎧 Hands-free is on' : '🎧 Hands-free with your chief', 'outline', () => go('handsfree'), { block: true })));
+    add(root, [h('div', { class: 'gap-12' }, btn(snap && snap.active ? '🎧 Hands-free is on' : fmt('🎧 Hands-free with %1$s', S.link.who), 'outline', () => go('handsfree'), { block: true })), unsentLine()]);
   }
   add(root, h('div', { class: 'head-row gap-8' },
     p(S.attachmentsPending ? (S.attachmentsPending === 1 ? '1 attachment for this dictation' : fmt('%1$d attachments for this dictation', S.attachmentsPending)) : 'Talking about something? Add it, like an offer you reply to.', 'muted small'),
@@ -1099,7 +912,7 @@ async function pageHome(root) {
     for (const x of data.needs)
       add(root, h(
         'button',
-        { class: 'card warncard clickable gap-8 btn block', style: 'height:auto;display:block;text-align:left;font-weight:400', onclick: () => open('note', { id: x.id }) },
+        { class: 'card warncard clickable gap-8 btn block', style: 'height:auto;display:block;padding:12px 16px;text-align:left;font-weight:400;white-space:normal', onclick: () => open('note', { id: x.id }) },
         p(dateTime(x.created) + ' · ' + x.elapsed + (x.preview ? ' · ' + x.preview.slice(0, 80) : ''), 'muted small'),
         p(x.line, 'warn gap-4'),
       ));
@@ -1208,11 +1021,11 @@ async function pageNote(root) {
     });
   if (st && st.sent && !n.redoing)
     add(root, [
-      h('div', { class: 'btns gap-16' }, btn('Sent to chief of staff ↗', 'primary', () => (st.link ? openUrl(st.link) : toast('Set the bb web address for links in Settings → bb.')))),
+      h('div', { class: 'btns gap-16' }, st.link ? btn('Open ↗', 'primary', () => openUrl(st.link)) : null),
       p(st.line, 'muted small gap-8'),
     ]);
   else if (st && st.plain && !n.redoing) {
-    if (st.canSendPlain && S.bb && S.bb.ready) add(root, h('div', { class: 'btns gap-8' }, sendNow('Send to your chief of staff', 'quiet')));
+    if (st.canSendPlain && S.link.configured) add(root, h('div', { class: 'btns gap-8' }, sendNow(fmt('Send to %1$s', S.link.who), 'quiet')));
   } else if (st && !n.redoing)
     add(root, card(
       (st.problem ? 'warncard' : 'panel') + ' gap-12',
@@ -1245,7 +1058,7 @@ async function pageNote(root) {
       ),
     ));
   if (n.chiefReply)
-    add(root, card('tint gap-16', label('From your chief of staff'), h('div', { class: 'text pre gap-4', style: 'font-size:15px;user-select:text' }, n.chiefReply), h('div', { class: 'btns gap-8' }, btn('Copy', 'quiet', () => act(() => api('copy', n.chiefReply), toast)))));
+    add(root, card('tint gap-16', label(fmt('From %1$s', S.link.who)), h('div', { class: 'text pre gap-4', style: 'font-size:15px;user-select:text' }, n.chiefReply), h('div', { class: 'btns gap-8' }, btn('Copy', 'quiet', () => act(() => api('copyReply', id), toast)))));
   if (n.processingFailed)
     add(root, [
       p(fmt("Couldn't refine this note: %1$s Below is what you said.", n.processingFailed), 'warn gap-12'),
@@ -1265,7 +1078,7 @@ async function pageNote(root) {
       ui.showOriginal = v === 'original';
       render();
     })));
-  else if (n.chief && n.chief.sent) add(root, strong('What you said', 'gap-16'));
+  else if (n.assistant && n.assistant.sent) add(root, strong('What you said', 'gap-16'));
   const editor = h('textarea', { class: 'editor', placeholder: 'No text yet', id: 'note-editor', disabled: n.redoing });
   editor.value = shown;
   let base = shown;
@@ -1419,13 +1232,8 @@ function pageSettings(root) {
       row({ title: 'Templates', sub: L.templates, onclick: () => open('templates') }),
       row({ title: 'Words', sub: L.words, onclick: () => open('words') }),
       row({ title: 'About you', sub: L.about, onclick: () => open('aboutyou') })),
-    label('bb'),
-    card('list',
-      row({ title: 'Connection', sub: L.connection, onclick: () => open('bb') }),
-      row({ title: 'Chief of staff', sub: L.chief, onclick: () => open('chief') }),
-      S.bb.connected && S.bb.answers === 'ntfy' ? row({ title: 'Your name', sub: S.bb.userName || 'Optional: what your chief calls you', onclick: () => open('bb') }) : null,
-      row({ title: 'Answers', sub: S.bb.answersStatus && !S.bb.answersStatus.ok ? S.bb.answersStatus.text : L.ntfy, onclick: () => open('ntfy') }),
-      S.bb.connected && S.bb.answers === 'ntfy' ? row({ title: "Your chief's skills", sub: S.skills.line.text || 'dictate-and-delegate', onclick: () => open('bb') }) : null),
+    label('Assistant'),
+    card('list', row({ title: 'Connection', sub: L.connection, onclick: () => open('assistant') })),
     label('Using Dictate & Delegate'),
     card('list',
       row({ title: 'Start and insert', sub: fmt('Shortcut %1$s · %2$s', accelLabel(S.hotkey), S.permissions.accessibility ? (S.mac.insertMethod === 'direct' ? 'Insert types directly' : 'Insert pastes with ⌘V') : 'Insert copies'), onclick: () => open('start') }),
@@ -1438,12 +1246,11 @@ function pageSettings(root) {
       row({ title: 'Export settings', sub: 'Settings and keys as a file, to move to another Mac', onclick: exportSettings }),
       row({ title: 'Import settings', sub: 'From a file exported on another Mac', onclick: importSettings }),
       row({ title: 'App log', sub: 'Copy it for a bug report', onclick: () => act(() => api('copyAppLog'), toast) }),
-      row({ title: 'Network log', sub: "Every connection to bb, ntfy and the models, with error answers: see or copy it when something didn't arrive", onclick: () => open('netlog') }),
+      row({ title: 'Network log', sub: "Every connection to your assistant and the models, with error answers: see or copy it when something didn't arrive", onclick: () => open('netlog') }),
       prefRow('Window log', 'Logs what opens windows and takes the focus, for a bug report', 'windowLog', S.windowLog),
       row({ title: 'Copy window log', sub: 'Paste it where you report the problem', onclick: () => act(() => api('copyWindowLog'), toast) }),
-      row({ title: 'Delete local data', sub: 'Notes, audio, templates, keys, bb sign-in and settings', onclick: deleteLocalData, warn: true })),
-    // Only hidden while bb was never set up: with the sign-in ended it stays, with what waits.
-    S.telemetry && (S.bb.connected || S.bb.chiefId || (S.everything && S.everything.waiting)) ? [label('Problems and speed'), problemsCard()] : null,
+      row({ title: 'Delete local data', sub: "Notes, audio, templates, keys, your assistant's link and settings", onclick: deleteLocalData, warn: true })),
+    S.telemetry && (S.link.configured || (S.everything && S.everything.waiting)) ? [label('Problems and speed'), problemsCard()] : null,
     label('About'),
     card('list',
       h('div', { class: 'row' }, p("Your voice and text go only to the providers you choose. There's no Dictate & Delegate server.", 'muted')),
@@ -1454,28 +1261,28 @@ function pageSettings(root) {
   ]);
 }
 
-/** What goes to the user's own bb by itself, and everything at once on a click. */
+/** What goes to whoever looks after the app by itself, and everything at once on a click. */
 function problemsCard() {
   const waits = S.everything && S.everything.waiting;
   return card('list',
     row({
-      title: 'Send technical data to your bb',
+      title: 'Send technical data',
       sub: S.telemetry.line,
       control: switchEl(S.telemetry.on, (on, input) =>
         api('setTelemetry', on).then(() => render(), (e) => {
           input.checked = !on;
           toast(e.message);
-        }), 'Send technical data to your bb'),
+        }), 'Send technical data'),
     }),
     row({ title: 'What is sent', sub: 'Times, sizes, models, errors. Never text or audio.', onclick: whatIsSent }),
-    row({ title: 'Send everything', sub: (S.everything && S.everything.line) || "To your chief of staff, when something is slow or doesn't work", onclick: waits ? retryEverything : sendEverything, id: 'send-everything' }),
+    row({ title: 'Send everything', sub: (S.everything && S.everything.line) || "When something is slow or doesn't work", onclick: waits ? retryEverything : sendEverything, id: 'send-everything' }),
     waits ? row({ title: "Don't send it", onclick: dropEverything, warn: true, id: 'drop-everything' }) : null);
 }
 
 const whatIsSent = () =>
   confirmDialog({
     title: 'What is sent',
-    message: "For each request: when, how long it took, how much was sent, the kind of network, the model, and the error if it failed. For each note and call: how long it was, how long it took and whether it worked. Problems stay open in Desk until they're over.\n\nNever what you said, recordings, names, keys or addresses. It goes only to your own bb, and waits here while there's no network.",
+    message: "For each request: when, how long it took, how much was sent, the kind of network, the model, and the error if it failed. For each note and call: how long it was, how long it took and whether it worked. \n\nNever what you said, recordings, names, keys or addresses. It goes only to the address your link names, and waits here while there's no network.",
     ok: 'OK',
     cancel: 'Close',
   });
@@ -1485,8 +1292,8 @@ async function sendEverything() {
   if (!offer) return;
   if (offer.waiting) return render();
   const picked = await confirmDialog({
-    title: 'Send everything to your chief of staff?',
-    message: "Always goes along: the network log, and each recent note's steps without its text. It goes to your own bb; without a network it waits here and goes by itself." + (offer.stays ? '\n\n' + offer.stays : ''),
+    title: fmt('Send everything to %1$s?', S.link.who),
+    message: "Always goes along: the network log, and each recent note's steps without its text. It goes to the address your link names; without a network it waits here and goes by itself." + (offer.stays ? '\n\n' + offer.stays : ''),
     ok: 'Send',
     cancel: 'Cancel',
     checks: [
@@ -1501,7 +1308,7 @@ async function sendEverything() {
   refreshSoon();
 }
 
-/** One waits for bb: tried now. */
+/** One waits: tried now. */
 async function retryEverything() {
   toast('Sending…');
   const r = await attempt(null, () => api('retryEverything'));
@@ -1524,7 +1331,7 @@ async function deleteAudio() {
 async function deleteLocalData() {
   const ok = await confirmDialog({
     title: 'Delete local data?',
-    message: "Dictate & Delegate has no server, so everything it keeps is on this Mac. This deletes your notes, audio, templates, words, About you, your OpenRouter, Anthropic and live transcription keys, your bb sign-in and settings. It can't be undone. Your accounts at OpenRouter, Anthropic and bb stay as they are.",
+    message: "Dictate & Delegate has no server, so everything it keeps is on this Mac. This deletes your notes, audio, templates, words, About you, your OpenRouter, Anthropic and live transcription keys, your assistant's link and settings. It can't be undone. Your accounts at OpenRouter and Anthropic stay as they are.",
     ok: 'Delete everything',
     cancel: 'Keep',
     danger: true,
@@ -1540,7 +1347,7 @@ async function deleteLocalData() {
 async function exportSettings() {
   const ok = await confirmDialog({
     title: 'Export settings with your keys?',
-    message: 'The file holds your settings and, unencrypted, your OpenRouter, Anthropic and live transcription keys, your bb token and your ntfy topic. Keep it somewhere safe, and delete it once it is imported. Your bb Connect sign-in is not in it: sign in again on the other Mac.',
+    message: "The file holds your settings and, unencrypted, your OpenRouter, Anthropic and live transcription keys. Keep it somewhere safe, and delete it once it is imported. Your assistant's link is not in it: it is for this Mac only.",
     ok: 'Export',
     cancel: 'Cancel',
   });
@@ -1601,7 +1408,7 @@ async function pageModels(root) {
 }
 
 async function pageVoices(root) {
-  heading(root, 'Text-to-speech', "Reads your chief's replies aloud in hands-free mode, which is English only for now.");
+  heading(root, 'Text-to-speech', "Reads your assistant's replies aloud in hands-free mode, which is English only for now.");
   const v = await api('voices');
   add(root, card('list gap-12', v.choices.map((c) => row({
     title: (c.id === v.current ? '✓  ' : '') + c.name,
@@ -1774,12 +1581,6 @@ async function pageAboutYou(root) {
 
 // ------------------------------------------------------------------ start (Mac)
 
-async function remoteTopic() {
-  const { topic } = await api('ntfy', { make: false }).catch(() => ({ topic: '' }));
-  if (topic) return p('Its ntfy topic: ' + topic + '-remote', 'mono small gap-4');
-  return h('div', { class: 'btns gap-8' }, btn('Make an ntfy topic for it', 'quiet', () => act(() => api('ntfy'))));
-}
-
 async function pageStart(root) {
   heading(root, 'Start and insert', 'Start with your shortcut in any app; Insert puts the text where you type.');
   add(root, card('gap-16',
@@ -1787,20 +1588,8 @@ async function pageStart(root) {
     p('Starts and stops a dictation in any app. During a hands-free call it sends what you said at once.', 'muted small gap-4'),
     h('div', { class: 'gap-8' }, recorder('dictate')),
     strong('Hands-free shortcut', 'gap-16'),
-    p('Starts a hands-free call with your chief; pressed during a call, it ends it.', 'muted small gap-4'),
+    p('Starts a hands-free call with your assistant; pressed during a call, it ends it.', 'muted small gap-4'),
     h('div', { class: 'gap-8' }, recorder('call'))));
-  const remote = S.remote || {};
-  const connection = { open: 'Listening for requests', retrying: 'Connection lost, trying again', off: 'Not listening: no ntfy topic yet' }[remote.connection] || remote.connection || '';
-  add(root, [
-    label('Started from another app'),
-    card('list',
-      prefRow('Let your assistant start a dictation',
-        'Something outside, such as a gesture in another app, can ask your assistant to start a dictation here. It records as with your shortcut and goes to your chief of staff when it says stop, with that app\'s context added. Requests come through your ntfy topic with “-remote” added, and that app is told each step. When this is off, it is told so.',
-        'remoteDictation', S.mac.remoteDictation)),
-    connection ? p(connection + (remote.last ? ' · Last: ' + remote.last : ''), 'muted small gap-8') : null,
-    // With answers from the chat only this uses ntfy: its topic is shown, or made, here.
-    S.bb.answers === 'chat' && S.mac.remoteDictation ? await remoteTopic() : null,
-  ]);
   const method = S.mac.insertMethod;
   const pick = (v) => async () => {
     await attempt(null, () => api('setPref', 'insertMethod', v));
@@ -1811,7 +1600,7 @@ async function pageStart(root) {
     card('list',
       row({ title: (method === 'paste' ? '✓  ' : '') + 'Paste — recommended', sub: 'Puts the text on the clipboard, presses ⌘V, then puts back what you had copied. Works in every app that takes ⌘V.', onclick: pick('paste') }),
       row({ title: (method === 'direct' ? '✓  ' : '') + 'Type directly through Accessibility', sub: "Sets the text in the field without the clipboard. Works in the Mac's own text fields; where it doesn't land, it pastes instead.", onclick: pick('direct') }),
-      prefRow('Insert automatically when the transcript is ready', 'The transcript goes to the cursor by itself, without clicking Insert. Refine and Chief still wait for you.', 'autoInsert', S.mac.autoInsert)),
+      prefRow('Insert automatically when the transcript is ready', 'The transcript goes to the cursor by itself, without clicking Insert. Refine and Send still wait for you.', 'autoInsert', S.mac.autoInsert)),
   ]);
   const devices = await api('micDevices').catch(() => []);
   const select = h('select', { 'aria-label': 'Microphone' }, h('option', { value: '' }, 'System default'), devices.map((d) => h('option', { value: d.id }, d.label || 'Microphone')));
@@ -1875,6 +1664,9 @@ function hfMeter(el, level, hearing) {
   });
 }
 
+/** The last words of a call that is over, while they wait for the connection. */
+const unsentLine = () => (S.link.unsent ? p(fmt("Not sent yet: the connection to %1$s is gone. It goes by itself once it's back.", S.link.who), 'warn gap-12') : null);
+
 /** The call's part of the page, from a snapshot: started or not, the live line, reasons, words, cost. */
 function callArea(snap) {
   const active = !!(snap && snap.active);
@@ -1887,7 +1679,7 @@ function callArea(snap) {
       }
       await attempt(start, () => api('startCall'));
     }, { block: true, tall: true });
-    return h('div', null, p('Talk with your chief while you drive or cook. Pause as long as you like; answers are read aloud.', 'body gap-4'), h('div', { class: 'gap-16' }, start), h('div', { class: 'record-hint' }, 'or press ', h('kbd', null, accelLabel(S.callHotkey)), ' in any app'));
+    return h('div', null, p(fmt('Talk with %1$s while you drive or cook. Pause as long as you like; answers are read aloud.', S.link.who), 'body gap-4'), unsentLine(), h('div', { class: 'gap-16' }, start), h('div', { class: 'record-hint' }, 'or press ', h('kbd', null, accelLabel(S.callHotkey)), ' in any app'));
   }
   const live = h('div', { class: 'live', id: 'hf-live', role: 'status' });
   // What the microphone hears, moving with it, and what that means in words.
@@ -1929,13 +1721,13 @@ function callArea(snap) {
     rest(s);
   };
   const rest = (s) => {
-    // Below it, always labelled: your words so far while listening, the chief's while reading, or an error.
+    // Below it, always labelled: your words so far while listening, the assistant's while reading, or an error.
     const error = s.error || '';
     const heard = s.heard;
     pending.textContent = error
       ? error
       : s.phase === 'READING' && s.reply
-        ? fmt('Chief: %1$s', s.reply)
+        ? fmt('%1$s: %2$s', S.link.name || 'Assistant', s.reply)
         : s.pending
           ? fmt('You: %1$s', s.pending)
           : heard && !heard.counted
@@ -1962,8 +1754,9 @@ async function recentEvents(root) {
 
 async function pageHandsFree(root) {
   heading(root, 'Hands-free');
-  if (!S.bb.ready) {
-    add(root, [p('Set up your chief of staff in Settings → bb first.', 'warn gap-16'), h('div', { class: 'btns gap-12' }, btn(S.bb.connected ? 'Set up your chief of staff' : 'Connect bb', 'outline', () => open(S.bb.connected ? 'chief' : 'bb')))]);
+  if (S.link.needsLink) return add(root, needsLinkCard());
+  if (!S.link.configured) {
+    add(root, [p('Connect your assistant first.', 'warn gap-16'), h('div', { class: 'btns gap-12' }, btn('Connect your assistant', 'outline', () => open('assistant')))]);
     return;
   }
   if (!S.handsFreeAvailable) add(root, p('Hands-free is not available in this build.', 'warn gap-12'));
@@ -1971,7 +1764,7 @@ async function pageHandsFree(root) {
   const holder = h('div', { id: 'hf-area' }, callArea(snap));
   ui.callArea = holder;
   root.append(holder);
-  add(root, p(fmt('Talk as long as you like, pauses included: say %1$s at the end to send, %2$s to end. Send now and your shortcut send at once. A reply plays only while you\'re quiet with nothing unsent; one that comes while you talk is dropped, and your next message tells the chief. Talk over a reply to stop it.', quoteList(S.handsFree.sendList), quoteList(S.handsFree.endList)), 'muted small gap-16'));
+  add(root, p(fmt('Talk as long as you like, pauses included: say %1$s at the end to send, %2$s to end. Send now and your shortcut send at once. A reply plays only while you\'re quiet with nothing unsent; one that comes while you talk is dropped, and your next message says so. Talk over a reply to stop it.', quoteList(S.handsFree.sendList), quoteList(S.handsFree.endList)), 'muted small gap-16'));
   add(root, h('div', { class: 'btns gap-8' }, btn('Hands-free settings', 'quiet', () => open('hfsettings'))));
   await recentEvents(root);
 }
@@ -2029,27 +1822,7 @@ async function pageHfSettings(root) {
       prefRow('Live transcription', 'Your words are written down as you speak, and a send word sends at once. Off, or without a key: written down at each pause.', 'hfLive', hf.live),
       row({ title: 'Live transcription model', sub: S.labels.live, onclick: () => open('live') })),
   ]);
-  if (S.bb.answers === 'ntfy') talkerSetting(root);
-  else if (S.bb.talkerOn) add(root, [strong('Talker thread', 'gap-24'), p('Off: it works only when answers come through ntfy (Settings → Answers).', 'muted small gap-4')]);
   await recentEvents(root);
-}
-
-/** The talker: a second bb thread that talks with you while the chief does the work. */
-function talkerSetting(root) {
-  const field = input({ value: S.bb.talkerId, placeholder: 'Talker thread link or id (thr_…)' });
-  const problem = p(S.bb.talkerProblem || '', 'muted small gap-4');
-  const [f, saved] = autosave(field, async (v) => {
-    const why = await api('setTalker', v); // A failure shows under the field (autosave).
-    problem.textContent = why;
-    problem.className = 'text small gap-4 ' + (why ? 'warn' : 'muted');
-  }, 600);
-  add(root, [
-    strong('Talker thread', 'gap-24'),
-    p('A second bb thread that answers you quickly by voice while your chief of staff does the work. When it\'s on, each hands-free message goes to both, and your chief sends its results to the talker.', 'muted small gap-4'),
-    card('list gap-8', row({ title: 'Use the talker', sub: 'From your next hands-free call on', control: switchEl(S.bb.talkerOn, (on) => api('setTalkerOn', on).catch((e) => toast(e.message)), 'Use the talker') })),
-    h('div', { class: 'gap-8' }, f, saved),
-    problem,
-  ]);
 }
 
 async function pageLive(root) {
@@ -2094,9 +1867,7 @@ const PAGES = {
   start1: pageStart1,
   insert1: pageInsert1,
   try1: pageTry,
-  bb1: (r) => pageBb(r, true),
-  chief1: (r) => pageChief(r, true),
-  ntfy1: (r) => pageNtfy(r, true),
+  assistant1: (r) => pageAssistant(r, true),
   home: pageHome,
   notes: pageNotes,
   note: pageNote,
@@ -2118,9 +1889,7 @@ const PAGES = {
   template: pageTemplate,
   words: pageWords,
   aboutyou: pageAboutYou,
-  bb: (r) => pageBb(r, false),
-  chief: (r) => pageChief(r, false),
-  ntfy: (r) => pageNtfy(r, false),
+  assistant: (r) => pageAssistant(r, false),
   start: pageStart,
   setup: pageStart,
 };
@@ -2128,8 +1897,7 @@ const PAGES = {
 /** Pages main.js may ask for, mapped to this window's; before setup is done, the setup ones. */
 function target(page) {
   const onboarded = S ? S.onboarded : true;
-  if (!onboarded && page === 'bb') return 'bb1';
-  if (!onboarded && page === 'chief') return 'chief1';
+  if (!onboarded && page === 'assistant') return 'assistant1';
   if (!onboarded && page === 'key') return 'key1';
   return PAGES[page] ? page : 'home';
 }
@@ -2145,18 +1913,9 @@ dd.on('event', (name, payload) => {
   switch (name) {
     case 'call':
       return onCall(payload);
-    case 'skills': {
-      const line = document.getElementById('skills-line');
-      if (line && payload && payload.line) {
-        line.textContent = payload.line.text;
-        line.className = 'text gap-12 ' + toneClass(payload.line.tone);
-      }
-      return;
-    }
-    case 'signin':
-      ui.bbNotice = payload && { ok: !!payload.ok, message: String(payload.message || ''), slot: 'connect' };
-      ui.bbModeShown = 'connect';
-      if (!['bb', 'bb1'].includes(ui.page)) return go(target('bb'));
+    case 'link': // One he opened from outside.
+      if (!['assistant', 'assistant1'].includes(ui.page)) go(target('assistant'));
+      ui.notice = { ok: !!payload.ok, message: String(payload.message || ''), slot: 'link' };
       return render();
     case 'notes':
       if (['home', 'notes', 'activity', 'usage'].includes(ui.page)) return refreshSoon();
