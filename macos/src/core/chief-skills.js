@@ -105,6 +105,17 @@ function newer(files, revisions) {
   return Object.keys(files).filter((n) => (Number(revisions && revisions[n]) || 0) > revision(files[n]));
 }
 
+/** What installed files say of themselves: {skills: {name: hash, "" missing, "old" unmarked}, revisions: {name: N}}. */
+function markers(contents) {
+  const skills = {};
+  const revisions = {};
+  for (const [name, content] of Object.entries(contents)) {
+    skills[name] = content ? marker(content) || 'old' : '';
+    if (content) revisions[name] = revision(content);
+  }
+  return { skills, revisions };
+}
+
 /** The hash in a filled file's marker; "" without one. */
 function marker(content) {
   const m = /<!-- ([a-z-]+)-skill: ([0-9a-f]+) -->/.exec(content || '');
@@ -124,37 +135,28 @@ function summary(files) {
 
 // ------------------------------------------------------------------ bb snippets
 
-/** Reads the markers of the installed user skills: {"skills": {name: hash, "" missing, "old" unmarked}, "revisions": {name: N}}. */
-function checkSnippet() {
+/** The app's skills among bb's user skills: {"ids": {name: id}}; missing ones aren't in it. */
+function listSnippet() {
   return (
-    'const l = await bb.json(["skill","list"]);\n' +
-    'const out = {}, revisions = {};\n' +
-    'for (const name of ["' + CHIEF + '","' + ROUTER + '","' + TALKER + '","' + OLD_ROUTER + '"]) {\n' +
-    '  const s = (l.skills || []).find(x => x.name === name && x.scope === "bb-user");\n' +
-    '  if (!s) { out[name] = ""; continue; }\n' +
-    '  const f = await bb.json(["skill","show",s.id]);\n' +
-    '  const m = /<!-- [a-z-]+-skill: ([0-9a-f]+) -->/.exec(f.content || "");\n' +
-    '  out[name] = m ? m[1] : "old";\n' +
-    '  const n = /<!-- dd-skills: (\\d+) -->/.exec(f.content || "");\n' +
-    '  revisions[name] = n ? Number(n[1]) : 0;\n' +
-    '}\n' +
-    'return {skills: out, revisions};'
+    'const l = await bb.json(["skill","list"]), ids = {};\n' +
+    'for (const s of l.skills || [])\n' +
+    '  if (s.scope === "bb-user" && ["' + [CHIEF, ROUTER, TALKER, OLD_ROUTER].join('","') + '"].includes(s.name)) ids[s.name] = s.id;\n' +
+    'return {ids};'
   );
 }
 
-/** Mac: reads the installed user skills' whole files: {"contents": {name: content, "" missing}}. */
-function contentsSnippet() {
-  return (
-    'const l = await bb.json(["skill","list"]);\n' +
-    'const contents = {};\n' +
-    'for (const name of ["' + ROUTER + '","' + TALKER + '","' + CHIEF + '"]) {\n' +
-    '  const s = (l.skills || []).find(x => x.name === name && x.scope === "bb-user");\n' +
-    '  if (!s) { contents[name] = ""; continue; }\n' +
-    '  const f = await bb.json(["skill","show",s.id]);\n' +
-    '  contents[name] = f.content || "";\n' +
-    '}\n' +
-    'return {contents};'
-  );
+/** One installed skill's whole file: {"content": text}. */
+function showSnippet(id) {
+  return 'return {content: (await bb.json(["skill","show",' + JSON.stringify(id) + '])).content || ""};';
+}
+
+/**
+ * Is an installed file just as the app filled it in? Its marker holds the hash of what the app
+ * wrote. One changed since (or without a marker) is somebody's own by now: never written over.
+ */
+function untouched(content) {
+  const m = /\n<!-- [a-z-]+-skill: ([0-9a-f]+) -->\s*$/.exec(content || '');
+  return m !== null && hash(content.substring(0, m.index)) === m[1];
 }
 
 /**
@@ -419,6 +421,23 @@ class ChiefSkills {
     if (tellTalker) await this.safelyTellTalker(); // Its own try: a talker that can't be told is said apart.
   }
 
+  async installed(names) {
+    const read = async (snippet) => {
+      try {
+        return (await this.bridge.read(snippet)) || {};
+      } catch (ex) {
+        this.log('the skills in bb: ' + ((ex && ex.message) || ex) + '; trying once more');
+        await this.sleep(this.pollMs);
+        return (await this.bridge.read(snippet)) || {};
+      }
+    };
+    const { ids } = await read(listSnippet());
+    if (!ids || typeof ids !== 'object') throw new Error(tr("bb didn't say which skills it has."));
+    const out = {};
+    for (const name of names) out[name] = ids[name] ? String((await read(showSnippet(ids[name]))).content || '') : '';
+    return out;
+  }
+
   /**
    * Checks bb and, if needed, installs through a thread and waits for it. Only the chief's skills
    * must be there for it to succeed; returns the optional ones (the talker's) still missing.
@@ -426,15 +445,25 @@ class ChiefSkills {
   async ensure(files) {
     const bb = this.bridge;
     this.setState(State.CHECKING);
-    const { skills: installed, revisions } = await bb.read(checkSnippet());
-    // Newer texts from the user's other device stay.
+    const names = [...Object.keys(files), OLD_ROUTER];
+    const contents = await this.installed(names);
+    const { skills, revisions } = markers(contents);
+    // Newer texts from the user's other device stay, and so does whatever was changed in bb.
     const kept = newer(files, revisions);
-    this.setNote(kept.length ? tr('bb has newer texts from another device (%1$s); they stay. Update this app to match.', kept.join(', ')) : '');
-    files = Object.fromEntries(Object.entries(files).filter(([n]) => !kept.includes(n)));
-    if (Object.keys(files).length === 0 || outdated(files, installed || {}).length === 0) return [];
+    const changed = Object.keys(files).filter((n) => !kept.includes(n) && contents[n] && marker(files[n]) !== skills[n] && !untouched(contents[n]));
+    this.setNote(
+      [
+        kept.length ? tr('bb has newer texts from another device (%1$s); they stay. Update this app to match.', kept.join(', ')) : '',
+        changed.length ? tr("Changed in bb, so the app leaves them as they are (%1$s). To get the app's own text, delete the skill in bb and check again.", changed.join(', ')) : '',
+      ]
+        .filter(Boolean)
+        .join(' '),
+    );
+    files = Object.fromEntries(Object.entries(files).filter(([n]) => !kept.includes(n) && !changed.includes(n)));
+    if (Object.keys(files).length === 0 || outdated(files, skills).length === 0) return [];
     this.setState(State.INSTALLING);
     const started = await bb.run(spawnSnippet(installPrompt(files), bb.chiefId()));
-    if (started.plain) this.setNote(tr("The install chat runs on bb's default settings, not below the chief: %1$s", started.plain));
+    if (started.plain) this.setNote((this.note() + ' ' + tr("The install chat runs on bb's default settings, not below the chief: %1$s", started.plain)).trim());
     const id = started.id || '';
     if (!id) throw new Error(tr("bb didn't say which thread it created."));
     let failed = false;
@@ -443,8 +472,8 @@ class ChiefSkills {
       let talkerSince = 0;
       for (;;) {
         await this.sleep(this.pollMs);
-        const skills = (await bb.read(checkSnippet())).skills;
-        const left = skills && typeof skills === 'object' ? outdated(files, skills) : [Object.keys(files)[0]];
+        const { skills } = markers(await this.installed(names));
+        const left = outdated(files, skills);
         if (left.length === 0) return [];
         if (!left.includes(CHIEF) && !left.includes(ROUTER) && !left.includes(OLD_ROUTER)) {
           // The chief's are in: the talker's gets a little longer (written last), then it's said apart.
@@ -515,7 +544,7 @@ class ChiefSkills {
    */
   async adoptFromBb({ force = false } = {}) {
     const bb = this.bridge;
-    const contents = (await bb.read(contentsSnippet())).contents || {};
+    const contents = await this.installed([ROUTER, TALKER, CHIEF]);
     const router = contents[ROUTER] || '';
     const talker = contents[TALKER] || '';
     const chief = contents[CHIEF] || '';
@@ -609,8 +638,10 @@ module.exports = {
   marker,
   template,
   summary,
-  checkSnippet,
-  contentsSnippet,
+  listSnippet,
+  showSnippet,
+  untouched,
+  markers,
   installPrompt,
   spawnSnippet,
   archiveSnippet,

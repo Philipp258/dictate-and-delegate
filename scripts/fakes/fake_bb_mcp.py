@@ -14,6 +14,8 @@ Speaks MCP Streamable HTTP on POST /mcp and answers as an event stream, like bb 
                                 "skill","show" returning {contents} -> {"contents": {name: file}} of the
                                                      installed fake skills ("" missing; the Mac app's
                                                      adoptFromBb)
+                                "skill","list" alone     -> {name: "skill_<name>"} of the installed ones (under "ids" for {ids})
+                                "skill","show" alone -> {"content": file} of that id
                                 spawn titled "Dictate & Delegate: install skills" -> installs the files in its
                                                      prompt at once (unless /test/skills says "stall"),
                                                      {"id": "thr_fakeinstall"}
@@ -91,6 +93,10 @@ def kind_of(code):
     flat = code.replace(" ", "")
     if '"skill","show"' in flat and "return{contents}" in flat:
         return "contents"
+    if '"skill","list"' in flat and '"skill","show"' not in flat:
+        return "skill-list"
+    if '"skill","show"' in flat and '"skill","list"' not in flat:
+        return "skill-show"
     if '"skill","list"' in flat:
         return "skills"
     if '"thread","archive"' in flat:
@@ -313,6 +319,16 @@ class Handler(BaseHTTPRequestHandler):
                                     for n in ("chief-of-staff", "dictate-and-delegate", "dictate-and-delegate-talker", "talk-router")},
                          "revisions": {n: int((re.search(r"<!-- dd-skills: (\d+) -->", f) or [0, 0])[1])
                                        for n, f in skills["files"].items()}}
+        elif kind == "skill-list":
+            with lock:
+                ids = {n: "skill_" + n for n, h in skills["installed"].items() if h}
+            value = {"ids": ids} if "{ids}" in code.replace(" ", "") else ids  # The Mac app; the Android app.
+        elif kind == "skill-show":
+            name = re.search(r'"skill"\s*,\s*"show"\s*,\s*"skill_([a-z-]+)"', code).group(1)
+            with lock:
+                hash_ = skills["installed"].get(name, "")
+                value = {"content": skills["files"].get(name) or (
+                    "a file\n" + ("" if hash_ in ("", "old") else "<!-- %s-skill: %s -->\n" % (name, hash_)))}
         elif kind == "contents":
             with lock:
                 value = {"contents": {n: skills["files"].get(n, "") if skills["installed"].get(n) else ""

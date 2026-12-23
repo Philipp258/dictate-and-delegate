@@ -784,9 +784,10 @@ class BbBridge {
       let text = mcp.Connection.text(result).trim();
       if (result.isError) {
         // bb's run tool stops a snippet's bb command after 25 seconds and then reports 'bb exited with null'.
-        if (/bb exited with null/.test(text)) throw new Error(tr("bb didn't finish in 25 seconds: the computer it runs on may be very busy."));
+        // The code is what the technical data says of it; bb's own words stay out of there.
+        if (/bb exited with null/.test(text)) throw Object.assign(new Error(tr("bb didn't finish in 25 seconds: the computer it runs on may be very busy.")), { code: 'BB_TIMEOUT' });
         if (text.length > 400) text = text.substring(0, 400) + '…';
-        throw new Error(tr("bb couldn't do it: %1$s", text || tr('no details')));
+        throw Object.assign(new Error(tr("bb couldn't do it: %1$s", text || tr('no details'))), { code: 'BB_ERROR' });
       }
       if (!text) return {};
       try {
