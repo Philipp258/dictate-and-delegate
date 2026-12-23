@@ -27,8 +27,8 @@ const HOLD_S = 17;
 const TIMEOUT_MS = 30_000;
 /** The waits after a failed look; in a call never longer than the second. */
 const AGAIN_MS = [3_000, 10_000, 30_000, 60_000, 300_000];
-/** A message without an answer is waited for this long. */
-const OUTSTANDING_MS = 24 * 3600_000;
+/** What was sent longer ago isn't looked for any more: its answer is in the chat. */
+const OUTSTANDING_MS = 2 * 3600_000;
 /** The messages remembered as this Mac's own. */
 const OWN_MAX = 500;
 
