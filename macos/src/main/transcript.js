@@ -2,22 +2,50 @@
 // The live transcript's window and its channel ("transcript"): Start and Pause, New, the list of
 // past transcripts, and Copy or Save as Markdown. The recording itself is core/live-transcript.js;
 // its audio, the microphone and what the Mac plays, comes from the audio window (AudioBridge.mixStart).
+// The assistant can follow it (core/meeting.js): it gets the words, and the page it keeps shows beside them.
 
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { BrowserWindow, clipboard, dialog, ipcMain } = require('electron');
+const { BrowserWindow, clipboard, dialog, ipcMain, session, shell } = require('electron');
 const { pathToFileURL } = require('url');
 const { LiveTranscript, TranscriptStore, toMarkdown, PER_HOUR } = require('../core/live-transcript');
 const streaming = require('../core/streaming-speech');
+const { MeetingFeed, followed } = require('../core/meeting');
+const { closedOff } = require('../core/meeting-page');
+const { sleep } = require('../core/util');
 
 const PAGE = path.join(__dirname, '..', 'renderer', 'transcript.html');
+/** How often it looks whether the next part is due. */
+const TICK_MS = 5_000;
+/** At quitting, the end of a meeting may take this long to arrive; else it goes at the next start. */
+const QUIT_MS = 6_000;
 
-function createTranscripts({ ctx, audio, preload }) {
+function createTranscripts({ ctx, audio, preload, problem = () => {} }) {
   const store = new TranscriptStore(ctx.files.transcripts);
   let win = null;
   let live = null;
   let pushTimer = null;
+  /** The meeting that is over while its last words still come. */
+  let closing = null;
+  let shut = null;
+  let asking = false;
+  const feed = new MeetingFeed({
+    link: ctx.link,
+    load: (id) => load(id),
+    save: (t) => store.save(t),
+    page(id, html) {
+      const f = pageFile(id);
+      fs.writeFileSync(f + '.tmp', closedOff(html));
+      fs.renameSync(f + '.tmp', f);
+    },
+    log: ctx.log,
+    onChange: () => push(),
+    onPage: (id) => win && !win.isDestroyed() && win.webContents.send('transcript:page', { id, url: pageUrlOf(id), meeting: load(id).meeting }),
+    problem,
+  });
+  ctx.link.on('status', () => push());
+
   /** The window hears each change, at most every 100 ms (a turn's words change many times a second). */
   function push() {
     if (pushTimer) return;
@@ -28,8 +56,60 @@ function createTranscripts({ ctx, audio, preload }) {
   }
 
   function snapshot() {
-    return live ? live.snapshot() : { state: 'idle', connection: 'closed', error: '', id: '', startedAt: 0, recordedMs: 0, turns: [], partial: null };
+    const s = live ? live.snapshot() : { state: 'idle', connection: 'closed', error: '', id: '', startedAt: 0, recordedMs: 0, turns: [], partial: null };
+    const t = live && live.transcript;
+    return { ...s, meeting: (t && t.meeting) || null, feed: feed.state(s.id) };
   }
+
+  // ---------------------------------------------------------------- meeting mode
+
+  function pageFile(id) {
+    store.file(id); // Throws when it isn't a transcript's.
+    return path.join(ctx.files.meetingPages, id + '.html');
+  }
+
+  /** The assistant's page for a transcript, as the window loads it; '' before there is one. */
+  function pageUrlOf(id) {
+    const f = id ? pageFile(id) : '';
+    return f && fs.existsSync(f) ? pathToFileURL(f).href + '?v=' + fs.statSync(f).mtimeMs : '';
+  }
+
+  const recorded = () => (live && live.state === 'recording' ? live.transcript : null);
+
+  setInterval(() => {
+    const t = recorded();
+    try {
+      feed.keepConnected(followed(t));
+      if (t && feed.due(t)) feed.send(t);
+    } catch (e) {
+      ctx.log('meeting: ' + e.message);
+    }
+  }, TICK_MS);
+
+  /** The transcript is over: once its last words are written down they go, then the end. */
+  async function endMeeting(l, t) {
+    if (!followed(t)) return;
+    closing = t;
+    for (let i = 0; i < 35 && l.closing(); i++) await sleep(100);
+    const arrived = feed.end(t);
+    if (closing === t) closing = null;
+    await arrived;
+  }
+
+  /** The app stopped in the middle of a meeting: nobody records it any more, so its rest and its end go now. A page it missed comes. */
+  function finishLeft() {
+    for (const id of store.ids()) {
+      try {
+        const t = store.load(id);
+        feed.recall(t);
+      } catch (e) {
+        ctx.log('meeting: ' + id + ' not finished: ' + e.message);
+      }
+    }
+  }
+
+  /** What a method that changed a transcript's meeting gives the window. */
+  const shownAs = (id) => ({ ...load(id), feed: feed.state(id) });
 
   function liveTranscript() {
     if (live) return live;
@@ -39,8 +119,9 @@ function createTranscripts({ ctx, audio, preload }) {
     return live;
   }
 
-  /** A saved transcript, or the one recording now (its turns as they are). */
+  /** A saved transcript, or the one recording now, or just over (its turns as they are). */
   function load(id) {
+    if (closing && closing.id === id) return closing;
     if (live && live.transcript && live.transcript.id === id) return live.transcript;
     return store.load(id);
   }
@@ -80,11 +161,44 @@ function createTranscripts({ ctx, audio, preload }) {
     /** Ends this transcript: the next Start begins a new one. */
     newTranscript() {
       audio.mixStop();
+      const t = live && live.transcript;
       if (live) live.finish();
+      if (t) endMeeting(live, t).catch((e) => ctx.log('meeting: ' + e.message)); // The window needn't wait for it.
       return snapshot();
     },
+    /** The assistant follows the transcript being recorded, from now on. */
+    follow(id) {
+      if (!live || !live.transcript || live.transcript.id !== id) throw new Error('Only the transcript being recorded can be followed.');
+      feed.follow(live.transcript);
+      feed.keepConnected(live.state === 'recording');
+      return shownAs(id);
+    },
+    /** What was said until now goes, then nobody follows it. */
+    unfollow(id) {
+      feed.end(load(id));
+      return shownAs(id);
+    },
+    /** What was said goes at once, with the words still being spoken. */
+    sendNow() {
+      feed.send(live.transcript, { now: true, partial: live.partial });
+      return snapshot();
+    },
+    /** Something of a meeting's end didn't arrive: once more. */
+    sendAgain(id) {
+      feed.again(load(id));
+      return shownAs(id);
+    },
+    /** The address of a transcript's meeting page ('' = the one recording), '' while there is none. */
+    pageOf: (id) => pageUrlOf(id || (live && live.transcript ? live.transcript.id : '')),
+    /** Opens the page, or the conversation about it, in the browser. */
+    openPage(id) {
+      const m = load(id).meeting;
+      const at = (m && (m.open || m.artifact)) || '';
+      if (!/^https:\/\//.test(at)) throw new Error('This meeting has no address to open.');
+      return shell.openExternal(at);
+    },
     list: () => store.list(),
-    load,
+    load: shownAs,
     copy(id) {
       clipboard.writeText(toMarkdown(load(id)));
       return true;
@@ -106,7 +220,9 @@ function createTranscripts({ ctx, audio, preload }) {
       if (live && live.transcript && live.transcript.id === id) throw new Error('This transcript is still being recorded: press Pause, then New, before deleting it.');
       const r = await dialog.showMessageBox(win, { type: 'warning', message: 'Delete this transcript?', detail: 'It is removed from this Mac.', buttons: ['Delete', 'Cancel'], defaultId: 1, cancelId: 1 });
       if (r.response !== 0) return false;
+      feed.forget(id);
       store.remove(id);
+      fs.rmSync(pageFile(id), { force: true });
       return true;
     },
   };
@@ -124,11 +240,28 @@ function createTranscripts({ ctx, audio, preload }) {
     }
   });
 
+  /**
+   * The window's own session: nothing in it reaches the network, whatever the meeting page tries.
+   * Requests are refused; what isn't one (WebRTC) finds only a proxy that isn't there.
+   */
+  async function shutSession() {
+    const s = session.fromPartition('transcript');
+    s.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (_d, done) => done({ cancel: true }));
+    s.setPermissionRequestHandler((_wc, _what, done) => done(false));
+    s.setPermissionCheckHandler(() => false);
+    await s.setProxy({ mode: 'fixed_servers', proxyRules: 'http://127.0.0.1:1', proxyBypassRules: '<-loopback>' });
+    return s;
+  }
+
   function open() {
     if (win && !win.isDestroyed()) {
       win.show();
       win.focus();
       return win;
+    }
+    if (!shut) {
+      shut = session.fromPartition('transcript');
+      shutSession().catch((e) => ctx.log('live transcript: its session: ' + e.message));
     }
     win = new BrowserWindow({
       width: 960,
@@ -138,11 +271,22 @@ function createTranscripts({ ctx, audio, preload }) {
       title: 'Live transcript',
       titleBarStyle: 'hiddenInset',
       show: false,
-      webPreferences: { preload, contextIsolation: true, sandbox: true },
+      webPreferences: { preload, contextIsolation: true, sandbox: true, session: shut },
     });
     win.loadFile(PAGE);
     win.once('ready-to-show', () => win.show());
-    win.webContents.on('will-navigate', (e) => e.preventDefault());
+    const wc = win.webContents;
+    wc.setWebRTCIPHandlingPolicy('disable_non_proxied_udp'); // WebRTC only through the proxy, which isn't there.
+    // A link clicked in the page asks to go here (closedOff); the browser lets it only after a real click.
+    wc.on('will-navigate', (e) => {
+      e.preventDefault();
+      askToOpen(e.url);
+    });
+    // The page itself stays where it is.
+    wc.on('will-frame-navigate', (e) => {
+      if (!e.isMainFrame && !String(e.url).startsWith(pathToFileURL(ctx.files.meetingPages).href + '/')) e.preventDefault();
+    });
+    wc.setWindowOpenHandler(() => ({ action: 'deny' }));
     // Closing the window pauses: nothing records without the window that shows it.
     win.on('closed', () => {
       win = null;
@@ -151,7 +295,29 @@ function createTranscripts({ ctx, audio, preload }) {
     return win;
   }
 
-  return { open, pause, recording: () => !!live && live.state === 'recording' };
+  /** A link in a meeting page: its address can carry what was said, so he sees all of it first. */
+  async function askToOpen(url) {
+    if (asking || !win || win.isDestroyed() || !/^https?:\/\//.test(url)) return;
+    asking = true;
+    try {
+      const r = await dialog.showMessageBox(win, { type: 'question', message: 'Open this link in the browser?', detail: url, buttons: ['Open', 'Cancel'], defaultId: 1, cancelId: 1 });
+      if (r.response === 0) await shell.openExternal(url);
+    } catch (e) {
+      ctx.log('meeting: link not opened: ' + e.message);
+      if (win && !win.isDestroyed()) dialog.showErrorBox("The link couldn't be opened", e.message);
+    } finally {
+      asking = false;
+    }
+  }
+
+  /** Quitting: the recording is saved as it is, and a meeting's end goes, or waits for the next start. */
+  async function quit() {
+    const t = live && live.transcript;
+    pause();
+    if (t) await Promise.race([endMeeting(live, t), sleep(QUIT_MS)]);
+  }
+
+  return { open, pause, quit, finishLeft, methods, feed, live: () => live, recording: () => !!live && live.state === 'recording' };
 }
 
 module.exports = { createTranscripts };

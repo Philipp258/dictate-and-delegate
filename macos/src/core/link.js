@@ -11,8 +11,8 @@
 //     send(frame, …) → promise       one frame, resolved once the service has it
 //     callStarted / callEnding / callEnded, heard    a call, and what of it he heard
 //     hold() / warm() / look()       when the connection is wanted besides that
-//     events: say, insert, done, failed, progress (what comes), arrived, withdrawn (what became of
-//     a kept frame nobody waits for any more), status
+//     events: say, insert, done, failed, page, progress (what comes), arrived, withdrawn, dropped
+//     (what became of a kept frame nobody waits for any more), status
 //
 // What must not get lost is in a file before it goes (keep) and stays there until the service says
 // it has it, across cuts and restarts, always under the same id. So does the place in the service's
@@ -253,6 +253,11 @@ class Link extends EventEmitter {
     return hostOf(this.s.address);
   }
 
+  /** Which link it is: another one from the same address is another device there. */
+  which() {
+    return this.host() + ' ' + (this.s.mark || '');
+  }
+
   /** What is behind it, as the service calls it; "" before it said so. */
   name() {
     return clip(this.s.name);
@@ -316,6 +321,7 @@ class Link extends EventEmitter {
   use({ address }, welcome = null) {
     if (address !== this.s.address) this.leave();
     this.s.address = address;
+    this.s.mark = newId();
     if (welcome) this.take(welcome, true);
     this.save();
     this.replaced = false;
@@ -416,6 +422,16 @@ class Link extends EventEmitter {
     return e.promise;
   }
 
+  /** What waits and matches(frame) doesn't go any more. */
+  takeBack(matches) {
+    const out = this.queue.filter((e) => matches(e.frame));
+    if (!out.length) return;
+    this.queue = this.queue.filter((e) => !out.includes(e));
+    for (const e of out) this.withdraw(e, tr('taken back'));
+    this.save();
+    this.tend();
+  }
+
   giveUp(e, ex) {
     const i = this.queue.indexOf(e);
     if (i < 0) return;
@@ -496,6 +512,34 @@ class Link extends EventEmitter {
     return { file: id, name, type };
   }
 
+  /** Fetches a file the service named, as text, beside the connection; null: it isn't there (any more). */
+  async download(id, max) {
+    const url = this.s.address + '/v1/files/' + id;
+    // As long as a slow line needs, but never forever.
+    const signal = AbortSignal.timeout(30_000 + Math.round(max / 30));
+    return netLog.request('link file', 'GET', url, async (log) => {
+      log.sent(0);
+      // No other page in its place, like the login of something in between.
+      const r = await this.fetch(url, { headers: { Authorization: 'Bearer ' + this.key() }, redirect: 'error', signal });
+      log.status(r.status);
+      if (!r.ok) {
+        await r.arrayBuffer().catch(() => {});
+        if (r.status === 404) return null;
+        throw Object.assign(new Error('HTTP ' + r.status), { status: r.status });
+      }
+      const parts = [];
+      let size = 0;
+      for await (const part of r.body) {
+        size += part.length;
+        if (size > max) throw new Refused(tr('it is larger than %1$d MB', Math.round(max / 1048576)));
+        parts.push(part);
+      }
+      return Buffer.concat(parts).toString('utf8');
+    }).catch((ex) => {
+      throw ex instanceof Refused ? ex : explain(this.s.address, ex);
+    });
+  }
+
   // ---------------------------------------------------------------- when it's connected
 
   /** He does something that needs it: also one another app took over is made again. */
@@ -527,7 +571,9 @@ class Link extends EventEmitter {
       this.trying = 0;
       if (this.trouble && !this.replaced) this.trouble = null;
     }
-    const wait = this.ws && !this.needed() ? this.times.linger : Math.min(30_000, this.times.await);
+    const now = this.clock();
+    const soon = [this.warmTill, this.lookTill].filter((till) => till > now).map((till) => till - now + 1);
+    const wait = this.ws && !this.needed() ? this.times.linger : Math.min(30_000, this.times.await, ...soon);
     if (!this.ws && !this.needed()) return;
     this.tender = setTimeout(() => {
       if (this.ws && !this.needed()) this.drop();
@@ -705,7 +751,7 @@ class Link extends EventEmitter {
     if (!(m.n > 0)) return this.log('link: unknown: ' + clip(m.t));
     const { s } = this;
     if (m.n <= s.after) return; // Had it.
-    if (['say', 'insert', 'done', 'failed'].includes(m.t)) this.item(m);
+    if (['say', 'insert', 'done', 'failed', 'page'].includes(m.t)) this.item(m);
     else this.log('link: unknown item: ' + clip(m.t));
     s.after = m.n;
     this.save();
@@ -788,6 +834,7 @@ class Link extends EventEmitter {
     if (e.frame.t === 'said' && e.keep) this.tell('withdrawn', e, reason);
     else if (e.keep) this.log('link: not sent any more: ' + e.frame.t + ' (' + reason + ')');
     if (e.reject) e.reject(Object.assign(new NotConnected(reason), { withdrawn: e.keep }));
+    else if (e.frame.t !== 'said') this.tell('dropped', e, reason);
   }
 
   /** In one write: false when it couldn't be (a full disk); then it's in memory only. */

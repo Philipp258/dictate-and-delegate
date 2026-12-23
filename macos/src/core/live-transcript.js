@@ -45,12 +45,17 @@ class TranscriptStore {
     return JSON.parse(fs.readFileSync(this.file(id), 'utf8'));
   }
 
-  /** Newest first, each without its turns: what the list shows. */
-  list() {
+  ids() {
     return fs
       .readdirSync(this.dir)
       .filter((f) => f.endsWith('.json'))
-      .map((f) => summary(this.load(f.slice(0, -5))))
+      .map((f) => f.slice(0, -5));
+  }
+
+  /** Newest first, each without its turns: what the list shows. */
+  list() {
+    return this.ids()
+      .map((id) => summary(this.load(id)))
       .sort((a, b) => b.startedAt - a.startedAt);
   }
 
@@ -184,6 +189,11 @@ class LiveTranscript {
     this.partial = null;
     this.state = 'idle';
     this.onChange();
+  }
+
+  /** Stopped, but its last words can still come. */
+  closing() {
+    return this.state !== 'recording' && !!this.ws;
   }
 
   /** A 20 ms frame of 16 kHz 16-bit mono PCM: sent in 100 ms chunks while recording. */

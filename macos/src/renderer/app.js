@@ -1243,8 +1243,8 @@ function pageSettings(root) {
     card('list',
       prefRow('Keep audio for 7 days', 'Needed to redo a note with a smarter model', 'retainAudio', S.retainAudio),
       row({ title: 'Delete saved audio', onclick: deleteAudio }),
-      row({ title: 'Export settings', sub: 'Settings and keys as a file, to move to another Mac', onclick: exportSettings }),
-      row({ title: 'Import settings', sub: 'From a file exported on another Mac', onclick: importSettings }),
+      row({ title: 'Export settings', sub: 'All settings as a file, for another phone or Mac. Without keys, assistants, notes or recordings.', onclick: exportSettings }),
+      row({ title: 'Import settings', sub: 'From a file exported on a phone or Mac', onclick: importSettings }),
       row({ title: 'App log', sub: 'Copy it for a bug report', onclick: () => act(() => api('copyAppLog'), toast) }),
       row({ title: 'Network log', sub: "Every connection to your assistant and the models, with error answers: see or copy it when something didn't arrive", onclick: () => open('netlog') }),
       prefRow('Window log', 'Logs what opens windows and takes the focus, for a bug report', 'windowLog', S.windowLog),
@@ -1345,19 +1345,12 @@ async function deleteLocalData() {
 }
 
 async function exportSettings() {
-  const ok = await confirmDialog({
-    title: 'Export settings with your keys?',
-    message: "The file holds your settings and, unencrypted, your OpenRouter, Anthropic and live transcription keys. Keep it somewhere safe, and delete it once it is imported. Your assistant's link is not in it: it is for this Mac only.",
-    ok: 'Export',
-    cancel: 'Cancel',
-  });
-  if (!ok) return;
-  const r = await attempt(null, () => api('exportSettings', { confirmed: true }));
+  const r = await attempt(null, () => api('exportSettings'));
   if (r) toast(r);
 }
 
 async function importSettings() {
-  const ok = await confirmDialog({ title: 'Import settings?', message: 'The settings and keys in the file replace the ones on this Mac. Your notes stay as they are.', ok: 'Choose file…', cancel: 'Cancel' });
+  const ok = await confirmDialog({ title: 'Import settings?', message: 'Your settings here are replaced by those in the file. Templates and words are added to yours. Keys, assistants, notes and recordings stay as they are.', ok: 'Choose file…', cancel: 'Cancel' });
   if (!ok) return;
   const r = await attempt(null, () => api('importSettings'));
   if (r) {

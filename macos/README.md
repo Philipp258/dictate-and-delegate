@@ -57,6 +57,19 @@ Team ID). The first start of 0.5.9 moves them out of the Keychain once: macOS as
   Save… export one as Markdown. Kept as JSON in the app's data folder (`transcripts/`). The first
   Start asks macOS to allow recording what the Mac plays (Privacy & Security → Screen & System
   Audio Recording). Code: `src/core/live-transcript.js`, `src/main/transcript.js`.
+- **Meeting mode** (in the live transcript's window): **Let … follow** gives your assistant what is
+  said from then on, every 3 minutes or at once with **Send now** (then with the words still being
+  spoken), and the page it keeps of the meeting shows beside the transcript or fills the window
+  (Escape brings the transcript back). **New**, **Stop following** or quitting sends the rest and the
+  end; if the app was killed, that goes at its next start. Parts are kept on disk until they arrived;
+  one that didn't reach the assistant is shown and goes again with the next. The page is fetched beside
+  the connection, so it holds up no answer; what can't be fetched is tried again, and said if it stays
+  so; one that comes late is looked for every 15 minutes for two hours. Past transcripts keep their
+  page (`meeting-pages/` in the app's data folder). It reaches nothing of the app and nothing on the
+  network: the window has a session of its own without any. A link in it opens in the browser only
+  after a click and a question that shows the whole address. Only with
+  a service that takes meetings: otherwise the window says that nobody follows. Code:
+  `src/core/meeting.js`; `scripts/e2e.sh meeting`.
 - **Copy network log** (Settings → Data, Hands-free → Recent events) copies a line
   for every network request of the last 7 days (at most 1,000), to find out why something didn't
   arrive: the time with milliseconds and UTC offset, what it was for, the request ID, host and path,
@@ -76,8 +89,11 @@ Team ID). The first start of 0.5.9 moves them out of the Keychain once: macOS as
   (not in browsers, Electron apps or terminals), so it's the optional "Type directly" method, which
   checks that it landed and pastes when it didn't. "Insert refined" replaces the transcript in
   place when Accessibility can find it unchanged before the cursor, else inserts at the cursor.
-- **Settings import**: Android has no settings export, so the Mac takes keys by hand (or from a Mac
-  export file: Settings → Data). The link isn't in the export: each device has its own.
+- **Settings file** (Settings → Data): the same file on both apps, so a phone's settings fit the Mac
+  and the other way round. What only one of them has (shortcuts, the volume key) is in it too and
+  passed over by the other. No keys, links, assistants, notes or recordings: those are entered on
+  each device. Templates and words are added to the ones there; the rest is replaced.
+  `src/core/settings-file.js` says what is in it.
 - **Voices**: "Android's voice" is the Mac's own voice (pick one under Text-to-speech). There's no
   audio focus/ducking of other apps' sound and no call-audio routing: macOS plays on the current
   output.

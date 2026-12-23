@@ -9,7 +9,7 @@ const $ = (id) => document.getElementById(id);
 const scroller = $('scroller'), turnsEl = $('turns');
 
 /** The recording as the main process last said; which transcript is shown ('' = the one recording). */
-let live = { state: 'idle', connection: 'closed', error: '', id: '', startedAt: 0, recordedMs: 0, turns: [], partial: null };
+let live = { state: 'idle', connection: 'closed', error: '', id: '', startedAt: 0, recordedMs: 0, turns: [], partial: null, meeting: null, feed: { who: '', whyNot: '', sending: false, waiting: '', error: '', everyMs: 0 } };
 let liveAt = Date.now();
 let viewing = '';
 let shown = null; // A past transcript, loaded.
@@ -167,7 +167,8 @@ function renderHeader() {
   const id = viewing || live.id;
   for (const b of ['copy', 'save']) $(b).disabled = !id;
   $('delete').hidden = !viewing;
-  const error = callError || live.error;
+  const t = current();
+  const error = callError || (viewing === '' && live.error) || (t && t.feed && t.feed.error);
   $('error').hidden = !error;
   $('error').textContent = error;
   tick();
@@ -213,6 +214,8 @@ async function view(id) {
     viewing = id;
     renderTranscript();
     renderList();
+    renderMeeting();
+    showPage(await call('pageOf', id));
   });
 }
 
@@ -225,6 +228,7 @@ $('start').onclick = () =>
     liveAt = Date.now();
     renderTranscript();
     await loadList();
+    showPage(await call('pageOf', ''));
   });
 $('pause').onclick = () => act(async () => {
   live = await call('pause');
@@ -237,6 +241,7 @@ $('new').onclick = () =>
     live = await call('newTranscript');
     renderTranscript();
     await loadList();
+    showPage(await call('pageOf', ''));
   });
 $('copy').onclick = () => act(async () => {
   await call('copy', viewing || live.id);
@@ -261,14 +266,103 @@ function flash(button, text) {
   setTimeout(() => (button.textContent = was), 1200);
 }
 
+// ------------------------------------------------------------------ meeting mode
+
+/** The transcript shown: the one recording, or a past one. */
+function current() {
+  return viewing === '' ? live : shown;
+}
+
+function renderMeeting() {
+  const t = current();
+  const m = t ? t.meeting : null;
+  const { feed } = live;
+  const followed = !!(m && m.id && !m.endedAt);
+  // A past transcript shows the bar only if somebody followed it.
+  $('meetingbar').hidden = !t || !t.id || (viewing !== '' && !m);
+  $('followrow').hidden = viewing !== '' || followed;
+  $('followwhat').textContent =
+    feed.whyNot ||
+    (m && m.endedAt ? feed.who + ' followed until ' + clock(m.endedAt) + '.' : 'Nobody follows this yet.') +
+      ' Let ' + feed.who + ' follow: what is said from then on goes there every 3 minutes, or at once with Send now, and a page of the meeting comes back.';
+  $('follow').hidden = !!feed.whyNot;
+  $('follow').textContent = 'Let ' + feed.who + ' follow';
+  $('followed').hidden = !m || (viewing === '' && !followed && !m.again);
+  $('pane').hidden = !m && !$('page').getAttribute('src');
+  $('openpage').hidden = !(m && (m.open || m.artifact));
+  if (!m) return;
+  $('agent').textContent = followed ? feed.who + ' is following' : 'Meeting';
+  const f = t.feed || {};
+  const unsent = m.id ? t.turns.length - m.sent : 0;
+  let sent = m.again && !followed ? 'Not finished' : f.waiting ? 'Not there yet (' + f.waiting + '); it goes by itself' : f.sending ? 'Sending…' : m.part || m.threadId ? 'Sent up to ' + clock(m.sentAt) : 'Nothing sent yet';
+  if (followed && viewing === '' && live.state === 'recording') sent += ' · next around ' + clock(m.sentAt + feed.everyMs) + (unsent ? '' : ' if anything is said');
+  else if (m.endedAt) sent += ' · ended ' + clock(m.endedAt);
+  $('sent').textContent = sent;
+  $('sendnow').hidden = !followed || viewing !== '';
+  $('unfollow').hidden = !followed;
+  $('sendagain').hidden = !m.again || followed;
+}
+
+/** Shows the meeting page; '' while there is none. */
+function showPage(url) {
+  if (url && $('page').src !== url) $('page').src = url;
+  if (!url) $('page').removeAttribute('src');
+  $('page').hidden = !url;
+  $('nopage').hidden = !!url;
+  renderMeeting();
+}
+
+/** The meeting bar's buttons; each gives back the transcript as it is now. */
+for (const [id, method] of [['follow', 'follow'], ['unfollow', 'unfollow'], ['sendagain', 'sendAgain'], ['sendnow', 'sendNow']])
+  $(id).onclick = () =>
+    act(async () => {
+      const t = await call(method, current().id);
+      if (viewing === '') Object.assign(live, { meeting: t.meeting, feed: t.feed });
+      else shown = t;
+      renderMeeting();
+    });
+
+/** The meeting page fills the window, without the transcript beside it. */
+function fillWindow(on) {
+  document.body.classList.toggle('full', on);
+  $('exitfull').hidden = !on;
+}
+$('full').onclick = () => fillWindow(true);
+$('openpage').onclick = (e) => {
+  e.preventDefault();
+  act(() => call('openPage', current().id));
+};
+$('exitfull').onclick = () => fillWindow(false);
+document.addEventListener('keydown', (e) => e.key === 'Escape' && document.body.classList.contains('full') && fillWindow(false));
+
+dd.on('transcript:page', ({ id, url, meeting }) => {
+  if (id !== (viewing || live.id)) return;
+  current().meeting = meeting;
+  showPage(url);
+});
+
 // ------------------------------------------------------------------ updates
+
+/** A past meeting changes while its end is on its way. */
+function refreshShown() {
+  const id = viewing;
+  if (!shown || !shown.meeting) return;
+  call('load', id).then((t) => {
+    if (viewing !== id) return;
+    shown = t;
+    renderHeader();
+    renderMeeting();
+  }, () => {}); // Deleted meanwhile.
+}
 
 let lastState = '';
 dd.on('transcript:update', (snap) => {
   live = snap;
   liveAt = Date.now();
   if (viewing === '') renderTranscript();
+  else refreshShown();
   renderHeader();
+  renderMeeting();
   // The list follows the recording's start, pause and end, and refreshes while words come in (every 15 s).
   const state = snap.state + ':' + snap.id;
   if (state !== lastState) {
@@ -287,5 +381,6 @@ setInterval(() => live.state === 'recording' && loadList().catch(() => {}), 1500
     $('footer').textContent = 'AssemblyAI STT-3.7 Realtime with speaker labels · about $' + s.perHour.toFixed(2) + ' an hour while recording · kept on this Mac';
     renderTranscript();
     await loadList();
+    showPage(await call('pageOf', ''));
   });
 })();

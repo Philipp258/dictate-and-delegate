@@ -7,7 +7,7 @@
 // Results go back as { ok: true, value } or { ok: false, error } with a readable message, so the
 // window shows what went wrong instead of Electron's "Error invoking remote method".
 //
-// Keys never leave the vault here, except into an exported settings file the user confirmed.
+// Keys never leave the vault here; the settings file holds none.
 
 const fs = require('fs');
 const path = require('path');
@@ -32,6 +32,8 @@ const { friendly, SEND_STEP } = require('../core/dictation');
 const flow = require('../core/note-flow');
 const { elapsed } = require('../core/audio-files');
 const templatesLib = require('../core/templates');
+const settingsFile = require('../core/settings-file');
+const { validators, sameAccelerator, HOTKEY_DEFAULT, CALL_HOTKEY_DEFAULT, MAC_VOICE } = settingsFile;
 
 const SOURCE_URL = 'https://github.com/Philipp258/dictate-and-delegate';
 
@@ -39,17 +41,8 @@ const SOURCE_URL = 'https://github.com/Philipp258/dictate-and-delegate';
 const LEGACY_CHECK = 'deepseek/deepseek-v4.1-flash';
 const LEGACY_CHECK_NAME = 'DeepSeek V4.1 Flash';
 
-/** Mac settings (main.js reads the same keys). */
-const HOTKEY_DEFAULT = 'Control+Shift+Space';
-const CALL_HOTKEY_DEFAULT = 'Control+Alt+Shift+Space';
-/** Mac: which of the Mac's voices reads replies when "The Mac's voice" is chosen ("" = the default English one). */
-const MAC_VOICE = 'macVoice';
 
-/** The settings file this app exports (Android has none). */
-const APP_ID = 'dictate-and-delegate';
-/** Vault entries an export carries: the keys. Not the assistant's link, which is for one device. */
-const EXPORT_KEYS = [openrouter.KEY, anthropic.KEY, streaming.ASSEMBLYAI_KEY, streaming.ELEVENLABS_KEY];
-/** Settings that describe this Mac's running state rather than choices: never exported or imported. */
+/** Settings that describe this Mac's running state rather than choices: the window isn't told of each change. */
 const RUNTIME_PREFS = new Set([
   'state',
   'detail',
@@ -65,7 +58,6 @@ const RUNTIME_PREFS = new Set([
   'permissionsRequested',
   ...[...profileLib.OFFERED.keys()].map((m) => openrouter.WAV_ONLY + m), // Which models refused FLAC, for this version.
 ]);
-const MAX_IMPORT_BYTES = 2_000_000;
 
 const DAY = 86_400_000;
 const has = (o, k) => o != null && Object.prototype.hasOwnProperty.call(o, k);
@@ -177,130 +169,6 @@ function homeStats(entries, now = Date.now()) {
     if (ago >= 0 && ago < 14) days[13 - ago] = plus(days[13 - ago], e.cost());
   }
   return { spent, seconds, days };
-}
-
-/** The settings the window (and an imported file) may set, each with what it takes; throws for a bad value. */
-function validators() {
-  const bool = (v) => {
-    if (typeof v !== 'boolean') throw new Error('expected true or false');
-    return v;
-  };
-  const text = (max) => (v) => String(v == null ? '' : v).substring(0, max);
-  const int = (lo, hi) => (v) => {
-    const n = Math.round(Number(v));
-    if (!Number.isFinite(n) || n < lo || n > hi) throw new Error(tr('Enter a number between %1$s and %2$s.', lo, hi));
-    return n;
-  };
-  const num = (lo, hi) => (v) => {
-    const n = Number(v);
-    if (!Number.isFinite(n) || n < lo || n > hi) throw new Error(tr('Enter a number between %1$s and %2$s.', lo, hi));
-    return n;
-  };
-  const oneOf = (values) => (v) => {
-    if (!values.includes(v)) throw new Error('not one of the choices');
-    return v;
-  };
-  return {
-    onboarded: bool,
-    retainAudio: bool,
-    [telemetry.ON]: bool,
-    windowLog: bool,
-    model: oneOf([...profileLib.OFFERED]),
-    fallbackModel: oneOf(['', 'none', ...profileLib.OFFERED]),
-    [textModel.PREF_CLAUDE]: oneOf(anthropic.MODELS.map((c) => c.id)),
-    [HandsFree.VOICE]: oneOf(voiceLib.CHOICES.map((c) => c.id)),
-    [HandsFree.SEND_WORDS]: text(400),
-    [HandsFree.END_WORDS]: text(400),
-    // Stored as typed (in range); the getters clamp, as on Android.
-    [HandsFree.PAUSE_MS]: int(0, 600_000),
-    [HandsFree.GATE]: num(0, 100),
-    [HandsFree.TAKE_MS]: int(0, 60_000),
-    [HandsFree.SOUNDS]: bool,
-    [HandsFree.VOICE_WAIT_MS]: int(0, 600_000),
-    [HandsFree.OPEN_AUDIO]: bool,
-    [HandsFree.LIVE]: bool,
-    [HandsFree.LIVE_MODEL]: oneOf(streaming.CHOICES.map((c) => c.id)),
-    insertMethod: oneOf(['paste', 'direct']),
-    autoInsert: bool,
-    micDevice: text(300),
-    bubbleOpacity: int(20, 100),
-    [MAC_VOICE]: text(200),
-  };
-}
-
-/**
- * Settings without a validator that an export carries, by their type: a value of another type is
- * skipped on import. Anything not here or in validators() is skipped too.
- */
-const STRING_PREFS = new Set([
-  'processingPrompt', 'profileTopics', 'profileWords', 'profileAbout', 'templates',
-  textModel.PREF_MODEL, textModel.PREF_NAME, 'hotkey', 'callHotkey',
-]);
-/** Long values an export may hold (the file itself is capped at MAX_IMPORT_BYTES). */
-const LONG_PREFS = new Set(['templates']);
-
-// ------------------------------------------------------------------ settings files (pure)
-
-/** The exported file: the app's settings and, confirmed by the user, its keys. */
-function buildExport(prefsAll, vault, version = '') {
-  const prefs = {};
-  // Only what an import takes: settings of older versions stay behind.
-  const known = validators();
-  for (const [k, v] of Object.entries(prefsAll || {})) if (!RUNTIME_PREFS.has(k) && (has(known, k) || STRING_PREFS.has(k)) && v !== undefined && v !== null) prefs[k] = v;
-  const keys = {};
-  for (const name of EXPORT_KEYS) {
-    let v = null;
-    try {
-      v = vault.get(name);
-    } catch {
-      v = null;
-    }
-    if (typeof v === 'string' && v !== '') keys[name] = v;
-  }
-  return { app: APP_ID, version, exported: new Date().toISOString(), prefs, keys };
-}
-
-/**
- * Reads an exported settings file (text): { prefs, keys } to apply, or an Error with a readable
- * message. Only plain values are taken; keys only under the names an export writes.
- */
-function parseImport(text) {
-  if (typeof text !== 'string' || text.length > MAX_IMPORT_BYTES) throw new Error(tr("This file isn't a Dictate & Delegate settings file."));
-  let root;
-  try {
-    root = JSON.parse(text);
-  } catch {
-    throw new Error(tr("This file isn't a Dictate & Delegate settings file."));
-  }
-  if (!root || typeof root !== 'object' || Array.isArray(root) || root.app !== APP_ID)
-    throw new Error(tr("This file isn't a Dictate & Delegate settings file."));
-  const inPrefs = root.prefs === undefined ? {} : root.prefs;
-  const inKeys = root.keys === undefined ? {} : root.keys;
-  if (!inPrefs || typeof inPrefs !== 'object' || Array.isArray(inPrefs) || !inKeys || typeof inKeys !== 'object' || Array.isArray(inKeys))
-    throw new Error(tr('The settings file is damaged.'));
-  // One bad entry doesn't stop the import: it's skipped, and the window says which.
-  const prefs = {};
-  const skipped = [];
-  const check = validators();
-  for (const [k, v] of Object.entries(inPrefs)) {
-    if (RUNTIME_PREFS.has(k)) continue;
-    try {
-      if (has(check, k)) prefs[k] = check[k](v);
-      else if (STRING_PREFS.has(k) && typeof v === 'string' && v.length <= (LONG_PREFS.has(k) ? MAX_IMPORT_BYTES : 100_000)) prefs[k] = v;
-      else skipped.push(k);
-    } catch {
-      skipped.push(k);
-    }
-  }
-  const keys = {};
-  for (const [k, v] of Object.entries(inKeys)) {
-    if (!EXPORT_KEYS.includes(k) || typeof v !== 'string' || v.trim() === '' || v.length > 10_000) {
-      skipped.push(k);
-      continue;
-    }
-    keys[k] = v.trim();
-  }
-  return { prefs, keys, skipped };
 }
 
 // ------------------------------------------------------------------ notes (pure, from MainActivity)
@@ -1553,9 +1421,8 @@ function createMethods(ctx, shell = {}, push = () => {}) {
       return tr('Local data deleted');
     },
 
-    /** Exports settings and keys to a file the user picks; the window asked first that it may contain keys. */
-    async exportSettings({ confirmed = false } = {}) {
-      if (confirmed !== true) throw new Error(tr('Confirm that the file may contain your keys first.'));
+    /** Every setting as a file (core/settings-file.js), for another Mac or a phone: no keys, link, notes or recordings. */
+    async exportSettings() {
       if (typeof shell.saveFile !== 'function') throw new Error(tr('Not available yet.'));
       const file = await shell.saveFile({
         title: tr('Export settings'),
@@ -1563,10 +1430,11 @@ function createMethods(ctx, shell = {}, push = () => {}) {
         filters: [{ name: 'JSON', extensions: ['json'] }],
       });
       if (!file) return null;
-      const data = buildExport(prefs.all(), vault, ctx.version);
+      const data = settingsFile.build(prefs, ctx.version);
+      // Only the user reads it: it holds templates and About you.
       fs.writeFileSync(file, JSON.stringify(data, null, 2) + '\n', { mode: 0o600 });
       fs.chmodSync(file, 0o600); // mode only applies to a new file, not one written over.
-      ctx.log(`api: settings exported (${Object.keys(data.prefs).length} settings, ${Object.keys(data.keys).length} keys)`);
+      ctx.log(`api: settings exported (${Object.keys(data.prefs).length} settings)`);
       return tr('Exported to %1$s', path.basename(file));
     },
     async importSettings() {
@@ -1575,40 +1443,34 @@ function createMethods(ctx, shell = {}, push = () => {}) {
       if (!file) return null;
       let raw;
       try {
-        if (fs.statSync(file).size > MAX_IMPORT_BYTES) throw new Error('too big');
+        // Characters take up to four bytes; read() counts them.
+        if (fs.statSync(file).size > 4 * settingsFile.MAX_LENGTH) throw new Error('too big');
         raw = fs.readFileSync(file, 'utf8');
-      } catch {
+      } catch (e) {
+        ctx.log(`api: settings file not read (${(e && e.code) || (e && e.message)})`);
+        if (e && e.code) throw new Error(tr("The file couldn't be read (%1$s).", e.code));
         throw new Error(tr("This file isn't a Dictate & Delegate settings file."));
       }
-      const { prefs: values, keys, skipped } = parseImport(raw);
-      for (const [k, v] of Object.entries(values)) prefs.set(k, v);
-      for (const [k, v] of Object.entries(keys)) vault.set(k, v);
+      const r = settingsFile.read(raw, prefs);
+      for (const [k, v] of Object.entries(r.prefs)) prefs.set(k, v);
       await flush();
       ctx.emit('settings', 'import');
-      ctx.log(`api: settings imported (${Object.keys(values).length} settings, ${Object.keys(keys).length} keys)`);
-      const n = Object.keys(values).length,
-        m = Object.keys(keys).length;
-      return (
-        tr('Imported %1$d settings and %2$d keys.', n, m) +
-        (skipped.length ? ' ' + tr('Skipped, as they had unexpected values: %1$s.', skipped.join(', ')) : '')
+      ctx.log(
+        `api: settings imported (${r.count} settings, from ${r.from || 'an older version'})` +
+          (r.skipped.length ? `; unexpected values: ${r.skipped.join(', ')}` : '') +
+          (r.unknown.length ? `; not known here: ${r.unknown.join(', ')}` : '') +
+          (r.hadKeys ? '; its keys were left out' : ''),
       );
+      return [
+        tr('Imported %1$d settings.', r.count),
+        r.hadKeys ? tr('The keys in the file were left out: enter them by hand.') : '',
+        r.skipped.length ? tr('Skipped, as they had unexpected values: %1$s.', r.skipped.join(', ')) : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
     },
   };
   return methods;
-}
-
-/** The same key combination, whatever the order of its modifiers ("Shift+Alt+A" = "Alt+Shift+A"). */
-function sameAccelerator(a, b) {
-  const norm = (x) => {
-    const alias = { Option: 'Alt', Cmd: 'Command', CommandOrControl: 'Command', CmdOrCtrl: 'Command', Ctrl: 'Control', Return: 'Enter' };
-    return String(x || '')
-      .split('+')
-      .map((k) => alias[k] || k)
-      .map((k) => k.toLowerCase())
-      .sort()
-      .join('+');
-  };
-  return !!a && !!b && norm(a) === norm(b);
 }
 
 /** The old check's answer in words ("Text · Apartment application"); null for an error. */
@@ -1713,10 +1575,6 @@ module.exports = {
   createMethods,
   usageForMonth,
   homeStats,
-  buildExport,
-  parseImport,
-  sameAccelerator,
-  validators,
   money,
   amount,
   cost,
@@ -1729,7 +1587,5 @@ module.exports = {
   assistantNote,
   sentToAssistant,
   checkDetail,
-  APP_ID,
-  EXPORT_KEYS,
   RUNTIME_PREFS,
 };
