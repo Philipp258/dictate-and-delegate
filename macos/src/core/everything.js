@@ -40,7 +40,7 @@ class Everything {
    * dir: the folder that holds what waits; state: a small store of its own (FilePrefs); link: the
    * Link; technical() → the technical part's text; calls() → the call log's; recording() → {
    * id, bytes, read() } of the recording that couldn't be written down (read() → its audio), or null;
-   * inCall(): a call with the chief is on; callWait(since, longest): how long what waits since
+   * inCall(): a call with the assistant is on; callWait(since, longest): how long what waits since
    * then still waits for it (CallWait; 0: it goes); onChange(): line() changed.
    */
   constructor({ dir, state, link, technical, calls = () => '', recording = async () => null, inCall = () => false, callWait = () => (inCall() ? CallWait.AGAIN_MS : 0), requestId, onChange = () => {}, log = () => {}, clock = () => Date.now(), timers = { setTimeout: (f, ms) => setTimeout(f, ms), clearTimeout: (t) => clearTimeout(t) } }) {
@@ -171,8 +171,8 @@ class Everything {
       this.schedule(due);
       return state.get('error', '');
     }
-    // A call with the chief is on (it would read it out): once it's quiet, or this waited long enough.
-    const wait = now ? 0 : this.callWait(state.get('asked', 0), CallWait.CHIEF_MS);
+    // A call with the assistant is on (it would read it out): once it's quiet, or this waited long enough.
+    const wait = now ? 0 : this.callWait(state.get('asked', 0), CallWait.MESSAGE_MS);
     if (wait > 0) {
       state.set('next', this.clock() + wait);
       this.schedule(wait);

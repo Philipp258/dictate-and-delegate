@@ -84,7 +84,7 @@ class HistoryEntry {
     return decimal.toNumber(dec(this.json.routeCost));
   }
 
-  /** The part of cost the voice charged for reading the chief's replies (hands-free). */
+  /** The part of cost the voice charged for reading the assistant's replies (hands-free). */
   voiceCost() {
     return decimal.toNumber(dec(this.json.voiceCost));
   }

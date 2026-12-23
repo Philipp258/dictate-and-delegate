@@ -43,7 +43,7 @@ class Profile {
   /**
    * Removes settings from earlier versions: spoken languages, words collected from fixes, the
    * Simple/Advanced mode, the text model choices, the account at Drift's former server, "Act on
-   * requests", and what Jev did by itself (Refine, sending to the chief by its name), as on Android.
+   * requests", and what Jev did by itself (Refine, sending to the assistant by its name), as on Android.
    * (forgetRetired isn't called on the Mac; there these keys are simply no longer read.)
    */
   forgetRetired() {

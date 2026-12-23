@@ -31,7 +31,7 @@ function iconName(state) {
 }
 
 const REFINE_LABEL = { queued: '✨ ✓', running: '✨ …', done: '✨ 📥', failed: '✨ ↻' };
-const CHIEF_LABEL = { queued: '🧑‍💼 ✓', running: '🧑‍💼 …', done: '🧑‍💼 ✓', failed: '🧑‍💼 ↻' };
+const ASSISTANT_LABEL = { queued: '🧑‍💼 ✓', running: '🧑‍💼 …', done: '🧑‍💼 ✓', failed: '🧑‍💼 ↻' };
 
 function refineName(state) {
   switch (state) {
@@ -48,7 +48,7 @@ function refineName(state) {
   }
 }
 
-function chiefName(state, who, open) {
+function sendName(state, who, open) {
   switch (state) {
     case D.QUEUED:
       return tr('🧑‍💼 Goes to %1$s ✓', who);
@@ -70,9 +70,9 @@ function chiefName(state, who, open) {
  *   timer: { elapsed: '00:12', label: '● 00:12  ■' } | null,
  *   buttons: [{ id, label, name, enabled, fill: 'pill'|'teal'|'red', ring: null|'teal', state? }],
  *   extra: the second row ([], or what the assistant sent), status: the status line ('' = none) }.
- * Button ids: stop, refine, chief, call, attach, insert, close, insertFromChief; the action each
- * stands for is the Dictation method stop(), tapRefine(), tapChief(), call(), attach(), insert(),
- * close(), insertFromChief().
+ * Button ids: stop, refine, assistant, call, attach, insert, close, insertReply; the action each
+ * stands for is the Dictation method stop(), tapRefine(), tapSend(), call(), attach(), insert(),
+ * close(), insertReply().
  */
 function panelModel(snapshot) {
   const s = snapshot || {};
@@ -93,8 +93,8 @@ function panelModel(snapshot) {
 
   const who = session.who || tr('your assistant');
   const refine = session.refine || D.IDLE;
-  const chief = session.chief || D.IDLE;
-  const chiefBusy = chief === D.QUEUED || chief === D.RUNNING;
+  const assistant = session.assistant || D.IDLE;
+  const assistantBusy = assistant === D.QUEUED || assistant === D.RUNNING;
   const time = D.elapsed(s.elapsedMs || 0);
 
   const stop = { id: 'stop', label: '● ' + time + '  ■', name: tr('Stop recording'), enabled: true, fill: 'red', ring: null };
@@ -107,14 +107,14 @@ function panelModel(snapshot) {
     ring: refine === D.QUEUED || refine === D.RUNNING ? 'teal' : null,
     state: refine,
   };
-  const chiefButton = {
-    id: 'chief',
-    label: chief === D.DONE && session.open ? '🧑‍💼 ↗' : CHIEF_LABEL[chief] || '🧑‍💼',
-    name: chiefName(chief, who, session.open),
-    enabled: chief !== D.DONE || !!session.open,
+  const assistantButton = {
+    id: 'assistant',
+    label: assistant === D.DONE && session.open ? '🧑‍💼 ↗' : ASSISTANT_LABEL[assistant] || '🧑‍💼',
+    name: sendName(assistant, who, session.open),
+    enabled: assistant !== D.DONE || !!session.open,
     fill: 'pill',
-    ring: chiefBusy ? 'teal' : null,
-    state: chief,
+    ring: assistantBusy ? 'teal' : null,
+    state: assistant,
   };
   const call = { id: 'call', label: '📞', name: tr('Hands-free call with %1$s', who), enabled: true, fill: 'pill', ring: null };
   const attach = {
@@ -145,15 +145,15 @@ function panelModel(snapshot) {
   const buttons = [];
   if (recording) {
     buttons.push(stop, refineButton);
-    if (s.chiefAvailable) buttons.push(chiefButton, call);
+    if (s.assistantAvailable) buttons.push(assistantButton, call);
     buttons.push(attach, close);
   } else {
     buttons.push(insert, refineButton);
-    if (s.chiefAvailable) buttons.push(chiefButton);
+    if (s.assistantAvailable) buttons.push(assistantButton);
     if (!working) buttons.push(close);
   }
   const extra = session.reply
-    ? [{ id: 'insertFromChief', label: '🧑‍💼 📥', name: tr('Insert what %1$s sent', who), enabled: true, fill: 'teal', ring: null }]
+    ? [{ id: 'insertReply', label: '🧑‍💼 📥', name: tr('Insert what %1$s sent', who), enabled: true, fill: 'teal', ring: null }]
     : [];
   return {
     mode: recording ? 'recording' : working ? 'processing' : 'result',

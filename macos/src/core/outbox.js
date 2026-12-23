@@ -1,5 +1,5 @@
 'use strict';
-// What hasn't reached the chief yet, and what went wrong on the way (Outbox.java). The notes' own
+// What hasn't reached the assistant yet, and what went wrong on the way (Outbox.java). The notes' own
 // state (note-flow.js) says what's due: a note whose send failed is sent again by itself, further
 // apart each time (delayMs), also after the app restarts or the Mac woke up, but only while it's
 // fresh (NoteFlow.AUTO_MS); after that it waits for the user, who gets a notification. The same
@@ -27,7 +27,7 @@ const LOG_BEFORE_MS = 2 * 60_000;
 
 const LABEL = '[app failure report]';
 
-/** Added to what goes to the chief by itself while a call with it is on. */
+/** Added to what goes to the assistant by itself while a call with it is on. */
 const IN_CALL = " I'm in a hands-free call with you right now: nothing about this in the call.";
 
 /** The wait before try number tries + 1: 15 s, 30 s, 1, 2, 5, 10 min, then every 15 min. */
@@ -75,7 +75,7 @@ function hms(ms) {
 }
 
 /**
- * The report for the chief: the label, what failed and when, the network log from shortly before
+ * The report for the assistant: the label, what failed and when, the network log from shortly before
  * the first failure until now, and the report's ID (so a try that may have arrived isn't sent
  * twice). Never keys, tokens or what was said.
  */
@@ -193,12 +193,12 @@ class Outbox {
    * Keeps a failure for the next report (see addFailure), and makes sure a try is scheduled. When
    * Desk takes the app's technical data (telemetry.delivers), failures show up there, and Desk
    * decides who is told: the report waits (held) and is dropped once they arrived there (deskHas).
-   * When Desk stops taking them, the chief gets it as before. cause: the error itself.
+   * When Desk stops taking them, the assistant gets it as before. cause: the error itself.
    */
   failure(key, kind, what, why, cause = null) {
     const desk = telemetry.problem(key, kind === 'chief' ? 'message' : kind, telemetry.error(cause));
     const list = addFailure(this.failures(), key, kind, what, why, this.clock());
-    // On its way to Desk (a full disk, or switched off: then only the chief hears of it).
+    // On its way to Desk (a full disk, or switched off: then only the assistant hears of it).
     const f = list.find((x) => x.key === key && !has(x, 'resolved'));
     if (desk) f.desk = true;
     else delete f.desk;
@@ -219,14 +219,14 @@ class Outbox {
     return telemetry.delivers() && list.every((f) => f.desk === true);
   }
 
-  /** Everything collected reached Desk: its failures needn't go to the chief. */
+  /** Everything collected reached Desk: its failures needn't go to the assistant. */
   deskHas() {
     const list = this.failures();
     const left = list.filter((f) => f.desk !== true);
     if (left.length < list.length) this.setFailures(left);
   }
 
-  /** What waited for Desk was thrown away (switched off): the chief hears of the failures. */
+  /** What waited for Desk was thrown away (switched off): the assistant hears of the failures. */
   deskLost() {
     const list = this.failures();
     if (!list.some((f) => f.desk)) return;
@@ -263,7 +263,7 @@ class Outbox {
     return this.failures().length;
   }
 
-  /** Send report: what failed goes to the chief now, or as soon as the service takes it. */
+  /** Send report: what failed goes to the assistant now, or as soon as the service takes it. */
   askReport(what, why) {
     this.setFailures(addFailure(this.failures(), 'asked:' + this.clock(), 'asked', what, why, this.clock()));
     this.prefs.set('outboxReportTries', 0);
@@ -278,7 +278,7 @@ class Outbox {
     }
   }
 
-  /** Notes on their way to the chief that the outbox may send: due now, or waiting for their next try. */
+  /** Notes on their way to the assistant that the outbox may send: due now, or waiting for their next try. */
   async queued() {
     const now = this.clock();
     return (await this.recent()).filter((n) => [flow.Delivery.DUE, flow.Delivery.WAITING].includes(flow.delivery(n, now)));
@@ -288,7 +288,7 @@ class Outbox {
   async settle() {
     const now = this.clock();
     for (const n of await this.recent()) {
-      if (n.handsFree === true || has(n, 'chiefAskedAt') || !flow.meantForChief(n) || flow.sent(n)) continue;
+      if (n.handsFree === true || has(n, 'chiefAskedAt') || !flow.meantForAssistant(n) || flow.sent(n)) continue;
       const settled = n.chiefQueued === true && !flow.fresh(n, now);
       if (!settled && flow.delivery(n, now) !== flow.Delivery.NEEDS_OK) continue;
       // Notes from long ago (before 0.4.0) stay quiet: the notes list shows them as not sent.
@@ -370,7 +370,7 @@ class Outbox {
     const now = this.clock();
     if (!force && this.reportNext(now) > now) return true;
     // Nobody to tell yet, or a call is on and neither quiet nor long enough (CallWait): kept for later.
-    let wait = this.callWait(Math.min(...list.map((f) => Number(f.first) || now)), CallWait.CHIEF_MS);
+    let wait = this.callWait(Math.min(...list.map((f) => Number(f.first) || now)), CallWait.MESSAGE_MS);
     if (!this.takesReports()) wait = 15 * 60_000;
     if (wait > 0) {
       this.prefs.set('outboxReportNext', now + wait);

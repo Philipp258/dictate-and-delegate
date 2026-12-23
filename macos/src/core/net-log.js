@@ -384,15 +384,6 @@ function secret(segment, secrets) {
   return TOKEN.test(segment);
 }
 
-const REQUEST = /\[request: ([A-Za-z0-9_-]{1,40})\]/;
-
-/** The request ID in a message to the chief ("[request: abc123]"), "" without one. */
-function requestIn(text) {
-  if (text == null) return '';
-  const m = REQUEST.exec(String(text));
-  return m ? m[1] : '';
-}
-
 // ------------------------------------------------------------------ failures
 
 const TLS_CERT = /^(CERT_|UNABLE_TO_|DEPTH_ZERO_SELF_SIGNED_CERT|SELF_SIGNED_CERT_IN_CHAIN|ERR_TLS_CERT_ALTNAME_INVALID|HOSTNAME_MISMATCH)/;
@@ -551,7 +542,6 @@ module.exports = {
   line,
   size,
   target,
-  requestIn,
   classify,
   unreached,
   append,

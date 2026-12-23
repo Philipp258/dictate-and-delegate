@@ -27,11 +27,11 @@ protocols stay the same unless the Mac needs otherwise (say so in a comment).
   `AbortSignal.timeout(ms)`. WebSockets: the `ws` package (supports custom headers).
 - Settings: an object with `get(key, fallback)`, `set(key, value)`, `remove(key)` (`src/core/store.js`,
   `MemoryPrefs` in tests). **Use the Android SharedPreferences key names and defaults unchanged.**
-- Secrets (API keys, bb tokens, ntfy topic): a vault with `get(name)` (null if none), `set(name, value)`,
+- Secrets (API keys, the link's key): a vault with `get(name)` (null if none), `set(name, value)`,
   `remove(name)` (`MemoryVault` in tests). Use the Android `Vault` names unchanged.
 - Android `Context` parameters disappear; pass `{ prefs, vault, fetch, log, … }` instead.
-- Assets (skills, `models.json`): read from `../app/src/main/assets/` via `src/core/assets.js`
-  (`assets.read('skills/chief-of-staff/SKILL.md')`), so both apps share one copy.
+- Assets (`models.json`): read from `../app/src/main/assets/` via `src/core/assets.js`
+  (`assets.read('models.json')`), so both apps share one copy.
 - Logging: an injectable `log(line)`; never log secrets.
 - Exports: `module.exports = { … }` with the class/functions and the constants the tests use.
 

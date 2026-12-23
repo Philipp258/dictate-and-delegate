@@ -1069,7 +1069,7 @@ async function pageNote(root) {
       ui.showOriginal = v === 'original';
       render();
     })));
-  else if (n.chief && n.chief.sent) add(root, strong('What you said', 'gap-16'));
+  else if (n.assistant && n.assistant.sent) add(root, strong('What you said', 'gap-16'));
   const editor = h('textarea', { class: 'editor', placeholder: 'No text yet', id: 'note-editor', disabled: n.redoing });
   editor.value = shown;
   let base = shown;

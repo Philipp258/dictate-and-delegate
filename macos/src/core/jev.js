@@ -2,7 +2,7 @@
 // Jev, TypeSafe's decision model through OpenRouter (POST /api/alpha/decisions). After a dictation,
 // when there are templates, it says which one the dictation names, so a tapped ✨ Refine uses it;
 // in hands-free calls it says whether the turn is done. Nothing starts by itself after a dictation:
-// you choose Insert, Refine or Chief on the panel. Jev never sees question names, so the
+// you choose Insert, Refine or Send on the panel. Jev never sees question names, so the
 // instructions and criteria carry all the meaning. The texts are the Android app's (Jev.java).
 
 const { format } = require('./util');

@@ -207,7 +207,7 @@ function start() {
     // Technical data goes only while nothing the user waits for is going on.
     ctx.telemetry.busy = () => {
       const s = dictation.session;
-      return dictation.busy() || dictation.sendingNotes.size > 0 || [s.refine, s.chief].includes('running');
+      return dictation.busy() || dictation.sendingNotes.size > 0 || [s.refine, s.assistant].includes('running');
     };
     ctx.telemetry.callWait = callWait;
     ctx.telemetry.counts = async () => ({ waiting: (dictation.hasSavedRecording() ? 1 : 0) + ctx.callNotes.kept().length, queued: (await ctx.outbox.queued()).length });
@@ -221,7 +221,7 @@ function start() {
         if (!!snap.active !== wasActive) {
           wasActive = !!snap.active;
           registerHotkeys(); // The headset's play/pause key sends only during a call.
-          // The call's failures, if any, go to the chief once the end of the call is through.
+          // The call's failures, if any, go to the assistant once the end of the call is through.
           if (!wasActive && ctx.outbox.failuresWaiting() > 0) ctx.outbox.schedule(60_000);
         }
       });
@@ -595,16 +595,16 @@ function start() {
         return d.stop();
       case 'refine':
         return d.tapRefine();
-      case 'chief':
-        return d.tapChief();
+      case 'assistant':
+        return d.tapSend();
       case 'call':
         return d.call();
       case 'attach':
         return d.attach();
       case 'insert':
         return d.insert();
-      case 'insertFromChief':
-        return d.insertFromChief();
+      case 'insertReply':
+        return d.insertReply();
       case 'close':
         return d.close();
       case 'touch':

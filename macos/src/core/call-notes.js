@@ -1,6 +1,6 @@
 'use strict';
 
-// What hands-free calls left that the chief never got (the app quit during one, or your last words
+// What hands-free calls left that the assistant never got (the app quit during one, or your last words
 // couldn't be written down or sent): each becomes a note of its own, with its own sound beside it, to
 // retry or discard on that note. It says it came from a call, when and how long. Never sent by
 // itself, and never in the dictation's place: a new dictation starts as ever. Mirrors Android's

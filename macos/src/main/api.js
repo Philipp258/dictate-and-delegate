@@ -311,12 +311,12 @@ function hm(ms) {
   return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
 }
 
-/** The note is meant for the chief (sent, on its way, or waiting), or a call's message that went. */
-function chiefNote(e) {
-  return flow.meantForChief(e.json) || (e.json.handsFree === true && has(e.json, 'chiefThread'));
+/** The note is meant for the assistant (sent, on its way, or waiting), or a call's message that went. */
+function assistantNote(e) {
+  return flow.meantForAssistant(e.json) || (e.json.handsFree === true && has(e.json, 'chiefThread'));
 }
 
-function sentToChief(e) {
+function sentToAssistant(e) {
   return flow.sent(e.json);
 }
 
@@ -328,9 +328,9 @@ function flowEntry(n) {
 /** What's live for a note: being written down now, and whether its audio waits as the saved recording. */
 const NOT_LIVE = { transcribing: () => false, kept: () => false };
 
-/** What happened to this note: refined, sent to the chief, or the transcript as said. */
+/** What happened to this note: refined, sent to the assistant, or the transcript as said. */
 function routeLabel(e) {
-  if (chiefNote(e)) return sentToChief(e) ? tr('Sent') : tr('Not sent');
+  if (assistantNote(e)) return sentToAssistant(e) ? tr('Sent') : tr('Not sent');
   if (has(e.json, 'processed')) return tr('Refined');
   if (has(e.json, 'routeFailed')) return tr('Request check failed, kept as said');
   return tr('Transcript only');
@@ -798,15 +798,15 @@ function createMethods(ctx, shell = {}, push = () => {}) {
         link: str(fj.chiefLink),
         canRetry: !transcribing && kept && !flow.transcribed(fj) && status !== 'no speech',
         canDiscard: !transcribing && !!callNotes() && callNotes().has(fe.id()),
-        retryLabel: flow.meantForChief(fj) && flow.fresh(fj, Date.now()) ? tr('Retry, then send') : tr('Retry'),
+        retryLabel: flow.meantForAssistant(fj) && flow.fresh(fj, Date.now()) ? tr('Retry, then send') : tr('Retry'),
         canSend: flow.transcribed(fj) && [flow.Delivery.NEEDS_OK, flow.Delivery.WAITING, flow.Delivery.DUE].includes(d),
         sendLabel: d === flow.Delivery.NEEDS_OK ? tr('Send to %1$s', link.who()) : tr('Send now'),
         canSendPlain: d === flow.Delivery.NONE && flow.transcribed(fj) && fj.handsFree !== true && !has(fj, 'call'),
-        canDontSend: flow.meantForChief(fj) && d !== flow.Delivery.SENDING && d !== flow.Delivery.SENT,
+        canDontSend: flow.meantForAssistant(fj) && d !== flow.Delivery.SENDING && d !== flow.Delivery.SENT,
       };
       const warning = '';
-      const chief = chiefNote(e);
-      const sent = chief && sentToChief(e);
+      const assistant = assistantNote(e);
+      const sent = assistant && sentToAssistant(e);
       const twoVersions = has(j, 'processed') && str(j.processed) !== str(j.original);
       let files = [];
       try {
@@ -830,7 +830,7 @@ function createMethods(ctx, shell = {}, push = () => {}) {
         warning,
         state,
         redoing,
-        chief: chief
+        assistant: assistant
           ? {
               sent,
               link: str(j.chiefLink),
@@ -974,7 +974,7 @@ function createMethods(ctx, shell = {}, push = () => {}) {
         const n = currentNote(String(id));
         if (!n) throw new Error(tr('This note was deleted.'));
         const fe = flowEntry(n);
-        what = flow.meantForChief(fe.json) ? 'Note to you, request ' + (str(fe.json.chiefRequest) || '(not sent yet)') : 'Recording (writing it down)';
+        what = flow.meantForAssistant(fe.json) ? 'Note to you, request ' + (str(fe.json.chiefRequest) || '(not sent yet)') : 'Recording (writing it down)';
         why = flowStatus(fe).line;
       } else {
         const s = call('dictationState');
@@ -1009,7 +1009,7 @@ function createMethods(ctx, shell = {}, push = () => {}) {
       if (!n) throw new Error(tr('This note was deleted.'));
       const now = Date.now();
       await shell.updateNote(flowEntry(n).id(), (e) => {
-        if (!flow.dropChief(e, now)) return;
+        if (!flow.dropAssistant(e, now)) return;
         flow.event(e, now, "you tapped Don't send");
         if (ctx.outbox) ctx.outbox.letGo('chief:' + e.chiefRequest, 'message'); // No longer a problem.
       });
@@ -1042,7 +1042,7 @@ function createMethods(ctx, shell = {}, push = () => {}) {
     /** Every note's steps, newest first (the latest 100 versions). */
     activity() {
       return history.list(100, 0).map((e) => {
-        const routed = has(e.json, 'route') || has(e.json, 'routeFailed') || has(e.json, 'textModel') || chiefNote(e);
+        const routed = has(e.json, 'route') || has(e.json, 'routeFailed') || has(e.json, 'textModel') || assistantNote(e);
         const t = e.text().replace(/\s+/g, ' ').trim();
         const steps = Array.isArray(e.json.steps) ? e.json.steps.filter((x) => x && typeof x === 'object') : [];
         return {
@@ -1717,8 +1717,8 @@ module.exports = {
   dayStart,
   routeLabel,
   badge,
-  chiefNote,
-  sentToChief,
+  assistantNote,
+  sentToAssistant,
   checkDetail,
   APP_ID,
   EXPORT_KEYS,
