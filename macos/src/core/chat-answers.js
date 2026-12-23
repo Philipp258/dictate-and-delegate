@@ -3,7 +3,7 @@
 // as ChatAnswers.java on Android. This file is the whole of what the app knows about how an answer comes back through bb;
 // another agent system gets its own file with the same small surface:
 //
-//   dress(message, withNote)      how a message goes out, so its answer can be found again
+//   dress(message, withNote, …)    how a message goes out, so its answer can be found again
 //   locate(...) / read(...)       snippets for bb's MCP `read` tool: where to begin, what is new
 //   new Answers(state, listener)  takes what was read; the listener gets say / insert / answered / broke
 //
@@ -31,8 +31,11 @@ const NOTE_EVERY_MS = 2 * 3600_000;
 
 const REQUEST = /\[request: ([\w-]+)\]\s*$/;
 
-/** The message as it goes to the chat. Anything without a request (a failure report) stays as it is. */
-function dress(message, withNote) {
+/**
+ * The message as it goes to the chat. Anything without a request (a failure report) stays as it is. withCallNote: the
+ * chat didn't get this call's start, so the call's message explains itself (Android ends such a call instead).
+ */
+function dress(message, withNote, withCallNote = false) {
   if (message.startsWith('[hands-free call started]')) return '[hands-free call started]\n\n' + CALL_NOTE;
   // Words of the user that only go with the end are a message like any other: it gets an ID, the same one when tried again.
   // Nobody reads aloud any more then, so it has no mark.
@@ -41,7 +44,7 @@ function dress(message, withNote) {
   const m = REQUEST.exec(message);
   if (!m) return message;
   const body = message.slice(0, m.index).trimEnd();
-  if (/^\[hands-free\]$/m.test(body)) return `${body}\n\n[request: ${m[1]}] ${MARK}`;
+  if (/^\[hands-free\]$/m.test(body)) return `${body}\n\n${withCallNote ? CALL_NOTE + '\n\n' : ''}[request: ${m[1]}] ${MARK}`;
   return withNote ? `${body}\n\n${NOTE}\n\n[request: ${m[1]}]` : message;
 }
 
