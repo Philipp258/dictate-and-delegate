@@ -36,7 +36,14 @@ class LinkNotes {
     on('insert', this.insert);
     on('failed', this.failed);
     on('done', (m) => this.dictation().answerDone(m.to));
-    on('progress', (m) => this.dictation().progress(m.to, m.what, m.why));
+    const waited = new Set();
+    on('progress', (m) => {
+      this.dictation().progress(m.to, m.what, m.why);
+      if (m.what === 'waiting') waited.add(m.to);
+      else if (!waited.delete(m.to)) return;
+      const note = this.find(m.to); // Its page says that it waits, and why.
+      if (note) this.changed(note.id);
+    });
   }
 
   // ---------------------------------------------------------------- there

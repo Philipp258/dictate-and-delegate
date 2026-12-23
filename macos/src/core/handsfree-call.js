@@ -488,12 +488,12 @@ class HandsFreeCall {
 
   /**
    * What keeps your messages from getting through, on screen for as long as it lasts: the
-   * connection is gone (said aloud too when it lasts), or the assistant behind it can't be reached.
+   * connection is gone (said aloud too when it lasts), or the assistant behind it can't be
+   * reached or pauses (a usage limit): the answer comes later by itself.
    */
   showAway(session, waiting) {
     if (this.session !== session) return;
     const { link } = this;
-    const who = link.who(true);
     session.who = link.who();
     const st = link.status();
     const now = this.clock();
@@ -512,8 +512,8 @@ class HandsFreeCall {
       }
     } else if (waiting.size) {
       const why = [...waiting.values()].at(-1);
-      const short = tr("%1$s can't be reached", who);
-      away = { text: why ? tr("%1$s can't be reached right now: %2$s", who, why) : short, short };
+      const short = tr('Waiting for %1$s', link.who());
+      away = { text: why ? tr('Waiting for %1$s: %2$s', link.who(), why) : short, short };
       if (!was || was.text !== away.text) session.reason('%1$s', away.text);
     }
     if (was && was.gone && !(away && away.gone)) {

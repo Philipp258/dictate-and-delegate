@@ -437,7 +437,11 @@ function createMethods(ctx, shell = {}, push = () => {}) {
       choices,
     };
   };
-  const flowStatus = (e, l = live()) => flow.status(e.json, Date.now(), l.transcribing(e.id()), l.kept(e.id()), link.who());
+  const flowStatus = (e, l = live()) => {
+    const st = flow.status(e.json, Date.now(), l.transcribing(e.id()), l.kept(e.id()), link.who());
+    const waits = flow.sent(e.json) && link.waits(e.json.chiefRequest);
+    return waits ? { ...st, line: st.line + ' · ' + tr('waiting for %1$s: %2$s', link.who(), waits) } : st;
+  };
   const reportLabel = () => tr('Send report to %1$s', link.who());
   const hasKey = (name) => {
     try {
