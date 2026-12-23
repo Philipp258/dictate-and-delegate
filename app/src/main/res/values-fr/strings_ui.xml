@@ -423,6 +423,7 @@
     <string name="t_6358935d" formatted="false">Clé enregistrée</string>
     <string name="t_63db1307" formatted="false">Aucun assistant n\'est connecté.</string>
     <string name="t_63f3d623" formatted="false">Pas encore envoyé : %1$s Il est réessayé tout seul pendant quelques minutes ; la note indique où ça en est.</string>
+    <string name="t_6453796c" formatted="false">Ce qui était encore en route, dans un sens ou dans l\'autre, n\'a pas pu être lu au démarrage de l\'appli. Regarde les derniers messages de ton dernier appel dans tes notes.</string>
     <string name="t_64608f3a" formatted="false">Transcription en cours… %1$s, nouvel essai dans %2$d s (essai %3$d).</string>
     <string name="t_6515318d" formatted="false">Transmis</string>
     <string name="t_65175c76" formatted="false">Appeler %1$s</string>
@@ -527,6 +528,7 @@
     <string name="t_8293c75e" formatted="false">La connexion à %1$s est revenue</string>
     <string name="t_82a7b056" formatted="false">Le modèle de texte n\'a rien renvoyé. Réessaie.</string>
     <string name="t_82cf479c" formatted="false">Micro en pause %1$.1f s après la réponse (écho)</string>
+    <string name="t_82e4285c" formatted="false">C\'est peut-être déjà arrivé : la connexion a été coupée avant la confirmation. Ce n\'est pas renvoyé.</string>
     <string name="t_83359c2b" formatted="false">Instructions pour Peaufiner</string>
     <string name="t_836fe364" formatted="false">Réessayer, puis envoyer</string>
     <string name="t_84119bba" formatted="false">Impossible d\'enregistrer les données chiffrées.</string>
@@ -839,7 +841,6 @@
     <string name="t_d3065220" formatted="false">Parle aussi longtemps que tu veux, pauses comprises : dis %1$s à la fin pour envoyer, %2$s pour terminer. Envoyer et le bouton du casque envoient tout de suite. Une réponse ne passe que quand tu te tais et que rien n\'est en attente d\'envoi ; une réponse qui arrive pendant que tu parles est abandonnée, et ton prochain message le dit. Parle par-dessus une réponse pour l\'arrêter.</string>
     <string name="t_d3d608f4" formatted="false">Vérification si tu as fini…</string>
     <string name="t_d427e0ec" formatted="false">%1$d min</string>
-    <string name="t_d44d200e" formatted="false">Ce qui était encore en route n\'a pas pu être lu au démarrage de l\'appli. Regarde les derniers messages de ton dernier appel dans tes notes.</string>
     <string name="t_d486aa0e" formatted="false">Prêt à insérer</string>
     <string name="t_d4b2bfd0" formatted="false">Se connecter à %1$s ?</string>
     <string name="t_d56575b9" formatted="false">maintenant avec %1$s</string>

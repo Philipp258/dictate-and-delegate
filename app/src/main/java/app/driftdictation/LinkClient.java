@@ -223,6 +223,18 @@ final class LinkClient {
           return size() > 100;
         }
       };
+  /** The latest messages answered to the end: sent again (their "got" was lost), nothing more is to come. Kept over a restart. */
+  private final java.util.Set<String> answered = new java.util.LinkedHashSet<>();
+
+  /** Messages he let go that had gone out already: if an answer comes, they were there after all. */
+  private final Map<String, Frame> letGo =
+      new LinkedHashMap<>() {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, Frame> eldest) {
+          return size() > 20;
+        }
+      };
+
   /** Messages the other side has, whose answer isn't complete: ID → when (wall clock). */
   private final Map<String, Long> open = new LinkedHashMap<>();
   /** Those of them whose answer waits, as the other side last said: why. */
@@ -270,7 +282,11 @@ final class LinkClient {
       JSONObject o = new JSONObject(saved);
       box = o.optString("box");
       seen = Math.max(o.optLong("after"), o.optLong("seen"));
-      JSONArray u = o.optJSONArray("unkept"), e = o.optJSONArray("ending");
+      JSONArray u = o.optJSONArray("unkept"), e = o.optJSONArray("ending"), d = o.optJSONArray("answered");
+      for (int i = 0; d != null && i < d.length(); i++) {
+        answered.add(d.getString(i));
+        there.put(d.getString(i), true);
+      }
       for (int i = 0; u != null && i < u.length(); i++) unkept.put(u.getLong(i), null);
       for (int i = 0; e != null && i < e.length(); i++) ending.add(e.getString(i));
       call = o.optString("call");
@@ -302,6 +318,8 @@ final class LinkClient {
       unreadable = String.valueOf(ex.getMessage());
       NetLog.event("link: state not readable", "", "begins anew", "", "");
       box = call = "";
+      answered.clear();
+      there.clear();
       seen = 0;
       unkept.clear();
       frames.clear();
@@ -327,7 +345,7 @@ final class LinkClient {
       for (Map.Entry<Long, Say> x : says.entrySet())
         s.put(new JSONObject().put("n", x.getKey()).put("call", x.getValue().call()).put("upTo", x.getValue().upTo() == null ? JSONObject.NULL : x.getValue().upTo()));
       return new JSONObject().put("box", box).put("after", past()).put("seen", seen).put("unkept", new JSONArray(unkept.keySet())).put("call", call).put("ending", new JSONArray(ending)).put("frames", f)
-          .put("open", new JSONObject(open)).put("waits", new JSONObject(waits)).put("says", s).toString();
+          .put("open", new JSONObject(open)).put("waits", new JSONObject(waits)).put("answered", new JSONArray(answered)).put("says", s).toString();
     } catch (JSONException impossible) {
       throw new IllegalStateException(impossible);
     }
@@ -454,11 +472,17 @@ final class LinkClient {
     return false;
   }
 
-  /** How long the oldest of it has waited, ms. */
+  /** How long the newest of it has waited, ms: an old leftover doesn't set the pace for what he just said. */
   synchronized long waiting() {
-    long oldest = wallNow();
-    for (Frame f : frames.values()) if (f.refused == null) oldest = Math.min(oldest, f.made);
-    return wallNow() - oldest;
+    long newest = 0;
+    for (Frame f : frames.values()) if (f.refused == null) newest = Math.max(newest, f.made);
+    return Math.max(0, wallNow() - newest);
+  }
+
+  /** It went out and wasn't confirmed: it may be there. */
+  synchronized boolean mayBeThere(String id) {
+    Frame f = frames.get(id);
+    return f != null && f.went;
   }
 
   /** It's here to go by itself, or arrived since the app started. */
@@ -805,6 +829,7 @@ final class LinkClient {
       else NetLog.event("link: new key", "", a == null ? "not a key" : "not stored", "", "");
     }
     List<String> lost = new ArrayList<>(), accepts = new ArrayList<>();
+    List<JSONObject> texts = new ArrayList<>(); // Of the old mailbox, not stored yet: a last try.
     synchronized (this) {
       if (conn != c || c.ready) return;
       String now = m.optString("box");
@@ -814,6 +839,7 @@ final class LinkClient {
         says.clear();
         box = now;
         seen = m.optLong("n");
+        for (JSONObject x : unkept.values()) if (x != null) texts.add(x);
         unkept.clear();
         change();
       }
@@ -824,6 +850,7 @@ final class LinkClient {
     JSONArray a = m.optJSONArray("accepts");
     for (int i = 0; a != null && i < a.length(); i++) accepts.add(a.optString(i));
     listener.welcome(str(m, "name"), str(m, "open"), accepts);
+    for (JSONObject x : texts) if (!insert(x)) NetLog.event("link: a text not stored", "", "its mailbox is gone", "", "");
     for (String id : lost) failed(id, "it was set up anew and no longer has this message", true);
     synchronized (this) {
       if (conn != c) return;
@@ -875,7 +902,7 @@ final class LinkClient {
       f.got = true;
       frames.remove(id);
       there.put(id, true);
-      if (f.said()) open.put(id, System.currentTimeMillis());
+      if (f.said() && !answered.contains(id)) open.put(id, System.currentTimeMillis());
       change();
       waited = f.waiters > 0 || f.mine;
     }
@@ -932,7 +959,15 @@ final class LinkClient {
       }
     }
     if (say) writeNow();
-    if (!to.isEmpty()) got(to); // What is answered is there: its "got" was lost with a connection.
+    if (!to.isEmpty()) {
+      got(to); // What is answered is there: its "got" was lost with a connection.
+      Frame gone;
+      synchronized (this) {
+        there.put(to, true); // Also one nobody waits for here any more: not sent again.
+        gone = letGo.remove(to);
+      }
+      if (gone != null) listener.arrived(gone.json, gone.made);
+    }
     boolean kept = true;
     switch (t) {
       case "say" -> listener.say(n, to, of, m.optString("text"), m.optLong("at"), late);
@@ -944,6 +979,7 @@ final class LinkClient {
       if (t.equals("done") || t.equals("failed")) {
         open.remove(to);
         waits.remove(to);
+        if (!to.isEmpty() && answered.add(to) && answered.size() > 50) answered.remove(answered.iterator().next());
       }
       // After it was taken: rather twice than never (those who take it know it by n). One that
       // couldn't be kept holds up nothing behind it.
@@ -1227,6 +1263,7 @@ final class LinkClient {
     synchronized (this) {
       Frame f = frames.remove(id);
       if (f == null) return;
+      if (f.went) letGo.put(id, f);
       untell(f);
       change();
     }
@@ -1240,9 +1277,15 @@ final class LinkClient {
     }
     for (Frame f : left) leave(f, reason);
     List<String> awaited;
+    List<JSONObject> texts = new ArrayList<>();
     synchronized (this) {
       for (Frame f : left) if (frames.containsKey(f.id)) return false;
       awaited = new ArrayList<>(open.keySet());
+      for (JSONObject x : unkept.values()) if (x != null) texts.add(x);
+    }
+    for (JSONObject x : texts) {
+      if (!insert(x)) return false;
+      kept(x.optLong("n"));
     }
     for (String id : awaited) failed(id, unanswered, false);
     return true;

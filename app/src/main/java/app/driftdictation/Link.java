@@ -272,6 +272,12 @@ final class Link implements LinkClient.Listener {
     }
   }
 
+  /** Its message went out, but whether it arrived isn't known: it may be there already. */
+  static boolean mayBeThere(Context c, int assistant, String request) {
+    Link l = request.isEmpty() ? null : quietly(c, assistant);
+    return l != null && l.client.mayBeThere(request);
+  }
+
   /** He let a note go: its message isn't sent any more. In the background: the caller may hold the notes. */
   static void take(Context c, int assistant, String request) {
     if (request.isEmpty()) return;
@@ -303,7 +309,9 @@ final class Link implements LinkClient.Listener {
   private static LinkClient.Disk disk(File file) {
     return new LinkClient.Disk() {
       public String load() throws IOException {
-        return file.exists() ? new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8) : "";
+        if (!file.exists()) return "";
+        String state = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+        return state.isEmpty() ? "empty" : state; // There but empty is no first start: it was lost (LinkClient.broken).
       }
 
       public void save(String state, boolean hard) throws IOException {
@@ -422,14 +430,14 @@ final class Link implements LinkClient.Listener {
     return false;
   }
 
-  /** How long the oldest of it has waited, ms. */
+  /** How long the newest of it has waited, ms. */
   static long waiting(Context c) {
-    long longest = 0;
+    long shortest = Long.MAX_VALUE;
     for (int a = 0; a < Assistants.COUNT; a++) {
       Link l = quietly(c, a);
-      if (l != null) longest = Math.max(longest, l.client.waiting());
+      if (l != null && l.client.pending()) shortest = Math.min(shortest, l.client.waiting());
     }
-    return longest;
+    return shortest == Long.MAX_VALUE ? 0 : shortest;
   }
 
   /** The line in Settings: "Connected to …" only while it is; else what is wrong, or just where it leads. */

@@ -421,6 +421,7 @@
     <string name="t_6358935d" formatted="false">Schlüssel gespeichert</string>
     <string name="t_63db1307" formatted="false">Kein Assistent ist verbunden.</string>
     <string name="t_63f3d623" formatted="false">Noch nicht gesendet: %1$s Es wird ein paar Minuten lang von selbst erneut versucht; die Notiz zeigt, wie es steht.</string>
+    <string name="t_6453796c" formatted="false">Was noch unterwegs war, in beide Richtungen, konnte beim Start der App nicht gelesen werden. Sieh dir die letzten Nachrichten deines letzten Anrufs in deinen Notizen an.</string>
     <string name="t_64608f3a" formatted="false">Wird transkribiert… %1$s, neuer Versuch in %2$d s (Versuch %3$d).</string>
     <string name="t_6515318d" formatted="false">Weitergesendet</string>
     <string name="t_65175c76" formatted="false">%1$s anrufen</string>
@@ -524,6 +525,7 @@
     <string name="t_8293c75e" formatted="false">Die Verbindung zu %1$s ist wieder da</string>
     <string name="t_82a7b056" formatted="false">Das Textmodell lieferte kein Ergebnis. Bitte erneut versuchen.</string>
     <string name="t_82cf479c" formatted="false">Mikrofon %1$.1f s nach der Antwort pausiert (Echo)</string>
+    <string name="t_82e4285c" formatted="false">Es ist vielleicht schon angekommen: Die Verbindung brach ab, bevor das bestätigt war. Es wird nicht noch einmal gesendet.</string>
     <string name="t_83359c2b" formatted="false">Anweisungen für Verfeinern</string>
     <string name="t_836fe364" formatted="false">Erneut versuchen, dann senden</string>
     <string name="t_84119bba" formatted="false">Verschlüsselte Daten konnten nicht gespeichert werden.</string>
@@ -833,7 +835,6 @@
     <string name="t_d3065220" formatted="false">Sprich so lange du willst, mit Pausen: Sag am Ende %1$s zum Senden, %2$s zum Beenden. Senden und die Headset-Taste senden sofort. Eine Antwort spielt nur, während du still bist und nichts Ungesendetes hast; eine, die kommt, während du sprichst, wird verworfen, und deine nächste Nachricht sagt es. Sprich über eine Antwort, um sie zu stoppen.</string>
     <string name="t_d3d608f4" formatted="false">Prüfe, ob du fertig bist…</string>
     <string name="t_d427e0ec" formatted="false">%1$d min</string>
-    <string name="t_d44d200e" formatted="false">Was noch unterwegs war, konnte beim Start der App nicht gelesen werden. Sieh dir die letzten Nachrichten deines letzten Anrufs in deinen Notizen an.</string>
     <string name="t_d486aa0e" formatted="false">Bereit zum Einfügen</string>
     <string name="t_d4b2bfd0" formatted="false">Mit %1$s verbinden?</string>
     <string name="t_d56575b9" formatted="false">jetzt mit %1$s</string>
