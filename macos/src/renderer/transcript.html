@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; frame-src file:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="transcript.css">
 <title>Live transcript</title></head>
@@ -25,37 +25,11 @@
       </div>
     </header>
     <div id="error" class="error" hidden></div>
-    <div id="meetingbar" class="meetingbar">
-      <div id="linkrow">
-        <div id="linkwhat" class="sent">A bb agent gets what's said from now on, every 3 minutes or at once with Send now, and keeps a page of the meeting.</div>
-        <div class="row">
-          <button id="newthread" class="primary" title="Make a new bb thread for this meeting">New thread</button>
-          <span id="linkor" class="sent nogrow">or</span>
-          <input id="thread" placeholder="Paste a bb thread link or ID" aria-label="bb thread for the meeting agent">
-          <button id="link">Link</button>
-        </div>
-        <div id="meetingbusy" class="sent" hidden></div>
-      </div>
-      <div id="linked" class="row" hidden>
-        <span id="agent" class="agent"></span>
-        <span id="sent" class="sent"></span>
-        <button id="sendnow" class="primary" title="Send what was said to the agent now, instead of at the next update">Send now</button>
-        <button id="unlink" class="quiet">Unlink</button>
-      </div>
-    </div>
-    <div id="split">
-      <section id="scroller">
-        <div id="title" class="title"></div>
-        <div id="turns"></div>
-        <div id="empty" class="empty"></div>
-      </section>
-      <section id="pane" hidden>
-        <div class="panehead"><span>Meeting page</span><span><a id="artifact" href="#" title="Open the meeting page on claude.ai, where it can be shared" hidden>Open in claude.ai</a><button id="full" title="Let the meeting page fill this window">⛶ Fill window</button></span></div>
-        <iframe id="page" sandbox="allow-scripts" title="The meeting agent's page"></iframe>
-        <div id="nopage" class="empty">The agent's page appears here once it has written one, a few minutes into the meeting.</div>
-      </section>
-    </div>
-    <button id="exitfull" class="exitfull" hidden>Show the transcript</button>
+    <section id="scroller">
+      <div id="title" class="title"></div>
+      <div id="turns"></div>
+      <div id="empty" class="empty"></div>
+    </section>
     <button id="latest" class="latest" hidden>↓ Latest</button>
     <footer id="footer"></footer>
   </main>

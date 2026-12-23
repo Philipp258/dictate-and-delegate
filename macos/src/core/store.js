@@ -1,6 +1,6 @@
 'use strict';
 // Settings and secrets. Settings use the Android app's SharedPreferences keys and defaults, so the
-// two apps read alike; secrets (API keys, bb tokens, the ntfy topic) live in a vault, which on the
+// two apps read alike; secrets (API keys, the link's key) live in a vault, which on the
 // Mac is encrypted with a key kept in the macOS Keychain (src/main/secrets.js).
 
 const fs = require('fs');

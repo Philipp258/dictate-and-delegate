@@ -124,7 +124,7 @@ class CallNotes {
       d.outbox.failure('recording:' + w.id, 'recording', 'Hands-free call: sound not written down before it ended', why);
       d.emit('problem', { id: w.id, title: tr('From a hands-free call: not written down'), text: tr('%1$s of a call: %2$s The audio is kept: open it to retry or discard.', length(seconds), why) });
     } else {
-      d.emit('problem', { id: w.id, title: tr('Words from a call not sent'), text: tr('Your last words in a call didn\'t reach your chief of staff. Open the note to read and send them.') });
+      d.emit('problem', { id: w.id, title: tr('Words from a call not sent'), text: tr('Your last words in a call didn\'t reach your assistant. Open the note to read and send them.') });
       if (left.damaged) this.lost(w.id, true, why); // Its sound isn't in the note.
     }
     d.emit('notes', w.id);

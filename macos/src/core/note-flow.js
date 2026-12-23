@@ -13,14 +13,12 @@
 // - A note goes to the chief by itself only while it's fresh: within AUTO_MS of the recording
 //   ending, the intent being chosen, or the user tapping Send on it. After that it waits in
 //   NEEDS_OK, visible, until the user reads it and taps Send (or Don't send).
-// - Each note goes once: its request ID is saved before the first try, every try uses it, and a
-//   try after one whose outcome is unknown checks bb first.
+// - Each note goes once: its request ID is saved before the first try, every try uses it, and the
+//   service knows one it has already.
 // - Every try of either step is logged on the note (log), with its real error.
 //
 // Mac: one assistant, so `assistant` is always 0; the fields are the Android ones so notes read
-// the same. Mac only (remote dictation): `remote` says which app started it ({ session, by,
-// context, at }); `held` (why, in words) means it was stopped without going by itself, so it waits
-// for Send like one cut off without Stop.
+// the same.
 
 const { tr } = require('./util');
 
@@ -96,7 +94,6 @@ function fresh(n, now) {
   const ok = num(n.chiefOkAt);
   // Cut off without Stop (the microphone, quitting): it may be half a sentence, so it waits for the user.
   if (n.interrupted === true && ok === 0) return false;
-  if (n.held && ok === 0) return false;
   if (num(n.stoppedAt) > ok) return false;
   return now - anchor(n) <= AUTO_MS;
 }
@@ -178,6 +175,14 @@ function sendDone(n, chief, link, now) {
   n.chiefSent = now;
 }
 
+/** It got there, and no answer comes (why, in words): it waits for the user, whose Send is a new message. */
+function unanswered(n, why, now) {
+  for (const k of ['chiefThread', 'chiefSent', 'chiefRequest', 'chiefQueued', 'chiefNextTry', 'chiefSending', 'chiefMissed']) delete n[k];
+  Object.assign(n, { chiefFailed: why, chiefFailedAt: now, chiefLastTry: now, chiefTries: num(n.chiefTries) + 1 });
+  if (!meantForChief(n)) n.intent = { to: 'chief', assistant: 0, at: recordedAt(n) };
+  event(n, now, why);
+}
+
 /** Notes from before 0.4.0 queued to go again for two days: now only fresh ones do. */
 function settle(n, now) {
   if (n.chiefQueued !== true || fresh(n, now)) return false;
@@ -201,7 +206,7 @@ function speechDone(n) {
 
 // ------------------------------------------------------------------ the note's log
 
-/** One try of a step, on the note: when, which step ("speech", "bb"), what it went to, how long, the result. */
+/** One try of a step, on the note: when, which step ("speech", "link"), what it went to, how long, the result. */
 function log(n, at, step, target, ms, error) {
   if (!Array.isArray(n.log)) n.log = [];
   const e = { at, step, target: target || '', ms };
@@ -223,7 +228,7 @@ function event(n, at, what) {
 const OWNED = [
   'intent', 'intentDropped', 'chiefOkAt', 'stoppedAt', 'route', 'assistant', 'chiefRequest', 'chiefSending', 'chiefTries',
   'chiefFailed', 'chiefFailedAt', 'chiefLastTry', 'chiefQueued', 'chiefNextTry', 'chiefThread', 'chiefLink', 'chiefSent',
-  'chiefReply', 'chiefReplyAt',
+  'chiefReply', 'chiefReplyAt', 'chiefReplyN', 'chiefReplyBox', 'chiefMissed',
 ];
 
 /** Takes over the OWNED fields (and log entries it lacks) from saved into mine. */
@@ -266,7 +271,6 @@ function when(ms, now) {
 function waitReason(n, now) {
   const ok = num(n.chiefOkAt);
   if (num(n.stoppedAt) > ok) return tr('you stopped it');
-  if (n.held && ok === 0) return String(n.held);
   if (n.interrupted === true && ok === 0) return tr('the recording was cut off without Stop');
   return tr('it was recorded %1$s', when(recordedAt(n), now));
 }
@@ -340,14 +344,13 @@ function status(n, now, transcribing, audioKept, to) {
 }
 
 /** A short badge for the notes list; null for a plain finished dictation. */
-function badge(n, now, transcribing, audioKept) {
+function badge(n, now, transcribing, audioKept, who) {
   if (transcribing) return tr('writing down');
   const state = String(n.status || '');
   if (!transcribed(n)) {
     if (state === 'no speech') return n.silent ? tr('only silence') : tr('no speech');
     return audioKept ? (has(n, 'transcribeFailed') ? tr('failed: writing down') : tr('unfinished')) : tr('audio gone');
   }
-  const who = tr('chief of staff');
   switch (delivery(n, now)) {
     case Delivery.NONE:
       return null;
@@ -381,12 +384,6 @@ function details(n, statusLine, netLines, app) {
           ? 'the chief (from before 0.4.0)'
           : 'just a dictation') +
     '\n';
-  if (n.remote && typeof n.remote === 'object')
-    s +=
-      'Started by: ' + (n.remote.by || '?') + ' (remote dictation, session ' + (n.remote.session || '?') + ', ' + full(n.remote.at) + ')' +
-      (n.remote.context ? ', context sent along: ' + String(n.remote.context).replace(/\s+/g, ' ') : ', no context') +
-      '\n';
-  if (n.held) s += "Doesn't go by itself: " + n.held + '\n';
   if (has(n, 'chiefOkAt')) s += 'Send tapped: ' + full(n.chiefOkAt) + '\n';
   s += 'Writing down: ' + (n.status || '');
   if (has(n, 'transcribeFailed')) s += ' · failed: ' + n.transcribeFailed;
@@ -411,7 +408,7 @@ function details(n, statusLine, netLines, app) {
     if (e.step === 'event') s += e.what;
     else
       s +=
-        (e.step === 'speech' ? 'writing down' : e.step === 'bb' ? 'to the chief' : e.step) +
+        (e.step === 'speech' ? 'writing down' : ['bb', 'link'].includes(e.step) ? 'to the assistant' : e.step) +
         ' | ' + (e.target || '') + ' | ' + num(e.ms) + ' ms | ' + (e.ok ? 'ok' : 'failed: ' + e.error);
     s += '\n';
   }
@@ -442,6 +439,7 @@ module.exports = {
   delayMs,
   sendFailed,
   sendDone,
+  unanswered,
   settle,
   speechFailed,
   speechDone,

@@ -2,7 +2,7 @@
 // The main window's API: one IPC channel, "api", with a table of methods the window calls
 // (dd.invoke('api', method, ...args)). It reads and writes the settings under the Android keys,
 // checks and saves keys into the vault, and lists notes, activity and usage the way MainActivity
-// does. Changes are pushed to the window as ('event', name, payload): notes, skills, settings, call.
+// does. Changes are pushed to the window as ('event', name, payload): notes, link, settings, call.
 //
 // Results go back as { ok: true, value } or { ok: false, error } with a readable message, so the
 // window shows what went wrong instead of Electron's "Error invoking remote method".
@@ -28,10 +28,7 @@ const HandsFree = require('../core/handsfree');
 const HandsFreeLog = require('../core/handsfree-log');
 const netLog = require('../core/net-log');
 const telemetry = require('../core/telemetry');
-const bridgeLib = require('../core/bb-bridge');
-const oauthLib = require('../core/bb-oauth');
-const skillsLib = require('../core/chief-skills');
-const { friendly, CHIEF_STEP } = require('../core/dictation');
+const { friendly, SEND_STEP } = require('../core/dictation');
 const flow = require('../core/note-flow');
 const { elapsed } = require('../core/audio-files');
 const templatesLib = require('../core/templates');
@@ -50,15 +47,8 @@ const MAC_VOICE = 'macVoice';
 
 /** The settings file this app exports (Android has none). */
 const APP_ID = 'dictate-and-delegate';
-/** Vault entries an export carries: the keys, the custom bb token and the ntfy topic. Not the bb Connect sign-in. */
-const EXPORT_KEYS = [
-  openrouter.KEY,
-  anthropic.KEY,
-  streaming.ASSEMBLYAI_KEY,
-  streaming.ELEVENLABS_KEY,
-  bridgeLib.TOKEN,
-  bridgeLib.NTFY_TOPIC,
-];
+/** Vault entries an export carries: the keys. Not the assistant's link, which is for one device. */
+const EXPORT_KEYS = [openrouter.KEY, anthropic.KEY, streaming.ASSEMBLYAI_KEY, streaming.ELEVENLABS_KEY];
 /** Settings that describe this Mac's running state rather than choices: never exported or imported. */
 const RUNTIME_PREFS = new Set([
   'state',
@@ -73,17 +63,11 @@ const RUNTIME_PREFS = new Set([
   'hfPanelX',
   'hfPanelY',
   'permissionsRequested',
-  skillsLib.INSTALLED,
-  skillsLib.CHECKED_VERSION,
-  skillsLib.NOTE,
-  bridgeLib.NTFY_UNTIL,
   ...[...profileLib.OFFERED.keys()].map((m) => openrouter.WAV_ONLY + m), // Which models refused FLAC, for this version.
 ]);
 const MAX_IMPORT_BYTES = 2_000_000;
 
 const DAY = 86_400_000;
-/** Home's card that answers come from the chat now was read. */
-const ANSWERS_SEEN = 'answersSeen';
 const has = (o, k) => o != null && Object.prototype.hasOwnProperty.call(o, k);
 const str = (v) => (v === undefined || v === null ? '' : String(v));
 
@@ -240,11 +224,6 @@ function validators() {
     autoInsert: bool,
     micDevice: text(300),
     bubbleOpacity: int(20, 100),
-    macNotifications: bool,
-    remoteDictation: bool,
-    [ANSWERS_SEEN]: bool,
-    [bridgeLib.NTFY_BEFORE]: bool,
-    [bridgeLib.ANSWERS]: oneOf([bridgeLib.CHAT, bridgeLib.NTFY]),
     [MAC_VOICE]: text(200),
   };
 }
@@ -255,27 +234,10 @@ function validators() {
  */
 const STRING_PREFS = new Set([
   'processingPrompt', 'profileTopics', 'profileWords', 'profileAbout', 'templates',
-  textModel.PREF_MODEL, textModel.PREF_NAME, bridgeLib.MODE, bridgeLib.HANDLE, bridgeLib.URL, bridgeLib.LINK_BASE,
-  bridgeLib.CHIEF_ID, bridgeLib.CHIEF_NAME, bridgeLib.TALKER_ID, bridgeLib.NTFY_SERVER, skillsLib.USER_NAME,
-  skillsLib.TALKER_TOLD, 'hotkey', 'callHotkey',
+  textModel.PREF_MODEL, textModel.PREF_NAME, 'hotkey', 'callHotkey',
 ]);
-const BOOLEAN_PREFS = new Set([bridgeLib.TALKER_ON, skillsLib.CHIEF_TOLD]);
 /** Long values an export may hold (the file itself is capped at MAX_IMPORT_BYTES). */
 const LONG_PREFS = new Set(['templates']);
-
-/**
- * Plain http:// only to this computer, as Android's network_security_config allows only 127.0.0.1
- * (the Mac adds localhost and ::1); everything else must be https://.
- */
-function plainHttpAllowed(url) {
-  if (!/^http:\/\//i.test(String(url))) return true;
-  try {
-    const host = new URL(String(url)).hostname.replace(/^\[|\]$/g, '');
-    return host === '127.0.0.1' || host === 'localhost' || host === '::1';
-  } catch {
-    return false;
-  }
-}
 
 // ------------------------------------------------------------------ settings files (pure)
 
@@ -323,7 +285,6 @@ function parseImport(text) {
     try {
       if (has(check, k)) prefs[k] = check[k](v);
       else if (STRING_PREFS.has(k) && typeof v === 'string' && v.length <= (LONG_PREFS.has(k) ? MAX_IMPORT_BYTES : 100_000)) prefs[k] = v;
-      else if (BOOLEAN_PREFS.has(k) && typeof v === 'boolean') prefs[k] = v;
       else skipped.push(k);
     } catch {
       skipped.push(k);
@@ -369,31 +330,31 @@ const NOT_LIVE = { transcribing: () => false, kept: () => false };
 
 /** What happened to this note: refined, sent to the chief, or the transcript as said. */
 function routeLabel(e) {
-  if (chiefNote(e)) return sentToChief(e) ? tr('Sent to chief of staff') : tr('Not sent to chief of staff');
+  if (chiefNote(e)) return sentToChief(e) ? tr('Sent') : tr('Not sent');
   if (has(e.json, 'processed')) return tr('Refined');
   if (has(e.json, 'routeFailed')) return tr('Request check failed, kept as said');
   return tr('Transcript only');
 }
 
-function badge(n, live = NOT_LIVE) {
+function badge(n, live = NOT_LIVE, who = tr('Your assistant')) {
   const e = flowEntry(n);
-  const b = flow.badge(e.json, Date.now(), live.transcribing(e.id()), live.kept(e.id()));
+  const b = flow.badge(e.json, Date.now(), live.transcribing(e.id()), live.kept(e.id()), who);
   if (b) return b;
   if (n.versions.length > 1) return tr('redone');
   return str(n.shown.json.version) === 'original' ? tr('as said') : null;
 }
 
 function preview(n) {
-  const t = n.shown.text().replace(/\n/g, ' ').trim();
+  const t = [n.shown.json.title, n.shown.text().replace(/\n/g, ' ').trim()].filter(Boolean).join(': ');
   return t === '' ? tr('No text yet') : t;
 }
 
-function callTitle(c) {
+function callTitle(c, who) {
   const n = c.turns.length;
-  return '📞 ' + tr('Call with your chief') + ' · ' + (n === 1 ? tr('1 message') : tr('%1$d messages', n));
+  return '📞 ' + tr('Call with %1$s', who) + ' · ' + (n === 1 ? tr('1 message') : tr('%1$d messages', n));
 }
 
-function noteSummary(n, live = NOT_LIVE) {
+function noteSummary(n, live = NOT_LIVE, who) {
   const p = preview(n);
   return {
     type: 'note',
@@ -402,29 +363,29 @@ function noteSummary(n, live = NOT_LIVE) {
     preview: p.length > 400 ? p.substring(0, 400) : p,
     elapsed: elapsed(Math.round(n.shown.duration() * 1000)),
     cost: cost(n.cost(), n.incompleteCost()),
-    badge: badge(n, live),
+    badge: badge(n, live, who),
   };
 }
 
-function callSummary(c) {
+function callSummary(c, who) {
   const first = preview(c.turns[c.turns.length - 1]);
   return {
     type: 'call',
     id: c.id,
-    title: callTitle(c),
+    title: callTitle(c, who),
     created: c.created(),
     latest: c.latest(),
     first: first.length > 200 ? first.substring(0, 200) : first,
     elapsed: elapsed(Math.round(c.duration() * 1000)),
     cost: cost(c.cost(), c.incompleteCost()),
     // First to last, as an opened call lists them.
-    turns: c.turns.slice().reverse().map((t) => noteSummary(t)),
+    turns: c.turns.slice().reverse().map((t) => noteSummary(t, NOT_LIVE, who)),
   };
 }
 
 /** Notes and calls, newest first, as All notes and Home list them. */
-function listItems(notes, live = NOT_LIVE) {
-  return NoteList.withCalls(notes).map((item) => (item instanceof NoteList.Call ? callSummary(item) : noteSummary(item, live)));
+function listItems(notes, live, who) {
+  return NoteList.withCalls(notes).map((item) => (item instanceof NoteList.Call ? callSummary(item, who) : noteSummary(item, live, who)));
 }
 
 // ------------------------------------------------------------------ the API
@@ -434,7 +395,7 @@ function listItems(notes, live = NOT_LIVE) {
  * optional, guarded). push(name, payload): sends an event to the window.
  */
 function createMethods(ctx, shell = {}, push = () => {}) {
-  const { prefs, vault, profile, templates, history, attachments, archive, bb, skills } = ctx;
+  const { prefs, vault, profile, templates, history, attachments, archive, link } = ctx;
   /** In-app updates (main/updater.js); null where the shell has none (tests). */
   const updater = () => (typeof shell.updater === 'function' ? shell.updater() : null);
   let catalog = null;
@@ -444,7 +405,6 @@ function createMethods(ctx, shell = {}, push = () => {}) {
     ctx.log(`api: models.json not read (${e.message})`);
   }
   let refineCatalog = null;
-  let skillsTimer = null;
 
   const call = (name, ...args) => (typeof shell[name] === 'function' ? shell[name](...args) : undefined);
   /** The notes calls left, with their own sound (CallNotes); null where the shell has none. */
@@ -475,9 +435,8 @@ function createMethods(ctx, shell = {}, push = () => {}) {
       choices,
     };
   };
-  const flowStatus = (e, l = live()) => flow.status(e.json, Date.now(), l.transcribing(e.id()), l.kept(e.id()), tr('your chief of staff'));
-  /** Mac: the chief's name was only a routing word and is gone, so the report goes to "your chief". */
-  const reportLabel = () => tr('Send report to your chief');
+  const flowStatus = (e, l = live()) => flow.status(e.json, Date.now(), l.transcribing(e.id()), l.kept(e.id()), link.who());
+  const reportLabel = () => tr('Send report to %1$s', link.who());
   const hasKey = (name) => {
     try {
       const k = vault.get(name);
@@ -489,11 +448,6 @@ function createMethods(ctx, shell = {}, push = () => {}) {
   const dictationBusy = () => {
     const s = call('dictationState');
     return !!(s && s.busy);
-  };
-  /** The name field and the talker wait for a pause in typing before the skills are updated in bb. */
-  const skillsSoon = () => {
-    clearTimeout(skillsTimer);
-    skillsTimer = setTimeout(() => skills.sync(false), 1500);
   };
   /** Vault writes are on disk before the window hears "saved". */
   const flush = async () => {
@@ -562,35 +516,7 @@ function createMethods(ctx, shell = {}, push = () => {}) {
       ? tr('%1$s · Anthropic, your key', textModel.claude(prefs).name)
       : textModel.modelName(prefs) + ' · OpenRouter';
   const refineLabel = () => tr('When you tap ✨ Refine · %1$s', textModel.name(prefs, vault));
-  const connectionLabel = () => {
-    if (!bb.connected()) return tr('Not connected');
-    if (bb.mode() === bridgeLib.CUSTOM) {
-      let host = bb.url();
-      try {
-        host = new URL(bb.url()).host;
-      } catch {
-        /* Shown as saved. */
-      }
-      return tr('Custom address · %1$s', host);
-    }
-    return tr('bb Connect · %1$s.getbb.app', bb.handle());
-  };
-  const chiefLabel = () =>
-    !bb.chiefId() ? tr('Not set') : (bb.chiefTitle() || tr('Chief of staff')) + ' · ' + bb.chiefId();
-  const skillsLine = () => {
-    switch (skills.state) {
-      case skillsLib.State.CHECKING:
-        return { text: tr("Checking the chief's skills in bb…"), tone: 'muted' };
-      case skillsLib.State.INSTALLING:
-        return { text: tr("Installing the chief's skills in bb…"), tone: 'muted' };
-      case skillsLib.State.INSTALLED:
-        return { text: tr('✓  Installed in bb') + (skills.note() ? '. ' + skills.note() : ''), tone: 'ok' };
-      case skillsLib.State.FAILED:
-        return { text: tr("Couldn't install the chief's skills: %1$s", skills.problem), tone: 'warn' };
-      default:
-        return { text: '', tone: 'muted' };
-    }
-  };
+  const connectionLabel = () => (link.configured() ? link.status().reason || tr('Connected to %1$s', link.who()) : tr('Not set up'));
   const permissions = async () => {
     const p = (await call('permissions')) || {};
     return { microphone: p.microphone || 'not-determined', accessibility: !!p.accessibility, notifications: p.notifications !== false };
@@ -602,10 +528,11 @@ function createMethods(ctx, shell = {}, push = () => {}) {
       model = str(step.model),
       detail = str(step.detail);
     const labels = { speech: tr('Transcription'), jev: 'Jev', check: tr('Request check'), voice: tr('Read aloud') };
-    labels[CHIEF_STEP] = 'bb';
+    const send = kind === SEND_STEP || kind === 'bb'; // 'bb': notes from before the link.
+    if (send) labels[kind] = tr('Send');
     const label = labels[kind] || (['refine', 'text', 'simple', 'smart'].includes(kind) ? tr('Refine') : kind);
     const name =
-      kind === 'speech' ? modelName(model) : kind === 'jev' ? '' : kind === 'check' ? LEGACY_CHECK_NAME : kind === CHIEF_STEP ? tr('Chief of staff') : kind === 'voice' ? voiceName(model) : textModelName(model);
+      kind === 'speech' ? modelName(model) : kind === 'jev' ? '' : kind === 'check' ? LEGACY_CHECK_NAME : send ? model : kind === 'voice' ? voiceName(model) : textModelName(model);
     const answer = kind === 'check' ? checkDetail(detail) : has(step, 'answer') ? str(step.answer) : null;
     const failed = detail !== '' && kind !== 'check';
     const n = (v) => (typeof v === 'number' ? v : Number(v) || 0);
@@ -617,9 +544,7 @@ function createMethods(ctx, shell = {}, push = () => {}) {
     if (has(step, 'files'))
       line +=
         ' · ' +
-        (n(step.files) === 1 ? tr('%1$d file', 1) : tr('%1$d files', n(step.files))) +
-        (str(step.filesHow).includes('base64') ? ' ' + tr('(as base64)') : '');
-    if (has(step, 'uploadRefused')) line += ' · ' + tr('bb refused the upload (HTTP %1$d)', n(step.uploadRefused));
+        (n(step.files) === 1 ? tr('%1$d file', 1) : tr('%1$d files', n(step.files)));
     if (has(step, 'filesFailed')) line += ' · ' + tr('not passed on: %1$s', str(step.filesFailed));
     return { line, failed, model };
   };
@@ -641,20 +566,17 @@ function createMethods(ctx, shell = {}, push = () => {}) {
     return feedback.alternative(catalog.models, catalog.find(n.shown.model()), feedback.ACCURACY, tried);
   };
 
-  // ---- bb helpers
-
-  const bbMessage = (ex) => (ex && ex.message && ex.name !== 'TypeError' && ex.name !== 'AbortError' ? ex.message : friendly(ex));
-  const bbAction = async (work) => {
+  /** What a click on the Assistant page came to: { ok, message }. */
+  const linkAction = async (work) => {
     try {
       return { ok: true, message: await work() };
     } catch (ex) {
-      return { ok: false, message: bbMessage(ex) };
+      return { ok: false, message: (ex && ex.message) || String(ex) };
     }
   };
-  const topic = async () => {
-    // Mac: before making a topic of its own, take the phone's from bb if it set bb up.
-    if (!bb.hasNtfyTopic() && bb.connected() && !bb.fromChat()) await skills.adoptIfNew();
-    return bb.ntfyTopic();
+  const notInCall = async () => {
+    const snap = await call('callSnapshot');
+    if (snap && snap.active) throw new Error(tr('A call is on. End it first.'));
   };
 
   // ---- settings anyone may set from the window, with what each takes (validators())
@@ -684,8 +606,6 @@ function createMethods(ctx, shell = {}, push = () => {}) {
         hotkey: (await call('hotkey')) ?? prefs.get('hotkey', HOTKEY_DEFAULT),
         callHotkey: (await call('callHotkey')) ?? prefs.get('callHotkey', CALL_HOTKEY_DEFAULT),
         hotkeyProblems: (await call('hotkeyProblems')) || {},
-        notifier: (await call('notifierState')) || '',
-        remote: (await call('remoteState')) || null,
         labels: {
           speech: modelName(profile.fixedModel()),
           speechPerMinute: perMinute(profile.fixedModel()),
@@ -698,37 +618,13 @@ function createMethods(ctx, shell = {}, push = () => {}) {
           words: words.length === 1 ? tr('1 word') : tr('%1$d words', words.length),
           about: topics.length === 0 ? tr('Not set') : topics.join(', '),
           connection: connectionLabel(),
-          chief: chiefLabel(),
-          ntfy: bb.fromChat() ? tr('Read from the chat in bb') : 'ntfy · ' + bb.ntfyServer().replace(/^https?:\/\//, ''),
           live: liveLabel(),
         },
         profile: {
           reportLabel: reportLabel(),
         },
-        bb: {
-          connected: bb.connected(),
-          ready: bb.ready(),
-          mode: bb.mode(),
-          handle: bb.handle(),
-          url: bb.mode() === bridgeLib.CUSTOM ? bb.url() : '',
-          linkBase: bb.mode() === bridgeLib.CUSTOM ? bb.linkBase() : bb.handle() ? oauthLib.origin(bb.handle()) : '',
-          hasToken: !!bb.customToken(),
-          chiefId: bb.chiefId(),
-          chiefTitle: bb.chiefTitle(),
-          chiefLink: bb.chiefId() ? bb.threadLink(bb.chiefId()) : '',
-          /** How answers come back ('chat' or 'ntfy'), how reading them went, whether ntfy is a choice here, and whether Home says it changed. */
-          answers: bb.way(),
-          answersStatus: ctx.answers.status(),
-          ntfyOffered: bb.ntfyOffered(),
-          answersChanged: bb.ready() && bb.fromChat() && bb.ntfyOffered() && prefs.get(ANSWERS_SEEN, false) !== true,
-          ntfyServer: bb.ntfyServer(),
-          ntfyDefault: bridgeLib.NTFY_DEFAULT,
-          userName: prefs.get(skillsLib.USER_NAME, ''),
-          talkerId: bb.savedTalker(),
-          talkerOn: bb.talkerOn(),
-          talkerProblem: skills.talkerProblem(),
-        },
-        skills: { state: skills.state, line: skillsLine() },
+        /** What is behind the link and how the connection stands (why: it's gone although it's wanted). */
+        link: { ...link.status(), name: link.name(), who: link.who(), host: link.host(), open: link.open() },
         handsFree: {
           sendWords: prefs.get(HandsFree.SEND_WORDS, HandsFree.DEFAULT_SEND),
           endWords: HandsFree.endSetting(prefs),
@@ -751,12 +647,10 @@ function createMethods(ctx, shell = {}, push = () => {}) {
           autoInsert: prefs.get('autoInsert', false) === true,
           micDevice: prefs.get('micDevice', ''),
           bubbleOpacity: Number(prefs.get('bubbleOpacity', 65)),
-          macNotifications: prefs.get('macNotifications', true) !== false,
-          remoteDictation: prefs.get('remoteDictation', true) !== false,
           macVoice: prefs.get(MAC_VOICE, ''),
         },
         retainAudio: prefs.get('retainAudio', true) !== false,
-        // Problems and speed: what goes to the user's own bb, and Send everything.
+        // Problems and speed: the technical data, and Send everything.
         telemetry: ctx.telemetry ? { on: ctx.telemetry.on(), line: ctx.telemetry.line() } : null,
         everything: ctx.everything ? { waiting: ctx.everything.waiting(), line: ctx.everything.line() } : null,
         windowLog: prefs.get('windowLog', false) === true,
@@ -774,7 +668,6 @@ function createMethods(ctx, shell = {}, push = () => {}) {
 
     /** One setting from the allowed list, checked; the getters clamp further, as on Android. */
     setPref(key, value) {
-      if (key === bridgeLib.ANSWERS) throw new Error(tr('Unknown setting.')); // setAnswers, which looks whether a call is on.
       if (!has(SETTABLE, key)) throw new Error('This setting cannot be changed here: ' + key);
       prefs.set(key, SETTABLE[key](value));
       if (key === 'retainAudio') {
@@ -863,7 +756,7 @@ function createMethods(ctx, shell = {}, push = () => {}) {
       return {
         needs: needs.slice(0, 6),
         moreNeeds: needs.length > 6,
-        recent: listItems(grouped, l).slice(0, 3),
+        recent: listItems(grouped, l, link.who(true)).slice(0, 3),
         month: {
           spent: amount(stats.spent),
           talked: duration(stats.seconds),
@@ -877,7 +770,7 @@ function createMethods(ctx, shell = {}, push = () => {}) {
     notes(query = '') {
       const grouped = NoteList.group(history.all());
       const shown = NoteList.search(grouped, String(query || ''));
-      return { total: grouped.length, items: listItems(shown, live()) };
+      return { total: grouped.length, items: listItems(shown, live(), link.who(true)) };
     },
 
     /** One note, as its page shows it. */
@@ -907,7 +800,7 @@ function createMethods(ctx, shell = {}, push = () => {}) {
         canDiscard: !transcribing && !!callNotes() && callNotes().has(fe.id()),
         retryLabel: flow.meantForChief(fj) && flow.fresh(fj, Date.now()) ? tr('Retry, then send') : tr('Retry'),
         canSend: flow.transcribed(fj) && [flow.Delivery.NEEDS_OK, flow.Delivery.WAITING, flow.Delivery.DUE].includes(d),
-        sendLabel: d === flow.Delivery.NEEDS_OK ? tr('Send to your chief of staff') : tr('Send now'),
+        sendLabel: d === flow.Delivery.NEEDS_OK ? tr('Send to %1$s', link.who()) : tr('Send now'),
         canSendPlain: d === flow.Delivery.NONE && flow.transcribed(fj) && fj.handsFree !== true && !has(fj, 'call'),
         canDontSend: flow.meantForChief(fj) && d !== flow.Delivery.SENDING && d !== flow.Delivery.SENT,
       };
@@ -932,7 +825,7 @@ function createMethods(ctx, shell = {}, push = () => {}) {
       return {
         id: n.id(),
         created: n.created(),
-        recorded: (j.fromCall ? tr('From a hands-free call') + ' · ' : '') + tr('%1$s recorded', elapsed(Math.round(e.duration() * 1000))),
+        recorded: j.received ? str(j.title) : (j.fromCall ? tr('From a hands-free call') + ' · ' : '') + tr('%1$s recorded', elapsed(Math.round(e.duration() * 1000))),
         status,
         warning,
         state,
@@ -1071,8 +964,8 @@ function createMethods(ctx, shell = {}, push = () => {}) {
     },
     /**
      * Send report: what failed (this note's send, or with no note the saved recording), the network
-     * log around it and the app's version go to the chief as an "[app failure report]", now or as
-     * soon as bb takes messages again.
+     * log around it and the app's version go out as an "[app failure report]", now or as soon as the
+     * service takes messages again.
      */
     async sendReport(id) {
       if (typeof shell.sendReport !== 'function') throw new Error(tr('Not available yet.'));
@@ -1090,7 +983,7 @@ function createMethods(ctx, shell = {}, push = () => {}) {
       }
       const went = await shell.sendReport(what, why);
       if (id) notesChanged(String(id));
-      return went ? tr('Report sent') : tr("bb can't be reached right now. The report goes by itself once it can.");
+      return went ? tr('Report sent') : tr("%1$s can't be reached right now. The report goes by itself once it can.", link.who(true));
     },
     /** The user's Send: what goes is what you said in the version you see (a redo's, if it's shown). */
     async sendAgain(id) {
@@ -1380,160 +1273,38 @@ function createMethods(ctx, shell = {}, push = () => {}) {
       return tr('Refine now uses %1$s', c.name);
     },
 
-    // ---------------------------------------------------------------- bb
+    // ---------------------------------------------------------------- the assistant
 
-    /** bb Connect: the browser opens bb's account page; main finishes the sign-in when it comes back. */
-    async bbConnect(handleInput) {
-      const h = oauthLib.handle(String(handleInput || ''));
-      if (!h) return { ok: false, message: tr('Enter your bb Connect handle') };
-      if (typeof shell.signIn !== 'function') return { ok: false, message: tr('Not available yet.') };
-      return bbAction(async () => {
-        await shell.signIn(h);
-        return tr('Approve Dictate & Delegate in your browser, then come back.');
+    /** A pasted link: used once somebody answers there and takes its key. */
+    connectLink(text) {
+      return linkAction(async () => {
+        await notInCall();
+        return ctx.connect(String(text || ''));
       });
     },
-    async bbSaveCustom(url, token, linkBase) {
-      const address = String(url || '').trim();
-      const base = String(linkBase || '').trim();
-      if (!/^https?:\/\/\S+$/i.test(address)) return { ok: false, message: tr('Enter the MCP address, starting with https:// or http://') };
-      if (!plainHttpAllowed(address)) return { ok: false, message: tr('Plain HTTP is allowed only to 127.0.0.1. Use https://.') };
-      if (base && !/^https?:\/\/\S+$/i.test(base)) return { ok: false, message: tr('The web address starts with https://') };
-      return bbAction(async () => {
-        // An unchanged (hidden) token field keeps the saved token.
-        const keep = token === null || token === undefined;
-        bb.useCustom(address, keep ? bb.customToken() : String(token), base);
-        await bb.test();
-        // Connected, or new links: the skills get checked and, if needed, updated.
-        skills.sync(true);
-        return tr('✓  bb answers.');
+    /** Is it there, and does it take the key? */
+    testLink() {
+      return linkAction(async () => {
+        await link.test();
+        return tr('✓  Connected to %1$s.', link.who());
       });
     },
-    bbTest() {
-      return bbAction(async () => {
-        await bb.test();
-        return tr('✓  bb answers.');
+    forgetLink() {
+      return linkAction(async () => {
+        await notInCall();
+        ctx.forgetLink();
+        await flush();
+        return tr('Forgotten.');
       });
     },
-    bbSignOut() {
-      return bbAction(async () => {
-        await bb.disconnect();
-        ctx.emit('settings', 'bbAuth');
-        return tr('Signed out of bb.');
-      });
-    },
-    async bbForgetAddress() {
-      await bb.disconnect();
-      ctx.emit('settings', 'bbUrl');
-      return true;
-    },
-    useChief(input) {
-      return bbAction(async () => {
-        const t = await bb.useExistingChief(String(input || ''));
-        return bb.fromChat() ? tr('✓  Using %1$s (%2$s).', t.title || t.id, t.id) : tr('✓  Using %1$s (%2$s). It was told to use the skill.', t.title || t.id, t.id);
-      });
-    },
-    forgetChief() {
-      bb.forgetChief();
-      return true;
-    },
-    openChief() {
-      const link = bb.chiefId() ? bb.threadLink(bb.chiefId()) : '';
-      if (!link) throw new Error(tr('Set the bb web address for links in Settings → bb.'));
-      call('openExternal', link);
-      return true;
-    },
-    setUserName(name) {
-      prefs.set(skillsLib.USER_NAME, String(name || '').trim().substring(0, 40));
-      skillsSoon();
-      return true;
-    },
-    /** The talker thread (Settings → Hands-free): saved as its id; returns what's wrong with it, "" if nothing. */
-    setTalker(input) {
-      const t = String(input || '');
-      const id = bridgeLib.threadId(t);
-      prefs.set(bridgeLib.TALKER_ID, id);
-      // Told once to use its skill, when the typing paused: not each half-typed id.
-      skillsSoon();
-      if (t.trim() && !id) return tr("That isn't a bb thread link or id (it starts with thr_).");
-      if (id && id === bb.chiefId()) return tr("That's your chief of staff. The talker must be another thread.");
-      return '';
-    },
-    setTalkerOn(on) {
-      prefs.set(bridgeLib.TALKER_ON, bool(on));
-      skillsSoon();
-      return true;
-    },
-
-    /** How answers come back, from now on: 'chat' (read from the chief's chat in bb) or 'ntfy' (with the skills that takes). */
-    async setAnswers(way) {
-      if (![bridgeLib.CHAT, bridgeLib.NTFY].includes(way)) throw new Error(tr('Unknown setting.'));
-      const snap = await call('callSnapshot');
-      if (snap && snap.active) throw new Error(tr('A call is on: it ends the way it began. Switch after it.'));
-      bb.setWay(way);
-      prefs.set(ANSWERS_SEEN, true);
-      if (way === bridgeLib.NTFY) skills.sync(true); // The chief needs them now; the page shows how it goes.
-      ctx.log('answers: ' + (way === bridgeLib.CHAT ? 'read from the chat in bb' : 'through ntfy') + ' from now on');
-      return way === bridgeLib.CHAT ? tr('Answers come from the chat now') : tr('Answers come through ntfy now');
-    },
-    /** Home's card was read. */
-    answersSeen() {
-      prefs.set(ANSWERS_SEEN, true);
-      return true;
-    },
-    /** ntfy: the topic (made once, or the phone's from bb; with answers from the chat only when asked), the server and the links. */
-    async ntfy({ make = true } = {}) {
-      let t = '';
-      try {
-        if (make || bb.hasNtfyTopic()) t = await topic();
-      } catch {
-        t = '';
-      }
-      const server = bb.ntfyServer();
-      return { topic: t, server, web: t ? server + '/' + t : '', app: t ? bridgeLib.ntfyLink(server, t) : '', isDefault: server === bridgeLib.NTFY_DEFAULT };
-    },
-    async ntfyTest() {
-      return bbAction(async () => {
-        await topic();
-        await bb.ntfyTest();
-        return tr('✓  Sent. It should show up as a notification.');
-      });
-    },
-    async setNtfyServer(value) {
-      const v = String(value || '').trim();
-      if (v && !/^https?:\/\/\S+$/i.test(v)) return { ok: false, message: tr('The server address starts with https://') };
-      if (v && !plainHttpAllowed(v)) return { ok: false, message: tr('Plain HTTP is allowed only to 127.0.0.1. Use https://.') };
-      return bbAction(async () => {
-        bb.setNtfyServer(v);
-        // The dictate-and-delegate skill holds the server: it's updated in bb.
-        skills.sync(false);
-        return tr('✓  Saved.');
-      });
-    },
-    async openNtfy() {
-      const n = await methods.ntfy();
-      if (n.web) call('openExternal', n.web);
-      return true;
-    },
-
-    skills() {
-      return { state: skills.state, line: skillsLine(), talkerProblem: skills.talkerProblem() };
-    },
-    /** "Check the skills in bb" (force), or the quiet check a page does when it opens: the state follows as 'skills' events. */
-    checkSkills(force = true) {
-      skills.sync(force !== false);
-      return true;
-    },
-    /** "Take the topic and name from bb": what the phone filled the skills with. */
-    async adoptSkills() {
-      return bbAction(async () => {
-        const r = await skills.adoptFromBb({ force: true });
-        if (!r.found) throw new Error(tr("bb has no Dictate & Delegate skills yet. Create your chief of staff first."));
-        const names = { topic: tr('the ntfy topic'), server: tr('the ntfy server'), name: tr('your name'), linkBase: tr('the bb links') };
-        const took = r.adopted.map((a) => names[a] || a);
-        skills.sync(false);
-        ctx.emit('settings', 'ntfyTopic');
-        return took.length ? tr('✓  Took %1$s from bb.', took.join(', ')) : tr('✓  This Mac already matches the skills in bb.');
-      });
+    /** Copies the text the assistant sent for this note, which counts as taken. */
+    async copyReply(id) {
+      const n = currentNote(String(id));
+      const e = n && flowEntry(n);
+      if (!e || !e.json.chiefReply) throw new Error(tr('This note was deleted.'));
+      await call('copy', e.json.chiefReply);
+      if (ctx.linkNotes) await ctx.linkNotes.took(e.id());
+      return tr('Copied');
     },
 
     // ---------------------------------------------------------------- hands-free
@@ -1542,7 +1313,7 @@ function createMethods(ctx, shell = {}, push = () => {}) {
       return (await call('callSnapshot')) || null;
     },
     startCall() {
-      if (!bb.ready()) throw new Error(tr('Set up your chief of staff in Settings → bb first.'));
+      if (!link.configured()) throw new Error(tr('Connect your assistant in Settings → Assistant first.'));
       if (typeof shell.startCall !== 'function') throw new Error(tr('Hands-free is not available in this build.'));
       return call('startCall') ?? true;
     },
@@ -1708,7 +1479,7 @@ function createMethods(ctx, shell = {}, push = () => {}) {
       return tr('Saved audio deleted');
     },
 
-    /** The switch "Send technical data to your bb"; off, nothing waits any more. */
+    /** The switch "Send technical data"; off, nothing waits any more. */
     setTelemetry(on) {
       ctx.telemetry.turn(on === true);
       return ctx.telemetry.line();
@@ -1720,11 +1491,11 @@ function createMethods(ctx, shell = {}, push = () => {}) {
     /** Send everything: puts it together as it is now and sends it; without a network it waits and goes by itself. */
     async sendEverything({ calls = false, audio = false } = {}) {
       await ctx.everything.prepare({ calls: calls === true, audio: audio === true });
-      return (await ctx.everything.send(true)) === null ? tr('Sent to your chief of staff.') + ctx.everything.missing() : ctx.everything.line();
+      return (await ctx.everything.send(true)) === null ? tr('Sent to %1$s.', link.who()) + ctx.everything.missing() : ctx.everything.line();
     },
     /** The one that waits: tried now, or let go. */
     async retryEverything() {
-      return (await ctx.everything.send(true)) === null ? tr('Sent to your chief of staff.') + ctx.everything.missing() : ctx.everything.line();
+      return (await ctx.everything.send(true)) === null ? tr('Sent to %1$s.', link.who()) + ctx.everything.missing() : ctx.everything.line();
     },
     dropEverything() {
       ctx.everything.drop();
@@ -1762,8 +1533,7 @@ function createMethods(ctx, shell = {}, push = () => {}) {
       tryTo(() => fs.rmSync(ctx.files.windowLog, { force: true }));
       if (ctx.telemetry) tryTo(() => ctx.telemetry.clear(true));
       if (ctx.everything) tryTo(() => ctx.everything.forget());
-      if (ctx.answers) tryTo(() => ctx.answers.forget());
-      tryTo(() => bb.forgetAll());
+      tryTo(() => ctx.forgetLink());
       tryTo(() => {
         for (const k of Object.keys(prefs.all())) prefs.remove(k);
       });
@@ -1806,7 +1576,6 @@ function createMethods(ctx, shell = {}, push = () => {}) {
       for (const [k, v] of Object.entries(keys)) vault.set(k, v);
       await flush();
       ctx.emit('settings', 'import');
-      if (bb.connected()) skills.sync(false);
       ctx.log(`api: settings imported (${Object.keys(values).length} settings, ${Object.keys(keys).length} keys)`);
       const n = Object.keys(values).length,
         m = Object.keys(keys).length;
@@ -1845,7 +1614,7 @@ function checkDetail(detail) {
     case 'smart':
       return tr('Refine') + rest;
     case 'chief':
-      return tr('Chief of staff');
+      return tr('Send');
     default:
       return null;
   }
@@ -1908,7 +1677,6 @@ function registerApi(ctx, shell = {}) {
   ctx.on('notes', (id) => push('notes', id || ''));
   const updater = typeof shell.updater === 'function' ? shell.updater() : null;
   if (updater) updater.on('change', (s) => push('update', s));
-  ctx.on('skills', () => push('skills', methods.skills()));
   if (typeof shell.onCallChange === 'function') {
     // The call changes many times a second while it listens; the window needs a few frames of it.
     let last = 0,
@@ -1938,7 +1706,6 @@ module.exports = {
   homeStats,
   buildExport,
   parseImport,
-  plainHttpAllowed,
   sameAccelerator,
   validators,
   money,

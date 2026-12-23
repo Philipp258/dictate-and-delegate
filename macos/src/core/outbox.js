@@ -3,11 +3,10 @@
 // state (note-flow.js) says what's due: a note whose send failed is sent again by itself, further
 // apart each time (delayMs), also after the app restarts or the Mac woke up, but only while it's
 // fresh (NoteFlow.AUTO_MS); after that it waits for the user, who gets a notification. The same
-// request ID goes each time, and a try after one that may have arrived checks first, so the chief
-// never gets a note twice.
+// request ID goes each time, so a note never arrives twice.
 //
 // Failures (a note not sent, a hands-free message not sent, a recording not transcribed) are kept,
-// and once bb takes a message again they go to the chief as one "[app failure report]", with the
+// and once the service takes a message again they go there as one "[app failure report]", with the
 // network log around them, so it can find out why. Send report does that at once.
 //
 // Mac: no JobScheduler. A timer does the tries while the app runs; the app's start and the Mac's
@@ -17,6 +16,7 @@ const netLog = require('./net-log');
 const flow = require('./note-flow');
 const telemetry = require('./telemetry');
 const CallWait = require('./call-wait');
+const { newId } = require('./link');
 
 /** The failures kept for the next report, at most. */
 const FAILURES_MAX = 20;
@@ -29,11 +29,6 @@ const LABEL = '[app failure report]';
 
 /** Added to what goes to the chief by itself while a call with it is on. */
 const IN_CALL = " I'm in a hands-free call with you right now: nothing about this in the call.";
-
-/** With answers from the chat the chief may never have heard of the app (it has no skills): the report says what it is. */
-const FROM_CHAT =
-  '\n\n(Dictate & Delegate is the voice app I talk to you with; it reaches this chat through bb\'s MCP server and sent this report by itself. ' +
-  'The log below is what the app did on the network.)';
 
 /** The wait before try number tries + 1: 15 s, 30 s, 1, 2, 5, 10 min, then every 15 min. */
 function delayMs(tries) {
@@ -84,16 +79,15 @@ function hms(ms) {
  * the first failure until now, and the report's ID (so a try that may have arrived isn't sent
  * twice). Never keys, tokens or what was said.
  */
-function report(app, failures, log, now, zone, id, call = false, fromChat = false) {
+function report(app, failures, log, now, zone, id, call = false) {
   const offset = netLog.stamp(now).slice(-6);
   let s =
     LABEL +
     ' ' +
     app +
     (failures.length === 1 ? ': something went wrong' : ': ' + failures.length + ' things went wrong') +
-    ", and this report got through now. Find out why if you can, and fix what's on bb's side; tell me only if I need to do something." +
+    ", and this report got through now. Find out why if you can, and fix what's on your side; tell me only if I need to do something." +
     (call ? IN_CALL : '') +
-    (fromChat ? FROM_CHAT : '') +
     '\n\nWhat failed (times ' +
     zone +
     ', UTC' +
@@ -158,8 +152,8 @@ function duration(line) {
  * The queue's runner. o: prefs (store.js), notes() → the recent notes (plain objects with id),
  * sendNote(id, mode) → null or why (mode 'AUTO' or 'NOW', see Dictation.sendNote), update(id,
  * change) (one note changed and saved), notify({ id, title, text }) (a notification until it's
- * resolved), tell(chiefId, text) (checks first, never twice), chiefId(),
- * connected(), inCall(), fromChat() (answers are read from the chat, BbBridge.fromChat), callWait(since, longest) → how long what waits since then still waits for
+ * resolved), who() (the assistant's name), tell(text, id) (the report goes to whoever looks after
+ * the app, never twice), takesReports(), inCall(), callWait(since, longest) → how long what waits since then still waits for
  * the call (CallWait; 0: it goes), readLog() → the network log, app (its name and version), zone, clock,
  * timers, requestId(), log(line).
  */
@@ -171,17 +165,16 @@ class Outbox {
     this.update = o.update || (async () => {});
     this.notify = o.notify || (() => {});
     this.tell = o.tell;
-    this.chiefId = o.chiefId || (() => '');
-    this.connected = o.connected || (() => false);
+    this.who = o.who || (() => 'your assistant');
+    this.takesReports = o.takesReports || (() => false);
     this.inCall = o.inCall || (() => false);
-    this.fromChat = o.fromChat || (() => false);
     this.callWait = o.callWait || (() => (this.inCall() ? CallWait.AGAIN_MS : 0));
     this.readLog = o.readLog || (() => '');
     this.app = o.app || 'Dictate & Delegate';
     this.zone = o.zone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'local';
     this.clock = o.clock || (() => Date.now());
     this.timers = o.timers || { setTimeout: (f, ms) => setTimeout(f, ms), clearTimeout: (t) => clearTimeout(t) };
-    this.newId = o.requestId || (() => Math.random().toString(36).slice(2, 8));
+    this.newId = o.requestId || newId;
     this.log = o.log || (() => {});
     this.timer = null;
     this.flushing = null;
@@ -270,7 +263,7 @@ class Outbox {
     return this.failures().length;
   }
 
-  /** Send report: what failed goes to the chief now, or as soon as bb takes it. */
+  /** Send report: what failed goes to the chief now, or as soon as the service takes it. */
   askReport(what, why) {
     this.setFailures(addFailure(this.failures(), 'asked:' + this.clock(), 'asked', what, why, this.clock()));
     this.prefs.set('outboxReportTries', 0);
@@ -309,7 +302,7 @@ class Outbox {
         });
         this.notify({
           id: n.id,
-          title: 'Not sent to your chief of staff' + (has(n, 'chiefFailed') ? '' : ': waits for you'),
+          title: 'Not sent to ' + this.who() + (has(n, 'chiefFailed') ? '' : ': waits for you'),
           text: has(n, 'chiefFailed')
             ? String(n.chiefFailed) + " It doesn't go by itself any more."
             : flow.waitReason(n, now).replace(/^./, (c) => c.toUpperCase()) + ", so it doesn't go by itself. Open it to read it, then Send or Don't send.",
@@ -324,7 +317,7 @@ class Outbox {
     return (await this.queued()).length > 0;
   }
 
-  /** Something reached bb: what's waiting goes now. */
+  /** Something got there: what's waiting goes now. */
   worked() {
     this.flush(true).catch(() => {});
   }
@@ -338,7 +331,7 @@ class Outbox {
   }
 
   /**
-   * Sends the queued notes that are due (all: every queued one, as bb just took something), then,
+   * Sends the queued notes that are due (all: every queued one, as the service just took something), then,
    * if none of them failed, the failure report. Schedules the next try. Resolves whether all went.
    */
   flush(all) {
@@ -349,13 +342,13 @@ class Outbox {
         let failedOne = false;
         let went = all;
         await this.settle();
-        // Once one went, bb takes messages again: the rest go too, also those not due yet.
+        // Once one went, it takes messages again: the rest go too, also those not due yet.
         for (let pass = 0; pass < 2 && !failedOne; pass++) {
           for (const n of await this.queued()) {
             if (!went && flow.delivery(n, now) !== flow.Delivery.DUE) continue;
             if ((await this.sendNote(n.id, went ? 'NOW' : 'AUTO')) != null) {
               failedOne = true;
-              break; // bb can't be reached: the others wait for the next try.
+              break; // it can't be reached: the others wait for the next try.
             }
             went = true;
           }
@@ -378,7 +371,7 @@ class Outbox {
     if (!force && this.reportNext(now) > now) return true;
     // Nobody to tell yet, or a call is on and neither quiet nor long enough (CallWait): kept for later.
     let wait = this.callWait(Math.min(...list.map((f) => Number(f.first) || now)), CallWait.CHIEF_MS);
-    if (!this.connected() || !this.chiefId()) wait = 15 * 60_000;
+    if (!this.takesReports()) wait = 15 * 60_000;
     if (wait > 0) {
       this.prefs.set('outboxReportNext', now + wait);
       return true;
@@ -388,9 +381,9 @@ class Outbox {
       id = this.newId();
       this.prefs.set('outboxReportId', id);
     }
-    const text = report(this.app, list, this.readLog(), now, this.zone, id, this.inCall(), this.fromChat());
+    const text = report(this.app, list, this.readLog(), now, this.zone, id, this.inCall());
     try {
-      await this.tell(this.chiefId(), text);
+      await this.tell(text, 'r-' + id);
     } catch (ex) {
       const tries = (Number(this.prefs.get('outboxReportTries', 0)) || 0) + 1;
       this.prefs.set('outboxReportTries', tries);

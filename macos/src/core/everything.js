@@ -5,6 +5,7 @@ const path = require('path');
 const zlib = require('zlib');
 const { tr } = require('./util');
 const flac = require('./flac');
+const { FILE_MAX, Refused } = require('./link');
 const { BYTES_PER_SECOND, elapsed } = require('./audio-files');
 const { delayMs, IN_CALL } = require('./outbox');
 const CallWait = require('./call-wait');
@@ -13,21 +14,18 @@ const { ago, tag, error: telemetryError } = require('./telemetry');
 const TECHNICAL = 'dictate-and-delegate-technical.txt.gz';
 const CALLS = 'dictate-and-delegate-calls.txt.gz';
 
-/** Longer recordings stay here, unread: too big for bb's text channel. */
+/** Longer recordings stay here, unread. */
 const LONGEST = BYTES_PER_SECOND * 300;
 
-/** A recording larger than this doesn't fit bb's text channel (BbBridge's BASE64_MAX): it's named instead. */
-const RECORDING_MAX = 2_900_000;
-
-/** For a chief without the app's skills: what this is about. */
-const ABOUT_THE_APP = " (Dictate & Delegate is the voice app I talk to you with; it reaches this chat through bb's MCP server. The files are what it logged.)";
+/** A larger file isn't sent. */
+const RECORDING_MAX = FILE_MAX;
 
 const length = (r) => elapsed((r.bytes * 1000) / BYTES_PER_SECOND);
 
 /** The fields of a note that say how it went; a list, so no text slips in with a new field. */
 const FIELDS = [
   'id', 'created', 'duration', 'model', 'status', 'offset', 'knownCost', 'processingMs', 'transcribeFailed', 'fallbackUsed', 'requests', 'interrupted', 'stoppedAt', 'handsFree',
-  'chiefRequest', 'chiefWay', 'chiefTries', 'chiefFailed', 'chiefFailedAt', 'chiefNextTry', 'chiefQueued', 'silent', 'log',
+  'chiefRequest', 'chiefTries', 'chiefFailed', 'chiefFailedAt', 'chiefNextTry', 'chiefQueued', 'silent', 'log',
 ];
 
 /** A note as how it went: its steps, times and errors, never its text. */
@@ -39,14 +37,14 @@ function steps(note) {
 
 class Everything {
   /**
-   * dir: the folder that holds what waits; state: a small store of its own (FilePrefs); bb: the
-   * BbBridge; technical() → the technical part's text; calls() → the call log's; recording() → {
+   * dir: the folder that holds what waits; state: a small store of its own (FilePrefs); link: the
+   * Link; technical() → the technical part's text; calls() → the call log's; recording() → {
    * id, bytes, read() } of the recording that couldn't be written down (read() → its audio), or null;
    * inCall(): a call with the chief is on; callWait(since, longest): how long what waits since
    * then still waits for it (CallWait; 0: it goes); onChange(): line() changed.
    */
-  constructor({ dir, state, bb, technical, calls = () => '', recording = async () => null, inCall = () => false, callWait = () => (inCall() ? CallWait.AGAIN_MS : 0), requestId, onChange = () => {}, log = () => {}, clock = () => Date.now(), timers = { setTimeout: (f, ms) => setTimeout(f, ms), clearTimeout: (t) => clearTimeout(t) } }) {
-    Object.assign(this, { dir, state, bb, technical, calls, recording, inCall, callWait, requestId, onChange, log, clock, timers });
+  constructor({ dir, state, link, technical, calls = () => '', recording = async () => null, inCall = () => false, callWait = () => (inCall() ? CallWait.AGAIN_MS : 0), requestId, onChange = () => {}, log = () => {}, clock = () => Date.now(), timers = { setTimeout: (f, ms) => setTimeout(f, ms), clearTimeout: (t) => clearTimeout(t) } }) {
+    Object.assign(this, { dir, state, link, technical, calls, recording, inCall, callWait, requestId, onChange, log, clock, timers });
     this.timer = null;
     this.sending = null;
     this.preparing = false;
@@ -85,7 +83,7 @@ class Everything {
       const left = []; // What was asked for and stays here: told to the user too, once the rest went.
       const write = (name, data) => fs.writeFileSync(path.join(this.dir, name), data, { mode: 0o600 });
       write(TECHNICAL, zlib.gzipSync(this.technical()));
-      about.push(TECHNICAL + ": network log, the recent notes' steps without their text, what Desk hasn't got yet, settings that matter");
+      about.push(TECHNICAL + ": network log, the recent notes' steps without their text, the technical data that hasn't gone yet, settings that matter");
       if (calls) {
         write(CALLS, zlib.gzipSync(String(this.calls())));
         about.push(CALLS + ': what the calls heard and did, with what was said');
@@ -96,8 +94,6 @@ class Everything {
       this.state.set('left', left.join('; '));
       for (const k of ['error', 'tries', 'next', 'missing']) this.state.remove(k);
       this.state.set('asked', this.clock());
-      if (this.bb.fromChat && this.bb.fromChat()) this.state.set('way', 'chat'); // It keeps the way it started with.
-      else this.state.remove('way');
       this.state.set('request', this.requestId()); // Last: from here on it's on its way.
     } catch (ex) {
       this.empty();
@@ -138,7 +134,7 @@ class Everything {
   drop(request = this.state.get('request', '')) {
     if (this.state.get('request', '') !== request) return;
     this.dropped++;
-    for (const k of ['request', 'way', 'error', 'next', 'tries', 'about', 'left']) this.state.remove(k);
+    for (const k of ['request', 'error', 'next', 'tries', 'about', 'left']) this.state.remove(k);
     this.empty();
     this.cancel();
     this.onChange();
@@ -166,7 +162,7 @@ class Everything {
   }
 
   async sendNow(now) {
-    const { state, bb } = this;
+    const { state, link } = this;
     const request = state.get('request', '');
     if (!request) return '';
     // At most delayMs ahead: with the clock set back it isn't waited for longer.
@@ -188,21 +184,23 @@ class Everything {
     const tries = state.get('tries', 0) + 1;
     state.set('tries', tries);
     try {
-      if (!bb.connected() || !bb.chiefId()) throw new Error(tr('No chief of staff is set up. Set one up in Settings → bb.'));
-      const files = fs.readdirSync(this.dir).sort().map((name) => ({
-        kind: 'file',
-        name,
-        fileName: name,
-        mimeType: name.endsWith('.flac') ? 'audio/flac' : 'application/gzip',
-        data: fs.readFileSync(path.join(this.dir, name)),
-      }));
-      const way = state.get('way', 'ntfy');
-      const said = '[app data] I tapped "Send everything" in Dictate & Delegate: what it knows about its problems. Look into what went wrong or was slow.' + (this.inCall() ? IN_CALL : '') + (way === 'chat' ? ABOUT_THE_APP : '') + '\n\n' + state.get('about', '');
-      const sent = await bb.sendRequest(bb.chiefId(), said, [], files, request, tries > 1, way);
+      if (link.configured() && !link.accepts('report')) throw new Error(tr("%1$s doesn't take what an app sends about itself.", link.who(true)));
+      const missing = left ? [left] : [];
+      const files = [];
+      for (const [i, name] of fs.readdirSync(this.dir).sort().entries())
+        try {
+          if (!link.accepts('files')) throw new Refused(tr("%1$s doesn't take files", link.who(true)));
+          files.push(await link.upload(request + '-' + i, { name, type: name.endsWith('.flac') ? 'audio/flac' : 'application/gzip', data: fs.readFileSync(path.join(this.dir, name)) }));
+        } catch (ex) {
+          if (!(ex instanceof Refused)) throw ex;
+          missing.unshift(name + ' (' + ex.message + ')');
+        }
+      const said = '[app data] I tapped "Send everything" in Dictate & Delegate: what it knows about its problems. Look into what went wrong or was slow.' + (this.inCall() ? IN_CALL : '') + '\n\n' + state.get('about', '');
+      await link.send({ t: 'report', id: request, text: said, files });
       if (forgotten !== this.forgotten) return ''; // Everything was deleted meanwhile.
       this.drop(request);
       state.set('sent', this.clock());
-      state.set('missing', [...(sent.failed || []), left].filter(Boolean).join('; '));
+      state.set('missing', missing.join('; '));
       this.onChange();
       return null;
     } catch (ex) {

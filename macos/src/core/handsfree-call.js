@@ -71,7 +71,7 @@ const { newId } = require('./link');
 const { format, tr, sleep } = require('./util');
 
 /** The note's step for what goes to the assistant (as in dictation.js). */
-const SEND_STEP = 'bb';
+const SEND_STEP = 'link';
 
 /** At the end your last words get this long to be written down; the call's end goes behind them. */
 const SETTLE_MS = 20_000;

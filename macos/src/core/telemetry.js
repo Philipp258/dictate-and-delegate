@@ -5,12 +5,13 @@ const crypto = require('crypto');
 const { tr } = require('./util');
 const netLog = require('./net-log');
 const CallWait = require('./call-wait');
+const { Refused } = require('./link');
 
 const KEEP = 1000;
 const BATCH = 200;
 const KEEP_MS = 14 * 24 * 3600_000;
 
-/** A delivery's envelope at most, in characters: escaped in its snippet it stays under bb's 100,000. */
+/** A delivery's events at most, in characters. */
 const BATCH_CHARS = 60_000;
 
 /** The wait before a delivery: after an ordinary event, after a problem, while the app is busy. */
@@ -18,12 +19,12 @@ const SOON_MS = 10 * 60_000;
 const PROBLEM_MS = 2 * 60_000;
 const BUSY_MS = 2 * 60_000;
 
-/** After a failed delivery (doubling, up to the last), and when this bb's Desk can't take it. */
+/** After a failed delivery (doubling, up to the last), and when the service doesn't take it. */
 const RETRY_MS = 15 * 60_000;
 const RETRY_MAX_MS = 6 * 3600_000;
 const UNSUPPORTED_MS = 24 * 3600_000;
 
-/** After this many failed deliveries in a row the chief is told of the problems instead (delivers()). */
+/** After this many failed deliveries in a row the problems go as a report instead (delivers()). */
 const FAILING = 3;
 
 /** With nothing waiting it looks again after this, for the daily "alive". */
@@ -33,11 +34,11 @@ const ALIVE_MS = 20 * 3600_000;
 /** Desk took a delivery within this: it hears of the problems (delivers()). */
 const DELIVERS_MS = 3 * 24 * 3600_000;
 
-/** Setting: whether technical data goes to the user's bb (on by default). */
+/** Setting: whether technical data is sent (on by default). */
 const ON = 'telemetryOn';
 
 const CODE = /^[A-Za-z0-9 ._:/~+-]{1,80}$/;
-const PROBLEMS = new Set(['recording', 'message', 'call', 'live text', 'voice', 'skills', 'update', 'crash']);
+const PROBLEMS = new Set(['recording', 'message', 'call', 'live text', 'voice', 'update', 'crash']);
 
 // ------------------------------------------------------------------ events (pure)
 
@@ -58,16 +59,15 @@ function net(described) {
 /** A request's name here from the network log's ("OpenRouter transcribe x/y" → "transcribe"); null: left out. */
 function what(logged) {
   const is = (start) => String(logged).startsWith(start);
-  if (is('bb telemetry')) return null; // Its own deliveries would never end.
+  if (is('link data')) return null; // Its own deliveries would never end.
   if (is('OpenRouter transcribe')) return 'transcribe';
   if (is('OpenRouter chat') || is('Anthropic')) return 'refine';
   if (is('Jev')) return 'jev';
   if (is('TTS')) return 'tts';
   if (is('live transcription')) return 'live connect';
-  if (is('bb tell')) return 'bb tell';
-  if (is('bb token')) return 'bb token';
-  if (is('bb ')) return 'bb read';
-  if (is('ntfy')) return 'ntfy';
+  if (is('link connect')) return 'link connect';
+  if (is('link file')) return 'link file';
+  if (is('link ')) return 'link send';
   if (is('update')) return 'update';
   return 'other';
 }
@@ -129,27 +129,11 @@ function bounded(lines, now) {
   return out.length <= KEEP ? out : out.slice(out.length - KEEP);
 }
 
-/** What a delivery asks bb: Desk's intake, with what it answered or why it couldn't. */
-function snippet(envelope) {
-  return (
-    'const r = await bb.cli(["desk","voice","ingest","--events", ' +
-    JSON.stringify(envelope) +
-    ']);\nreturn {code: r.exitCode, answer: r.json || null, error: r.exitCode === 0 ? "" : String(r.stderr || r.stdout || "").slice(0, 300)};'
-  );
-}
-
-/** The first lines that fit one delivery, as its snippet: { lines, code }. */
-function batch(head, lines) {
-  for (let n = Math.min(BATCH, lines.length); ; n = Math.floor(n / 2)) {
-    const some = lines.slice(0, n);
-    const envelope = JSON.stringify(head).slice(0, -1) + ',"events":[' + some.join(',') + ']}';
-    if (n <= 1 || envelope.length <= BATCH_CHARS) return { lines: some, code: snippet(envelope) };
-  }
-}
-
-/** This bb has no Desk, or one without the command. */
-function unknownCommand(said) {
-  return /unknown command|unknown option|no such command|not a bb command|is disabled|not enabled/i.test(String(said));
+/** The first of these lines that fit one delivery. */
+function batch(lines) {
+  let n = Math.min(BATCH, lines.length);
+  while (n > 1 && lines.slice(0, n).join(',').length > BATCH_CHARS) n = Math.floor(n / 2);
+  return lines.slice(0, n);
 }
 
 /** "just now", "5 min ago", "3 h ago", "2 days ago". */
@@ -181,16 +165,16 @@ function oldestProblem(lines) {
 class Telemetry {
   /**
    * file: the events; state: a small store of its own (FilePrefs), so its counters don't count as
-   * changed settings; prefs: the settings (ON); bb: { connected(), telemetry(code) }; network() → the
+   * changed settings; prefs: the settings (ON); link: the Link; network() → the
    * network's description; busy() → something the user waits for is going on; callWait(since,
    * longest) → how long what waits since then still waits for a call (CallWait; 0: it goes);
    * counts() → { waiting, queued }; os, app: versions.
    */
-  constructor({ file, state, prefs, bb, network = () => '', busy = () => false, callWait = () => 0, counts = async () => ({}), os = '', app = '', clock = () => Date.now(), timers = { setTimeout: (f, ms) => setTimeout(f, ms), clearTimeout: (t) => clearTimeout(t) }, log = () => {} }) {
-    Object.assign(this, { file, state, prefs, bb, network, busy, callWait, counts, os, app, clock, timers, log });
+  constructor({ file, state, prefs, link, network = () => '', busy = () => false, callWait = () => 0, counts = async () => ({}), os = '', app = '', clock = () => Date.now(), timers = { setTimeout: (f, ms) => setTimeout(f, ms), clearTimeout: (t) => clearTimeout(t) }, log = () => {} }) {
+    Object.assign(this, { file, state, prefs, link, network, busy, callWait, counts, os, app, clock, timers, log });
     this.counter = 0;
     this.appended = 0;
-    /** When bb took each request, for how long the answer takes; the last ones, of this run. */
+    /** When the service took each request, for how long the answer takes; the last ones, of this run. */
     this.accepted = new Map();
     this.timer = null;
     this.due = 0;
@@ -286,7 +270,7 @@ class Telemetry {
     const kind = what(logged);
     if (kind === null) return;
     const ok = !failed && ((status >= 100 && status < 300) || status === 304);
-    if (ok && ['ntfy', 'update', 'bb read'].includes(kind)) return; // Noise.
+    if (ok && ['link connect', 'update'].includes(kind)) return; // Noise.
     if (/(closed by the app|cancelled)$/.test(result)) return; // What the user or the app stopped is no failure.
     const size = (n) => (n >= 0 ? n : null);
     this.add(
@@ -303,7 +287,7 @@ class Telemetry {
   }
 
   /**
-   * A message to the chief: ms from this try's start to bb's yes (or no); waitedFrom: since when the
+   * A message: ms from this try's start to the service's yes (or no); waitedFrom: since when the
    * user waits (their stop, their turn's end), over all tries: waitMs. 0 unknown.
    */
   message({ noteId = '', request, ms, waitedFrom = 0, tries = 1, handsFree = false, why = null }) {
@@ -315,14 +299,14 @@ class Telemetry {
     this.add('message', { flow: tag(noteId), request, ms: Math.max(0, ms), waitMs: waitMs >= 0 ? waitMs : null, tries, result: why == null ? 'ok' : 'failed', error: error(why), handsFree: handsFree || null });
   }
 
-  /** The first message for a request came from ntfy (published there at, unix ms, whole seconds; 0 unknown). */
-  answered(request, published = 0) {
+  /** The first answer to a request came (sent there at, unix ms; 0 unknown). */
+  answered(request, sentAt = 0) {
     const taken = this.accepted.get(request);
     if (taken === undefined) return;
     this.accepted.delete(request);
     const now = this.clock();
     // Read late (a reconnect fetches what was missed): when it was sent counts, not when it got here.
-    const came = published > 0 && now - published > 2_000 ? Math.max(taken, published) : now;
+    const came = sentAt > 0 && now - sentAt > 2_000 ? Math.max(taken, sentAt) : now;
     this.add('answer', { request, ms: since(taken, came) });
   }
 
@@ -381,7 +365,7 @@ class Telemetry {
   }
 
   /**
-   * Desk gets the problems, so the chief needn't be told in the chat as well: monitoring is on, a
+   * Desk gets the problems, so no report need go as well: monitoring is on, a
    * delivery worked in the last days, Desk didn't say since that it can't, and no FAILING
    * deliveries in a row failed.
    */
@@ -425,11 +409,19 @@ class Telemetry {
     const gone = () => this.cleared !== cleared; // Switched off or deleted meanwhile: nothing is kept.
     await this.alive();
     if (gone()) return this.on() ? IDLE_MS : -1;
-    if (!this.bb.connected()) {
+    if (!this.link.configured()) {
       state.set('lastError', 'not connected');
       this.desk.stuck();
-      return UNSUPPORTED_MS; // connectionChanged() comes before that.
+      return UNSUPPORTED_MS; // linkChanged() comes before that.
     }
+    // What it takes is known from its last welcome; one that changed its mind is asked once a day.
+    const refused = () => {
+      state.set('unsupported', this.clock());
+      state.set('lastError', 'unsupported');
+      this.desk.stuck();
+      return UNSUPPORTED_MS;
+    };
+    if (!this.link.accepts('data')) return refused();
     for (let round = 0; round < 10; round++) {
       const waiting = this.trim();
       if (!waiting.length) {
@@ -441,26 +433,16 @@ class Telemetry {
       const dropped = state.get('dropped', 0);
       state.set('lastTry', this.clock());
       const head = { v: 1, device: this.device(), label: 'Mac', platform: 'mac', os: code(this.os), app: code(this.app), sentAt: this.clock(), dropped };
-      const { lines, code: ask } = batch(head, waiting);
+      const lines = batch(waiting);
       let said;
       try {
-        const r = await this.bb.telemetry(ask);
+        await this.link.send({ t: 'data', ...head, events: lines.map((l) => JSON.parse(l)) });
         if (gone()) return this.on() ? IDLE_MS : -1;
-        if (r.code === 0 && r.answer && r.answer.ok === true) {
-          if (r.answer.refused > 0) this.log('telemetry: Desk refused ' + r.answer.refused + ' of ' + lines.length + ' events'); // They're gone; the rest counts.
-          this.delivered(lines, dropped);
-          continue;
-        }
-        said = String(r.error || '');
-        if (unknownCommand(said)) {
-          state.set('unsupported', this.clock());
-          state.set('lastError', 'unsupported');
-          this.desk.stuck();
-          return UNSUPPORTED_MS;
-        }
-        said = said || tr('bb gave no answer');
+        this.delivered(lines, dropped);
+        continue;
       } catch (ex) {
         if (gone()) return this.on() ? IDLE_MS : -1;
+        if (ex instanceof Refused && !ex.again) return refused();
         said = (ex && ex.message) || 'failed';
       }
       const tries = state.get('tries', 0) + 1;
@@ -493,7 +475,7 @@ class Telemetry {
   /** A delivery within wait ms, unless one is due sooner already. */
   soon(wait) {
     // While deliveries fail or can't be taken, new events don't bring the next try forward.
-    // Not being connected is no failure: the next event finds out whether bb is there again.
+    // Having no link is no failure: the next event finds out whether there is one.
     if (this.timer && (this.due <= this.clock() + wait || !['', 'not connected'].includes(this.state.get('lastError', '')))) return;
     this.schedule(wait);
   }
@@ -528,8 +510,8 @@ class Telemetry {
     if (!this.timer || this.due > this.clock() + wait) this.schedule(wait);
   }
 
-  /** Another bb, or signed in again: what the last one couldn't do says nothing about it. */
-  connectionChanged() {
+  /** Another link: what the last one couldn't do says nothing about it. */
+  linkChanged() {
     for (const k of ['unsupported', 'lastError', 'tries']) if (this.state.has(k)) this.state.remove(k);
     if (this.on()) this.schedule(5_000);
   }
@@ -557,9 +539,9 @@ class Telemetry {
     const why = !said
       ? ''
       : said === 'unsupported'
-        ? tr('This bb has no Desk that takes it; tried again once a day.')
+        ? tr('%1$s doesn\'t take it; asked again once a day.', this.link.who(true))
         : said === 'not connected'
-          ? tr("bb isn't connected.")
+          ? tr('No assistant is connected.')
           : tr('The last try failed: %1$s', said);
     return [last ? tr('Last sent %1$s.', ago(this.clock() - last)) : tr('Nothing sent yet.'), tr('%1$d waiting.', waiting), why].filter(Boolean).join(' ');
   }
@@ -611,9 +593,7 @@ module.exports = {
   at,
   tag,
   bounded,
-  snippet,
   batch,
-  unknownCommand,
   ago,
   Telemetry,
   install,

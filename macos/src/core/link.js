@@ -254,6 +254,11 @@ class Link extends EventEmitter {
     return this.s.open;
   }
 
+  /** Which mailbox the numbers of what came belong to. */
+  box() {
+    return this.s.box;
+  }
+
   accepts(what) {
     return this.configured() && this.s.accepts.includes(what);
   }
@@ -342,6 +347,23 @@ class Link extends EventEmitter {
     this.trying = 0;
     this.drop();
     this.tend();
+  }
+
+  /** Does it work right now? Resolves once it's connected (anew, unless a call is on), rejects with why not. */
+  test() {
+    if (!(this.ready && this.holds.size)) this.renew();
+    this.warm();
+    if (this.ready) return Promise.resolve();
+    return new Promise((ok, no) => {
+      const look = () => {
+        if (!this.ready && !this.trouble) return;
+        this.off('status', look);
+        if (this.ready) ok();
+        else no(this.trouble);
+      };
+      this.trouble = null;
+      this.on('status', look);
+    });
   }
 
   // ---------------------------------------------------------------- what goes

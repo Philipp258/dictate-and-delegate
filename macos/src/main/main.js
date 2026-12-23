@@ -1,8 +1,7 @@
 'use strict';
 // Dictate & Delegate for macOS. A global shortcut starts and stops a dictation
-// (like the Android volume key), a floating panel offers Insert / Refine / Chief, a second
-// shortcut (or 📞) starts a hands-free call with the chief, and the chief's ntfy messages show
-// as notifications. The logic is the Android app's, ported to src/core; this file wires it to
+// (like the Android volume key), a floating panel offers Insert / Refine / Send, a second
+// shortcut (or 📞) starts a hands-free call with the assistant behind the link. The logic is the Android app's, ported to src/core; this file wires it to
 // macOS.
 
 const fs = require('fs');
@@ -25,8 +24,6 @@ const { createContext } = require('./context');
 const keychainNotice = require('./keychain-notice');
 const { AudioBridge } = require('./audio-bridge');
 const insertion = require('./insert');
-const { Notifier } = require('./notifier');
-const { RemoteDictation } = require('../core/remote-dictation');
 const { Dictation, FilePendingAudio } = require('../core/dictation');
 const { CallLeftovers } = require('../core/call-sounds');
 const { CallNotes } = require('../core/call-notes');
@@ -37,11 +34,12 @@ const { Everything, steps } = require('../core/everything');
 const { FilePrefs } = require('../core/store');
 const handsFreeLog = require('../core/handsfree-log');
 const { panelModel } = require('../core/panel-model');
-const chiefText = require('../core/chief-text');
+const { newId, parse, hostOf } = require('../core/link');
+const { LinkNotes } = require('../core/link-notes');
 const openrouter = require('../core/openrouter');
 const { ActivationGate, giveFocusBack } = require('../core/activation');
 const { caller } = require('../core/window-log');
-const { sleep } = require('../core/util');
+const { sleep, tr } = require('../core/util');
 const nativeMac = require('./macos-native');
 const { Updater, appPathOf } = require('./updater');
 
@@ -67,12 +65,12 @@ if (process.env.DD_E2E) {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.setAsDefaultProtocolClient('talkrouter');
+  app.setAsDefaultProtocolClient('dictate-delegate');
   start();
 }
 
 function start() {
-  let ctx, audio, dictation, panel, mainWindow, notifier, call, updater, remote, transcripts;
+  let ctx, audio, dictation, panel, mainWindow, call, updater, transcripts;
   let pendingUrls = [];
   const callListeners = new Set();
 
@@ -127,16 +125,16 @@ function start() {
   app.on('will-quit', () => globalShortcut.unregisterAll());
   let readyToQuit = false;
   app.on('before-quit', (event) => {
-    // A call's end (your last words, then the end for the chief and the talker) is told first, as
+    // A call's end (your last words, then the end) is told first, as
     // Android's service stays up until it's delivered: at most END_BUDGET_MS.
     if (!readyToQuit && call) {
       event.preventDefault();
       readyToQuit = true;
       const ending = call.active() ? call.end() : call.settled();
-      Promise.race([Promise.resolve(ending).catch(() => {}), new Promise((r) => setTimeout(r, 46_000))]).then(() => app.quit());
+      Promise.race([Promise.resolve(ending).catch(() => {}), new Promise((r) => setTimeout(r, 30_000))]).then(() => app.quit());
       return;
     }
-    ctx.answers.stop();
+    ctx.link.stop();
     // Then the microphone and the audio window: a renderer holding the microphone can hold up quitting.
     try {
       // A recording stays on disk: the next start offers to retry or discard it.
@@ -164,13 +162,13 @@ function start() {
     notice.done();
     ctx.log(`app: Dictate & Delegate ${app.getVersion()} started (Electron ${process.versions.electron}, macOS ${process.getSystemVersion ? process.getSystemVersion() : ''})`);
     const vault = ctx.vault || {};
-    // What he'd enter again; the rest (the last transcript, bb's own bookkeeping) comes back by itself.
-    const what = { openrouterKey: 'your OpenRouter key', anthropicKey: 'your Anthropic key', assemblyaiKey: 'your live transcription key (AssemblyAI)', elevenlabsKey: 'your ElevenLabs key', bbAuth: 'your bb sign-in', bbToken: 'your bb sign-in' };
+    // What he'd enter again; the rest (the last transcript) comes back by itself.
+    const what = { openrouterKey: 'your OpenRouter key', anthropicKey: 'your Anthropic key', assemblyaiKey: 'your live transcription key (AssemblyAI)', elevenlabsKey: 'your ElevenLabs key', linkKey: "your assistant's link" };
     const lost = [...new Set((vault.unmoved || []).map((n) => what[n]).filter(Boolean))];
     const problems = [];
-    if (vault.broken) problems.push(`Its key file (secrets.json) couldn't be read (${vault.broken}); it's kept aside in the app's data folder.${vault.moved ? ' The keys from the Keychain were moved again.' : ' Your keys and bb sign-in are gone from this Mac: enter them again in Settings and sign in to bb again.'}`);
+    if (vault.broken) problems.push(`Its key file (secrets.json) couldn't be read (${vault.broken}); it's kept aside in the app's data folder.${vault.moved ? ' The keys from the Keychain were moved again.' : " Your keys and your assistant's link are gone from this Mac: enter them again in Settings."}`);
     if (vault.moveFailed) problems.push(`The keys moved out of the Keychain couldn't be saved (${vault.moveFailed}). They work until you quit; the next start tries again.`);
-    if (lost.length) problems.push(`Dictate & Delegate no longer uses the Keychain, and macOS didn't let it read these one last time: ${lost.join(', ')}. Enter them again in Settings (sign in to bb again for the bb sign-in). macOS won't ask again.`);
+    if (lost.length) problems.push(`Dictate & Delegate no longer uses the Keychain, and macOS didn't let it read these one last time: ${lost.join(', ')}. Enter them again in Settings. macOS won't ask again.`);
     if (problems.length) {
       ctx.log(`vault: ${problems.join(' ')}`);
       dialog.showMessageBox({ type: 'warning', message: "Dictate & Delegate's saved keys", detail: problems.join('\n\n') }).catch(() => {});
@@ -192,6 +190,19 @@ function start() {
     dictation = createDictation();
     ctx.callNotes = new CallNotes({ dir: ctx.files.callRecordings, leftovers: ctx.callLeftovers, dictation });
     ctx.everything = createEverything();
+    ctx.linkNotes = new LinkNotes({
+      link: ctx.link,
+      history: ctx.history,
+      attachments: ctx.attachments,
+      dictation: () => dictation,
+      inCall: (id) => !!(call && call.active() && call.controller().callId === id),
+      changed: (id) => {
+        ctx.prefs.set('historyRevision', Date.now());
+        ctx.emit('notes', id);
+      },
+      problem: (p) => problemNotice(p),
+      log: ctx.log,
+    });
     ctx.telemetry.desk = { has: () => ctx.outbox.deskHas(), lost: () => ctx.outbox.deskLost(), stuck: () => ctx.outbox.deskStuck() };
     // Technical data goes only while nothing the user waits for is going on.
     ctx.telemetry.busy = () => {
@@ -202,16 +213,6 @@ function start() {
     ctx.telemetry.counts = async () => ({ waiting: (dictation.hasSavedRecording() ? 1 : 0) + ctx.callNotes.kept().length, queued: (await ctx.outbox.queued()).length });
     transcripts = require('./transcript').createTranscripts({ ctx, audio, preload: PRELOAD });
     panel = createPanel();
-    notifier = new Notifier(ctx, {
-      openUrl: (url) => openExternal(url),
-      insert: (text) => insertFromNotification(text),
-      copy: (text) => clipboard.writeText(text),
-      pasteArrived: () => false,
-      clicked: () => {
-        activation.quiet();
-        wlog('notification clicked', activeNow());
-      },
-    });
     try {
       call = require('./call').createCall({ ctx, audio, shell: callShell() });
       let wasActive = false;
@@ -250,34 +251,19 @@ function start() {
     } catch (e) {
       ctx.log(`app: settings API not loaded (${e.message})`);
     }
-    remote = createRemote();
     registerHotkeys();
     ctx.on('settings', (key) => {
       if (key === HOTKEY || key === CALL_HOTKEY) registerHotkeys();
-      if (['bbMode', 'bbHandle', 'bbUrl', 'bbAuth'].includes(key)) ctx.telemetry.connectionChanged();
-      if (['ntfyServer', 'bbMode', 'bbHandle', 'bbUrl', 'chiefId', 'macNotifications', 'answers', 'ntfyUntil'].includes(key)) notifier.refresh();
-      if (['bbMode', 'bbHandle', 'bbUrl', 'bbAuth', 'chiefId', 'answers', 'import'].includes(key)) {
-        ctx.answers.refresh();
-        ctx.callEnds.flush(true);
-      }
-      remote.refresh(); // Cheap: it reconnects only when the server or topic changed.
     });
-    // Answers read from the chat, while the window is open; after a switch to that, ntfy stops being heard a day later.
-    ctx.windowOpen = () => !!(mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() && !mainWindow.isMinimized());
-    ctx.answers.start();
-    ctx.callEnds.flush(true); // A call the app stopped in, or whose end couldn't be told.
-    setInterval(() => notifier.refresh(), 3600_000).unref();
-    ctx.on('skills', () => {
-      notifier.refresh();
-      remote.refresh();
+    // It answers again: what waited goes now.
+    ctx.link.on('status', async ({ ready }) => {
+      if (ready && (ctx.outbox.failuresWaiting() > 0 || (await ctx.outbox.waiting()))) ctx.outbox.worked();
+      if (ready) ctx.everything.kick();
     });
-    notifier.refresh();
-    remote.refresh();
-    // Keep the chief's skills current (they carry the topic, name and links), as Android does on start.
-    if (ctx.bb.connected()) ctx.skills.sync(false);
+    ctx.link.start();
     for (const url of pendingUrls.splice(0)) handleUrl(url);
     if (process.env.DD_E2E) {
-      global.__dd = { ctx, audio, dictation: () => dictation, panel: () => panel, call: () => call, openMain, panelAction, startCall, toggleDictation, notifier: () => notifier, remote: () => remote, mainWindow: () => mainWindow, activation, updater: () => updater };
+      global.__dd = { ctx, audio, dictation: () => dictation, panel: () => panel, call: () => call, openMain, panelAction, startCall, toggleDictation, mainWindow: () => mainWindow, activation, updater: () => updater };
       const done = (code, message) => {
         const line = message + '\n';
         if (process.env.DD_TRACE) fs.appendFileSync(process.env.DD_TRACE, line);
@@ -296,13 +282,13 @@ function start() {
     if (!ctx.prefs.get('onboarded', false) || !openrouter.hasKey(ctx.vault)) openMain('welcome');
     setInterval(async () => {
       try {
-        // Not the attachments of a note still queued for the chief.
+        // Not the attachments of a note still queued.
         const queued = new Set((await ctx.outbox.queued()).map((n) => n.recordingId || n.id));
         ctx.attachments.prune(queued);
         ctx.archive.prune();
       } catch {}
     }, 6 * 3600_000);
-    // Notes not at the chief yet, and failures not reported: a try now, and when the Mac wakes up.
+    // Notes not sent yet, and failures not reported: a try now, and when the Mac wakes up.
     ctx.outbox.kick();
     await dictation.settleNothing().catch((e) => ctx.log(`dictation: ${e.message}`));
     await ctx.callNotes.adopt(); // What a call left that the app quit in.
@@ -317,8 +303,8 @@ function start() {
     ctx.telemetry.kick();
     ctx.everything.kick();
     powerMonitor.on('resume', () => {
-      ctx.answers.refresh(); // Its connection didn't live through the sleep.
-      ctx.callEnds.flush(true);
+      ctx.link.renew(); // Its connection didn't live through the sleep.
+      ctx.link.look();
       ctx.outbox.kick();
       ctx.telemetry.kick();
       ctx.everything.kick();
@@ -327,8 +313,9 @@ function start() {
     if (ctx.netState)
       ctx.netState.watch((online) => {
         if (!online) return;
-        ctx.answers.refresh();
-        ctx.callEnds.flush(true);
+        ctx.link.renew();
+        ctx.link.look();
+        ctx.outbox.kick();
         ctx.telemetry.kick();
         ctx.everything.kick();
       });
@@ -348,15 +335,14 @@ function start() {
       sendNote: (id, mode) => dictation.sendNote(id, mode || 'AUTO'),
       update: (id, change) => dictation.update(id, change),
       notify: (p) => problemNotice(p),
-      tell: (id, text) => ctx.bb.tell(id, text, [], true),
-      chiefId: () => ctx.bb.chiefId(),
-      connected: () => ctx.bb.connected(),
-      fromChat: () => ctx.bb.fromChat(),
+      who: () => ctx.link.who(),
+      tell: (text, id) => ctx.link.send({ t: 'report', id, text, files: [] }),
+      takesReports: () => ctx.link.accepts('report'),
       inCall: () => !!(call && call.active()),
       callWait,
       readLog: () => netLog.read(),
       app: 'Dictate & Delegate ' + app.getVersion() + ' (macOS ' + (process.getSystemVersion ? process.getSystemVersion() : '') + ')',
-      requestId: () => chiefText.requestId(),
+      requestId: () => newId(),
       log: ctx.log,
     });
   }
@@ -368,8 +354,8 @@ function start() {
     return new Everything({
       dir: ctx.files.everything,
       state: new FilePrefs(ctx.files.everything + '.json'),
-      bb: ctx.bb,
-      requestId: () => chiefText.requestId(),
+      link: ctx.link,
+      requestId: () => newId(),
       technical: () => {
         let notes;
         try {
@@ -377,7 +363,7 @@ function start() {
         } catch (e) {
           notes = `(couldn't be read: ${e.name})`;
         }
-        return `${name()}\nSpeech model: ${ctx.profile.fixedModel()}\nTechnical data for Desk: ${ctx.telemetry.line()}\n\n== Recent notes: steps ==\n${notes}\n\n== Not sent to Desk yet ==\n${ctx.telemetry.read()}\n\n== Network log ==\n${netLog.report(name(), netLog.read())}`;
+        return `${name()}\nSpeech model: ${ctx.profile.fixedModel()}\nTechnical data: ${ctx.telemetry.line()}\n\n== Recent notes: steps ==\n${notes}\n\n== Technical data not sent yet ==\n${ctx.telemetry.read()}\n\n== Network log ==\n${netLog.report(name(), netLog.read())}`;
       },
       calls: () => handsFreeLog.read(ctx.files.handsFreeLog),
       // The dictation's recording that isn't written down (there's at most one), else the newest a call left.
@@ -411,22 +397,10 @@ function start() {
       templates: () => ctx.templates.names(),
       refine: (text, o) => ctx.refine(text, o),
       refineModel: () => require('../core/text-model').model(ctx.prefs),
-      chiefReady: () => ctx.bb.ready(),
-      warmChief: () => ctx.bb.warm(),
-      chiefThread: () => {
-        const id = ctx.bb.chiefId();
-        return id ? { id, link: ctx.bb.threadLink(id) } : null;
-      },
-      sendToChief: async (text, { request, recordingId, chiefId, again, way }) =>
-        ctx.bb.sendRequest(chiefId || ctx.bb.chiefId(), text, ctx.attachments.texts(recordingId), ctx.attachments.binaries(recordingId), request, !!again, way),
+      link: ctx.link,
+      send: (note, text, request) => ctx.linkNotes.send(note, text, request),
+      took: (id) => ctx.linkNotes.took(id),
       outbox: ctx.outbox,
-      answersWay: () => ctx.bb.way(),
-      waitForChiefText: (request, since, onText, way) => {
-        if (way === 'chat') return ctx.answers.want(request, onText);
-        const l = new chiefText.Listener(ctx.bb.ntfyServer(), ctx.bb.ntfyTopic(), request, since, onText);
-        l.start();
-        return { stop: () => l.finish() };
-      },
       openLink: (url) => openExternal(url),
       insert: async (text) => {
         await focusBack();
@@ -465,33 +439,6 @@ function start() {
     d.on('problem', (p) => problemNotice(p));
     d.on('resolved', (id) => clearProblem(id));
     return d;
-  }
-
-  // ---------------------------------------------------------------- remote dictation
-
-  /** Another app starts a dictation for the chief through <topic>-remote (core/remote-dictation.js). */
-  function createRemote() {
-    return new RemoteDictation({
-      dictation,
-      prefs: ctx.prefs,
-      loadNote: async (id) => ctx.history.load(id),
-      endpoint: () => {
-        try {
-          return ctx.bb.hasNtfyTopic() ? { server: ctx.bb.ntfyServer(), topic: ctx.bb.ntfyTopic() } : null;
-        } catch {
-          return null;
-        }
-      },
-      checks: {
-        inCall: () => !!(call && call.active()),
-        chiefReady: () => ctx.bb.ready(),
-        hasKey: () => openrouter.hasKey(ctx.vault),
-        microphone: () => (process.platform === 'darwin' ? systemPreferences.getMediaAccessStatus('microphone') : 'granted'),
-      },
-      problem: ({ title, text }) => problemNotice({ id: '', title, text }),
-      log: ctx.log,
-      version: app.getVersion(),
-    });
   }
 
   /** One notification per note that wasn't written down or sent, until it's resolved; a click opens the note. */
@@ -675,8 +622,8 @@ function start() {
     // While dictating, the call takes the dictation over (as 📞 does), so they never share the microphone.
     if (!seed && dictation.snapshot().state === 'recording') return dictation.call();
     if (call.active()) return;
-    if (!ctx.bb.ready()) {
-      openMain('chief');
+    if (!ctx.link.configured()) {
+      openMain('assistant');
       return;
     }
     call.start({ seed });
@@ -778,7 +725,7 @@ function start() {
       if (!url.startsWith('file:')) openExternal(url);
     });
     for (const ev of ['show', 'focus', 'restore']) mainWindow.on(ev, () => wlog(`main window: ${ev}`, activeNow()));
-    for (const ev of ['show', 'restore']) mainWindow.on(ev, () => ctx.answers.refresh()); // Text to insert that came meanwhile.
+    for (const ev of ['show', 'restore']) mainWindow.on(ev, () => ctx.link.look()); // Text to insert that came meanwhile.
     mainWindow.on('closed', () => {
       mainWindow = null;
       registerHotkeys(); // In case the shortcut recorder was still listening.
@@ -791,15 +738,6 @@ function start() {
     if (/^(https?:|x-apple\.systempreferences:|mailto:)/.test(String(url))) shell.openExternal(url);
   }
 
-  /** Insert from a notification: give the focus back to the app before, then paste. */
-  async function insertFromNotification(text) {
-    activation.quiet();
-    await sleep(150); // macOS activates the app for the click: let that happen first.
-    await focusBack();
-    const r = await insertion.insert(text, { method: ctx.prefs.get(INSERT_METHOD, 'paste'), log: ctx.log });
-    if (r.how === 'copied') ctx.log(`notification: text copied instead of inserted (${r.why})`);
-  }
-
   /**
    * A click on the panel or a notification made this app the active one: the focus goes back to
    * the app you were typing in before Insert presses ⌘V, so the text lands in your field.
@@ -810,34 +748,38 @@ function start() {
     wlog('insert: focus', how === 'not-active' ? 'your app had it' : how);
   }
 
-  // ---------------------------------------------------------------- bb sign-in
+  // ---------------------------------------------------------------- a link he opened
 
+  /** dictate-delegate://…/#key: says where it leads, and asks first. */
   async function handleUrl(url) {
-    let u;
+    const say = (options) => {
+      const w = openMain('assistant');
+      return dialog.showMessageBox(w, options);
+    };
+    let to;
     try {
-      u = new URL(url);
-    } catch {
-      return;
-    }
-    if (u.protocol !== 'talkrouter:' || !/oauth\/callback/.test(u.host + u.pathname)) return;
-    const query = Object.fromEntries(u.searchParams.entries());
-    let message, ok = false;
-    try {
-      const handle = await ctx.oauth.complete(query);
-      ctx.bb.useConnect(handle);
-      ctx.skills.sync(true);
-      message = `Signed in to ${handle}.getbb.app`;
-      ok = true;
+      to = hostOf(parse(url).address);
     } catch (e) {
-      message = e && e.message ? (/^Sign-in/.test(e.message) ? e.message : `Sign-in failed: ${e.message}`) : 'Sign-in failed';
+      return say({ type: 'warning', message: e.message });
     }
-    ctx.log(`bb: ${message}`);
-    ctx.emit('settings', 'bbAuth');
-    const w = openMain('bb');
-    const send = () => w.webContents.send('event', 'signin', { ok, message });
-    if (w.webContents.isLoading()) w.webContents.once('did-finish-load', send);
-    else send();
-    notifier.refresh();
+    const { link } = ctx;
+    const { response } = await say({
+      type: 'question',
+      message: tr('Connect to %1$s?', to),
+      detail: tr('Calls, dictations for your assistant, files, text to insert and failure reports then go over one connection to that address.') + (link.configured() ? ' ' + tr('It replaces %1$s (%2$s).', link.who(), link.host()) : ''),
+      buttons: [tr('Connect'), tr('Cancel')],
+      defaultId: 0,
+      cancelId: 1,
+    });
+    if (response !== 0) return;
+    let r;
+    try {
+      if (call && call.active()) throw new Error(tr('A call is on. End it first.'));
+      r = { ok: true, message: await ctx.connect(url) };
+    } catch (e) {
+      r = { ok: false, message: e.message };
+    }
+    openMain('assistant').webContents.send('event', 'link', r);
   }
 
   // ---------------------------------------------------------------- what the settings window may ask
@@ -882,11 +824,6 @@ function start() {
         const pane = { microphone: 'Privacy_Microphone', accessibility: 'Privacy_Accessibility' }[kind];
         openExternal(pane ? `x-apple.systempreferences:com.apple.preference.security?${pane}` : 'x-apple.systempreferences:com.apple.preference.notifications');
       },
-      signIn: async (handle) => {
-        const url = await ctx.oauth.begin(handle);
-        shell.openExternal(url);
-        return true;
-      },
       micDevices: () => audio.micDevices(),
       systemVoices: () => audio.voices(),
       openExternal: (url) => openExternal(url),
@@ -904,14 +841,12 @@ function start() {
         await new Promise((r) => setTimeout(r, 400));
         return insertion.insert(text, { method: ctx.prefs.get(INSERT_METHOD, 'paste'), log: ctx.log });
       },
-      notifierState: () => (notifier ? notifier.state : 'off'),
-      remoteState: () => (remote ? remote.status() : null),
       dictationState: () => ({ ...dictation.snapshot(), hasSavedRecording: dictation.hasSavedRecording(), recordingId: ctx.prefs.get('recordingId', '') }),
       callNotes: () => ctx.callNotes,
       refineNote: (id, template) => dictation.refineNote(id, template),
       sendNote: (id, mode) => dictation.sendNote(id, mode || 'USER'),
       updateNote: (id, change) => dictation.update(id, change),
-      // Send report: what failed goes to the chief now, or as soon as bb takes messages again.
+      // Send report: what failed goes now, or as soon as the service takes messages again.
       sendReport: async (what, why) => {
         ctx.outbox.askReport(what, why);
         return (await ctx.outbox.flush(true)) && !ctx.outbox.failures().some((f) => f.kind === 'asked'); // What failed meanwhile is another report's.

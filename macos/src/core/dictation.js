@@ -5,7 +5,7 @@
 // templates, Jev says which one the dictation names, so a tapped Refine uses it. Refine and Chief
 // can be chosen while recording; they run once the transcript is ready.
 //
-// Everything outside (microphone, speech model, Jev, the text model, bb, ntfy, inserting, notes)
+// Everything outside (microphone, speech model, Jev, the text model, the link, inserting, notes)
 // comes in as injected functions; see the constructor. The panel draws panelModel(snapshot()).
 
 const crypto = require('crypto');
@@ -17,6 +17,7 @@ const flow = require('./note-flow');
 const netLogLib = require('./net-log');
 const telemetry = require('./telemetry');
 const { busyPlan, notRun } = require('./openrouter');
+const { newId } = require('./link');
 
 // States, as DictationService's (also the "state" a tray or the app may show).
 const READY = 'ready',
@@ -52,9 +53,8 @@ const RATE = 16000,
 const JEV_MODEL = '~typesafe/jev-latest',
   JEV_TIMEOUT_MS = 3000;
 
-/** What the activity log calls the chief-of-staff step's target. */
-const CHIEF_STEP = 'bb',
-  CHIEF_TARGET = 'chief of staff';
+/** What the activity log calls the step to the assistant. */
+const SEND_STEP = 'link';
 
 // Profile.java: the speech models offered, and the default.
 const DEFAULT_MODEL = 'microsoft/mai-transcribe-2.5';
@@ -415,14 +415,6 @@ function jevDetail(a) {
   return a.template;
 }
 
-/** Six random lowercase letters and digits (ChiefText.requestId). */
-function requestId() {
-  const alphabet = 'abcdefghijkmnpqrstuvwxyz23456789';
-  let s = '';
-  for (let i = 0; i < 6; i++) s += alphabet[crypto.randomInt(alphabet.length)];
-  return s;
-}
-
 // ------------------------------------------------------------------ the controller
 
 function newSession() {
@@ -434,7 +426,8 @@ function newSession() {
     refine: IDLE,
     chief: IDLE,
     template: '',
-    chiefLink: '',
+    /** Sent, and its end hasn't come: text to insert may follow. */
+    awaiting: false,
     request: '',
     message: '',
     /** Jev answered or isn't asked; until then queued choices wait (a template may come). */
@@ -477,15 +470,12 @@ class Dictation extends EventEmitter {
    *                            the text model (TextModel.process with the template's prompt, the
    *                            note's attachments, the Refine prompt and the profile context).
    * refineModel()              → the text model's ID, for a failed Refine's step.
-   * chiefReady()               → bb connected and a chief set (BbBridge.ready).
-   * warmChief()                a recording started: bb's sign-in is made ready for a send.
-   * chiefThread()              → { id, link } of the chief (link: its bb web link), or null.
-   * sendToChief(text, { request, recordingId, chiefId, again, way }) → { files, how, refused, failed: [] }
-   *                            BbBridge.sendRequest with the note's pasted texts and files.
-   * waitForChiefText(request, sinceSeconds, onText(text), way) → { stop() } | stop function
-   *                            waits for the chief's text for this request (from its chat, or ntfy).
-   * answersWay()               → how answers come back now: 'chat' or 'ntfy' (BbBridge.way). A note
-   *                            keeps the way of its first try (chiefWay; none: ntfy).
+   * link                       the Link: configured(), who(start), open() → where the conversation can
+   *                            be read ("" for nowhere), host(), warm() (a recording started: the
+   *                            connection is made ready).
+   * send(note, text, request)  → { files, failed: [names] }: hands it over with what was attached
+   *                            (LinkNotes.send); the same request never arrives twice.
+   * took(noteId)               the assistant's text was inserted or copied (LinkNotes.took).
    * openLink(url)              opens Open chat ↗ in the browser; throws when it can't.
    * insert(text)               → { how: 'inserted' | 'pasted' | 'copied', clipboard?, reason? }
    *                            at the cursor of the focused field. 'pasted': the app only took a paste
@@ -502,7 +492,7 @@ class Dictation extends EventEmitter {
    * archiveAudio(recordingId, pending)   keeps the audio for a week (AudioArchive.retain).
    * startCall({ pcm })         📞: hands-free call seeded with the audio so far (Buffer, or null).
    * vault                      { set(name, value) }: "transcript" keeps the last text, as on Android.
-   * clock() → ms, timers { setTimeout, clearTimeout }, log(line), uuid() → string, requestId() → string.
+   * clock() → ms, timers { setTimeout, clearTimeout }, log(line), uuid() → string, requestId() → an id for a message.
    *
    * Events: 'change' (snapshot) on every change; 'notice' (text) where Android shows a toast, e.g.
    * while the panel is hidden; 'notes' (note id) after a note was saved; 'cancelled' when ✕ threw
@@ -520,12 +510,9 @@ class Dictation extends EventEmitter {
     this.templateNames = o.templates || (() => []);
     this.refineText = o.refine;
     this.refineModel = o.refineModel || (() => '');
-    this.chiefReady = o.chiefReady || (() => false);
-    this.warmChief = o.warmChief || noop;
-    this.chiefThread = o.chiefThread || (() => null);
-    this.sendToChief = o.sendToChief;
-    this.waitForChiefText = o.waitForChiefText || null;
-    this.answersWay = o.answersWay || (() => 'ntfy');
+    this.link = o.link || { configured: () => false, who: (start) => (start ? tr('Your assistant') : tr('your assistant')), open: () => '', host: () => '', warm: noop };
+    this.sendOver = o.send;
+    this.took = o.took || (async () => {});
     this.openLink = o.openLink || null;
     this.insertAt = o.insert || null;
     this.replaceInPlace = o.replaceInPlace || null;
@@ -541,7 +528,7 @@ class Dictation extends EventEmitter {
     this.timers = o.timers || { setTimeout: (f, ms) => setTimeout(f, ms), clearTimeout: (t) => clearTimeout(t) };
     this.log = o.log || noop;
     this.uuid = o.uuid || (() => crypto.randomUUID());
-    this.newRequestId = o.requestId || requestId;
+    this.newRequestId = o.requestId || newId;
     /** The Outbox (failures for the report, sending what's queued); a stand-in without one. */
     this.outbox = o.outbox || { failure: noop, resolved: noop, letGo: noop, worked: noop, failuresWaiting: () => 0, waiting: async () => false };
     /** Notes being sent right now: a second send of one (Retry while the outbox tries) waits its turn. */
@@ -556,7 +543,6 @@ class Dictation extends EventEmitter {
     this.starting = false;
     this.capturing = false;
     this.recordFailure = null;
-    this.listener = null;
     this.feedbackTimer = null;
     this.tickTimer = null;
     this.destroyed = false;
@@ -605,7 +591,7 @@ class Dictation extends EventEmitter {
       attached,
       opacity: Number(this.prefs.get('bubbleOpacity', 65)),
       chiefAvailable: s.chiefReady || s.chief !== IDLE,
-      waitingForChief: s.chief === DONE && !s.reply && this.listener !== null,
+      waitingForChief: s.awaiting && !s.reply,
       session: {
         noteId: s.noteId,
         transcript: s.transcript,
@@ -614,7 +600,8 @@ class Dictation extends EventEmitter {
         refine: s.refine,
         chief: s.chief,
         template: s.template,
-        chiefLink: s.chiefLink,
+        open: this.link.open(),
+        who: this.link.who(),
         request: s.request,
         message: s.message,
         decided: s.decided,
@@ -672,7 +659,6 @@ class Dictation extends EventEmitter {
   hide() {
     this.clearFeedback();
     this.hidden = true;
-    if (!this.busy()) this.stopListening();
     this.changed();
   }
 
@@ -681,12 +667,8 @@ class Dictation extends EventEmitter {
     this.clearFeedback();
     if (this.state !== COPIED || this.hidden) return;
     const s = this.session;
-    if (s.remote && s.chief === DONE && s.refine !== RUNNING) {
-      this.feedbackTimer = this.timers.setTimeout(() => this.finishFeedback(), FEEDBACK_MS);
-      return;
-    }
     const waiting =
-      s.refine === RUNNING || s.chief === RUNNING || (s.chief === DONE && !s.reply && this.listener !== null);
+      s.refine === RUNNING || s.chief === RUNNING || (s.awaiting && !s.reply);
     this.feedbackTimer = this.timers.setTimeout(() => this.finishFeedback(), waiting ? PANEL_WAIT_MS : PANEL_IDLE_MS);
   }
 
@@ -706,11 +688,17 @@ class Dictation extends EventEmitter {
     return this.insertText('chief', this.session.reply);
   }
 
+  /** The assistant's text was inserted or copied: it hears of that once. */
+  taken(s) {
+    if (s.noteId) this.took(s.noteId).catch((ex) => this.log('dictation: ' + friendly(ex)));
+  }
+
   /** Copy (no button on the panel, as on Android: for the app's own use). */
   copy(kind = 'transcript') {
     const s = this.session;
     const text = kind === 'refined' ? s.refined : kind === 'chief' ? s.reply : s.transcript;
     if (text) this.copyText(text);
+    if (text && kind === 'chief') this.taken(s);
   }
 
   /** Refine: chosen ahead while recording, started once the transcript is ready, then inserted. */
@@ -747,18 +735,16 @@ class Dictation extends EventEmitter {
       case RUNNING:
         break;
       case DONE:
-        if (!s.chiefLink) this.say(tr('Set the bb web address for links in Settings → bb.'));
-        else
-          try {
-            if (!this.openLink) throw new Error('no browser');
-            this.openLink(s.chiefLink);
-          } catch {
-            this.say(tr('No browser available'));
-          }
+        try {
+          if (!this.openLink) throw new Error('no browser');
+          if (this.link.open()) this.openLink(this.link.open());
+        } catch {
+          this.say(tr('No browser available'));
+        }
         break;
       default:
-        if (!this.chiefReady()) {
-          this.say(tr('Set up your chief of staff in Dictate & Delegate → Settings → bb.'));
+        if (!this.link.configured()) {
+          this.say(tr('Connect your assistant in Dictate & Delegate → Settings → Assistant.'));
           return;
         }
         s.chief = QUEUED;
@@ -829,12 +815,8 @@ class Dictation extends EventEmitter {
 
   // ---------------------------------------------------------------- recording
 
-  /**
-   * Starts a dictation. remote (Mac, remote dictation): { session, by, context, at } when another
-   * app asked for it; it's for the chief from the start, as a Chief tap while recording (saved at
-   * once), and the note keeps who asked and the context to send along.
-   */
-  async start({ remote = null } = {}) {
+  /** Starts a dictation. */
+  async start() {
     if (this.busy() || this.destroyed) return;
     if (this.pending.exists()) {
       this.hidden = false;
@@ -851,16 +833,7 @@ class Dictation extends EventEmitter {
       this.prefs.set('sessionModel', this.fixedModel());
       this.prefs.set('sessionId', this.uuid());
       this.prefs.set('sessionCreated', this.clock());
-      this.prefs.remove('sessionRemote');
-      this.prefs.remove('sessionHeld');
       this.prefs.remove('sessionInput');
-      if (remote) {
-        this.prefs.set('sessionRemote', remote);
-        this.session.remote = remote;
-        this.session.chief = QUEUED;
-        this.session.chiefAuto = false;
-        this.prefs.set('sessionIntent', { at: this.clock() });
-      }
       this.recordFailure = null;
       this.pending.create();
       this.capturing = true;
@@ -886,12 +859,9 @@ class Dictation extends EventEmitter {
     // User controls the lifetime. No timeout or voice-activity/silence detector ends recording.
     this.started = this.clock();
     this.hidden = false;
-    this.transition(
-      RECORDING,
-      remote ? tr('Recording for %1$s, started by %2$s.', tr('your chief of staff'), remote.by) : tr('Recording until you tap Stop. Switch apps freely.'),
-    );
+    this.transition(RECORDING, tr('Recording until you tap Stop. Switch apps freely.'));
     this.tick();
-    this.run(() => this.warmChief());
+    this.run(() => this.link.warm());
     if (this.recordFailure) this.stopRecording(false);
   }
 
@@ -960,17 +930,6 @@ class Dictation extends EventEmitter {
       this.transition(ERROR, failure ? friendly(failure) : tr('Recording interrupted. Saved audio can be retried.'));
     }
     else await this.upload();
-  }
-
-  /**
-   * Mac, remote dictation: stops and writes it down, but it doesn't go to the chief by itself; it
-   * waits under Needs you until the user reads it and clicks Send. why: in words, for the note.
-   */
-  async stopToKeep(why) {
-    if (this.state !== RECORDING) return;
-    if (this.session.chief === QUEUED) this.session.chief = IDLE; // The note keeps its intent; it waits for Send.
-    this.prefs.set('sessionHeld', String(why));
-    return this.stopRecording(true);
   }
 
   /** ✕ while recording: the audio is thrown away, nothing is transcribed or sent, so it costs nothing. */
@@ -1197,25 +1156,11 @@ class Dictation extends EventEmitter {
         if (this.prefs.get('sessionInterrupted', false) === true) entry.interrupted = true;
         const input = this.prefs.get('sessionInput', '');
         if (input) entry.input = String(input);
-        // Started by another app (Mac, remote dictation): who asked, and the context to send along.
-        const remote = this.prefs.get('sessionRemote', null);
-        if (remote && typeof remote === 'object') entry.remote = remote;
         // The Chief tapped while recording: the note is for the chief.
         const chosen = this.prefs.get('sessionIntent', null);
         if (chosen && typeof chosen === 'object') {
           flow.wantChief(entry, Number(chosen.at) || this.clock());
-          flow.event(
-            entry,
-            Number(chosen.at) || this.clock(),
-            entry.remote
-              ? 'started by ' + entry.remote.by + ' for the chief (remote dictation, session ' + entry.remote.session + ')'
-              : 'you chose to send it to the chief while recording',
-          );
-        }
-        const held = this.prefs.get('sessionHeld', '');
-        if (held) {
-          entry.held = String(held);
-          flow.event(entry, this.clock(), "stopped, and it doesn't go by itself: " + held);
+          flow.event(entry, Number(chosen.at) || this.clock(), 'you chose to send it to the chief while recording');
         }
         await this.saveNote(entry);
       }
@@ -1294,8 +1239,6 @@ class Dictation extends EventEmitter {
         s.autoInsert = this.prefs.get('autoInsert', false) === true;
         // What the note is for comes from the note, not the panel: a retry goes on to the chief.
         const saved = (await this.loadNote(sessionId)) || entry;
-        // Started by another app (also after a Retry): its panel gets out of the way once sent.
-        if (saved.remote && typeof saved.remote === 'object') s.remote = saved.remote;
         const d = flow.delivery(saved, this.clock());
         // Don't send tapped on the note meanwhile: the panel's old choice doesn't bring it back.
         if (s.chief === QUEUED && !flow.meantForChief(saved) && 'intentDropped' in saved) s.chief = IDLE;
@@ -1306,8 +1249,8 @@ class Dictation extends EventEmitter {
           s.chiefAuto = true;
         } else if (d === flow.Delivery.NEEDS_OK) {
           s.chief = FAILED;
-          s.message = tr("Written down. It doesn't go to %1$s by itself (%2$s): read it in the note, then Send.", tr('your chief of staff'), flow.waitReason(saved, this.clock()));
-          this.emit('problem', { id: sessionId, title: tr('Not sent to %1$s: waits for you', tr('your chief of staff')), text: s.message });
+          s.message = tr("Written down. It doesn't go to %1$s by itself (%2$s): read it in the note, then Send.", this.link.who(), flow.waitReason(saved, this.clock()));
+          this.emit('problem', { id: sessionId, title: tr('Not sent to %1$s: waits for you', this.link.who()), text: s.message });
         }
         this.transition(COPIED, tr('Your text is ready to insert'));
         this.decide();
@@ -1336,12 +1279,12 @@ class Dictation extends EventEmitter {
       // Fail loudly: a notification too, until it's written down or discarded.
       this.emit('problem', {
         id: sessionId,
-        title: forChief ? tr('Not written down, not sent to %1$s', tr('your chief of staff')) : tr('Recording not written down'),
+        title: forChief ? tr('Not written down, not sent to %1$s', this.link.who()) : tr('Recording not written down'),
         text: why + ' ' + tr('The audio is kept: open it to retry.'),
       });
       this.transition(
         ERROR,
-        forChief ? tr("Not written down, so not sent to %1$s: %2$s It's kept; Retry tries again and then sends it.", tr('your chief of staff'), why) : why,
+        forChief ? tr("Not written down, so not sent to %1$s: %2$s It's kept; Retry tries again and then sends it.", this.link.who(), why) : why,
       );
     }
   }
@@ -1370,7 +1313,7 @@ class Dictation extends EventEmitter {
     } catch {
       throw new DictationError(tr('Could not update history.'));
     }
-    for (const key of ['sessionModel', 'sessionId', 'sessionCreated', 'recordingId', 'sessionIntent', 'sessionInterrupted', 'sessionRemote', 'sessionHeld', 'sessionInput']) this.prefs.remove(key);
+    for (const key of ['sessionModel', 'sessionId', 'sessionCreated', 'recordingId', 'sessionIntent', 'sessionInterrupted', 'sessionInput']) this.prefs.remove(key);
     if (id) this.emit('notes', id);
   }
 
@@ -1536,9 +1479,9 @@ class Dictation extends EventEmitter {
   /**
    * Hands what was said, with pasted text as context and the note's request ID, to the chief, if
    * NoteFlow lets it go for who asks: AUTO only a fresh note that's due (by itself), NOW also one
-   * waiting for its next try (bb just took something), USER any (the user tapped Chief or Send now;
+   * waiting for its next try (the service just took something), USER any (the user tapped Chief or Send now;
    * it's meant for the chief from then on). On failure the note keeps why; while it's fresh the
-   * outbox tries again (same request ID, checked first, so it never arrives twice). Returns null
+   * outbox tries again (same request ID, so it never arrives twice). Returns null
    * when it's there (now or before), else why not.
    */
   async sendNote(id, mode = 'USER') {
@@ -1578,16 +1521,12 @@ class Dictation extends EventEmitter {
               : d === flow.Delivery.SENDING
                 ? tr("It's being sent already.")
                 : d === flow.Delivery.NONE
-                  ? tr("It isn't meant for a chief.")
+                  ? tr("It isn't meant for your assistant.")
                   : tr('It waits for you: open the note to read it, then Send.');
           return;
         }
-        again = !!e.chiefRequest;
-        request = e.chiefRequest || this.newRequestId();
-        if (!again) {
-          if (this.answersWay() === 'chat') e.chiefWay = 'chat';
-          else delete e.chiefWay;
-        }
+        again = String(e.chiefRequest || '').length >= 8; // The link takes no shorter one.
+        request = again ? e.chiefRequest : this.newRequestId();
         flow.beginSend(e, request, now);
       });
     } catch (ex) {
@@ -1597,23 +1536,16 @@ class Dictation extends EventEmitter {
     const entry = await this.loadNote(id);
     if (!entry) return tr('This note was deleted.');
     // chiefText: the user sent it from a redo's version, whose words go.
-    const said = withContext(typeof entry.chiefText === 'string' ? entry.chiefText : saidOf(entry), entry.remote);
-    let chief = null;
-    try {
-      chief = this.chiefThread();
-    } catch {
-      chief = null;
-    }
+    const said = typeof entry.chiefText === 'string' ? entry.chiefText : saidOf(entry);
     const asked = this.clock();
     let why = null,
       cause = null,
       files = null;
     try {
-      if (!chief || !chief.id) throw new DictationError(tr('No chief of staff is set up. Set one up in Settings → bb.'));
-      files = await this.sendToChief(said, { request, recordingId: recordingIdOf(entry), chiefId: chief.id, again, way: entry.chiefWay || 'ntfy' });
+      files = await this.sendOver(entry, said, request);
     } catch (ex) {
       cause = ex;
-      const words = plainMessage(ex) ? ex.message : tr("bb couldn't be reached. Try again.");
+      const words = plainMessage(ex) ? ex.message : tr("%1$s couldn't be reached. Try again.", this.link.who(true));
       const detail = ex && ex.message && !words.includes(ex.message) ? ' (' + String(ex.message).replace(/\s+/g, ' ').slice(0, 300) + ')' : '';
       why = words + detail;
     }
@@ -1622,14 +1554,12 @@ class Dictation extends EventEmitter {
     let saved = null;
     try {
       await this.update(id, (e) => {
-        const step = addStep(e, CHIEF_STEP, CHIEF_TARGET, ms, null, why);
-        // Activity: how many files went along, and how ("upload", or "base64" as a fallback).
-        if (files && files.files > 0) Object.assign(step, { files: files.files, filesHow: files.how });
-        if (files && files.refused > 0) step.uploadRefused = files.refused;
-        if (files && Array.isArray(files.failed) && files.failed.length) step.filesFailed = files.failed.join('; ');
-        flow.log(e, asked, 'bb', 'the chief · request ' + request + (again ? ' (checked first)' : ''), ms, why);
+        const step = addStep(e, SEND_STEP, this.link.who(true), ms, null, why);
+        if (files && files.files > 0) step.files = files.files; // Activity: how many went along.
+        if (files && files.failed.length) step.filesFailed = files.failed.join('; ');
+        flow.log(e, asked, SEND_STEP, 'request ' + request, ms, why);
         if (why !== null) flow.sendFailed(e, why, this.clock());
-        else flow.sendDone(e, chief.id, chief.link || '', this.clock());
+        else flow.sendDone(e, this.link.host(), this.link.open(), this.clock());
         saved = { ...e };
       });
     } catch (ex) {
@@ -1641,13 +1571,13 @@ class Dictation extends EventEmitter {
       if (!saved || !flow.meantForChief(saved)) return why;
       this.outbox.failure(key, 'chief', 'Note to you, request ' + request, why, cause);
       if (saved && (flow.delivery(saved, this.clock()) === flow.Delivery.NEEDS_OK || (Number(saved.chiefTries) || 0) >= 2))
-        this.emit('problem', { id, title: tr('Not sent to %1$s', tr('your chief of staff')), text: why });
+        this.emit('problem', { id, title: tr('Not sent to %1$s', this.link.who()), text: why });
     } else {
       this.emit('resolved', id);
       if (again || (saved && (Number(saved.chiefTries) || 0) > 0)) {
         this.outbox.resolved(key);
         this.outbox.worked();
-      } else if (this.outbox.failuresWaiting() > 0 || (await this.outbox.waiting())) this.outbox.worked(); // bb takes messages: what waits goes too.
+      } else if (this.outbox.failuresWaiting() > 0 || (await this.outbox.waiting())) this.outbox.worked(); // It takes messages: what waits goes too.
     }
     return why;
   }
@@ -1661,15 +1591,14 @@ class Dictation extends EventEmitter {
       s.message =
         e && e.chiefQueued === true
           ? tr("Not sent yet: %1$s It's tried again by itself for a few minutes; the note says how it stands.", failed === null ? '' : failed)
-          : tr('Not sent to your chief of staff: %1$s', failed === null ? '' : failed);
+          : tr('Not sent to %1$s: %2$s', this.link.who(), failed === null ? '' : failed);
     } else {
       s.chief = DONE;
-      s.chiefLink = e.chiefLink || '';
       s.request = e.chiefRequest || '';
-      s.way = e.chiefWay || 'ntfy';
-      s.message = tr('Sent to your chief of staff');
-      if (current && this.hidden) this.emit('notice', tr('Sent to chief of staff'));
-      if (current && !this.hidden && !s.remote) this.listen(s, e.chiefSent || this.clock());
+      s.awaiting = true;
+      s.message = tr('Sent to %1$s', this.link.who());
+      if (e.chiefReply) this.replied(s.request, e.chiefReply); // It was quicker than this.
+      if (current && this.hidden) this.emit('notice', s.message);
     }
     if (current) {
       this.autoInsert(s);
@@ -1678,48 +1607,43 @@ class Dictation extends EventEmitter {
     }
   }
 
-  /** While the panel is open: the chief's text for this request, from its chat or the ntfy topic. */
-  listen(s, sentAt) {
-    this.stopListening();
-    if (!this.waitForChiefText || !s.request) return;
-    let handle = null,
-      found = false;
-    const onText = (text) => {
-      if (found || !text) return;
-      found = true;
-      this.keepReply(s, text);
-      if (this.session !== s) return;
-      s.reply = text;
-      s.message = tr('Your chief of staff sent text to insert');
-      if (this.listener === handle) this.listener = null;
-      stopHandle(handle);
-      this.changed();
-      this.touch();
-    };
-    try {
-      handle = this.waitForChiefText(s.request, Math.max(0, Math.floor(sentAt / 1000) - 5), onText, s.way) || null;
-    } catch {
-      return;
-    }
-    if (!found) this.listener = handle || { stop: noop };
-    else stopHandle(handle);
+  // What came back for a request (LinkNotes has it on the note already): the panel shows it if it's
+  // still about that note.
+
+  /** Text to insert. */
+  replied(request, text) {
+    const s = this.session;
+    if (!request || s.request !== request) return;
+    s.reply = text;
+    s.message = tr('%1$s sent text to insert', this.link.who(true));
+    this.changed();
+    this.touch();
   }
 
-  stopListening() {
-    const l = this.listener;
-    this.listener = null;
-    stopHandle(l);
+  /** Nothing more comes. */
+  answerDone(request) {
+    const s = this.session;
+    if (!request || s.request !== request) return;
+    s.awaiting = false;
+    this.changed();
+    this.touch();
   }
 
-  /** Keeps the chief's text with the note that asked for it. */
-  keepReply(s, text) {
-    if (!s.noteId) return;
-    this.update(s.noteId, (e) => {
-      e.chiefReply = text;
-      e.chiefReplyAt = this.clock();
-    }).catch(() => {
-      /* The text was still shown. */
-    });
+  /** It arrived, and no answer comes. */
+  answerFailed(request, why) {
+    const s = this.session;
+    if (!request || s.request !== request) return;
+    s.awaiting = false;
+    s.chief = FAILED;
+    s.request = '';
+    this.say(why);
+  }
+
+  /** Where the message is on its way (what: 'waiting', 'delivered', 'working'); why it waits, if it does. */
+  progress(request, what, why) {
+    const s = this.session;
+    if (!request || s.request !== request || s.reply) return;
+    this.say(what === 'waiting' && why ? tr("%1$s can't be reached right now: %2$s", this.link.who(true), why) : tr('Sent to %1$s', this.link.who()));
   }
 
   // ---------------------------------------------------------------- inserting
@@ -1753,6 +1677,7 @@ class Dictation extends EventEmitter {
         if (!r) {
           try {
             await this.copyText(text);
+            r = { how: 'copied' };
           } catch {
             /* Nothing more to fall back to. */
           }
@@ -1770,6 +1695,7 @@ class Dictation extends EventEmitter {
           (replaced ? tr('Replaced with the refined text') : tr('Inserted')) +
           (clipboard ? ' · ' + tr("this app only takes pastes, so it's on the clipboard too") : '');
       }
+      if (kind === 'chief' && r) this.taken(s);
       if (this.session === s) {
         this.changed();
         this.touch();
@@ -1814,10 +1740,9 @@ class Dictation extends EventEmitter {
   // ---------------------------------------------------------------- state
 
   newSession() {
-    this.stopListening();
     this.session = newSession();
     try {
-      this.session.chiefReady = !!this.chiefReady();
+      this.session.chiefReady = !!this.link.configured();
     } catch {
       this.session.chiefReady = false;
     }
@@ -1871,7 +1796,6 @@ class Dictation extends EventEmitter {
     this.destroyed = true;
     this.clearFeedback();
     this.stopTicker();
-    this.stopListening();
     if (this.capturing) {
       try {
         await this.microphone.stop();
@@ -1888,34 +1812,12 @@ class Dictation extends EventEmitter {
   }
 }
 
-/**
- * What goes to the chief: what was said, then the context of the app that started the dictation
- * (remote dictation), as its own block, so it's never mistaken for what was said.
- */
-function withContext(said, remote) {
-  const context = remote && typeof remote === 'object' ? String(remote.context || '').trim() : '';
-  if (!context) return said;
-  const by = String(remote.by || 'another app').replace(/["<>]/g, "'");
-  return String(said).trim() + '\n\n<context from="' + by + '">\n' + context + '\n</context>';
-}
-
-function stopHandle(h) {
-  if (!h) return;
-  try {
-    if (typeof h === 'function') h();
-    else if (typeof h.stop === 'function') h.stop();
-  } catch {
-    /* Already stopped. */
-  }
-}
-
 module.exports = {
   Dictation,
   DictationError,
   MemoryPendingAudio,
   FilePendingAudio,
   friendly,
-  withContext,
   readChunk,
   peakOf,
   inputLabel,
@@ -1930,7 +1832,6 @@ module.exports = {
   jevDetail,
   readAnswers,
   sum,
-  requestId,
   READY,
   RECORDING,
   STOPPING,
@@ -1952,8 +1853,7 @@ module.exports = {
   FRAME_BYTES,
   JEV_MODEL,
   JEV_TIMEOUT_MS,
-  CHIEF_STEP,
-  CHIEF_TARGET,
+  SEND_STEP,
   DEFAULT_MODEL,
   READY_DETAIL,
 };

@@ -108,7 +108,7 @@ class HistoryEntry {
   }
 
   /**
-   * One step of the activity log: "speech", "jev", "refine" or "bb" (older notes: "check",
+   * One step of the activity log: "speech", "jev", "refine" or "link" (older notes: "bb", "check",
    * "text", "simple", "smart", agent steps), the model, how long it took and what it cost (null
    * when unknown); detail is an error. The speech chunks of one recording add up to one step.
    * Returns the step (the stored object), e.g. to add Jev's "answer".

@@ -1,8 +1,8 @@
 'use strict';
 // Hands-free calls on the Mac: the call controller (src/core/handsfree-call.js, Android's
 // HandsFreeService without Android) wired to the Mac's pieces: the microphone in call mode (echo
-// cancelling on), the voice played by the audio window, live transcription, Jev, bb, the ntfy
-// replies, the sounds, the notes, and a small call bar floating over other apps.
+// cancelling on), the voice played by the audio window, live transcription, Jev, the link,
+// the sounds, the notes, and a small call bar floating over other apps.
 
 const path = require('path');
 const { BrowserWindow, ipcMain, screen, powerSaveBlocker } = require('electron');
@@ -12,7 +12,6 @@ const { Voice, choice: voiceChoice, createSpeaker, DEFAULT: DEFAULT_VOICE } = re
 const streaming = require('../core/streaming-speech');
 const jev = require('../core/jev');
 const cues = require('../core/cues');
-const chiefText = require('../core/chief-text');
 
 const RENDERER = path.join(__dirname, '..', 'renderer');
 
@@ -166,7 +165,7 @@ function createCall({ ctx, audio, shell }) {
   let voice = null;
   let bar = null;
   let blocker = -1;
-  /** The end of the last call, while it's still being told to the chief (quitting waits for it). */
+  /** The end of the last call, while it's still being told (quitting waits for it). */
   let ending = null;
 
   /** Android's wake lock: released however the call ends (End, "end the call", a failed microphone). */
@@ -201,16 +200,15 @@ function createCall({ ctx, audio, shell }) {
   }
 
   function newController(ownBlocker) {
-    const { prefs, vault, bb, openRouter, profile, history } = ctx;
+    const { prefs, vault, openRouter, profile, history } = ctx;
     voice = new Voice({ vault, player, log: (l) => ctx.log('voice: ' + l) });
     const choice = voiceChoice(prefs.get(HandsFree.VOICE, DEFAULT_VOICE.id));
     return new HandsFreeCall({
       prefs,
-      bb,
+      link: ctx.link,
       transcribe: (wav, { model, hints, signal }) => openRouter.transcribe(wav, model, hints, { signal }),
       speechModel: profile.fixedModel(),
-      sendFailed: (request, why, partly, ex) =>
-        ctx.outbox && ctx.outbox.failure('call:' + request, 'call', 'Hands-free message ' + request + (partly ? ' (the talker got it)' : ''), why, ex),
+      sendFailed: (request, why, ex) => ctx.outbox && ctx.outbox.failure('call:' + request, 'call', 'Hands-free message ' + request, why, ex),
       sent: () => ctx.outbox && ctx.outbox.callsArrive(),
       hintWords: profile.hintWords(),
       judge: (said, { sendWords, endWords, context }) => jev.turn(openRouter, said, sendWords, endWords, { context }),
@@ -239,21 +237,9 @@ function createCall({ ctx, audio, shell }) {
           }),
         stop: () => audio.micStop(),
       },
-      replies: ({ sinceSeconds, ours, untagged, onReply, onTrouble }) => {
-        if (bb.fromChat()) return ctx.answers.replies({ ours, untagged, onReply, onTrouble });
-        const r = new chiefText.Replies({ server: bb.ntfyServer(), topic: bb.ntfyTopic(), sinceSeconds, ours, untagged, onReply });
-        r.start();
-        return { close: () => r.finish() };
-      },
-      ends: ctx.callEnds,
       openSounds: (id) => ctx.callLeftovers.open(id),
       closeSounds: (sounds) => ctx.callLeftovers.close(sounds),
       logFile: ctx.files.handsFreeLog,
-      saveNote: async (entry) => {
-        history.save(entry);
-        prefs.set('historyRevision', Number(prefs.get('historyRevision', 0)) + 1);
-        ctx.emit('notes', entry.json.id);
-      },
       updateNote: async (request, fn) => {
         const e = history.all().find((n) => n.json.chiefRequest === request);
         if (!e) throw new Error('no note for request ' + request);
@@ -261,10 +247,8 @@ function createCall({ ctx, audio, shell }) {
         history.save(e);
         ctx.emit('notes', e.json.id);
       },
-      tellTalkerSkill: () => ctx.skills.safelyTellTalker(),
       onChange: changed,
       onEnded: () => {
-        bb.callWay = '';
         if (!api.active()) audio.mediaButtons(null);
         release(ownBlocker); // This call's own: a new call may hold another by now.
         changed();
@@ -345,7 +329,6 @@ function createCall({ ctx, audio, shell }) {
       if (api.active()) return;
       const at = shell.panelPosition ? shell.panelPosition() : null;
       blocker = powerSaveBlocker.start('prevent-app-suspension'); // Android's wake lock.
-      ctx.bb.callWay = ctx.bb.way(); // It ends the way it begins.
       controller = newController(blocker);
       controller.start({ seed });
       audio.mediaButtons(() => api.sendNow()); // The headset button sends, as on Android.

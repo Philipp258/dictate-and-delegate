@@ -4,7 +4,7 @@
 // is also the tooltip.
 //
 // While recording: ● 00:12 ■, ✨, 🧑‍💼, 📞, 📎, ✕; while transcribing: … ✨ 🧑‍💼; afterwards:
-// 📥 ✨ 🧑‍💼 ✕, and 🧑‍💼 📥 (Insert from chief) on a second row once the chief sent text. The ✕ is
+// 📥 ✨ 🧑‍💼 ✕, and 🧑‍💼 📥 (insert what the assistant sent) on a second row once it sent text. The ✕ is
 // always last, on the outer edge where close and cancel usually are. Ready, error and "no speech"
 // show a small icon with its line instead (mode "message"), or nothing (mode "hidden").
 
@@ -31,7 +31,7 @@ function iconName(state) {
 }
 
 const REFINE_LABEL = { queued: '✨ ✓', running: '✨ …', done: '✨ 📥', failed: '✨ ↻' };
-const CHIEF_LABEL = { queued: '🧑‍💼 ✓', running: '🧑‍💼 …', done: '🧑‍💼 ↗', failed: '🧑‍💼 ↻' };
+const CHIEF_LABEL = { queued: '🧑‍💼 ✓', running: '🧑‍💼 …', done: '🧑‍💼 ✓', failed: '🧑‍💼 ↻' };
 
 function refineName(state) {
   switch (state) {
@@ -48,18 +48,18 @@ function refineName(state) {
   }
 }
 
-function chiefName(state) {
+function chiefName(state, who, open) {
   switch (state) {
     case D.QUEUED:
-      return tr('🧑‍💼 Chief ✓');
+      return tr('🧑‍💼 Goes to %1$s ✓', who);
     case D.RUNNING:
       return tr('🧑‍💼 Sending…');
     case D.DONE:
-      return tr('Open chat ↗');
+      return open ? tr('Open ↗') : tr('Sent to %1$s', who);
     case D.FAILED:
       return tr('🧑‍💼 Send again');
     default:
-      return tr('🧑‍💼 Chief');
+      return tr('Send to %1$s', who);
   }
 }
 
@@ -69,7 +69,7 @@ function chiefName(state) {
  *   icon: { state, name } (message mode), detail (the state's line, e.g. for message mode),
  *   timer: { elapsed: '00:12', label: '● 00:12  ■' } | null,
  *   buttons: [{ id, label, name, enabled, fill: 'pill'|'teal'|'red', ring: null|'teal', state? }],
- *   extra: the second row ([] or Insert from chief), status: the status line ('' = none) }.
+ *   extra: the second row ([], or what the assistant sent), status: the status line ('' = none) }.
  * Button ids: stop, refine, chief, call, attach, insert, close, insertFromChief; the action each
  * stands for is the Dictation method stop(), tapRefine(), tapChief(), call(), attach(), insert(),
  * close(), insertFromChief().
@@ -91,6 +91,7 @@ function panelModel(snapshot) {
       detail: s.detail || '',
     };
 
+  const who = session.who || tr('your assistant');
   const refine = session.refine || D.IDLE;
   const chief = session.chief || D.IDLE;
   const chiefBusy = chief === D.QUEUED || chief === D.RUNNING;
@@ -108,14 +109,14 @@ function panelModel(snapshot) {
   };
   const chiefButton = {
     id: 'chief',
-    label: CHIEF_LABEL[chief] || '🧑‍💼',
-    name: chiefName(chief),
-    enabled: true,
+    label: chief === D.DONE && session.open ? '🧑‍💼 ↗' : CHIEF_LABEL[chief] || '🧑‍💼',
+    name: chiefName(chief, who, session.open),
+    enabled: chief !== D.DONE || !!session.open,
     fill: 'pill',
     ring: chiefBusy ? 'teal' : null,
     state: chief,
   };
-  const call = { id: 'call', label: '📞', name: tr('Hands-free call with your chief'), enabled: true, fill: 'pill', ring: null };
+  const call = { id: 'call', label: '📞', name: tr('Hands-free call with %1$s', who), enabled: true, fill: 'pill', ring: null };
   const attach = {
     id: 'attach',
     label: s.attached > 0 ? '📎 ' + s.attached : '📎',
@@ -152,7 +153,7 @@ function panelModel(snapshot) {
     if (!working) buttons.push(close);
   }
   const extra = session.reply
-    ? [{ id: 'insertFromChief', label: '🧑‍💼 📥', name: tr('Insert from chief'), enabled: true, fill: 'teal', ring: null }]
+    ? [{ id: 'insertFromChief', label: '🧑‍💼 📥', name: tr('Insert what %1$s sent', who), enabled: true, fill: 'teal', ring: null }]
     : [];
   return {
     mode: recording ? 'recording' : working ? 'processing' : 'result',

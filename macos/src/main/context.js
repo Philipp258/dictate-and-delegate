@@ -1,11 +1,12 @@
 'use strict';
-// Builds the app's services once: settings, the vault (secrets.json), the model clients, bb, ntfy,
+// Builds the app's services once: settings, the vault (secrets.json), the model clients, the link,
 // notes, attachments and audio archive. Main and the settings window's API both use this.
 
 const fs = require('fs');
 const path = require('path');
 const { app, nativeImage } = require('electron');
 
+const { tr } = require('../core/util');
 const { FilePrefs } = require('../core/store');
 const { FileVault } = require('./secrets');
 const openrouter = require('../core/openrouter');
@@ -17,11 +18,7 @@ const { Templates } = require('../core/templates');
 const { HistoryStore } = require('../core/history-store');
 const { Attachments, IMAGE_MAX_WIDTH, IMAGE_MAX_HEIGHT, JPEG_QUALITY } = require('../core/attachments');
 const { AudioArchive } = require('../core/audio-archive');
-const { BbOAuth } = require('../core/bb-oauth');
-const { BbBridge } = require('../core/bb-bridge');
-const { ChiefSkills } = require('../core/chief-skills');
-const { CallEnds } = require('../core/call-ends');
-const { ChatReader } = require('../core/chat-reader');
+const linkLib = require('../core/link');
 const handsFreeLog = require('../core/handsfree-log');
 const netLog = require('../core/net-log');
 const telemetryLib = require('../core/telemetry');
@@ -60,6 +57,9 @@ function throughSips(buffer) {
   });
 }
 
+/** The link's key in the vault. */
+const LINK_KEY = 'linkKey';
+
 async function createContext({ log: baseLog } = {}) {
   const data = app.getPath('userData');
   fs.mkdirSync(data, { recursive: true });
@@ -83,9 +83,8 @@ async function createContext({ log: baseLog } = {}) {
     windowLog: path.join(data, 'window.log'),
     telemetry: path.join(data, 'telemetry.jsonl'),
     everything: path.join(data, 'everything'),
-    answers: path.join(data, 'answers.json'),
+    link: path.join(data, 'link.json'),
     transcripts: dir('transcripts'),
-    meetingPages: dir('meeting-pages'),
   };
 
   // The network log (Copy network log): every request, with the network at that moment. Only
@@ -114,35 +113,17 @@ async function createContext({ log: baseLog } = {}) {
   const history = new HistoryStore(files.notes);
   const attachments = new Attachments({ dir: files.attachments, toJpeg });
   const archive = new AudioArchive({ dir: files.audio, prefs });
-  const oauth = new BbOAuth({ vault });
-  const bb = new BbBridge({ prefs, vault, oauth, log });
-  const skills = new ChiefSkills({ bridge: bb, prefs, log, onChange: () => ctx.emit('skills') });
-  bb.skills = skills;
-  bb.settleWay();
-  const answersState = new FilePrefs(files.answers);
-  const answers = new ChatReader({
-    bb,
-    state: answersState,
-    log,
-    there: () => ctx.windowOpen(),
-    keep: (request, text) => {
-      const e = history.all().find((n) => n.json.chiefRequest === request);
-      if (!e || e.json.chiefReply === text) return;
-      Object.assign(e.json, { chiefReply: text, chiefReplyAt: Date.now() });
-      history.save(e);
-      ctx.emit('notes', e.json.id);
-    },
-    onStatus: () => ctx.emit('settings', 'answersStatus'),
-  });
-  bb.answers = answers;
-  const callEnds = new CallEnds({ bb, state: answersState, reader: answers, log });
-  // Times, sizes and failures for the user's own bb (Desk). main says later what counts as busy.
+  /** The one way out. Its key is in the vault, everything else it knows in a file of its own. */
+  const hello = { version: app.getVersion(), device: require('os').hostname().replace(/\.local$/, '') };
+  const link = new linkLib.Link({ state: new FilePrefs(files.link), key: () => vault.get(LINK_KEY) || '', hello, log });
+  link.on('status', () => ctx.emit('settings', 'link'));
+  // Times, sizes and failures, for whoever looks after the app. main says later what counts as busy.
   const telemetry = telemetryLib.install(
     new telemetryLib.Telemetry({
       file: files.telemetry,
       state: new FilePrefs(path.join(data, 'telemetry.json')),
       prefs,
-      bb,
+      link,
       network: () => (netState ? netState.describe() : ''),
       os: process.getSystemVersion ? process.getSystemVersion() : '',
       app: app.getVersion(),
@@ -164,14 +145,24 @@ async function createContext({ log: baseLog } = {}) {
     history,
     attachments,
     archive,
-    oauth,
-    bb,
-    skills,
-    /** Reads the chief's answers from its chat (ChatReader); main says whether the window is open. */
-    answers,
-    /** Sees to it that the chief hears of every call's end (CallEnds). */
-    callEnds,
-    windowOpen: () => false,
+    link,
+    /** A link he pasted or opened: looks whether somebody answers there and takes its key, then uses it. Throws why not. */
+    async connect(text) {
+      const { address, key } = linkLib.parse(text);
+      const welcome = await linkLib.probe({ address, key }, hello);
+      vault.set(LINK_KEY, key);
+      await vault.flush();
+      link.use({ address }, welcome);
+      telemetry.linkChanged();
+      ctx.emit('settings', 'link');
+      return tr('✓  Connected to %1$s.', link.who());
+    },
+    forgetLink() {
+      link.forget();
+      vault.remove(LINK_KEY);
+      telemetry.linkChanged();
+      ctx.emit('settings', 'link');
+    },
     telemetry,
     version: app.getVersion(),
     /** The opt-in window log (Settings → Data): what opened windows and took the focus. */
@@ -200,7 +191,7 @@ async function createContext({ log: baseLog } = {}) {
       return jev.ask(openRouter, transcript, names);
     },
 
-    /** A tiny event bus between main's parts and the windows ("skills", "notes", "settings"…). */
+    /** A tiny event bus between main's parts and the windows ("notes", "settings"…). */
     on(event, fn) {
       if (!listeners.has(event)) listeners.set(event, new Set());
       listeners.get(event).add(fn);
@@ -220,4 +211,4 @@ async function createContext({ log: baseLog } = {}) {
   return ctx;
 }
 
-module.exports = { createContext, toJpeg };
+module.exports = { createContext, toJpeg, LINK_KEY };

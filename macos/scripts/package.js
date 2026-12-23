@@ -46,7 +46,7 @@ function stage() {
   const { devDependencies, scripts, ...rest } = pkg;
   fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify(rest, null, 2));
   copy(path.join(ROOT, 'src'), path.join(dir, 'src'));
-  copy(path.join(ROOT, '..', 'app', 'src', 'main', 'assets'), path.join(dir, 'assets'));
+  copy(path.join(ROOT, '..', 'app', 'src', 'main', 'assets', 'models.json'), path.join(dir, 'assets', 'models.json'));
   fs.copyFileSync(path.join(ROOT, 'build', 'icon.png'), path.join(dir, 'src', 'renderer', 'icon.png'));
   // ws is plain JS; koffi only needs its loader and the two macOS builds.
   copy(path.join(ROOT, 'node_modules', 'ws'), path.join(dir, 'node_modules', 'ws'));
@@ -82,7 +82,7 @@ async function wrap(dir, arch) {
     prune: false,
     osxSign: false,
     darwinDarkModeSupport: true,
-    protocols: [{ name: 'Dictate & Delegate sign-in', schemes: ['talkrouter'] }],
+    protocols: [{ name: 'Dictate & Delegate link', schemes: ['dictate-delegate'] }],
     extendInfo: {
       LSMinimumSystemVersion: '12.0',
       NSMicrophoneUsageDescription:
