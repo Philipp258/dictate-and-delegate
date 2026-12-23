@@ -423,6 +423,7 @@
     <string name="t_6358935d" formatted="false">Chiave salvata</string>
     <string name="t_63db1307" formatted="false">Nessun assistente è collegato.</string>
     <string name="t_63f3d623" formatted="false">Non ancora inviata: %1$s Riprova da sola per qualche minuto; la nota dice a che punto è.</string>
+    <string name="t_6453796c" formatted="false">Ciò che era ancora in viaggio, in entrambe le direzioni, non è stato leggibile all\'avvio dell\'app. Guarda gli ultimi messaggi della tua ultima chiamata nelle note.</string>
     <string name="t_64608f3a" formatted="false">Trascrizione in corso… %1$s, nuovo tentativo tra %2$d s (tentativo %3$d).</string>
     <string name="t_6515318d" formatted="false">Inoltrato</string>
     <string name="t_65175c76" formatted="false">Chiama %1$s</string>
@@ -527,6 +528,7 @@
     <string name="t_8293c75e" formatted="false">La connessione a %1$s è tornata</string>
     <string name="t_82a7b056" formatted="false">Il modello di testo non ha restituito nulla. Riprova.</string>
     <string name="t_82cf479c" formatted="false">Microfono in pausa per %1$.1f s dopo la risposta (eco)</string>
+    <string name="t_82e4285c" formatted="false">Forse è già arrivato: la connessione è caduta prima della conferma. Non viene inviato di nuovo.</string>
     <string name="t_83359c2b" formatted="false">Istruzioni per Perfeziona</string>
     <string name="t_836fe364" formatted="false">Riprova, poi invia</string>
     <string name="t_84119bba" formatted="false">Impossibile salvare i dati crittografati.</string>
@@ -839,7 +841,6 @@
     <string name="t_d3065220" formatted="false">Parla quanto vuoi, pause comprese: di %1$s alla fine per inviare, %2$s per terminare. Invia e il tasto delle cuffie inviano subito. Una risposta suona solo mentre sei in silenzio e non hai nulla da inviare; una che arriva mentre parli viene scartata, e il tuo prossimo messaggio lo dice. Parla sopra una risposta per fermarla.</string>
     <string name="t_d3d608f4" formatted="false">Controllo se hai finito…</string>
     <string name="t_d427e0ec" formatted="false">%1$d min</string>
-    <string name="t_d44d200e" formatted="false">Ciò che era ancora in viaggio non è stato leggibile all\'avvio dell\'app. Guarda gli ultimi messaggi della tua ultima chiamata nelle note.</string>
     <string name="t_d486aa0e" formatted="false">Pronto da inserire</string>
     <string name="t_d4b2bfd0" formatted="false">Connettersi a %1$s?</string>
     <string name="t_d56575b9" formatted="false">ora con %1$s</string>

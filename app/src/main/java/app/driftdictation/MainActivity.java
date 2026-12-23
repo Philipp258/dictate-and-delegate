@@ -2206,6 +2206,7 @@ public final class MainActivity extends Activity {
                   io.execute(
                       () -> {
                         String why = null;
+                        boolean maybe = Link.mayBeThere(this, NoteFlow.assistant(e.json), e.json.optString("chiefRequest"));
                         try {
                           long t = System.currentTimeMillis();
                           DictationService.update(this, id, n -> {
@@ -2221,7 +2222,7 @@ public final class MainActivity extends Activity {
                         }
                         String w = why;
                         main.post(() -> {
-                          toast(w == null ? tr("It won't be sent.") : w);
+                          toast(w != null ? w : maybe ? tr("It may already have arrived: the connection broke before that was confirmed. It isn't sent again.") : tr("It won't be sent."));
                           if (page.equals("note")) show("note");
                         });
                       })));

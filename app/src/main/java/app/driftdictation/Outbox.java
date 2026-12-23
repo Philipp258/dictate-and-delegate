@@ -613,7 +613,7 @@ final class Outbox {
           next = Math.min(next, toReport(context, a, forAssistant(list, a, first)).length() == 0 ? now + 3600_000L : Math.max(now, prefs(context).getLong(Assistants.key(a, REPORT_NEXT), now)));
     }
     next = Math.min(next, Everything.next(context));
-    // The longer it waits, the rarer: an assistant that's off overnight costs no battery all night.
+    // The longer the newest of it waits, the rarer: an assistant that's off overnight costs no battery all night.
     if (Link.pending(context)) next = Math.min(next, now + Math.max(60_000, Math.min(3600_000, Link.waiting(context) / 4)));
     if (next != Long.MAX_VALUE) schedule(context, Math.max(0, next - now));
   }

@@ -312,7 +312,7 @@ public final class HandsFreeService extends Service {
                   keepNote(m, thisCall, model, callAssistant, null);
                 } catch (Exception ex) {
                   ended(m, asked, ex);
-                  if (ex instanceof LinkClient.Later) keepNote(m, thisCall, model, callAssistant, Link.words(ex.getMessage()));
+                  if (ex instanceof LinkClient.Later && to.client.has(m.request())) keepNote(m, thisCall, model, callAssistant, Link.words(ex.getMessage()));
                   throw ex;
                 } finally {
                   to.noted(m.request());

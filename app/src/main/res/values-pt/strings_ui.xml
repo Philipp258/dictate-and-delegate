@@ -423,6 +423,7 @@
     <string name="t_6358935d" formatted="false">Chave guardada</string>
     <string name="t_63db1307" formatted="false">Nenhum assistente está ligado.</string>
     <string name="t_63f3d623" formatted="false">Ainda não enviada: %1$s Volta a tentar sozinha durante alguns minutos; a nota mostra como está.</string>
+    <string name="t_6453796c" formatted="false">O que ainda estava a caminho, em qualquer sentido, não pôde ser lido ao iniciar a app. Vê as últimas mensagens da tua última chamada nas tuas notas.</string>
     <string name="t_64608f3a" formatted="false">A transcrever… %1$s, nova tentativa daqui a %2$d s (tentativa %3$d).</string>
     <string name="t_6515318d" formatted="false">Reencaminhado</string>
     <string name="t_65175c76" formatted="false">Ligar a %1$s</string>
@@ -527,6 +528,7 @@
     <string name="t_8293c75e" formatted="false">A ligação a %1$s voltou</string>
     <string name="t_82a7b056" formatted="false">O modelo de texto não devolveu nada. Tenta de novo.</string>
     <string name="t_82cf479c" formatted="false">Microfone em pausa %1$.1f s após a resposta (eco)</string>
+    <string name="t_82e4285c" formatted="false">Pode já ter chegado: a ligação caiu antes da confirmação. Não é enviado outra vez.</string>
     <string name="t_83359c2b" formatted="false">Instruções para Refinar</string>
     <string name="t_836fe364" formatted="false">Tentar de novo e enviar</string>
     <string name="t_84119bba" formatted="false">Não foi possível guardar dados encriptados.</string>
@@ -839,7 +841,6 @@
     <string name="t_d3065220" formatted="false">Fala o tempo que quiseres, com pausas: diz %1$s no fim para enviar, %2$s para terminar. Enviar e o botão dos auscultadores enviam logo. Uma resposta só toca enquanto estás calado e sem nada por enviar; uma que chega enquanto falas é descartada, e a tua próxima mensagem di-lo. Fala por cima de uma resposta para a parar.</string>
     <string name="t_d3d608f4" formatted="false">A verificar se terminaste…</string>
     <string name="t_d427e0ec" formatted="false">%1$d min</string>
-    <string name="t_d44d200e" formatted="false">O que ainda estava a caminho não pôde ser lido ao iniciar a app. Vê as últimas mensagens da tua última chamada nas tuas notas.</string>
     <string name="t_d486aa0e" formatted="false">Pronto a inserir</string>
     <string name="t_d4b2bfd0" formatted="false">Ligar a %1$s?</string>
     <string name="t_d56575b9" formatted="false">agora com %1$s</string>
