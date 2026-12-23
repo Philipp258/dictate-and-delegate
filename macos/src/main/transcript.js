@@ -93,11 +93,12 @@ function createTranscripts({ ctx, audio, preload, problem = () => {} }) {
     await arrived;
   }
 
-  /** The app stopped in the middle of a meeting: nobody records it any more, so its rest and its end go now. */
+  /** The app stopped in the middle of a meeting: nobody records it any more, so its rest and its end go now. A page it missed comes. */
   function finishLeft() {
     for (const id of store.ids()) {
       try {
         const t = store.load(id);
+        if (t.meeting && t.meeting.page) feed.fetchPage(id); // Named before the app stopped, not fetched yet.
         if (followed(t)) feed.end(t);
       } catch (e) {
         ctx.log('meeting: ' + id + ' not finished: ' + e.message);

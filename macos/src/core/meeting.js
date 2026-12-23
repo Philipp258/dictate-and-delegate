@@ -8,13 +8,13 @@
 // last part, sent: turns handed to the link so far, sentAt: when, parts: [{ id, turns: the numbers
 // of its turns, now, again }] (again: why it
 // didn't get there, or the assistant stopped at it: its turns go with the next part), open: where the page can be read
-// outside the app, endedAt, again: why its end isn't done with }. Transcripts of versions before 1.0 have { threadId, artifact } instead:
+// outside the app, page: { file, size } of the newest page while it isn't fetched yet, endedAt, again: why its end isn't done with }. Transcripts of versions before 1.0 have { threadId, artifact } instead:
 // their page still shows, and nobody follows them any more.
 //
 // The parts are frames the link keeps on disk until the service has them, in order, across cuts and
 // restarts. Each frame's id begins with the transcript's, so what comes back finds its transcript.
 
-const { newId } = require('./link');
+const { newId, Refused } = require('./link');
 const { clockTime, speakerName } = require('./live-transcript');
 const { tr } = require('./util');
 
@@ -22,6 +22,8 @@ const { tr } = require('./util');
 const EVERY_MS = 3 * 60_000;
 /** The connection stays this long after the last thing sent: the page follows it. */
 const AFTER_MS = 10 * 60_000;
+/** A page that couldn't be fetched is tried again after these, then at the last. */
+const PAGE_AGAIN = [2_000, 5_000, 15_000, 60_000, 5 * 60_000];
 /** The largest page taken. */
 const PAGE_MAX = 2 * 1024 * 1024;
 
@@ -59,10 +61,16 @@ class MeetingFeed {
    * save(t): keeps it. page(id, html): keeps the page of transcript id. onChange(): the window shows
    * it. onPage(id): there's a new page. problem({ title, text }): something he must hear of.
    */
-  constructor({ link, load, save, page, log = () => {}, clock = () => Date.now(), onChange = () => {}, onPage = () => {}, problem = () => {}, everyMs = EVERY_MS }) {
-    Object.assign(this, { link, load, save, page, log, clock, onChange, onPage, problem, everyMs });
+  constructor({ link, load, save, page, log = () => {}, clock = () => Date.now(), onChange = () => {}, onPage = () => {}, problem = () => {}, everyMs = EVERY_MS, pageAgain = PAGE_AGAIN }) {
+    Object.assign(this, { link, load, save, page, log, clock, onChange, onPage, problem, everyMs, pageAgain });
     /** What went wrong last, by transcript: shown until something gets through again. */
     this.errors = new Map();
+    /** The same for its page, which comes another way: shown until one is there. */
+    this.pageErrors = new Map();
+    /** By transcript: a page being fetched, how often it failed, and when it's tried again. */
+    this.fetching = new Set();
+    this.tries = new Map();
+    this.timers = new Map();
     /** Frames on their way, by transcript. */
     this.going = new Map();
     this.release = null;
@@ -84,7 +92,7 @@ class MeetingFeed {
   state(id) {
     const sending = (this.going.get(id) || 0) > 0;
     const s = this.link.status();
-    return { who: this.link.who(), whyNot: this.whyNot(), sending, waiting: sending && !s.ready ? s.reason : '', error: this.errors.get(id) || '', everyMs: this.everyMs };
+    return { who: this.link.who(), whyNot: this.whyNot(), sending, waiting: sending && !s.ready ? s.reason : '', error: this.errors.get(id) || this.pageErrors.get(id) || '', everyMs: this.everyMs };
   }
 
   /** From now on it's followed: what is said after this goes. */
@@ -251,8 +259,8 @@ class MeetingFeed {
     this.onChange();
   }
 
-  /** The assistant's page of a meeting. */
-  came({ meeting, html, open }) {
+  /** The assistant's page of a meeting changed: it's fetched beside the connection, so it holds up no answer. */
+  came({ meeting, file, size, open }) {
     const id = transcriptOf(meeting);
     let t;
     try {
@@ -261,17 +269,102 @@ class MeetingFeed {
       return this.log('meeting: a page came for ' + meeting + ', whose transcript is deleted');
     }
     if (!t.meeting || t.meeting.id !== meeting) return this.log('meeting: a page came for ' + meeting + ', which nobody follows any more');
+    if (!/^[\w-]{8,64}$/.test(file || '')) return this.log('meeting: a page came for ' + meeting + ' without its file');
     t.meeting.open = /^https:\/\//.test(open || '') ? open : '';
-    if (typeof html !== 'string' || Buffer.byteLength(html) > PAGE_MAX) this.fault(t, tr('A new meeting page came, but it is larger than 2 MB, so the last one stays.'));
+    t.meeting.page = { file, size: Number(size) || 0 };
+    this.save(t); // The link won't name it again, also after a restart.
+    this.tries.delete(id); // A new one is tried at once.
+    this.fetchPage(id);
+  }
+
+  /** Fetches the newest page of a transcript's meeting, if there's one it doesn't have yet; again later when it can't. */
+  async fetchPage(id) {
+    clearTimeout(this.timers.get(id));
+    this.timers.delete(id);
+    if (this.fetching.has(id)) return; // It looks for a newer one when it's through.
+    this.fetching.add(id);
+    try {
+      for (;;) {
+        const wanted = this.wantedPage(id);
+        if (!wanted) return;
+        let html = null;
+        let failed = null;
+        try {
+          if (wanted.size > PAGE_MAX) throw new Refused(tr('it is larger than %1$d MB', 2));
+          html = await this.link.download(wanted.file, PAGE_MAX);
+        } catch (ex) {
+          failed = ex;
+        }
+        const now = this.wantedPage(id);
+        if (!now) return;
+        if (now.file !== wanted.file) continue; // A newer one came meanwhile.
+        if (this.settle(id, html, failed)) continue;
+        const n = this.tries.get(id) || 0;
+        this.tries.set(id, n + 1);
+        const timer = setTimeout(() => this.fetchPage(id), this.pageAgain[Math.min(n, this.pageAgain.length - 1)]);
+        if (timer.unref) timer.unref();
+        this.timers.set(id, timer);
+        return;
+      }
+    } catch (ex) {
+      this.log('meeting: page of ' + id + ': ' + ((ex && ex.stack) || ex));
+      this.pageFault(id, tr("The new meeting page couldn't be fetched: %1$s", (ex && ex.message) || String(ex)));
+    } finally {
+      this.fetching.delete(id);
+    }
+  }
+
+  /** What's to be fetched for a transcript, null for nothing: also when it's deleted or the link is another one. */
+  wantedPage(id) {
+    let t;
+    try {
+      t = this.load(id);
+    } catch {
+      return null;
+    }
+    const m = t.meeting;
+    if (!m || !m.page) return null;
+    if (m.host === this.link.host()) return m.page;
+    this.log('meeting: the page of ' + id + " isn't fetched: the link was changed");
+    delete m.page;
+    this.save(t);
+    return null;
+  }
+
+  /** What became of a fetch. True when it's over, false when it has to be tried again. */
+  settle(id, html, failed) {
+    let text = '';
+    if (failed instanceof Refused) text = tr('A new meeting page came, but %1$s, so the last one stays.', failed.message);
+    else if (failed) {
+      this.log('meeting: page of ' + id + ' not fetched: ' + failed.message);
+      // Once or twice is a short gap in the line; what stays so is said.
+      if ((this.tries.get(id) || 0) >= 2) this.pageFault(id, tr("The new meeting page couldn't be fetched: %1$s. It is tried again by itself.", failed.message.replace(/\.$/, '')));
+      return false;
+    } else if (html === null) this.log('meeting: page of ' + id + ' is gone: a newer one is on its way');
     else
       try {
         this.page(id, html);
       } catch (ex) {
         this.log('meeting: ' + ex.message);
-        this.fault(t, tr("A new meeting page came, but it couldn't be saved: %1$s", ex.message));
+        this.pageFault(id, tr("A new meeting page came, but it couldn't be saved: %1$s. It is tried again by itself.", ex.message.replace(/\.$/, '')));
+        return false;
       }
+    const t = this.load(id);
+    delete t.meeting.page;
     this.save(t);
+    this.tries.delete(id);
+    if (text) this.pageFault(id, text);
+    else if (html !== null) {
+      this.pageErrors.delete(id);
+      this.onChange();
+    }
     this.onPage(id);
+    return true;
+  }
+
+  pageFault(id, text) {
+    this.pageErrors.set(id, text);
+    this.onChange();
   }
 }
 

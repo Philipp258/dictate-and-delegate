@@ -496,6 +496,34 @@ class Link extends EventEmitter {
     return { file: id, name, type };
   }
 
+  /** Fetches a file the service named, as text, beside the connection; null: it isn't there (any more). */
+  async download(id, max) {
+    const url = this.s.address + '/v1/files/' + id;
+    // As long as a slow line needs, but never forever.
+    const signal = AbortSignal.timeout(30_000 + Math.round(max / 30));
+    return netLog.request('link file', 'GET', url, async (log) => {
+      log.sent(0);
+      // No other page in its place, like the login of something in between.
+      const r = await this.fetch(url, { headers: { Authorization: 'Bearer ' + this.key() }, redirect: 'error', signal });
+      log.status(r.status);
+      if (!r.ok) {
+        await r.arrayBuffer().catch(() => {});
+        if (r.status === 404) return null;
+        throw Object.assign(new Error('HTTP ' + r.status), { status: r.status });
+      }
+      const parts = [];
+      let size = 0;
+      for await (const part of r.body) {
+        size += part.length;
+        if (size > max) throw new Refused(tr('it is larger than %1$d MB', Math.round(max / 1048576)));
+        parts.push(part);
+      }
+      return Buffer.concat(parts).toString('utf8');
+    }).catch((ex) => {
+      throw ex instanceof Refused ? ex : explain(this.s.address, ex);
+    });
+  }
+
   // ---------------------------------------------------------------- when it's connected
 
   /** He does something that needs it: also one another app took over is made again. */
@@ -527,7 +555,9 @@ class Link extends EventEmitter {
       this.trying = 0;
       if (this.trouble && !this.replaced) this.trouble = null;
     }
-    const wait = this.ws && !this.needed() ? this.times.linger : Math.min(30_000, this.times.await);
+    const now = this.clock();
+    const soon = [this.warmTill, this.lookTill].filter((till) => till > now).map((till) => till - now + 1);
+    const wait = this.ws && !this.needed() ? this.times.linger : Math.min(30_000, this.times.await, ...soon);
     if (!this.ws && !this.needed()) return;
     this.tender = setTimeout(() => {
       if (this.ws && !this.needed()) this.drop();
