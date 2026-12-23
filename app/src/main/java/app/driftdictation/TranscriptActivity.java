@@ -81,6 +81,8 @@ public final class TranscriptActivity extends Activity {
   private android.widget.Switch phoneSwitch;
   private String shownPageFor = "";
   private int keepScroll = -1;
+  /** Why the page can't be shown ("" when it can): until its next version, or another transcript. */
+  private String pageBroken = "";
   /** What each card was built from: built again only when it changes. */
   private String alertsKey = "", meetingKey = "", tabsKey = "";
 
@@ -287,41 +289,6 @@ public final class TranscriptActivity extends Activity {
     body.addView(scroller, new FrameLayout.LayoutParams(-1, -1));
 
     pagePane = ui.vertical();
-    web = new WebView(this);
-    WebSettings s = web.getSettings();
-    // The page of the meeting: its own scripts run, but it reads nothing on the phone and loads nothing
-    // from outside (it is one self-contained file).
-    s.setJavaScriptEnabled(true);
-    s.setAllowFileAccess(false);
-    s.setAllowContentAccess(false);
-    s.setBlockNetworkLoads(true);
-    s.setDomStorageEnabled(false);
-    s.setAlgorithmicDarkeningAllowed(false);
-    web.setWebViewClient(
-        new WebViewClient() {
-          @Override
-          public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-            // A link on the page opens in the browser, not in place of the page.
-            Uri u = request.getUrl();
-            if ("https".equals(u.getScheme()) || "http".equals(u.getScheme()))
-              try {
-                startActivity(new Intent(Intent.ACTION_VIEW, u));
-              } catch (RuntimeException ex) {
-                fail(tr("No app opens this link: %1$s", u.toString()));
-              }
-            return true;
-          }
-
-          @Override
-          public void onPageFinished(WebView view, String url) {
-            if (keepScroll > 0) {
-              int y = keepScroll;
-              view.postDelayed(() -> view.scrollTo(0, y), 100);
-            }
-            keepScroll = -1;
-          }
-        });
-    pagePane.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
     body.addView(pagePane, new FrameLayout.LayoutParams(-1, -1));
     nopage = ui.text(tr("The meeting page appears here once there is one, a few minutes into the meeting."), 15, Ui.MUTED);
     nopage.setPadding(pad, ui.dp(24), pad, pad);
@@ -427,7 +394,7 @@ public final class TranscriptActivity extends Activity {
     renderMeeting(s, m, liveView);
 
     String id = currentId();
-    boolean hasPage = m != null || !hub.page(id).isEmpty();
+    boolean hasPage = m != null || hub.hasPage(id);
     if (!hasPage) pageTab = false;
     String tk = listing + "|" + hasPage + "|" + full + "|" + pageTab;
     if (!tk.equals(tabsKey)) {
@@ -527,7 +494,7 @@ public final class TranscriptActivity extends Activity {
   /** "Sent up to 14:05 · next around 14:08", "Sending…", "Not there yet (no answer); it goes by itself". */
   static String sentLine(Meeting.Kept m, Meeting.Feed feed, boolean recording, int turns) {
     String trouble = feed.sending(m) ? feed.trouble(m) : "";
-    String sent = !trouble.isEmpty() ? tr("Not there yet (%1$s); it goes by itself", trouble) : feed.sending(m) ? tr("Sending…") : m.part > 0 || m.id.isEmpty() ? tr("Sent up to %1$s", LiveTranscript.clockTime(m.sentAt)) : tr("Nothing sent yet");
+    String sent = !m.again.isEmpty() && !m.followed() ? tr("Not finished") : !trouble.isEmpty() ? tr("Not there yet (%1$s); it goes by itself", trouble) : feed.sending(m) ? tr("Sending…") : m.part > 0 || m.id.isEmpty() ? tr("Sent up to %1$s", LiveTranscript.clockTime(m.sentAt)) : tr("Nothing sent yet");
     if (recording && m.followed()) {
       String next = LiveTranscript.clockTime(m.sentAt + Meeting.EVERY_MS);
       sent += " · " + (turns > m.sent ? tr("next around %1$s", next) : tr("next around %1$s if anything is said", next));
@@ -553,9 +520,9 @@ public final class TranscriptActivity extends Activity {
       }
       String id = currentId();
       Meeting.Kept m = liveView ? s.meeting() : shown == null ? null : shown.meeting;
-      boolean again = m != null && m.again;
+      boolean again = m != null && !m.again.isEmpty() && !m.followed();
       String missing = hub.feed.error(id);
-      if (missing.isEmpty() && again) missing = tr("Not all of this meeting arrived.");
+      if (missing.isEmpty() && again) missing = hub.feed.unfinished(m);
       if (!missing.isEmpty()) list.add(new Alert(missing, again ? tr("Send again") : null, () -> run(tr("Sending…"), () -> hub.feed.again(id)), false));
       if (liveView && !hub.recoverError.isEmpty()) list.add(new Alert(hub.recoverError, null, null, false));
     }
@@ -602,7 +569,9 @@ public final class TranscriptActivity extends Activity {
     List<Integer> ready = Assistants.ready(this), willing = new ArrayList<>();
     for (int a : ready) if (Link.accepts(this, a, "meeting")) willing.add(a);
     String sent = m == null ? "" : sentLine(m, hub.feed, recording, liveView ? s.turns().size() : 0);
-    StringBuilder key = new StringBuilder(listing + "|" + full + "|" + id + "|" + liveView + "|" + s.state() + "|" + busy.isEmpty() + "|" + willing);
+    boolean newLink = false;
+    for (int a : Assistants.offered(this)) newLink |= Assistants.needsLink(this, a);
+    StringBuilder key = new StringBuilder(listing + "|" + full + "|" + id + "|" + liveView + "|" + s.state() + "|" + busy.isEmpty() + "|" + willing + newLink);
     for (int a : ready) key.append("|").append(Assistants.name(this, a));
     if (m != null) key.append("|").append(m.id).append(m.open).append(m.endedAt).append(sent);
     if (key.toString().equals(meetingKey)) return;
@@ -632,15 +601,18 @@ public final class TranscriptActivity extends Activity {
       card.addView(line);
     }
     if (followed || !liveView) return;
+    String who = willing.isEmpty() ? "" : Assistants.name(this, willing.get(0));
+    if (willing.size() > 1) who = tr("%1$s or %2$s", who, Assistants.name(this, willing.get(1)));
     String what =
-        ready.isEmpty() ? tr("Nobody follows this transcript: no assistant is connected.")
+        ready.isEmpty() ? newLink ? tr("Your assistant needs a new link: paste it in Settings → Assistant.") : tr("Nobody follows this transcript: no assistant is connected (Settings → Assistant).")
             : willing.isEmpty() ? tr("Nobody follows this transcript: %1$s doesn't take meetings.", Assistants.name(this, ready.get(0)))
-            : tr("Nobody follows this transcript. If an assistant does, what is said from then on goes there every 3 minutes, or at once with Send now, and a page of the meeting comes back.");
+            : (m != null && m.endedAt > 0 ? tr("%1$s followed until %2$s.", Assistants.name(this, m.assistant), LiveTranscript.clockTime(m.endedAt)) : tr("Nobody follows this yet."))
+                + " " + tr("Let %1$s follow: what is said from then on goes there every 3 minutes, or at once with Send now, and a page of the meeting comes back.", who);
     TextView whatView = ui.text(what, 13, Ui.MUTED);
     whatView.setPadding(0, 0, ui.dp(10), 0);
     card.addView(whatView);
     if (ready.isEmpty()) {
-      Button connect = small(tr("Open settings"), Ui.Kind.QUIET, v -> startActivity(new Intent(this, MainActivity.class).putExtra("open", "handsfree")));
+      Button connect = small(tr("Open settings"), Ui.Kind.QUIET, v -> startActivity(new Intent(this, MainActivity.class).putExtra("open", "connect")));
       connect.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
       connect.setPadding(0, 0, 0, 0);
       card.addView(connect);
@@ -682,21 +654,93 @@ public final class TranscriptActivity extends Activity {
 
   // ------------------------------------------------------------------ the page
 
-  /** Shows the page of the meeting (reload: it changed), or that there's none yet. */
+  /** The page's view, made when there is a page to show. Throws where this phone has none that works. */
+  private void makeWeb() {
+    if (web != null) return;
+    web = new WebView(this);
+    WebSettings s = web.getSettings();
+    // The page of the meeting: its own scripts run, but it reads nothing on the phone and loads nothing
+    // from outside (it is one self-contained file).
+    s.setJavaScriptEnabled(true);
+    s.setAllowFileAccess(false);
+    s.setAllowContentAccess(false);
+    s.setBlockNetworkLoads(true);
+    s.setDomStorageEnabled(false);
+    s.setAlgorithmicDarkeningAllowed(false);
+    web.setWebViewClient(
+        new WebViewClient() {
+          @Override
+          public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+            // A link on the page opens in the browser, not in place of the page.
+            Uri u = request.getUrl();
+            if (!request.hasGesture()) return true; // Only his tap leaves the page: its scripts can't send anything out that way.
+            if ("https".equals(u.getScheme()) || "http".equals(u.getScheme()))
+              try {
+                startActivity(new Intent(Intent.ACTION_VIEW, u));
+              } catch (RuntimeException ex) {
+                fail(tr("No app opens this link: %1$s", u.toString()));
+              }
+            return true;
+          }
+
+          /** The page brought its view down (too much for it): the app and a recording go on. */
+          @Override
+          public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail detail) {
+            pagePane.removeView(view);
+            view.destroy();
+            if (web == view) web = null;
+            hub.log("meeting: the page's view stopped" + (detail.didCrash() ? " (crashed)" : ""));
+            pageBroken = tr("The meeting page stopped working. It is shown again with its next version.");
+            render();
+            return true;
+          }
+
+          @Override
+          public void onPageFinished(WebView view, String url) {
+            if (keepScroll > 0) {
+              int y = keepScroll;
+              view.postDelayed(() -> view.scrollTo(0, y), 100);
+            }
+            keepScroll = -1;
+          }
+        });
+    pagePane.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
+  }
+
+  /** Shows the page of the meeting (reload: it changed), or why there's none. */
   private void showPage(boolean reload) {
     String id = currentId();
-    String html = hub.page(id);
-    boolean visible = !listing && (pageTab || full);
-    if (!visible) {
+    if (listing || !(pageTab || full)) {
       shownPageFor = "";
       return;
     }
-    pagePane.setVisibility(html.isEmpty() ? View.GONE : View.VISIBLE);
-    nopage.setVisibility(html.isEmpty() ? View.VISIBLE : View.GONE);
-    if (!html.isEmpty() && (reload || !id.equals(shownPageFor))) {
-      keepScroll = id.equals(shownPageFor) ? web.getScrollY() : -1;
+    if (reload || !id.equals(shownPageFor)) {
+      pageBroken = "";
+      boolean same = id.equals(shownPageFor);
       shownPageFor = id;
+      if (hub.hasPage(id) && !io.isShutdown())
+        io.execute(() -> {
+          String html = hub.page(id);
+          main.post(() -> load(id, html, same));
+        });
+    }
+    boolean there = hub.hasPage(id) && pageBroken.isEmpty();
+    pagePane.setVisibility(there ? View.VISIBLE : View.GONE);
+    nopage.setVisibility(there ? View.GONE : View.VISIBLE);
+    nopage.setText(pageBroken.isEmpty() ? tr("The meeting page appears here once there is one, a few minutes into the meeting.") : pageBroken);
+  }
+
+  private void load(String id, String html, boolean same) {
+    if (isDestroyed() || !id.equals(shownPageFor)) return;
+    try {
+      if (html.isEmpty()) throw new IllegalStateException(tr("it can't be read"));
+      makeWeb();
+      keepScroll = same ? web.getScrollY() : -1;
       web.loadDataWithBaseURL(null, html, "text/html", "utf-8", null);
+    } catch (RuntimeException ex) { // No WebView on this phone, or it is switched off.
+      hub.log("meeting: the page can't be shown: " + ex);
+      pageBroken = tr("The meeting page can't be shown on this phone: %1$s", String.valueOf(ex.getMessage()));
+      render();
     }
   }
 

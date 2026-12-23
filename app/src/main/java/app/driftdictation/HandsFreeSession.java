@@ -949,13 +949,15 @@ final class HandsFreeSession {
   /** Who the call is with, for what is said and shown; set before the first frame. */
   volatile String name = tr("your assistant");
 
-  /** Why the connection to the assistant is gone, "" while it's there (or being made); why the assistant itself can't be reached. */
+  /** Why the connection to the assistant is gone, "" while it's there (or being made); why the assistant itself can't be reached or pauses. */
   private volatile String gone = "", away = "";
+  private volatile boolean goneTried = true;
 
   /** The connection to the assistant is gone, for longer than a moment (why); back: "". Shown for as long as it lasts. */
-  void connectionGone(String why) {
+  void connectionGone(String why, boolean tried) {
     String before = gone;
     gone = why;
+    goneTried = tried;
     if (before.equals(why)) return;
     if (before.isEmpty()) {
       reason("The connection to %1$s is gone (%2$s). What you say is kept and goes once it's back.", name, why);
@@ -970,10 +972,10 @@ final class HandsFreeSession {
     listener.changed();
   }
 
-  /** How far a message is on the other side: the assistant can't be reached just now (why), or "" again. */
+  /** How far a message is on the other side: the assistant can't be reached just now or pauses, at a usage limit (why: the answer comes later by itself), or "" again. */
   void assistantAway(String why) {
     if (away.equals(why)) return;
-    if (away.isEmpty()) reason("%1$s can't be reached right now: %2$s", name, why);
+    if (away.isEmpty()) reason("Waiting for %1$s: %2$s", name, why);
     away = why;
     listener.changed();
   }
@@ -999,7 +1001,7 @@ final class HandsFreeSession {
     if (sounds.failing()) return tr("What you say can't be stored: it's only in memory, and lost if the app stops");
     if (offline) return tr("No internet connection: what you say is kept, and goes once it's back");
     if (!gone.isEmpty()) return tr("The connection to %1$s is gone (%2$s). What you say is kept and goes once it's back.", name, gone);
-    if (!away.isEmpty()) return tr("%1$s can't be reached right now: %2$s", name, away);
+    if (!away.isEmpty()) return tr("Waiting for %1$s: %2$s", name, away);
     if (catchUp && cut && catchUpFailed) return tr("Couldn't write down what you said: kept; tried again shortly, or press Send");
     if (catchUp) return tr("Live transcription is connecting again: what you say is kept and written down once it's back, or press Send");
     LiveText l = live;
@@ -1018,8 +1020,8 @@ final class HandsFreeSession {
   String troubleShort() {
     if (sounds.failing()) return tr("Storage full · words in memory");
     if (offline) return tr("No internet connection");
-    if (!gone.isEmpty()) return tr("Connection gone · trying again");
-    if (!away.isEmpty()) return tr("%1$s can't be reached", name);
+    if (!gone.isEmpty()) return goneTried ? tr("Connection gone · trying again") : tr("Connection gone · tap to see why");
+    if (!away.isEmpty()) return tr("Waiting for %1$s", name);
     if (catchUp && cut && catchUpFailed) return tr("Writing down failed · kept");
     if (catchUp) return tr("Live text away · words kept");
     LiveText l = live;
@@ -2126,9 +2128,10 @@ final class HandsFreeSession {
   /**
    * A piece of an answer (or news), written at that time (unix ms, 0 unknown): its audio is fetched
    * right away, while the floor stays open; once ready it's read on an open floor. News counts as
-   * coming with your latest message, also while that is on its way.
+   * coming with your latest message, also while that is on its way; not when it's late: from while
+   * there was no connection, and you've said something since that isn't there yet.
    */
-  void reply(String to, String text, long at, long n, boolean news) {
+  void reply(String to, String text, long at, long n, boolean news, boolean late) {
     String request = news ? lastRequest() : to;
     if (state == State.ENDED) {
       replyAfterEnd(request, text);
@@ -2153,6 +2156,7 @@ final class HandsFreeSession {
       // Not kept for later (its voice isn't even fetched): a reply for an older message, or one
       // arriving while you're saying something (words of yours this turn: dropsReplies).
       if (outdated(h)) dropped = "it answers an older message than your latest";
+      else if (late) dropped = "it was written before your latest message";
       else if (stopped(h)) dropped = "you talked over this answer";
       else if (dropsReplies(yourTurn(clock.getAsLong(), speaking))) dropped = "it came during your turn";
       old = dropped != null;

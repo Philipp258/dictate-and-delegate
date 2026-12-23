@@ -17,7 +17,8 @@ import org.json.JSONObject;
  * its disk ("got"), sends it again with the same ID after a drop, and reads what comes back by number,
  * so nothing is lost and nothing comes twice. No Android in here.
  *
- * <p>Locks: only this object's; nothing is called from while it's held (the disk aside).
+ * <p>Locks: only this object's; nothing is called from while it's held, and the disk is written
+ * outside of it (write), so neither the screen nor the voice ever waits for storage.
  */
 final class LinkClient {
   /** Where the state is kept across restarts of the app: one JSON text. */
@@ -29,15 +30,17 @@ final class LinkClient {
 
   /** What comes, in order, on one thread at a time. */
   interface Listener {
+    /** The link was an invitation, which works once: from now on this key counts. True: it's stored. */
+    boolean key(String key);
+
     void welcome(String name, String open, List<String> accepts);
 
     /** The connection is there again, or gone (why) for longer than a moment. */
     void connection(boolean up, String why);
 
-    /** To be read aloud, if its call is the one going on. */
-    void say(long n, String to, String call, String text, long at);
+    void say(long n, String to, String call, String text, long at, boolean late);
 
-    /** False: it couldn't be kept, so it comes again. */
+    /** False: it couldn't be kept, so it's handed over again later. */
     boolean insert(long n, String to, String title, String text, long at);
 
     /** The answer to a message is complete; or none will come (why). */
@@ -54,7 +57,7 @@ final class LinkClient {
     /** A message kept here that doesn't go by itself any more: refused, or too old. False: it couldn't be kept elsewhere. */
     boolean stays(JSONObject said, long made, String why);
 
-    /** Something of a meeting (by its ID) is there, or (why, else null) will not be. */
+    /** Something of a meeting (by its ID) is there, or (why, else null) will not be ("": it waited too long). */
     void meeting(String id, String why);
 
     /** The page of a meeting. */
@@ -138,6 +141,15 @@ final class LinkClient {
   /** Something went out and nothing at all came since: the connection is dead (longer each time in a row). */
   static volatile long[] ANSWER_MS = {5_000, 10_000, 20_000};
 
+  /** The slowest line that still counts as one: 4 KB a second. */
+  static final int SLOW_BYTES_PER_MS = 4;
+
+  /** What couldn't be kept is tried again after this. */
+  static volatile long KEEP_AGAIN_MS = 60_000;
+
+  /** The other side keeps nothing longer than this: nobody needs to hear then what became of it. */
+  static final long GONE_FOR_GOOD_MS = 14 * 24 * 60 * 60_000L;
+
   /** A drop shorter than this isn't worth a word. */
   static volatile long GONE_MS = 2_000;
 
@@ -146,7 +158,8 @@ final class LinkClient {
 
   static volatile long FRESH_MS = 15 * 60_000;
 
-  private final Address address;
+  /** Its key changes once when the link was an invitation. */
+  private volatile Address address;
   private final String app, version, device;
   private final Disk disk;
   private final Listener listener;
@@ -191,15 +204,32 @@ final class LinkClient {
       return json.optString("t").equals("said");
     }
 
+    /** Somebody's words, a meeting's too. */
+    boolean words() {
+      return said() || json.optString("t").equals("transcript");
+    }
+
     /** The meeting it belongs to, "" for none. */
     String meeting() {
       return json.optString("meeting");
     }
+
+    boolean extra() {
+      String t = json.optString("t");
+      return t.equals("data") || t.equals("report");
+    }
+
+    /** Its size, once it went out. */
+    int size;
   }
 
   // The state, all under this object's lock.
   private String box = "";
-  private long after;
+
+  /** The newest item taken; and those before it that couldn't be kept (its text null after a restart: it comes again). */
+  private long seen, keepAgain;
+  private final java.util.TreeMap<Long, JSONObject> unkept = new java.util.TreeMap<>();
+
   private final Map<String, Frame> frames = new LinkedHashMap<>();
   /** The latest messages that are there: "got" may come before whoever sent one waits for it. */
   private final Map<String, Boolean> there =
@@ -209,20 +239,49 @@ final class LinkClient {
           return size() > 100;
         }
       };
+  /** The latest messages answered to the end: sent again (their "got" was lost), nothing more is to come. Kept over a restart. */
+  private final java.util.Set<String> answered = new java.util.LinkedHashSet<>();
+
+  /** Messages he let go that had gone out already: if an answer comes, they were there after all. */
+  private final Map<String, Frame> letGo =
+      new LinkedHashMap<>() {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, Frame> eldest) {
+          return size() > 20;
+        }
+      };
+
   /** Messages the other side has, whose answer isn't complete: ID → when (wall clock). */
   private final Map<String, Long> open = new LinkedHashMap<>();
-  /** The call going on ("" none), and its items that weren't heard to the end nor reported: n → the words heard. */
+  /** Those of them whose answer waits, as the other side last said: why. */
+  private final Map<String, String> waits = new java.util.HashMap<>();
+  /** The call going on ("" none), and earlier ones whose end wasn't told yet (its last words are on their way). */
   private String call = "";
-  private final java.util.TreeMap<Long, String> says = new java.util.TreeMap<>();
+  private final java.util.Set<String> ending = new java.util.LinkedHashSet<>();
+
+  /** What of an item of a call was heard ("" nothing, null not known). */
+  private record Say(String call, String upTo) {}
+
+  /** The items of those calls that weren't heard to the end nor reported. */
+  private final java.util.TreeMap<Long, Say> says = new java.util.TreeMap<>();
 
   private final Map<String, Long> holds = new java.util.HashMap<>();
   private Conn conn;
   private Thread keeper;
-  private boolean stopped, up, told = true, dirty;
+  private boolean stopped, told = true;
+  /** Counts the changes of the state: how many there were, are on the disk, and were tried by the keeper. */
+  private long changed, tried;
+  private volatile long stored;
   private int tries, dead;
-  private long nextTry, downSince;
-  private String why = "";
-  private Block block = Block.NONE;
+  private long nextTry;
+  // Read without the lock: the screen asks every second.
+  private volatile boolean up;
+  private volatile long downSince;
+  private volatile String why = "";
+  private volatile Block block = Block.NONE;
+
+  /** Why the stored state couldn't be read: what had waited in it is gone. null: it was. */
+  final String broken;
 
   LinkClient(Address address, String app, String version, String device, Disk disk, Listener listener, LongSupplier clock) throws IOException {
     this.address = address;
@@ -234,11 +293,18 @@ final class LinkClient {
     this.clock = clock;
     downSince = clock.getAsLong();
     String saved = disk.load();
-    if (saved == null || saved.isEmpty()) return;
-    try {
+    String unreadable = null;
+    if (saved != null && !saved.isEmpty()) try {
       JSONObject o = new JSONObject(saved);
       box = o.optString("box");
-      after = o.optLong("after");
+      seen = Math.max(o.optLong("after"), o.optLong("seen"));
+      JSONArray u = o.optJSONArray("unkept"), e = o.optJSONArray("ending"), d = o.optJSONArray("answered");
+      for (int i = 0; d != null && i < d.length(); i++) {
+        answered.add(d.getString(i));
+        there.put(d.getString(i), true);
+      }
+      for (int i = 0; u != null && i < u.length(); i++) unkept.put(u.getLong(i), null);
+      for (int i = 0; e != null && i < e.length(); i++) ending.add(e.getString(i));
       call = o.optString("call");
       JSONArray f = o.optJSONArray("frames");
       for (int i = 0; f != null && i < f.length(); i++) {
@@ -253,39 +319,86 @@ final class LinkClient {
         String id = i.next();
         open.put(id, a.optLong(id));
       }
+      JSONObject w = o.optJSONObject("waits");
+      if (w != null) for (java.util.Iterator<String> i = w.keys(); i.hasNext(); ) {
+        String id = i.next();
+        waits.put(id, w.optString(id));
+      }
       JSONArray s = o.optJSONArray("says");
-      for (int i = 0; s != null && i < s.length(); i++) says.put(s.getJSONObject(i).getLong("n"), s.getJSONObject(i).isNull("upTo") ? null : s.getJSONObject(i).getString("upTo"));
+      for (int i = 0; s != null && i < s.length(); i++) {
+        JSONObject x = s.getJSONObject(i);
+        says.put(x.getLong("n"), new Say(x.optString("call", call), x.isNull("upTo") ? null : x.getString("upTo")));
+      }
     } catch (JSONException ex) {
-      throw new IOException("the link's state can't be read: " + ex.getMessage());
+      // Rather a link that begins anew than one that never works again.
+      unreadable = String.valueOf(ex.getMessage());
+      NetLog.event("link: state not readable", "", "begins anew", "", "");
+      box = call = "";
+      answered.clear();
+      there.clear();
+      seen = 0;
+      unkept.clear();
+      frames.clear();
+      open.clear();
+      waits.clear();
+      ending.clear();
+      says.clear();
     }
+    broken = unreadable;
+  }
+
+  /** Under the lock: the number everything before and with it is done with. */
+  private long past() {
+    return unkept.isEmpty() ? seen : unkept.firstKey() - 1;
   }
 
   /** Under the lock. */
-  private void save(boolean hard) throws IOException {
-    dirty = false;
+  private String state() {
     try {
       JSONArray f = new JSONArray(), s = new JSONArray();
       for (Frame x : frames.values())
         if (x.keep) f.put(new JSONObject().put("f", x.json).put("made", x.made).put("went", x.went).putOpt("refused", x.refused == null ? null : String.valueOf(x.refused.getMessage())));
-      for (Map.Entry<Long, String> x : says.entrySet()) s.put(new JSONObject().put("n", x.getKey()).put("upTo", x.getValue() == null ? JSONObject.NULL : x.getValue()));
-      disk.save(new JSONObject().put("box", box).put("after", after).put("call", call).put("frames", f).put("open", new JSONObject(open)).put("says", s).toString(), hard);
+      for (Map.Entry<Long, Say> x : says.entrySet())
+        s.put(new JSONObject().put("n", x.getKey()).put("call", x.getValue().call()).put("upTo", x.getValue().upTo() == null ? JSONObject.NULL : x.getValue().upTo()));
+      return new JSONObject().put("box", box).put("after", past()).put("seen", seen).put("unkept", new JSONArray(unkept.keySet())).put("call", call).put("ending", new JSONArray(ending)).put("frames", f)
+          .put("open", new JSONObject(open)).put("waits", new JSONObject(waits)).put("answered", new JSONArray(answered)).put("says", s).toString();
     } catch (JSONException impossible) {
       throw new IllegalStateException(impossible);
     }
   }
 
+  /** Held while the state is written: one at a time, the newest last. Taken before this object's lock, never while holding it. */
+  private final Object writing = new Object();
+
+  /** Writes the state, if it isn't on the disk as it is. Never under the lock. Throws when it couldn't be. */
+  private void write() throws IOException {
+    synchronized (writing) {
+      long now;
+      String state;
+      boolean words = false;
+      synchronized (this) {
+        if (stopped || stored >= changed) return;
+        now = tried = changed;
+        for (Frame f : frames.values()) if (f.keep && f.words()) words = true;
+        state = state();
+      }
+      disk.save(state, words);
+      stored = now; // Only here, under "writing".
+    }
+  }
+
   /** The same, where what isn't written now is written with the next change (it's only read again after a restart). */
-  private void saveNow() {
+  private void writeNow() {
     try {
-      save(false);
+      write();
     } catch (IOException ex) {
       NetLog.event("link: state not stored", "", String.valueOf(ex.getMessage()), "", "");
     }
   }
 
-  /** Written by the keeper in a moment: nothing that plays or listens waits for the disk. */
-  private void saveSoon() {
-    dirty = true;
+  /** Under the lock: the state changed. Written by the keeper in a moment, unless write is called sooner. */
+  private void change() {
+    changed++;
     notifyAll();
   }
 
@@ -335,33 +448,38 @@ final class LinkClient {
   }
 
   /** Stops for good (the link was changed or forgotten). */
-  synchronized void stop() {
-    stopped = true;
-    if (conn != null) drop("closed", false);
-    notifyAll();
+  void stop() {
+    synchronized (this) {
+      stopped = true;
+      if (conn != null) drop("closed", false);
+      notifyAll();
+    }
+    synchronized (writing) {
+      // From here on nothing is written any more: its file can go.
+    }
   }
 
-  synchronized boolean connected() {
+  boolean connected() {
     return up;
   }
 
   /** Why there's no connection right now; "" while there is one. */
-  synchronized String why() {
+  String why() {
     return up ? "" : why;
   }
 
-  synchronized Block block() {
+  Block block() {
     return block;
   }
 
   /** A connection was tried and didn't come about, or broke, and isn't back. */
-  synchronized boolean gone() {
+  boolean gone() {
     return !up && (block != Block.NONE || !why.isEmpty() && clock.getAsLong() - downSince >= GONE_MS);
   }
 
-  /** Messages whose answers aren't complete, as far as the app knows. */
+  /** Messages whose answers aren't complete, as far as the app knows, or a text that couldn't be kept. */
   synchronized boolean awaits() {
-    return !open.isEmpty();
+    return !open.isEmpty() || !unkept.isEmpty();
   }
 
   /** Something kept here hasn't arrived yet. */
@@ -374,6 +492,24 @@ final class LinkClient {
   synchronized boolean going(String meeting) {
     for (Frame f : frames.values()) if (f.meeting().equals(meeting)) return true;
     return false;
+  }
+
+  /** How long the newest of it has waited, ms: an old leftover doesn't set the pace for what he just said. */
+  synchronized long waiting() {
+    long newest = 0;
+    for (Frame f : frames.values()) if (f.refused == null) newest = Math.max(newest, f.made);
+    return Math.max(0, wallNow() - newest);
+  }
+
+  /** It went out and wasn't confirmed: it may be there. */
+  synchronized boolean mayBeThere(String id) {
+    Frame f = frames.get(id);
+    return f != null && f.went;
+  }
+
+  /** It's here to go by itself, or arrived since the app started. */
+  synchronized boolean has(String id) {
+    return frames.containsKey(id) || there.containsKey(id);
   }
 
   /** Under the lock. */
@@ -393,12 +529,20 @@ final class LinkClient {
       Boolean tell = null;
       String reason = "";
       List<Frame> old;
+      List<JSONObject> again = new ArrayList<>();
+      boolean write;
       synchronized (this) {
-        if (dirty) saveNow();
         if (stopped) return;
+        write = changed > tried;
         old = tooOld();
+        if (!unkept.isEmpty() && clock.getAsLong() >= keepAgain) {
+          keepAgain = clock.getAsLong() + KEEP_AGAIN_MS;
+          for (JSONObject x : unkept.values()) if (x != null) again.add(x);
+        }
       }
+      if (write) writeNow();
       for (Frame f : old) leave(f, "");
+      for (JSONObject x : again) if (insert(x)) kept(x.optLong("n"));
       synchronized (this) {
         if (stopped) return;
         long now = clock.getAsLong(), next = Long.MAX_VALUE;
@@ -417,12 +561,17 @@ final class LinkClient {
           Conn c = conn;
           long wall = System.currentTimeMillis();
           if (!c.ready) {
-            if (now - c.began >= CONNECT_MS) drop("no answer", true);
-            else next = c.began + CONNECT_MS;
+            // Open, and no welcome: as dead as one that goes silent later.
+            long until = c.greeted == 0 ? c.began + CONNECT_MS : c.greeted + ANSWER_MS[Math.min(dead, ANSWER_MS.length - 1)];
+            if (now >= until) {
+              if (c.greeted != 0) dead++;
+              drop("no answer", true);
+            } else next = until;
           } else {
             long quiet = wall - c.socket.lastFrameAt;
-            long answer = ANSWER_MS[Math.min(dead, ANSWER_MS.length - 1)];
-            if (quiet >= SILENT_MS || c.asked > 0 && c.socket.lastFrameAt < c.asked && wall - c.asked >= answer) {
+            answered(c);
+            long answer = ANSWER_MS[Math.min(dead, ANSWER_MS.length - 1)] + underWay(c);
+            if (quiet >= SILENT_MS || c.unanswered() && wall - c.silentSince() >= answer) {
               dead++;
               drop("no answer", true);
             } else {
@@ -431,7 +580,7 @@ final class LinkClient {
                 c.ping = true;
               }
               next = Math.min(c.pinged + PING_MS, now + Math.max(1, SILENT_MS - quiet));
-              if (c.asked > 0 && c.socket.lastFrameAt < c.asked) next = Math.min(next, now + Math.max(1, answer - (wall - c.asked)));
+              if (c.unanswered()) next = Math.min(next, now + Math.max(1, answer - (wall - c.silentSince())));
             }
           }
         }
@@ -442,8 +591,10 @@ final class LinkClient {
         } else if (!up && told && !why.isEmpty()) next = Math.min(next, Math.max(now + 1, downSince + GONE_MS));
         // Holds, awaited answers and messages run out: looked at again now and then.
         next = Math.min(next, now + (wanted(now) ? 30_000 : Long.MAX_VALUE / 4));
+        for (JSONObject x : unkept.values()) if (x != null) next = Math.min(next, Math.max(now + 1, keepAgain));
         for (Frame f : frames.values()) if (f.notBefore > wallNow()) next = Math.min(next, now + f.notBefore - wallNow());
-        if (start == null && tell == null && !dirty) {
+        for (Frame f : frames.values()) if (f.keptUntil > wallNow()) next = Math.min(next, now + f.keptUntil - wallNow());
+        if (start == null && tell == null && changed <= tried && tooOld().isEmpty()) {
           notifyAll(); // Its writer: a ping may be due.
           try {
             wait(Math.max(1, next - now));
@@ -457,30 +608,52 @@ final class LinkClient {
     }
   }
 
+  /** Under the lock: everything asked on this connection was answered, so it isn't a dead one. */
+  private void answered(Conn c) {
+    if (c.ready && c.pings > 0 && !c.unanswered()) dead = 0;
+  }
+
+  private long underWay(Conn c) {
+    long words = 0, extra = 0;
+    boolean waiting = false;
+    for (Frame f : frames.values()) {
+      if (f.refused != null || f.notBefore > wallNow()) continue;
+      if (!f.extra()) waiting = true;
+      if (!c.out.contains(f.id)) continue;
+      if (f.extra()) extra += f.size;
+      else words += f.size;
+    }
+    return Math.min(35_000, (waiting ? words : words + extra) / SLOW_BYTES_PER_MS);
+  }
+
   private static long wallNow() {
     return System.currentTimeMillis();
   }
 
   private List<Frame> tooOld() {
     List<Frame> out = new ArrayList<>();
-    boolean call = holds.containsKey(CALL);
-    for (Frame f : frames.values()) if (f.keep && f.said() && f.waiters == 0 && !f.mine && wallNow() >= f.keptUntil && (f.refused != null || !call && wallNow() - f.made >= FRESH_MS)) out.add(f);
+    if (frames.values().removeIf(f -> f.keep && !f.said() && f.meeting().isEmpty() && wallNow() - f.made >= GONE_FOR_GOOD_MS)) change();
+    boolean on = holds.containsKey(CALL);
+    for (Frame f : frames.values())
+      if (!f.meeting().isEmpty() && wallNow() - f.made >= GONE_FOR_GOOD_MS) out.add(f);
+      else if (f.keep && f.said() && f.waiters == 0 && !f.mine && wallNow() >= f.keptUntil && (f.refused != null || !(on && f.json.optString("call").equals(call)) && wallNow() - f.made >= FRESH_MS)) out.add(f);
     return out;
   }
 
   /** It doesn't go by itself any more: whoever listens keeps it, then it's let go here. */
   private void leave(Frame f, String reason) {
-    boolean taken = listener.stays(f.json, f.made, f.refused != null ? String.valueOf(f.refused.getMessage()) : reason);
+    boolean meeting = !f.meeting().isEmpty(), taken = meeting || listener.stays(f.json, f.made, f.refused != null ? String.valueOf(f.refused.getMessage()) : reason);
     synchronized (this) {
       if (!taken) {
-        f.keptUntil = wallNow() + 60_000;
+        f.keptUntil = wallNow() + KEEP_AGAIN_MS;
         return;
       }
       frames.remove(f.id);
-      untell(f);
-      saveNow();
-      notifyAll();
+      if (!meeting) untell(f);
+      change();
     }
+    writeNow();
+    if (meeting) listener.meeting(f.id, reason);
   }
 
   /** Under the lock: this connection is over. */
@@ -504,10 +677,29 @@ final class LinkClient {
     final long began;
     volatile WebSocket socket;
     boolean ready, ping, over;
+
+    /** When it was open and hello went out; 0: not yet. */
+    long greeted;
     long readyAt, pinged;
 
-    /** When something went out that wants an answer, and none came yet (wall clock); 0: none. */
+    /** The newest item when it opened: up to this one they are from before it. */
+    long newest;
+
+    /** When the first thing still unanswered went out (wall clock). */
     long asked;
+
+    /** The number of the last ping: one goes with everything that wants an answer. */
+    long pings;
+
+    /** The last ping isn't answered: the other side hasn't read what went before it. */
+    boolean unanswered() {
+      return ready && socket.ponged < pings;
+    }
+
+    /** Since when nothing at all came though something is unanswered (wall clock). */
+    long silentSince() {
+      return Math.max(asked, socket.lastFrameAt);
+    }
 
     final java.util.Set<String> out = new java.util.HashSet<>();
     long past;
@@ -540,43 +732,56 @@ final class LinkClient {
             return;
           }
           hello = new JSONObject().put("t", "hello").put("v", VERSION).put("app", app).put("version", version).put("device", device)
-              .put("box", box.isEmpty() ? JSONObject.NULL : box).put("after", after);
-          past = after;
+              .put("box", box.isEmpty() ? JSONObject.NULL : box).put("after", past());
+          past = past();
+          greeted = clock.getAsLong();
+          LinkClient.this.notifyAll(); // The keeper watches for the welcome.
         }
         s.send(hello.toString());
         while (true) {
           String text = null;
-          boolean ask = false;
+          boolean ask = false, first = false;
+          long number = 0;
           synchronized (LinkClient.this) {
             while (text == null && !ask) {
               if (over) return;
               if (ready) {
                 long now = System.currentTimeMillis();
+                Frame go = null;
                 for (Frame f : frames.values()) {
                   if (f.got || f.refused != null || f.notBefore > now || out.contains(f.id)) continue;
-                  out.add(f.id);
-                  if (!f.went) {
-                    f.went = true;
-                    if (f.keep) saveNow();
-                  }
-                  text = f.json.toString();
-                  ask = true;
-                  break;
+                  if (go == null || go.extra() && !f.extra()) go = f;
+                  if (!go.extra()) break;
                 }
-                if (text == null && past < after) {
-                  past = after;
-                  text = new JSONObject().put("t", "past").put("n", after).toString();
+                if (go != null) {
+                  out.add(go.id);
+                  if (!go.went) {
+                    go.went = true;
+                    if (go.keep) change();
+                    first = go.keep && go.json.optString("t").equals("call"); // Whether its end must be told hangs on it.
+                  }
+                  text = go.json.toString();
+                  go.size = text.length();
+                  ask = true;
+                }
+                if (text == null && past < past()) {
+                  past = past();
+                  text = new JSONObject().put("t", "past").put("n", past).toString();
                 }
                 if (ping) ask = true;
                 ping = false;
               }
-              if (ask && (asked == 0 || socket.lastFrameAt >= asked)) asked = now();
+              if (ask) {
+                if (!unanswered()) asked = now();
+                number = ++pings;
+              }
               if (text == null && !ask) LinkClient.this.wait();
             }
             if (ask) LinkClient.this.notifyAll(); // The keeper watches for an answer.
           }
+          if (first) writeNow();
           if (text != null) s.send(text);
-          if (ask) s.ping(); // Answered at once, also while the other side is busy with it.
+          if (ask) s.ping(number); // Answered at once, also while the other side is busy with it.
         }
       } catch (InterruptedException | JSONException ex) {
         ended(1006, String.valueOf(ex.getMessage()));
@@ -604,7 +809,7 @@ final class LinkClient {
         if (conn != this) return;
         if (code == REPLACED_CODE) block = Block.REPLACED;
         if (code == VERSION_CODE) block = Block.VERSION;
-        drop(block == Block.VERSION && !why.isEmpty() ? why : reason.isEmpty() ? "the connection was lost" : reason, true);
+        drop(block == Block.VERSION && !why.isEmpty() ? why : block == Block.REPLACED ? "another device uses this link now" : reason.isEmpty() ? "the connection was lost" : reason, true);
       }
     }
 
@@ -619,14 +824,13 @@ final class LinkClient {
       }
       synchronized (LinkClient.this) {
         if (conn != this) return;
-        asked = 0;
-        dead = 0;
+        answered(this);
       }
       switch (m.optString("t")) {
         case "welcome" -> welcomed(this, m);
         case "got" -> got(m.optString("id"));
         case "refused" -> refused(this, m);
-        case "state" -> listener.state(str(m, "to"), m.optString("what"), str(m, "why"));
+        case "state" -> state(str(m, "to"), m.optString("what"), str(m, "why"));
         case "say", "insert", "done", "failed", "page" -> item(this, m);
         default -> NetLog.event("link: unknown", "", Telemetry.code(m.optString("t")), "", "");
       }
@@ -650,7 +854,16 @@ final class LinkClient {
   // ------------------------------------------------------------------ what comes
 
   private void welcomed(Conn c, JSONObject m) {
+    String key = str(m, "key");
+    if (!key.isEmpty()) {
+      // Before anything else. When it can't be stored the invitation stays in use: it works until the new key does.
+      Address a = Address.parse(address.base() + "/#" + key);
+      boolean stored = a != null && listener.key(key);
+      if (stored) address = a;
+      else NetLog.event("link: new key", "", a == null ? "not a key" : "not stored", "", "");
+    }
     List<String> lost = new ArrayList<>(), accepts = new ArrayList<>();
+    List<JSONObject> texts = new ArrayList<>(); // Of the old mailbox, not stored yet: a last try.
     synchronized (this) {
       if (conn != c || c.ready) return;
       String now = m.optString("box");
@@ -659,14 +872,19 @@ final class LinkClient {
         lost.addAll(open.keySet());
         says.clear();
         box = now;
-        after = m.optLong("n");
-        saveNow();
+        seen = m.optLong("n");
+        for (JSONObject x : unkept.values()) if (x != null) texts.add(x);
+        unkept.clear();
+        change();
       }
-      c.past = after;
+      c.newest = m.optLong("n");
+      c.past = past();
     }
+    writeNow();
     JSONArray a = m.optJSONArray("accepts");
     for (int i = 0; a != null && i < a.length(); i++) accepts.add(a.optString(i));
     listener.welcome(str(m, "name"), str(m, "open"), accepts);
+    for (JSONObject x : texts) if (!insert(x)) NetLog.event("link: a text not stored", "", "its mailbox is gone", "", "");
     for (String id : lost) failed(id, "it was set up anew and no longer has this message", true);
     synchronized (this) {
       if (conn != c) return;
@@ -679,13 +897,34 @@ final class LinkClient {
     }
   }
 
+  /** How far a message is: one that waits may get its answer hours from now. */
+  private void state(String to, String what, String why) {
+    synchronized (this) {
+      if (open.containsKey(to)) {
+        if (what.equals("waiting")) {
+          if (!why.equals(waits.put(to, why))) change();
+        } else if (waits.remove(to) != null) {
+          open.put(to, wallNow()); // It goes on: from now on an answer can come.
+          change();
+        }
+      }
+    }
+    listener.state(to, what, why);
+  }
+
+  /** Why the answer to this message waits, as last heard ("" without a reason); null when it doesn't. */
+  synchronized String waits(String id) {
+    return waits.get(id);
+  }
+
   private void failed(String id, String reason, boolean again) {
     listener.failed(id, reason, again);
     synchronized (this) {
       open.remove(id);
-      saveNow();
-      notifyAll();
+      waits.remove(id);
+      change();
     }
+    writeNow();
   }
 
   private void got(String id) {
@@ -693,15 +932,15 @@ final class LinkClient {
     boolean waited;
     synchronized (this) {
       f = frames.get(id);
-      if (f == null) return;
+      if (f == null || f.refused != null) return;
       f.got = true;
       frames.remove(id);
       there.put(id, true);
-      if (f.said()) open.put(id, System.currentTimeMillis());
-      saveNow();
+      if (f.said() && !answered.contains(id)) open.put(id, System.currentTimeMillis());
+      change();
       waited = f.waiters > 0 || f.mine;
-      notifyAll();
     }
+    writeNow();
     sent(f, "there");
     if (!waited && f.said()) listener.arrived(f.json, f.made);
     if (!f.meeting().isEmpty()) listener.meeting(id, null);
@@ -734,49 +973,75 @@ final class LinkClient {
         f.refused = new Refused(reason.isEmpty() ? "refused" : reason, again);
         if (f.keep && !f.said()) frames.remove(id);
         else f.went = false;
-        saveNow();
+        change();
       }
       lost = !retry && !f.meeting().isEmpty();
       notifyAll();
     }
+    writeNow();
     if (lost) listener.meeting(id, reason.isEmpty() ? "refused" : reason);
   }
 
   private void item(Conn c, JSONObject m) {
     long n = m.optLong("n");
-    String t = m.optString("t"), to = str(m, "to"), text = m.optString("text"), of = str(m, "call");
+    String t = m.optString("t"), to = str(m, "to"), of = str(m, "call");
+    boolean say = t.equals("say"), late = false;
     synchronized (this) {
-      if (conn != c || n <= after) return;
-      if (t.equals("say")) {
+      if (conn != c || n <= seen && !unkept.containsKey(n)) return;
+      if (say) {
         // Written down before it can play: what the app is stopped over isn't taken for heard.
-        if (!call.isEmpty() && of.equals(call)) says.put(n, "");
-        after = n;
-        saveNow();
+        if (!of.isEmpty() && (of.equals(call) || ending.contains(of))) says.put(n, new Say(of, ""));
+        seen = Math.max(seen, n);
+        change();
+        if (to.isEmpty() && n <= c.newest) for (Frame f : frames.values()) if (f.said() && f.refused == null && f.json.optString("call").equals(of)) late = true;
       }
     }
-    switch (t) {
-      case "say" -> listener.say(n, to, of, text, m.optLong("at"));
-      case "insert" -> {
-        if (!listener.insert(n, to, str(m, "title"), text, m.optLong("at"))) {
-          synchronized (this) {
-            if (conn == c) {
-              nextTry = clock.getAsLong() + AGAIN_MS[AGAIN_MS.length - 1];
-              drop("a text couldn't be stored on this device", true);
-            }
-          }
-          return;
-        }
+    if (say) writeNow();
+    if (!to.isEmpty()) {
+      got(to); // What is answered is there: its "got" was lost with a connection.
+      Frame gone;
+      synchronized (this) {
+        there.put(to, true); // Also one nobody waits for here any more: not sent again.
+        gone = letGo.remove(to);
       }
+      if (gone != null) listener.arrived(gone.json, gone.made);
+    }
+    boolean kept = true;
+    switch (t) {
+      case "say" -> listener.say(n, to, of, m.optString("text"), m.optLong("at"), late);
+      case "insert" -> kept = insert(m);
       case "done" -> listener.done(to);
       case "page" -> listener.page(str(m, "meeting"), str(m, "html"), str(m, "open"));
       default -> listener.failed(to, str(m, "why"), m.optBoolean("again"));
     }
     synchronized (this) {
-      if (t.equals("done") || t.equals("failed")) open.remove(to);
-      after = Math.max(after, n); // After it was taken: rather twice than never (those who take it know it by n).
-      saveNow();
-      notifyAll();
+      if (t.equals("done") || t.equals("failed")) {
+        open.remove(to);
+        waits.remove(to);
+        if (!to.isEmpty() && answered.add(to) && answered.size() > 50) answered.remove(answered.iterator().next());
+      }
+      // After it was taken: rather twice than never (those who take it know it by n). One that
+      // couldn't be kept holds up nothing behind it.
+      if (!kept) {
+        unkept.put(n, m);
+        keepAgain = clock.getAsLong() + KEEP_AGAIN_MS;
+      }
+      seen = Math.max(seen, n);
+      change();
     }
+    if (kept) kept(n);
+    writeNow();
+  }
+
+  private boolean insert(JSONObject m) {
+    return listener.insert(m.optLong("n"), str(m, "to"), str(m, "title"), m.optString("text"), m.optLong("at"));
+  }
+
+  /** A text that couldn't be kept before is now. */
+  private synchronized void kept(long n) {
+    if (!unkept.containsKey(n)) return;
+    unkept.remove(n);
+    change();
   }
 
   // ------------------------------------------------------------------ what goes
@@ -785,16 +1050,11 @@ final class LinkClient {
     return new JSONObject().put("t", t).put("id", id);
   }
 
-  /** Under the lock: from here on it goes by itself (keep: also after a restart). */
-  private void put(Frame f) throws IOException {
+  /** Under the lock: from here on it goes by itself; one that is kept also after a restart, once it's written (write). */
+  private void put(Frame f) {
     frames.put(f.id, f);
-    if (f.keep)
-      try {
-        save(f.said() || f.json.optString("t").equals("transcript"));
-      } catch (IOException ex) {
-        frames.remove(f.id);
-        throw ex;
-      }
+    if (conn != null) conn.out.remove(f.id); // Refused or given up before, on this very connection: it goes again.
+    if (f.keep) change();
     act();
   }
 
@@ -811,35 +1071,40 @@ final class LinkClient {
     return out;
   }
 
-  /** He finished: it's kept until the other side has it. The same id again is the same message. */
-  synchronized void said(String id, String from, String ofCall, String text, long at, List<Missed> missed, JSONArray parts, JSONArray files, boolean keep) throws IOException {
-    if (there.containsKey(id)) return;
-    if (frames.containsKey(id)) {
-      act();
-      return;
-    }
-    try {
-      java.util.TreeMap<Long, String> before = new java.util.TreeMap<>(says);
-      JSONObject f = frame("said", id).put("from", from).put("call", ofCall.isEmpty() ? JSONObject.NULL : ofCall).put("text", text).put("at", at);
-      JSONArray m = tell(missed);
-      if (m.length() > 0) f.put("missed", m);
-      if (parts != null && parts.length() > 0) f.put("parts", parts);
-      if (files != null && files.length() > 0) f.put("files", files);
+  /** He finished: it's kept until the other side has it. The same id again is the same message. Throws when it couldn't be kept. */
+  void said(String id, String from, String ofCall, String text, long at, List<Missed> missed, JSONArray parts, JSONArray files, boolean keep) throws IOException {
+    Frame frame;
+    synchronized (this) {
+      if (there.containsKey(id)) return;
+      if (frames.containsKey(id)) {
+        act();
+        return;
+      }
       try {
-        Frame frame = new Frame(f, System.currentTimeMillis(), keep);
+        JSONObject f = frame("said", id).put("from", from).put("call", ofCall.isEmpty() ? JSONObject.NULL : ofCall).put("text", text).put("at", at);
+        JSONArray m = tell(missed);
+        if (m.length() > 0) f.put("missed", m);
+        if (parts != null && parts.length() > 0) f.put("parts", parts);
+        if (files != null && files.length() > 0) f.put("files", files);
+        frame = new Frame(f, System.currentTimeMillis(), keep);
         frame.mine = true;
-        put(frame);
+        put(frame); // It may go while it's written.
+      } catch (JSONException impossible) {
+        throw new IllegalStateException(impossible);
+      }
+    }
+    if (keep)
+      try {
+        write();
       } catch (IOException ex) {
-        says.clear();
-        says.putAll(before);
+        synchronized (this) {
+          if (frames.remove(id, frame)) untell(frame);
+        }
         throw ex;
       }
-    } catch (JSONException impossible) {
-      throw new IllegalStateException(impossible);
-    }
   }
 
-  synchronized void report(String id, String text, JSONArray files) throws IOException {
+  synchronized void report(String id, String text, JSONArray files) {
     if (frames.containsKey(id)) return;
     try {
       JSONObject f = frame("report", id).put("text", text);
@@ -851,7 +1116,7 @@ final class LinkClient {
   }
 
   /** Technical data, in the app's envelope: its fields go beside "events". */
-  synchronized void data(String id, JSONObject envelope) throws IOException {
+  synchronized void data(String id, JSONObject envelope) {
     if (frames.containsKey(id)) return;
     try {
       put(new Frame(new JSONObject(envelope.toString()).put("t", "data").put("id", id), System.currentTimeMillis(), false));
@@ -860,25 +1125,49 @@ final class LinkClient {
     }
   }
 
-  /** Something of a meeting (it has its ID already): kept until the other side has it. */
-  synchronized void meeting(JSONObject frame) throws IOException {
-    put(new Frame(frame, System.currentTimeMillis(), true));
+  /** Something of a meeting (it has its ID already): kept until the other side has it. Throws when it couldn't be kept. */
+  void meeting(JSONObject frame) throws IOException {
+    Frame f = new Frame(frame, System.currentTimeMillis(), true);
+    synchronized (this) {
+      put(f); // It may go while it's written.
+    }
+    try {
+      write();
+    } catch (IOException ex) {
+      synchronized (this) {
+        if (!f.went && frames.remove(f.id, f)) throw ex;
+      }
+      // On its way already: it isn't told as lost, or it would be there twice.
+    }
   }
 
   /** The hold a call has on the connection. */
   static final String CALL = "call";
 
-  /** A call begins. One the app was stopped in ends first. */
-  synchronized void callStarted(String id, long at) throws IOException {
-    callLost();
-    call = id;
-    says.clear();
-    try {
-      put(new Frame(frame("call", newId()).put("call", id).put("state", "started").put("at", at), System.currentTimeMillis(), true));
-    } catch (JSONException impossible) {
-      throw new IllegalStateException(impossible);
+  /** A call begins. One the app was stopped in ends first; one whose end is still being told goes on ending. */
+  void callStarted(String id, long at) throws IOException {
+    Frame f;
+    synchronized (this) {
+      if (!holds.containsKey(CALL)) lost();
+      else if (!call.isEmpty()) ending.add(call);
+      call = id;
+      try {
+        f = new Frame(frame("call", newId()).put("call", id).put("state", "started").put("at", at), System.currentTimeMillis(), true);
+      } catch (JSONException impossible) {
+        throw new IllegalStateException(impossible);
+      }
+      put(f);
+      hold(CALL, 0);
     }
-    hold(CALL, 0);
+    try {
+      write();
+    } catch (IOException ex) {
+      synchronized (this) {
+        if (frames.remove(f.id, f) && !f.went) call = "";
+        holds.remove(CALL);
+      }
+      throw ex;
+    }
   }
 
   /**
@@ -886,51 +1175,64 @@ final class LinkClient {
    * call weren't at all. If the other side never heard it start, it needn't hear of its end. Returns
    * the frame's ID to wait for, "" when there is nothing to tell.
    */
-  synchronized String callEnded(String id, long at, List<Missed> missed) throws IOException {
-    if (!call.equals(id)) return "";
-    for (Missed m : missed) if (says.containsKey(m.n())) says.put(m.n(), m.upTo());
-    return endCall(at);
+  String callEnded(String id, long at, List<Missed> missed) {
+    String frame;
+    synchronized (this) {
+      if (!call.equals(id) && !ending.contains(id)) return "";
+      for (Missed m : missed) if (says.containsKey(m.n())) says.put(m.n(), new Say(id, m.upTo()));
+      frame = endCall(id, at);
+    }
+    writeNow(); // Not written, it's told again at the next start.
+    return frame;
   }
 
   /** At the app's start: a call it was stopped in is over. */
-  synchronized void callLost() throws IOException {
-    if (!call.isEmpty() && !holds.containsKey(CALL)) endCall(0);
+  void callLost() {
+    synchronized (this) {
+      if (holds.containsKey(CALL)) return;
+      lost();
+    }
+    writeNow();
+  }
+
+  /** Under the lock. */
+  private void lost() {
+    if (!call.isEmpty()) ending.add(call);
+    for (String id : new ArrayList<>(ending)) endCall(id, 0);
   }
 
   /** The app reads this item aloud now: how far it came isn't known, should the app be stopped meanwhile. */
   synchronized void reading(long n) {
-    if (!says.containsKey(n)) return;
-    says.put(n, null);
-    saveSoon();
+    Say s = says.get(n);
+    if (s == null) return;
+    says.put(n, new Say(s.call(), null));
+    change();
   }
 
-  private String endCall(long at) throws IOException {
+  /** Under the lock. */
+  private String endCall(String id, long at) {
     Frame started = null;
     boolean said = false;
     for (Frame f : frames.values()) {
-      if (f.json.optString("t").equals("call") && f.json.optString("call").equals(call) && f.json.optString("state").equals("started")) started = f;
-      if (f.said() && f.json.optString("call").equals(call)) said = true;
+      if (f.json.optString("t").equals("call") && f.json.optString("call").equals(id) && f.json.optString("state").equals("started")) started = f;
+      if (f.said() && f.json.optString("call").equals(id)) said = true;
     }
-    String was = call;
-    if (started != null && !started.went && !said) {
-      frames.remove(started.id);
-      call = "";
-      says.clear();
-      saveNow();
-      return "";
-    }
+    List<Missed> all = new ArrayList<>();
+    for (Map.Entry<Long, Say> x : says.entrySet()) if (x.getValue().call().equals(id)) all.add(new Missed(x.getKey(), x.getValue().upTo()));
+    if (call.equals(id)) call = "";
+    ending.remove(id);
+    change();
     try {
-      List<Missed> all = new ArrayList<>();
-      for (Map.Entry<Long, String> x : says.entrySet()) all.add(new Missed(x.getKey(), x.getValue()));
-      JSONObject f = frame("call", newId()).put("call", was).put("state", "ended").put("at", at == 0 ? JSONObject.NULL : at).put("missed", tell(all));
-      call = "";
-      put(new Frame(f, System.currentTimeMillis(), true));
-      return f.getString("id");
+      JSONArray missed = tell(all);
+      if (started != null && !started.went && !said) {
+        frames.remove(started.id);
+        return "";
+      }
+      Frame f = new Frame(frame("call", newId()).put("call", id).put("state", "ended").put("at", at == 0 ? JSONObject.NULL : at).put("missed", missed), System.currentTimeMillis(), true);
+      put(f);
+      return f.id;
     } catch (JSONException impossible) {
       throw new IllegalStateException(impossible);
-    } catch (IOException ex) {
-      call = was; // It's told at the next start.
-      throw ex;
     }
   }
 
@@ -939,10 +1241,7 @@ final class LinkClient {
     if (n <= 0) return;
     says.remove(n);
     try {
-      Frame f = new Frame(frame("heard", newId()).put("ns", new JSONArray().put(n)), System.currentTimeMillis(), true);
-      frames.put(f.id, f);
-      saveSoon();
-      act();
+      put(new Frame(frame("heard", newId()).put("ns", new JSONArray().put(n)), System.currentTimeMillis(), true));
     } catch (JSONException impossible) {
       throw new IllegalStateException(impossible);
     }
@@ -985,19 +1284,23 @@ final class LinkClient {
   }
 
   /** A refused message is in his hands again (its words are kept there): what it told of items not heard is untold. */
-  synchronized void back(String id) {
-    Frame f = frames.get(id);
-    if (f == null || f.refused == null) return;
-    frames.remove(id);
-    untell(f);
-    saveNow();
+  void back(String id) {
+    synchronized (this) {
+      Frame f = frames.get(id);
+      if (f == null || f.refused == null) return;
+      frames.remove(id);
+      untell(f);
+      change();
+    }
+    writeNow();
   }
 
   /** Under the lock: a message didn't arrive, so neither did what it told of items not heard. */
   private void untell(Frame f) {
     JSONArray m = f.json.optJSONArray("missed");
-    if (!call.isEmpty() && f.json.optString("call").equals(call))
-      for (int i = 0; m != null && i < m.length(); i++) says.put(m.optJSONObject(i).optLong("n"), m.optJSONObject(i).isNull("upTo") ? null : m.optJSONObject(i).optString("upTo"));
+    String of = f.json.optString("call");
+    if (!of.isEmpty() && (of.equals(call) || ending.contains(of)))
+      for (int i = 0; m != null && i < m.length(); i++) says.put(m.optJSONObject(i).optLong("n"), new Say(of, m.optJSONObject(i).isNull("upTo") ? null : m.optJSONObject(i).optString("upTo")));
   }
 
   /** A refused message whose words nobody has any more: the listener keeps it (stays). */
@@ -1007,29 +1310,41 @@ final class LinkClient {
     f.mine = false;
     untell(f);
     f.json.remove("missed");
-    saveSoon();
+    change();
   }
 
   /** He doesn't want it sent any more. */
-  synchronized void take(String id) {
-    Frame f = frames.remove(id);
-    if (f == null) return;
-    untell(f);
-    saveNow();
-    notifyAll();
+  void take(String id) {
+    synchronized (this) {
+      Frame f = frames.remove(id);
+      if (f == null) return;
+      if (f.went) letGo.put(id, f);
+      untell(f);
+      change();
+    }
+    writeNow();
   }
 
-  boolean giveUp(String reason) {
+  boolean giveUp(String reason, String unanswered) {
     List<Frame> left = new ArrayList<>(), meetings = new ArrayList<>();
     synchronized (this) {
       for (Frame f : frames.values()) if (f.keep && f.said()) left.add(f);
         else if (!f.meeting().isEmpty()) meetings.add(f);
     }
     for (Frame f : left) leave(f, reason);
-    for (Frame f : meetings) listener.meeting(f.id, reason);
+    List<String> awaited;
+    List<JSONObject> texts = new ArrayList<>();
     synchronized (this) {
       for (Frame f : left) if (frames.containsKey(f.id)) return false;
+      awaited = new ArrayList<>(open.keySet());
+      for (JSONObject x : unkept.values()) if (x != null) texts.add(x);
     }
+    for (JSONObject x : texts) {
+      if (!insert(x)) return false;
+      kept(x.optLong("n"));
+    }
+    for (String id : awaited) failed(id, unanswered, false);
+    for (Frame f : meetings) listener.meeting(f.id, reason);
     return true;
   }
 

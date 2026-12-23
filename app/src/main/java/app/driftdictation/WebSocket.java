@@ -231,6 +231,7 @@ final class WebSocket implements AutoCloseable {
           int r = in.read(payload, at, (int) n - at);
           if (r < 0) throw new IOException("cut off");
           at += r;
+          lastFrameAt = System.currentTimeMillis(); // A large one on a slow line: it's alive.
         }
         if (mask != null) for (int i = 0; i < n; i++) payload[i] ^= mask[i & 3];
         if (opcode == 0x8) { // Close: its code and reason, answered.
@@ -247,7 +248,10 @@ final class WebSocket implements AutoCloseable {
           frame(0xA, payload);
           continue;
         }
-        if (opcode == 0xA) continue;
+        if (opcode == 0xA) {
+          if (n == 8) ponged = java.nio.ByteBuffer.wrap(payload).getLong();
+          continue;
+        }
         if (opcode == 0x1 || opcode == 0x0 || opcode == 0x2) {
           message.write(payload, 0, payload.length);
           if ((b0 & 0x80) != 0) {
@@ -288,12 +292,20 @@ final class WebSocket implements AutoCloseable {
     return !ended;
   }
 
-  /** When a frame last came from the server (a pong counts): a connection gone quiet may be dead. */
+  /** When something last came from the server (a pong counts, and each piece of a large frame): a connection gone quiet may be dead. */
   volatile long lastFrameAt = System.currentTimeMillis();
+
+  /** The number of the last numbered ping that was answered. */
+  volatile long ponged;
 
   /** Asks the server for a pong (the live transcript's check that the connection still works). */
   void ping() throws IOException {
     frame(0x9, new byte[0]);
+  }
+
+  /** The same with a number (1, 2, …), so its answer isn't taken for that of an earlier one (ponged). */
+  void ping(long number) throws IOException {
+    frame(0x9, java.nio.ByteBuffer.allocate(8).putLong(number).array());
   }
 
   /** Closes it (a close frame, then the socket); the listener hears it ended. */

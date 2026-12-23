@@ -37,13 +37,14 @@ final class Meeting {
   static final long AFTER_MS = 10 * 60_000;
 
   /** The largest page taken, in bytes. */
-  static final int PAGE_MAX = 2_000_000;
+  static final int PAGE_MAX = 2 * 1024 * 1024;
 
-  /** A Send now with nothing said since the last part. */
-  static final String NOTHING_NEW = "(Nothing new was said since the last part.)";
-
-  /** A part that went: the numbers of its turns; again: it didn't get there, its turns go with the next part. */
-  record Part(String id, List<Integer> turns, boolean now, boolean again) {}
+  /** A part that went: the numbers of its turns; again: why it didn't get there, or the assistant stopped at it ("" for neither): its turns go with the next part. */
+  record Part(String id, List<Integer> turns, boolean now, String again) {
+    boolean lost() {
+      return !again.isEmpty();
+    }
+  }
 
   /**
    * How a transcript's meeting stands. It is in the transcript itself, so it survives Pause, Resume
@@ -61,8 +62,8 @@ final class Meeting {
     volatile List<Part> parts = List.of();
     /** Where the page can be read outside the app, "" for nowhere. */
     volatile String open = "";
-    /** Something of its end didn't get there. */
-    volatile boolean again;
+    /** Why its end isn't done with, "" when it is. */
+    volatile String again = "";
 
     Kept(String id, String host, int assistant, long at) {
       this.id = id;
@@ -85,7 +86,7 @@ final class Meeting {
       k.sentAt = o.optLong("sentAt");
       k.endedAt = o.optLong("endedAt");
       k.open = o.optString("open", o.optString("artifact"));
-      k.again = o.optBoolean("again");
+      k.again = o.optString("again");
       List<Part> parts = new ArrayList<>();
       JSONArray p = o.optJSONArray("parts");
       for (int i = 0; p != null && i < p.length(); i++) {
@@ -93,7 +94,7 @@ final class Meeting {
         JSONArray t = x.optJSONArray("turns");
         List<Integer> turns = new ArrayList<>();
         for (int j = 0; t != null && j < t.length(); j++) turns.add(t.optInt(j));
-        parts.add(new Part(x.optString("id"), turns, x.optBoolean("now"), x.optBoolean("again")));
+        parts.add(new Part(x.optString("id"), turns, x.optBoolean("now"), x.optString("again")));
       }
       k.parts = parts;
       return k;
@@ -115,13 +116,13 @@ final class Meeting {
     return "Meeting, " + d.format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM, HH:mm", Locale.ENGLISH));
   }
 
-  /** One paragraph per turn; partial: the words still being spoken. */
+  /** One paragraph per turn; partial: the words still being spoken. "" when nothing was said since the last part. */
   static String words(List<LiveTranscript.Turn> turns, LiveTranscript.Partial partial, long now) {
     List<String> lines = new ArrayList<>();
     for (LiveTranscript.Turn x : turns) lines.add(x.gap() ? "[" + x.text() + "]" : LiveTranscript.speakerName(x.speaker()) + ", " + LiveTranscript.clockTime(x.at()) + ": " + x.text());
     if (partial != null && !partial.text().isEmpty())
       lines.add(LiveTranscript.speakerName(partial.speaker()) + ", " + LiveTranscript.clockTime(now) + " (still speaking): " + partial.text());
-    return lines.isEmpty() ? NOTHING_NEW : String.join("\n\n", lines);
+    return String.join("\n\n", lines);
   }
 
   private static final Pattern OURS = Pattern.compile("(\\d{8}-\\d{6}(?:-\\d+)?)-m[\\w-]{16}");
@@ -135,15 +136,20 @@ final class Meeting {
   /** The numbers of the turns not handed over yet, and of those in parts that didn't get there. */
   private static List<Integer> pending(LiveTranscript.Transcript t) {
     Set<Integer> lost = new HashSet<>();
-    for (Part p : t.meeting.parts) if (p.again()) lost.addAll(p.turns());
+    for (Part p : t.meeting.parts) if (p.lost()) lost.addAll(p.turns());
     List<Integer> out = new ArrayList<>();
     for (int i = 0; i < t.count(); i++) if (i >= t.meeting.sent || lost.contains(i)) out.add(i);
     return out;
   }
 
+  /** Why the first part that has to go again does, "" when none has to. */
+  private static String missingWhy(Kept m) {
+    for (Part p : m.parts) if (p.lost()) return p.again();
+    return "";
+  }
+
   private static boolean missing(Kept m) {
-    for (Part p : m.parts) if (p.again()) return true;
-    return false;
+    return !missingWhy(m).isEmpty();
   }
 
   /** What the feed needs of the assistants' links (the real ones in the app, a small one in tests). */
@@ -251,7 +257,7 @@ final class Meeting {
       List<Part> parts = new ArrayList<>();
       boolean urgent = now;
       for (Part p : m.parts)
-        if (!p.again()) parts.add(p);
+        if (!p.lost()) parts.add(p);
         else urgent |= p.now();
       String part = LinkClient.newId();
       try {
@@ -262,7 +268,7 @@ final class Meeting {
         fault(t.id, tr("The last part couldn't be stored on this phone: %1$s", String.valueOf(ex.getMessage())));
         throw ex;
       }
-      parts.add(new Part(t.id + "-" + part, numbers, urgent, false));
+      parts.add(new Part(t.id + "-" + part, numbers, urgent, ""));
       m.parts = parts;
       m.part++;
       m.sent = Math.max(m.sent, numbers.isEmpty() ? 0 : numbers.get(numbers.size() - 1) + 1);
@@ -292,9 +298,9 @@ final class Meeting {
 
     synchronized void again(String id) throws IOException {
       LiveTranscript.Transcript t = store.load(id);
-      if (t.meeting == null || !t.meeting.again) return;
+      if (t.meeting == null || t.meeting.again.isEmpty()) return;
       t.meeting.endedAt = 0;
-      t.meeting.again = false;
+      t.meeting.again = "";
       errors.remove(id);
       store.save(t);
       end(id);
@@ -318,15 +324,15 @@ final class Meeting {
     synchronized void arrived(String frame) {
       String id = transcriptOf(frame);
       LiveTranscript.Transcript t = of(id);
-      if (t != null && t.meeting != null && !t.meeting.again && !missing(t.meeting)) errors.remove(id);
+      if (t != null && t.meeting != null && t.meeting.again.isEmpty() && !missing(t.meeting)) errors.remove(id);
       onChange.run();
     }
 
-    /** One of our frames didn't get to the assistant: a part's turns go with the next one. */
+    /** One of our frames didn't get to the assistant, or it stopped before it was through with it: a part's turns go with the next one. */
     synchronized void lost(String frame, String why) {
-      String id = transcriptOf(frame), reason = why.replaceAll("\\.$", "");
+      String id = transcriptOf(frame), reason = why.isBlank() ? tr("no reason given") : why.trim().replaceAll("\\.$", "");
       LiveTranscript.Transcript t = of(id);
-      log.accept("meeting: " + frame + " didn't arrive: " + why + (t == null ? " (its transcript is deleted)" : ""));
+      log.accept("meeting: " + frame + " failed: " + reason + (t == null ? " (its transcript is deleted)" : ""));
       if (t == null || t.meeting == null || t.meeting.id.isEmpty()) return;
       Kept m = t.meeting;
       boolean part = false;
@@ -334,34 +340,45 @@ final class Meeting {
       for (Part p : m.parts) {
         boolean it = p.id().equals(frame);
         part |= it;
-        parts.add(it ? new Part(p.id(), p.turns(), p.now(), true) : p);
+        parts.add(it ? new Part(p.id(), p.turns(), p.now(), reason) : p);
       }
       m.parts = parts;
       String name = ends.name(m.assistant);
+      boolean tell = false;
       if (m.followed())
-        fault(id, part ? tr("The last part didn't reach %1$s: %2$s. It goes again with the next one.", name, reason) : tr("The meeting's start didn't reach %1$s: %2$s", name, reason));
+        fault(id, part ? tr("Something went wrong with the last part for %1$s: %2$s. It goes again with the next one.", name, reason) : tr("Something went wrong with the start of the meeting for %1$s: %2$s.", name, reason));
       else {
-        m.again = true;
-        fault(id, part ? tr("The last part of the meeting didn't reach %1$s: %2$s", name, reason) : tr("The end of the meeting didn't reach %1$s: %2$s", name, reason));
+        tell = !m.again.equals(reason); // A part and the end fail together: one notice.
+        m.again = reason;
+        fault(id, unfinished(m));
       }
       store.save(t);
-      if (m.again) problem.accept(error(id));
+      if (tell) problem.accept(error(id));
     }
 
-    /** After "didn't reach": the assistant goes on with this part after all. */
+    /** The assistant goes on after it stopped: the error is over, and with it what failed for the same reason. */
     synchronized void goesOn(String frame) {
       String id = transcriptOf(frame);
       LiveTranscript.Transcript t = of(id);
-      if (t == null || t.meeting == null || error(id).isEmpty() && !t.meeting.again) return;
+      if (t == null || t.meeting == null || error(id).isEmpty() && t.meeting.again.isEmpty()) return;
+      Kept m = t.meeting;
+      String why = m.again;
+      for (Part p : m.parts) if (p.id().equals(frame)) why = p.again();
+      if (why.isEmpty() && !m.again.isEmpty()) return; // A part that was fine anyway.
       List<Part> parts = new ArrayList<>();
-      for (Part p : t.meeting.parts) parts.add(p.id().equals(frame) ? new Part(p.id(), p.turns(), p.now(), false) : p);
-      t.meeting.parts = parts;
-      if (!missing(t.meeting)) {
-        t.meeting.again = false;
-        errors.remove(id);
-      }
+      for (Part p : m.parts) parts.add(p.lost() && p.again().equals(why) ? new Part(p.id(), p.turns(), p.now(), "") : p);
+      m.parts = parts;
+      // Another one that never got there still has to go.
+      if (!m.again.isEmpty()) m.again = missingWhy(m);
+      if (!m.again.isEmpty()) fault(id, unfinished(m));
+      else if (!missing(m)) errors.remove(id);
       store.save(t);
       onChange.run();
+    }
+
+    /** What the screen says of a meeting whose end isn't done with, also after a restart. */
+    String unfinished(Kept m) {
+      return tr("%1$s couldn't finish the meeting: %2$s.", ends.name(m.assistant), m.again);
     }
 
     /** The assistant's page of a meeting. Returns its transcript, "" when it isn't shown anywhere. */

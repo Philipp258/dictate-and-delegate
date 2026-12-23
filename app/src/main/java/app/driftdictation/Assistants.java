@@ -107,6 +107,28 @@ final class Assistants {
     return out;
   }
 
+  private static final String BEFORE_LINKS = "chiefId";
+
+  static boolean needsLink(SharedPreferences prefs, int assistant) {
+    return !prefs.getString(key(assistant, BEFORE_LINKS), "").isEmpty() && prefs.getString(key(assistant, Link.HOST), "").isEmpty();
+  }
+
+  static boolean needsLink(Context context, int assistant) {
+    return needsLink(context.getSharedPreferences("settings", Context.MODE_PRIVATE), assistant);
+  }
+
+  /** It has a link now, or he goes on without it. */
+  static void linkSettled(Context context, int assistant) {
+    context.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().remove(key(assistant, BEFORE_LINKS)).apply();
+  }
+
+  /** The assistants whose buttons are there: also those that need a new link, so pressing one says so. */
+  static List<Integer> offered(Context context) {
+    List<Integer> out = new ArrayList<>();
+    for (int a = 0; a < COUNT; a++) if (Link.ready(context, a) || needsLink(context, a)) out.add(a);
+    return out;
+  }
+
   /** More than one assistant is set up: the panel, calls and notes name them. */
   static boolean several(Context context) {
     return ready(context).size() > 1;

@@ -13,6 +13,7 @@
     <string name="t_01ec5bfb" formatted="false">Nicht an %1$s gesendet: wartet auf dich</string>
     <string name="t_01f8e246" formatted="false">Kachel oder Lautstärke lauter halten</string>
     <string name="t_01fbfebe" formatted="false">Wird gelöscht…</string>
+    <string name="t_022438b9" formatted="false">Dein Assistent braucht einen neuen Link: Füg ihn unter Einstellungen → Assistent ein.</string>
     <string name="t_0255636d" formatted="false">OpenRouter-Schlüssel</string>
     <string name="t_02986d74" formatted="false">Zum Beispiel: Wohnungsbewerbung</string>
     <string name="t_02eb1806" formatted="false">Dictate &amp; Delegate zu Schnelleinstellungen hinzufügen</string>
@@ -54,13 +55,13 @@
     <string name="t_0a12cd86" formatted="false">Probleme und Tempo</string>
     <string name="t_0a3cb13f" formatted="false">am schnellsten, günstigsten, weniger genau</string>
     <string name="t_0a7ebfef" formatted="false">Hinzugefügt</string>
-    <string name="t_0a9a29a3" formatted="false">%1$s ist gerade nicht erreichbar: %2$s</string>
     <string name="t_0ae539d0" formatted="false">Deine Wörter</string>
     <string name="t_0ae65fda" formatted="false">Diktat starten</string>
     <string name="t_0b61da7d" formatted="false">Sendewörter und Timing</string>
     <string name="t_0b870de2" formatted="false">Lokale Daten gelöscht</string>
     <string name="t_0b899f7f" formatted="false">Füge den Link ein, den du für dieses Gerät bekommen hast. Anrufe, Diktate für deinen Assistenten, Dateien, Text zum Einfügen und Fehlerberichte gehen dann über eine Verbindung zu dieser Adresse.</string>
     <string name="t_0bf045a7" formatted="false">Anthropic-Schlüssel entfernen?</string>
+    <string name="t_0c04ba59" formatted="false">es konnte %1$d Tage lang nicht gesendet werden</string>
     <string name="t_0c1dae16" formatted="false">Noch einmal versuchen</string>
     <string name="t_0c32355a" formatted="false">Wird geschrieben… %1$d s</string>
     <string name="t_0c4ebb56" formatted="false">Preise pro Million Tokens Eingabe / Ausgabe, Listenpreise von Anthropic.</string>
@@ -73,6 +74,7 @@
     <string name="t_0de558ca" formatted="false">AssemblyAI: %1$s</string>
     <string name="t_0e0b936b" formatted="false">● Verbindet neu…</string>
     <string name="t_0e2a1a1c" formatted="false">Öffnen ↗</string>
+    <string name="t_0f8e6881" formatted="false">Lass %1$s mitlesen: Was ab dann gesagt wird, geht alle 3 Minuten dorthin, mit „Jetzt senden“ sofort, und eine Seite zum Meeting kommt zurück.</string>
     <string name="t_0fbaeaea" formatted="false">Dieses Transkript löschen</string>
     <string name="t_0fd7fc90" formatted="false">Aufschreiben fehlgeschlagen · gesichert</string>
     <string name="t_112a7174" formatted="false">Nutzung</string>
@@ -81,16 +83,20 @@
     <string name="t_116a173e" formatted="false">Die App wurde während eines Anrufs beendet, bevor diese Worte gesendet waren.</string>
     <string name="t_1209f336" formatted="false">Starte Dictate &amp; Delegate und nutze beliebige Apps weiter: lesen, nachschlagen, wechseln. Beim Stoppen werden deine Worte aufgeschrieben, bereit zum Einfügen. Entscheide dann: ✨ Verfeinern macht daraus den Text, den du brauchst, und dein Assistent übernimmt Aufgaben, wenn du einen verbindest.</string>
     <string name="t_1275cb2b" formatted="false">Keine Internetverbindung</string>
+    <string name="t_12913186" formatted="false">Transkript zeigen</string>
     <string name="t_12a53da0" formatted="false">(in einer Antwort mit HTTP %1$d)</string>
     <string name="t_12e4c8a9" formatted="false">Stimme fehlgeschlagen · %1$s</string>
     <string name="t_13f11ba3" formatted="false">Aus</string>
     <string name="t_14abf2c9" formatted="false">Diesen Link vergessen?</string>
     <string name="t_1515cfb6" formatted="false">Keine Treffer.</string>
     <string name="t_153bdc23" formatted="false">aufgenommen %1$s</string>
+    <string name="t_15cf43b4" formatted="false">beendet %1$s</string>
     <string name="t_15f8ef12" formatted="false">Aktuell (%1$s)</string>
     <string name="t_16545ddd" formatted="false">Modell</string>
     <string name="t_165bbde9" formatted="false">Pause</string>
+    <string name="t_167fd0a7" formatted="false">%1$s oder %2$s</string>
     <string name="t_16a10ff5" formatted="false">Sie wird schon gesendet.</string>
+    <string name="t_170c76b9" formatted="false">Meeting beenden?</string>
     <string name="t_17279ecc" formatted="false">Sie ist für keinen Assistenten gedacht.</string>
     <string name="t_174788cc" formatted="false">Alles senden?</string>
     <string name="t_174fc48a" formatted="false">nicht gesendet</string>
@@ -108,6 +114,7 @@
     <string name="t_19d7e4c3" formatted="false">Androids Benachrichtigungseinstellungen haben sich nicht geöffnet: %1$s</string>
     <string name="t_1a0dd3f6" formatted="false">Anweisungsprüfung · %1$s</string>
     <string name="t_1a703323" formatted="false">Das ist kein vollständiger Link: Er beginnt mit https:// und hat am Ende ein # und einen Schlüssel.</string>
+    <string name="t_1a7bf24c" formatted="false">Wartet auf %1$s</string>
     <string name="t_1af62ee3" formatted="false">Keine Internetverbindung: %1$.0f s von dem, was du gesagt hast, werden aufbewahrt</string>
     <string name="t_1af68597" formatted="false">Gesendet</string>
     <string name="t_1b0932d1" formatted="false">Sprachausgabe</string>
@@ -131,10 +138,12 @@
     <string name="t_1f79c5d2" formatted="false">Nicht senden</string>
     <string name="t_1f89d608" formatted="false">Nicht aufgeschrieben: %1$s Sie ist in deinen Notizen gespeichert; ↻ versucht es noch einmal.</string>
     <string name="t_1f8d5f9c" formatted="false">Optional. Mit deinem eigenen Anthropic-Schlüssel geht ✨ Verfeinern direkt an Claude und wird von deinem Anthropic-Guthaben bezahlt. Spracherkennung und Jev bleiben bei OpenRouter. Wenn Anthropic fehlschlägt, läuft Verfeinern stattdessen über OpenRouter.</string>
+    <string name="t_1fd66e58" formatted="false">Ohne Assistenten weitermachen</string>
     <string name="t_1fde91b3" formatted="false">Dein Anthropic-Guthaben ist aufgebraucht.</string>
     <string name="t_200afc5b" formatted="false">Vorlage bearbeiten</string>
     <string name="t_202538d9" formatted="false">Problem melden</string>
     <string name="t_2041c79d" formatted="false">An %1$s gesendet</string>
+    <string name="t_2045100f" formatted="false">Eine neue Meeting-Seite kam an, konnte aber nicht gespeichert werden: %1$s</string>
     <string name="t_208b7103" formatted="false">Die Aufnahme endet und dieses Transkript bleibt erhalten. Der nächste Start beginnt ein neues Transkript.</string>
     <string name="t_215d7d37" formatted="false">Durch verfeinerten Text ersetzt</string>
     <string name="t_215dce16" formatted="false">Die Verbindung zu AssemblyAI ist beendet (%1$s)</string>
@@ -151,6 +160,7 @@
     <string name="t_23d71aec" formatted="false">Bluetooth im Gespräch</string>
     <string name="t_2427c428" formatted="false">Alle Notizen</string>
     <string name="t_244d0dc6" formatted="false">„Nimm meine Wohnungsbewerbung für die 2-Zimmer-Wohnung in der Hauptstraße 5, die Besichtigung ist am Samstag, und erwähne, dass ich im Homeoffice arbeite.“</string>
+    <string name="t_245c8528" formatted="false">Noch nichts gesendet</string>
     <string name="t_246b6296" formatted="false">Pause, nach der das Gesagte auf ein verpasstes Sendewort geprüft wird (Sekunden)</string>
     <string name="t_24b4733c" formatted="false">Dieses Transkript löschen?</string>
     <string name="t_24c7367a" formatted="false">Kopierten Text einfügen</string>
@@ -158,6 +168,7 @@
     <string name="t_2532720d" formatted="false">%1$s ist nicht eingerichtet: Einstellungen → Assistent.</string>
     <string name="t_256649c4" formatted="false">schnell</string>
     <string name="t_260e77ee" formatted="false">Nicht gesendet: du hast wohl noch mehr zu sagen (%1$d%% fertig)</string>
+    <string name="t_261885f4" formatted="false">Die Meeting-Seite funktioniert nicht mehr. Sie wird mit ihrer nächsten Version wieder gezeigt.</string>
     <string name="t_263d0a9f" formatted="false">Die oben gewählte Taste ist für %1$s. Seine Knöpfe stehen auf dem Panel zuerst; du kannst trotzdem den anderen wählen.</string>
     <string name="t_2652688c" formatted="false">Mikrofon</string>
     <string name="t_26643376" formatted="false">Wird geprüft…</string>
@@ -206,8 +217,10 @@
     <string name="t_315f471d" formatted="false">Wird aufgeschrieben… Du kannst währenddessen etwas Neues aufnehmen.</string>
     <string name="t_315f5fe4" formatted="false">Verfeinert</string>
     <string name="t_322dcd94" formatted="false">Deine Worte kommen immer zuerst. Dann macht ✨ Verfeinern daraus den Text, den du brauchst: Es erkennt, wofür er ist (eine Nachricht, eine E-Mail, eine Notiz), folgt dem, was du dir gewünscht hast, und füllt deine Vorlagen aus.</string>
+    <string name="t_323cb6b4" formatted="false">Eine neue Meeting-Seite kam an, ist aber größer als 2 MB. Die letzte bleibt.</string>
     <string name="t_324be3eb" formatted="false">Vorlage konnte nicht gelöscht werden</string>
     <string name="t_326dac32" formatted="false">Das Aufschreiben hängt (%1$d s, länger als seine Grenzen erlauben): deine Worte bleiben erhalten; Auflegen schreibt sie auf und sendet sie</string>
+    <string name="t_327b5f6c" formatted="false">wartet auf %1$s: %2$s</string>
     <string name="t_32a5138e" formatted="false">wie gesprochen</string>
     <string name="t_339c2181" formatted="false">Dictate &amp; Delegate verfasst deine Bewerbung mit diesen Angaben – bereit zum Einfügen.</string>
     <string name="t_33b89e9d" formatted="false">Noch nicht gesendet: %1$s Es geht von selbst raus, sobald es geht.</string>
@@ -215,7 +228,6 @@
     <string name="t_34ed0f68" formatted="false">Steht auf den Knöpfen des Panels, in Anrufen und bei Notizen, damit du immer siehst, wohin etwas geht.</string>
     <string name="t_34f63f9b" formatted="false">Bericht gesendet</string>
     <string name="t_3519ffb2" formatted="false">Mikro: deine Stimme · Worte kommen bei deiner Pause</string>
-    <string name="t_35aea00e" formatted="false">Tippe auf Start. Was das Mikrofon hört (der Raum oder ein Meeting über den Lautsprecher eines anderen Geräts), wird live aufgeschrieben und die Sprecher werden unterschieden.</string>
     <string name="t_35c96237" formatted="false">Anweisungen fürs Verfeinern</string>
     <string name="t_35e7025c" formatted="false">Noch nicht gesendet: Die Verbindung zu %1$s ist weg. Es geht von selbst raus, sobald sie wieder da ist.</string>
     <string name="t_36138497" formatted="false">Nicht weiter versuchen: die Aufnahme bleibt in deinen Notizen, zum erneuten Versuchen</string>
@@ -229,10 +241,13 @@
     <string name="t_377c4e46" formatted="false">Taste zum Starten halten, zum Beenden erneut halten oder drücken. Kurzes Drücken regelt weiter die Lautstärke. Funktioniert bei eingeschaltetem, entsperrtem Bildschirm, nicht bei Anrufen.</string>
     <string name="t_37ffa23d" formatted="false">✨ Verfeinern ✓</string>
     <string name="t_3822fc21" formatted="false">Gespeichert</string>
+    <string name="t_388b222f" formatted="false">nächstes gegen %1$s</string>
     <string name="t_389ce6bc" formatted="false">Konnte nicht aufschreiben, was du gesagt hast: aufbewahrt; gleich neuer Versuch, oder tippe auf Senden</string>
     <string name="t_38b17551" formatted="false">Beenden</string>
     <string name="t_392604e7" formatted="false">Antwort wartet: du sprichst</string>
+    <string name="t_392fc8a5" formatted="false">%1$s nimmt diesen Link nicht an. Ein Link funktioniert nur einmal und nur einen Tag lang: Lass dir einen neuen geben.</string>
     <string name="t_3a98665a" formatted="false">Zum Beispiel: Ich entwickle eine App namens Dictate &amp; Delegate. Jana ist eine Kollegin. Schreibe Zahlen als Ziffern.</string>
+    <string name="t_3aa8d8a5" formatted="false">Meeting</string>
     <string name="t_3b45163d" formatted="false">Noch nichts gesendet.</string>
     <string name="t_3b6d3bbe" formatted="false">Die Vorlage, die du nennst, wird verwendet, wenn du auf ✨ Verfeinern tippst.</string>
     <string name="t_3b71f15b" formatted="false">Bester Allrounder</string>
@@ -283,7 +298,6 @@
     <string name="t_44ecafff" formatted="false">ein Text konnte auf diesem Telefon nicht gespeichert werden</string>
     <string name="t_4594c3ea" formatted="false">Immer: das Netzwerkprotokoll und die Schritte der letzten Notizen, ohne Text</string>
     <string name="t_45a0c8fa" formatted="false">Über OpenRouter statt Anthropic verfeinert: %1$s</string>
-    <string name="t_45ca292e" formatted="false">%1$s ist nicht erreichbar</string>
     <string name="t_45d08313" formatted="false">OpenRouter konnte diese Anfrage nicht ausführen (HTTP %1$d).</string>
     <string name="t_46202182" formatted="false">Keine Sprache erkannt. Bereit für neuen Versuch.</string>
     <string name="t_46713b89" formatted="false">Einfügen · Bedienungshilfen-Berechtigung</string>
@@ -292,6 +306,7 @@
     <string name="t_46e4fba1" formatted="false">%1$d s</string>
     <string name="t_477632ba" formatted="false">Antwort läuft: Dein Zug ist vorbei</string>
     <string name="t_47eaeab4" formatted="false">Freisprechen</string>
+    <string name="t_47fbe122" formatted="false">Seit diesem Update erreicht die App ihn über einen Link. Füg deinen ein, um weiterzumachen.</string>
     <string name="t_481510cc" formatted="false">Was OpenRouter für jeden Aufruf berechnet hat.</string>
     <string name="t_4850f1a0" formatted="false">Der AssemblyAI-Schlüssel kann auf diesem Telefon nicht gelesen werden: %1$s. Speichere ihn erneut unter Einstellungen → Freisprechen → Live-Transkriptionsmodell.</string>
     <string name="t_48b31da3" formatted="false">Das Update konnte nicht installiert werden: %1$s</string>
@@ -316,12 +331,14 @@
     <string name="t_4dd7bb82" formatted="false">Live-Transkription fehlgeschlagen (%1$s): Deine Worte werden stattdessen aufgeschrieben</string>
     <string name="t_4e2535bc" formatted="false">Nimmt nicht auf</string>
     <string name="t_4e3aca8c" formatted="false">Schlüssel einfügen</string>
+    <string name="t_4e543ac2" formatted="false">nächstes gegen %1$s, falls etwas gesagt wird</string>
     <string name="t_4f2b7693" formatted="false">Anrufprotokolle, mit dem Gesagten</string>
     <string name="t_4f3f4751" formatted="false">Anthropic konnte die Anfrage nicht verarbeiten (HTTP %1$d).</string>
     <string name="t_4f723805" formatted="false">2 · Oder Lautstärketaste halten</string>
     <string name="t_4f95d631" formatted="false">Das war\'s schon! Funktioniert in jeder App genauso: starten, sprechen, stoppen, einfügen. Deine Notizen werden in Dictate &amp; Delegate gespeichert, wo du sie kopieren oder zum Original-Wortlaut zurückwechseln kannst.</string>
     <string name="t_4f9d43ef" formatted="false">Keine Antwort von %1$s</string>
     <string name="t_4fcbfdd0" formatted="false">Diese Datei ist zu groß (maximal 10 MB).</string>
+    <string name="t_4feae27e" formatted="false">Erneut senden</string>
     <string name="t_50363eaa" formatted="false">Noch nicht an %1$s gesendet (%2$d× versucht): %3$s Nächster Versuch von selbst um %4$s.</string>
     <string name="t_503970b4" formatted="false">Ohne Titel</string>
     <string name="t_5048970e" formatted="false">Teilweiser Text und erfasste Kosten bleiben in den Notizen.</string>
@@ -337,6 +354,7 @@
     <string name="t_5207dc5b" formatted="false">beim %1$d. Versuch</string>
     <string name="t_525e2e9d" formatted="false">Vorheriger Monat</string>
     <string name="t_5265d3ae" formatted="false">Am genauesten</string>
+    <string name="t_5279dc80" formatted="false">Der letzte Teil konnte auf diesem Telefon nicht gespeichert werden: %1$s</string>
     <string name="t_527a9664" formatted="false">Standard (%1$s)</string>
     <string name="t_5292360c" formatted="false">Vorherige Version · Modell unbekannt</string>
     <string name="t_52c0cbfa" formatted="false">AssemblyAI hat die Verbindung abgelehnt (%1$s). Prüfe deinen Schlüssel unter Einstellungen → Freisprechen → Live-Transkriptionsmodell und tippe dann auf Fortsetzen.</string>
@@ -353,9 +371,11 @@
     <string name="t_551d8c4b" formatted="false">Keine App zum Auswählen von Dateien vorhanden.</string>
     <string name="t_5561cf2b" formatted="false">%1$s gehört, aber im endgültigen Text ging es danach weiter: nicht gesendet</string>
     <string name="t_55793fa6" formatted="false">Töne und Stimme</string>
+    <string name="t_557d094a" formatted="false">Mit dem Beginn des Meetings für %1$s ging etwas schief: %2$s.</string>
     <string name="t_557ecf06" formatted="false">kein Grund angegeben</string>
     <string name="t_5581e58b" formatted="false">nicht aufgeschrieben: %1$s Das Audio bleibt erhalten.</string>
     <string name="t_55cc6297" formatted="false">Hintergrund-Diktat</string>
+    <string name="t_55f69d3e" formatted="false">Die Meeting-Seite kann auf diesem Telefon nicht gezeigt werden: %1$s</string>
     <string name="t_561d7e22" formatted="false">Eine Antwort wurde nicht abgespielt: deine neue Nachricht ist raus. Sie sagt es</string>
     <string name="t_568a8214" formatted="false">Freisprech-Einstellungen</string>
     <string name="t_57fa913f" formatted="false">Anruf-Audio geöffnet lassen</string>
@@ -381,6 +401,7 @@
     <string name="t_5a6e8ec5" formatted="false">Noch keine Ereignisse. Sie erscheinen hier nach deinem ersten Gespräch im Freisprechen.</string>
     <string name="t_5a92ba6f" formatted="false">Konnte nicht prüfen, ob du über die Antwort gesprochen hast (%1$s): sie läuft weiter</string>
     <string name="t_5afff0dd" formatted="false">Wische nach unten, bearbeite die Schnelleinstellungen und füge Dictate &amp; Delegate hinzu.</string>
+    <string name="t_5b0039ad" formatted="false">Die Meeting-Seite erscheint hier, sobald es eine gibt, ein paar Minuten nach Beginn des Meetings.</string>
     <string name="t_5b08232c" formatted="false">Spracherkennung</string>
     <string name="t_5b2b135d" formatted="false">Worte aus einem Anruf nicht gesendet</string>
     <string name="t_5b8f8bf6" formatted="false">Eine Aufnahme, die nicht aufgeschrieben wurde, oder eine Notiz, die deinen Assistenten nicht erreicht hat.</string>
@@ -402,11 +423,13 @@
     <string name="t_5eb87a8b" formatted="false">Start</string>
     <string name="t_5f1cb221" formatted="false">Was du meistens diktierst</string>
     <string name="t_6018ba9d" formatted="false">keine Sprache erkannt, nichts zu senden.</string>
+    <string name="t_6076071a" formatted="false">Die Aufnahme endet und dieses Transkript bleibt erhalten. %1$s bekommt, was noch nicht gesendet wurde, und dass es vorbei ist. Der nächste Start beginnt ein neues Transkript.</string>
     <string name="t_608acc86" formatted="false">Aufnahme unterbrochen.</string>
     <string name="t_60a51220" formatted="false">Gesendet.</string>
     <string name="t_60d43bc1" formatted="false">%1$s nimmt keine Berichte an.</string>
     <string name="t_61710ff3" formatted="false">Nach Modell</string>
     <string name="t_6183a1b8" formatted="false">sie ist nicht neuer als diese Version</string>
+    <string name="t_618b85d9" formatted="false">%1$s liest mit</string>
     <string name="t_61e2b45c" formatted="false">Du: %1$s</string>
     <string name="t_620fcc73" formatted="false">der Modellanbieter hatte ein Problem (HTTP %1$d)</string>
     <string name="t_62e4540e" formatted="false">Nicht gesendet: %1$s. Deine Worte bleiben erhalten; sende erneut</string>
@@ -417,6 +440,7 @@
     <string name="t_6358935d" formatted="false">Schlüssel gespeichert</string>
     <string name="t_63db1307" formatted="false">Kein Assistent ist verbunden.</string>
     <string name="t_63f3d623" formatted="false">Noch nicht gesendet: %1$s Es wird ein paar Minuten lang von selbst erneut versucht; die Notiz zeigt, wie es steht.</string>
+    <string name="t_6453796c" formatted="false">Was noch unterwegs war, in beide Richtungen, konnte beim Start der App nicht gelesen werden. Sieh dir die letzten Nachrichten deines letzten Anrufs in deinen Notizen an.</string>
     <string name="t_64608f3a" formatted="false">Wird transkribiert… %1$s, neuer Versuch in %2$d s (Versuch %3$d).</string>
     <string name="t_6515318d" formatted="false">Weitergesendet</string>
     <string name="t_65175c76" formatted="false">%1$s anrufen</string>
@@ -431,6 +455,8 @@
     <string name="t_66fadc54" formatted="false">Nicht aufgeschrieben oder nicht gesendet</string>
     <string name="t_67c5a895" formatted="false">Gestern</string>
     <string name="t_68138ed6" formatted="false">das Sprachmodell brauchte über %1$.0f s</string>
+    <string name="t_681c74cc" formatted="false">Dein zweiter Assistent braucht einen neuen Link</string>
+    <string name="t_6842091b" formatted="false">Niemand liest dieses Transkript mit: %1$s nimmt keine Meetings an.</string>
     <string name="t_68c32a80" formatted="false">Text einfügen</string>
     <string name="t_693a913d" formatted="false">Transkripte durchsuchen</string>
     <string name="t_69b90bc7" formatted="false">Audio konnte nicht gelöscht werden</string>
@@ -438,16 +464,20 @@
     <string name="t_69d3f1cd" formatted="false">Senden: Spracheingabe wird beendet, dann gesendet</string>
     <string name="t_6a21d63f" formatted="false">Diktat starten</string>
     <string name="t_6acf5248" formatted="false">Zuletzt</string>
+    <string name="t_6af7900c" formatted="false">ein anderes Gerät nutzt diesen Link jetzt</string>
     <string name="t_6bc2e735" formatted="false">Behalten</string>
+    <string name="t_6bce238d" formatted="false">Dein Assistent braucht einen neuen Link</string>
     <string name="t_6c417d31" formatted="false">Aus jeder App heraus starten: Füge Dictate &amp; Delegate zu den Schnelleinstellungen hinzu.</string>
     <string name="t_6c799988" formatted="false">Eine Antwort beginnt sofort; das Anruf-Audio bleibt während des ganzen Anrufs an (still)</string>
     <string name="t_6cbc8000" formatted="false">Anruf</string>
     <string name="t_6cf58428" formatted="false">Nur während der Aufnahme.</string>
+    <string name="t_6d1b2492" formatted="false">Noch nicht angekommen (%1$s); geht von selbst raus</string>
     <string name="t_6d7c0d41" formatted="false">Preis wird danach angezeigt</string>
     <string name="t_6dde3895" formatted="false">Anthropic ist gerade ausgelastet.</string>
     <string name="t_6df56c0c" formatted="false">Noch nicht gesendet</string>
     <string name="t_6f1e3506" formatted="false">Für ein Auto, einen Lautsprecher oder ein Headset über Bluetooth. Eine Änderung gilt sofort, auch während eines Gesprächs.</string>
     <string name="t_6f2c1806" formatted="false">Entfernen</string>
+    <string name="t_705e2838" formatted="false">Der Link wurde geändert, deshalb liest niemand dieses Transkript mehr mit.</string>
     <string name="t_707aa7bf" formatted="false">%1$s gehört · warte auf eine Pause</string>
     <string name="t_70d6def2" formatted="false">Der Text ist fertig, er steht in deinen Notizen.</string>
     <string name="t_7143d377" formatted="false">Zweiten Assistenten hinzufügen</string>
@@ -500,11 +530,13 @@
     <string name="t_7d7c4de0" formatted="false">Nicht gesendet: noch kein %1$s</string>
     <string name="t_7db61362" formatted="false">eine Aufnahme von %1$s</string>
     <string name="t_7dc52de7" formatted="false">Es wurde unterbrochen. Versuche es erneut.</string>
+    <string name="t_7e30ea7f" formatted="false">Keine App öffnet diesen Link: %1$s</string>
     <string name="t_7e3cebf7" formatted="false">Für %1$s: </string>
     <string name="t_7e6590fe" formatted="false">Ein Teil eines Anrufs ist verloren</string>
     <string name="t_7f193bac" formatted="false">Zweimal versucht, dann %1$s (%2$s), dann beide noch einmal, über etwa eine Minute. Dein OpenRouter-Key zahlt wie gewohnt; die Notiz zeigt, welches Modell sie aufgeschrieben hat.</string>
     <string name="t_7fd53415_one" formatted="false">%1$d Vorlage</string>
     <string name="t_7fd53415_other" formatted="false">%1$d Vorlagen</string>
+    <string name="t_7ff6f04f" formatted="false">Mit dem letzten Teil für %1$s ging etwas schief: %2$s. Er geht mit dem nächsten noch einmal.</string>
     <string name="t_80254deb" formatted="false">nicht aufgeschrieben: Die Aufnahme wurde ohne Stopp abgebrochen. Das Audio bleibt erhalten.</string>
     <string name="t_803a9d47" formatted="false">Wenn etwas langsam ist oder nicht geht</string>
     <string name="t_808810aa" formatted="false">Gerade keine Verbindung zu %1$s</string>
@@ -517,6 +549,7 @@
     <string name="t_8293c75e" formatted="false">Die Verbindung zu %1$s ist wieder da</string>
     <string name="t_82a7b056" formatted="false">Das Textmodell lieferte kein Ergebnis. Bitte erneut versuchen.</string>
     <string name="t_82cf479c" formatted="false">Mikrofon %1$.1f s nach der Antwort pausiert (Echo)</string>
+    <string name="t_82e4285c" formatted="false">Es ist vielleicht schon angekommen: Die Verbindung brach ab, bevor das bestätigt war. Es wird nicht noch einmal gesendet.</string>
     <string name="t_83359c2b" formatted="false">Anweisungen für Verfeinern</string>
     <string name="t_836fe364" formatted="false">Erneut versuchen, dann senden</string>
     <string name="t_84119bba" formatted="false">Verschlüsselte Daten konnten nicht gespeichert werden.</string>
@@ -544,7 +577,9 @@
     <string name="t_8bec24cc" formatted="false">Prüfen und speichern</string>
     <string name="t_8bf10d56" formatted="false">Verwerfen</string>
     <string name="t_8bf44a7a" formatted="false">Konnte nicht aufschreiben, was du gesagt hast, während die Live-Transkription weg war (%1$s): aufbewahrt; gleich neuer Versuch, oder tippe auf Senden</string>
+    <string name="t_8c53d682" formatted="false">der Link wird nicht mehr angenommen, es braucht einen neuen</string>
     <string name="t_8c8185ec" formatted="false">An %1$s senden</string>
+    <string name="t_8c93ba84" formatted="false">Mitlesen beenden</string>
     <string name="t_8cb43c6e" formatted="false">Stimme fehlgeschlagen: %1$s</string>
     <string name="t_8cbf9011" formatted="false">keine Berechtigung für das Mikrofon</string>
     <string name="t_8cc9e4c3" formatted="false">📎 Hinzufügen</string>
@@ -555,6 +590,7 @@
     <string name="t_8df1ce4d" formatted="false">Kein Transkript enthält diese Wörter.</string>
     <string name="t_8e93738b" formatted="false">↓ Neueste</string>
     <string name="t_8ea3a953" formatted="false">das Netz hat gewechselt</string>
+    <string name="t_8ed3beae" formatted="false">sie kann nicht gelesen werden</string>
     <string name="t_8eeb1ae4" formatted="false">Lauter halten für %1$s</string>
     <string name="t_8eff6d56" formatted="false">Deine Worte kommen, sobald der Live-Text wieder da ist</string>
     <string name="t_8f13ebdb" formatted="false">Dictate &amp; Delegate schreibt</string>
@@ -563,6 +599,7 @@
     <string name="t_900e8667" formatted="false">Diesen Monat nichts.</string>
     <string name="t_9043f94b" formatted="false">Beendet</string>
     <string name="t_90ab6f6e" formatted="false">Deine letzten Worte konnten nicht aufgeschrieben werden: nicht gesendet. Ihre Aufnahme ist in deinen Notizen, zum erneuten Versuchen</string>
+    <string name="t_90fdd76b" formatted="false">Tippe auf Start. Was das Mikrofon hört (der Raum oder ein Meeting über den Lautsprecher eines anderen Geräts), wird live aufgeschrieben und die Sprecher werden unterschieden. Nach dem Start kann ein Assistent es als Meeting mitlesen.</string>
     <string name="t_9153ca96" formatted="false">%1$s bisher</string>
     <string name="t_918d74c3" formatted="false">Keine Worte seit %1$d s</string>
     <string name="t_91b7277d" formatted="false">%1$d s von dem, was du gesagt hast, können nicht aus dem Speicher gelesen werden: Der Rest geht ohne sie. Ihre Aufnahme kommt nach dem Anruf in deine Notizen</string>
@@ -571,6 +608,8 @@
     <string name="t_92773fbb" formatted="false">%1$s Sie ist in deinen Notizen gespeichert; ↻ schreibt sie auf.</string>
     <string name="t_92824f24" formatted="false">die Stimme versagte (%1$s)</string>
     <string name="t_92ba6376" formatted="false">Android hat den Ton des Telefons nicht übergeben. Nur das Mikrofon wird aufgenommen.</string>
+    <string name="t_9336bc3b" formatted="false">Meeting beenden</string>
+    <string name="t_9396e48b" formatted="false">Link einfügen</string>
     <string name="t_93fe9d61" formatted="false">Nutze die Bubble oder öffne Dictate &amp; Delegate zur Steuerung der Diktierfunktion.</string>
     <string name="t_94582eee" formatted="false">AssemblyAI-Schlüssel</string>
     <string name="t_946ab421" formatted="false">Modelle suchen</string>
@@ -578,6 +617,7 @@
     <string name="t_973910e0" formatted="false">Antwort wird abgespielt</string>
     <string name="t_9793cae3" formatted="false">neu gemacht</string>
     <string name="t_97d90ead" formatted="false">Ein Teil konnte doch gespeichert werden: %1$d s deiner Aufnahme nicht, der Rest ist in deinen Notizen, zum erneuten Versuchen</string>
+    <string name="t_97f7842f" formatted="false">Es wird nichts aufgenommen.</string>
     <string name="t_980cb9e2" formatted="false">Anthropic hat zu lange gebraucht.</string>
     <string name="t_982bfd4e" formatted="false">Benachrichtigungen für Dictate &amp; Delegate sind aus: Wenn die Aufnahme stoppt, während du in einer anderen App bist oder der Bildschirm aus ist, zeigt das nur dieser Bildschirm.</string>
     <string name="t_98b7d5b6" formatted="false">Zuletzt gesendet: %1$s.</string>
@@ -589,12 +629,14 @@
     <string name="t_99d4de01" formatted="false">AssemblyAI antwortet nicht mehr (%1$d s lang nichts zurück)</string>
     <string name="t_9a097ab7" formatted="false">Das Transkript %1$s kann nicht gelesen werden: %2$s</string>
     <string name="t_9a9143e3" formatted="false">Ein anderes Gerät oder eine andere App nutzt diesen Link jetzt.</string>
+    <string name="t_9abe419b" formatted="false">Dein Assistent braucht einen neuen Link. Was du gesagt hast, bleibt als Notiz.</string>
     <string name="t_9ad491e2" formatted="false">Dieses Transkript beenden?</string>
     <string name="t_9ae57457" formatted="false">Nach Updates suchen</string>
     <string name="t_9aefa862" formatted="false">Schlüssel auf openrouter.ai holen</string>
     <string name="t_9b24e22d" formatted="false">Internetverbindung wieder da</string>
     <string name="t_9b464b7c_one" formatted="false">%1$d Anhang für dieses Diktat</string>
     <string name="t_9b464b7c_other" formatted="false">%1$d Anhänge für dieses Diktat</string>
+    <string name="t_9b48e214" formatted="false">Meeting-Seite</string>
     <string name="t_9ba06205" formatted="false">Wiederkehrende Texte, per Sprache angepasst</string>
     <string name="t_9ba10d41" formatted="false">Wird transkribiert…</string>
     <string name="t_9bb908f9" formatted="false">Text</string>
@@ -610,6 +652,7 @@
     <string name="t_9d13a0f5" formatted="false">%1$s bietet keine Seite zum Öffnen an.</string>
     <string name="t_9e365b0a" formatted="false">Kein Ausweichmodell: Ein ausgelastetes Modell wird etwa eine Minute lang 5-mal versucht, dann wartet die Aufnahme auf „Erneut versuchen“.</string>
     <string name="t_9e4d5639" formatted="false">Angaben über dich, deine Wörter und die genannte Vorlage werden automatisch ergänzt.</string>
+    <string name="t_9e68ce65" formatted="false">%1$s konnte das Meeting nicht abschließen: %2$s.</string>
     <string name="t_9ed229fb" formatted="false">Was OpenRouter für jeden Aufruf berechnet hat. Für einige Aufrufe wurden keine Kosten gemeldet, daher liegt der tatsächliche Gesamtbetrag etwas höher.</string>
     <string name="t_9f536a40" formatted="false">Gerade nicht erreichbar. Der Bericht geht von selbst raus, sobald es geht.</string>
     <string name="t_9f5725c1" formatted="false">Transkripte</string>
@@ -622,6 +665,7 @@
     <string name="t_a035c0e5" formatted="false">Wörter %1$s  Tempo %2$s</string>
     <string name="t_a070b0bf" formatted="false">Sendet es an deinen Assistenten, wenn du einen verbunden hast.</string>
     <string name="t_a07ff1f4" formatted="false">Lautstärketaste gedrückt halten</string>
+    <string name="t_a1360028" formatted="false">Das Meeting ist nicht abgeschlossen</string>
     <string name="t_a1b47f25" formatted="false">Dictate &amp; Delegate kann erst wieder diktieren, wenn du einen Key hinterlegst.</string>
     <string name="t_a23585a4" formatted="false">Vorlesen</string>
     <string name="t_a26731c2" formatted="false">Die Schritte jeder Notiz: welches Modell was erledigt hat, wie lange es dauerte und was es kostete. Bleibt mit deinen Notizen auf diesem Gerät; die Zeiten schließen die Verbindung ein.</string>
@@ -644,14 +688,17 @@
     <string name="t_a64714a0" formatted="false">Dictate &amp; Delegate nutzt dieses Modell für jede Notiz.</string>
     <string name="t_a6715524" formatted="false">📝 Live-Transkript gestoppt: öffnen, um den Grund zu sehen</string>
     <string name="t_a6a5d215" formatted="false">Öffne Android-Einstellungen → Bedienungshilfen → Dictate &amp; Delegate.</string>
+    <string name="t_a6dc173d" formatted="false">Gesendet bis %1$s</string>
     <string name="t_a70bb02f" formatted="false">Beenden</string>
     <string name="t_a72f83aa" formatted="false">Erfordert Bedienungshilfen-Berechtigung: siehe Einfügen.</string>
     <string name="t_a731cbc6" formatted="false">letzte Wörter %1$s</string>
     <string name="t_a732f5f8" formatted="false">Nicht an %1$s gesendet: %2$s</string>
+    <string name="t_a809e8f0" formatted="false">Live-Transkript → dieses Meeting → Erneut senden.</string>
     <string name="t_a85cd08a" formatted="false">integriertes Mikrofon</string>
     <string name="t_a8dca956" formatted="false">Nicht an %1$s gesendet: %2$s, darum wartet sie auf dich. Lies sie und tippe dann auf Senden oder Nicht senden.</string>
     <string name="t_a90f55e6" formatted="false">Sprich mit deinem Assistenten beim Fahren oder Kochen. Pausiere so lange du willst; Antworten werden vorgelesen.</string>
     <string name="t_a961f241" formatted="false">Eine Antwort wurde nicht abgespielt: Du hast seitdem mehr gesagt. Deine nächste Nachricht sagt es</string>
+    <string name="t_a9acaed0" formatted="false">%1$s mitlesen lassen</string>
     <string name="t_aa539260" formatted="false">Wird aufgeschrieben… %1$d s</string>
     <string name="t_aacba6c9" formatted="false">Schlüssel holen</string>
     <string name="t_aad98ab5" formatted="false">Gesendet ✓ vor Anrufende</string>
@@ -684,8 +731,10 @@
     <string name="t_b01f4f95" formatted="false">Fertig</string>
     <string name="t_b085f3f0" formatted="false">Diktat stoppen</string>
     <string name="t_b0ad5840" formatted="false">Noch keine Vorlagen vorhanden.</string>
+    <string name="t_b0b27edd" formatted="false">Niemand liest dieses Transkript mit: Es ist kein Assistent verbunden (Einstellungen → Assistent).</string>
     <string name="t_b0bc3188" formatted="false">Wörter</string>
     <string name="t_b0c515f3" formatted="false">✓  An</string>
+    <string name="t_b19afa5c" formatted="false">Niemand liest dieses Transkript mit.</string>
     <string name="t_b214280c" formatted="false">Vorlage löschen</string>
     <string name="t_b2323896" formatted="false">AssemblyAI hat die Verbindung beendet: %1$s (%2$d)</string>
     <string name="t_b279037f" formatted="false">Dein Handy nutzt sein eigenes Mikrofon nicht, solange der Ton über Bluetooth läuft. Das Bluetooth-Mikrofon ist an.</string>
@@ -701,6 +750,7 @@
     <string name="t_b48c5f39" formatted="false">Jev · nichts startet von selbst</string>
     <string name="t_b4c82195" formatted="false">Dictate &amp; Delegate nutzt Sprach- und Textmodelle über OpenRouter mit deinem eigenen Key. Du zahlst OpenRouter direkt für deine Nutzung; Dictate &amp; Delegate hat keinen Server und nimmt keinen Anteil.</string>
     <string name="t_b519b51e" formatted="false">Aus. Nichts Technisches wird von selbst gesendet.</string>
+    <string name="t_b5520fa8" formatted="false">Meeting-Optionen</string>
     <string name="t_b561b378" formatted="false">1 · Kachel in den Schnelleinstellungen</string>
     <string name="t_b622655c" formatted="false">Für %1$d s Ton kamen keine Worte: die Live-Transkription funktioniert vielleicht nicht, oder es ist Lärm</string>
     <string name="t_b67d60c1" formatted="false">Vorlage konnte nicht gespeichert werden</string>
@@ -710,6 +760,7 @@
     <string name="t_b72ee5d7" formatted="false">Die Live-Transkription brachte für %1$.1f s deiner Sprache keine Worte: aus der Aufnahme aufgeschrieben</string>
     <string name="t_b73899b6" formatted="false">Dictate &amp; Delegate nutzen</string>
     <string name="t_b7425b3c" formatted="false">Deine Stimme vom Hintergrund unterscheiden</string>
+    <string name="t_b7cbeaf0" formatted="false">es ist nicht bekannt, ob es angekommen ist</string>
     <string name="t_b7db5df4" formatted="false">Verbindung testen</string>
     <string name="t_b80635d0" formatted="false">Mikrofon erlauben</string>
     <string name="t_b80c02ec" formatted="false">Diese Notiz wurde gelöscht.</string>
@@ -725,9 +776,11 @@
     <string name="t_b9bde03c" formatted="false">Hört zu</string>
     <string name="t_b9e8ea84" formatted="false">Letzte Ereignisse</string>
     <string name="t_ba909677" formatted="false">Dictate &amp; Delegate hat keinen Server; alles bleibt auf diesem Telefon gespeichert. Dadurch werden Notizen, Audio, Live-Transkripte, Vorlagen, Wörter, „Über dich“, deine Schlüssel für OpenRouter, Anthropic und Live-Transkription, der Link deines Assistenten sowie alle Einstellungen gelöscht. Kann nicht rückgängig gemacht werden. Deine Konten bei OpenRouter und Anthropic bleiben unberührt.</string>
+    <string name="t_bae4cdaf" formatted="false">Wartet auf %1$s: %2$s</string>
     <string name="t_bb72c083" formatted="false">Verbinden</string>
     <string name="t_bbb4c248" formatted="false">Gibt es noch etwas, das Dictate &amp; Delegate wissen sollte?</string>
     <string name="t_bc920590" formatted="false">die Adresse wurde nicht gefunden</string>
+    <string name="t_bcfc7d14" formatted="false">Seite öffnen ↗</string>
     <string name="t_bd62c852" formatted="false">Mikro: still</string>
     <string name="t_bd9b3216" formatted="false">Details</string>
     <string name="t_bdae2794" formatted="false">Für korrekte Namen und Begriffe bei Transkription und Überarbeitung.</string>
@@ -787,6 +840,7 @@
     <string name="t_c9e34f57" formatted="false">Ein Geräusch während der Antwort hatte keine Wörter von dir: sie läuft weiter</string>
     <string name="t_c9e76ec6" formatted="false">Live-Transkription ist aus: kein %1$s-Schlüssel (Einstellungen → Freisprechen)</string>
     <string name="t_ca00a779" formatted="false">Schlüssel speichern</string>
+    <string name="t_ca03859e" formatted="false">Verbindung weg · antippen für den Grund</string>
     <string name="t_ca4b7d63" formatted="false">Antwort wartet: prüfe, ob du fertig bist</string>
     <string name="t_caf67b49" formatted="false">Claude hat es abgelehnt, diesen Text zu verfeinern.</string>
     <string name="t_cb6c3793" formatted="false">Du hast es zurückgenommen. Falls es gerade gesendet wurde, kann es noch ankommen.</string>
@@ -835,6 +889,7 @@
     <string name="t_d8427f19" formatted="false">Dein OpenRouter-Schlüssel</string>
     <string name="t_d8511b0b" formatted="false">Dictate &amp; Delegate darf das Mikrofon nicht nutzen, deshalb kann nichts aufgenommen werden. Erlaube es in Androids Einstellungen.</string>
     <string name="t_d90fc528" formatted="false">Ändere die Sprache unter Android-Einstellungen → Apps → Dictate &amp; Delegate.</string>
+    <string name="t_d93a12d7" formatted="false">Vollbild</string>
     <string name="t_d942790c" formatted="false">%1$s. Was gesagt wird, bis sie zurück ist, wird nicht aufgeschrieben; alle paar Sekunden wird es erneut versucht.</string>
     <string name="t_d9cfe004" formatted="false">Endwörter (senden, was davor kam, und beenden den Freisprechmodus)</string>
     <string name="t_dafb72ef" formatted="false">Das Transkript konnte auf diesem Telefon nicht gespeichert werden: %1$s</string>
@@ -858,12 +913,14 @@
     <string name="t_df066269" formatted="false">Auch den Ton des Telefons aufnehmen</string>
     <string name="t_df11ad98" formatted="false">Noch nicht an %1$s gesendet: %2$s. Es geht von selbst raus, sobald die Verbindung wieder da ist.</string>
     <string name="t_df7835dc" formatted="false">Gestoppt. Die Aufnahme ist in deinen Notizen gespeichert; versuch es dort noch einmal.</string>
+    <string name="t_df95136b" formatted="false">Nicht abgeschlossen</string>
     <string name="t_dfa2aff1" formatted="false">Keins</string>
     <string name="t_dfc12e95" formatted="false">keine Antwort</string>
     <string name="t_dfcb5ec6" formatted="false">1. Tippe auf Start und sprich einen Satz.\n2. Tippe auf Stopp. Dictate &amp; Delegate schreibt ihn auf.\n3. Tippe in das Feld unten und dann im schwebenden Panel auf 📥 Einfügen. Deine Zwischenablage bleibt unverändert.</string>
     <string name="t_dff4964d" formatted="false">Dein OpenRouter-Guthaben ist aufgebraucht. Lade Guthaben auf openrouter.ai auf und versuche es erneut.</string>
     <string name="t_dff686d8" formatted="false">Erhöhe die Werte, wenn Lärm oder andere Personen dich unterbrechen. Verringere sie, wenn leisere Wörter nicht erkannt werden. Die letzten Ereignisse unten zeigen jede Entscheidung samt Pegel.</string>
     <string name="t_e01ccfd0" formatted="false">Nur Mikrofon</string>
+    <string name="t_e0b75585" formatted="false">Braucht einen neuen Link</string>
     <string name="t_e0f871ec" formatted="false">Sende-Wort gehört: deine Nachricht war bereits raus</string>
     <string name="t_e11b985b" formatted="false">am genauesten</string>
     <string name="t_e120cb1a" formatted="false">Als Markdown speichern…</string>
@@ -940,8 +997,10 @@
     <string name="t_ef217ee7" formatted="false">Erneut versuchen</string>
     <string name="t_ef3fb140" formatted="false">Nicht senden</string>
     <string name="t_ef5e0754" formatted="false">das Mikrofon ließ sich nicht öffnen</string>
+    <string name="t_ef7e1fa7" formatted="false">Noch liest niemand mit.</string>
     <string name="t_efb9f133" formatted="false">Nur Stille aufgenommen</string>
     <string name="t_efcb8ba3" formatted="false">die Verbindung ist abgebrochen</string>
+    <string name="t_eff6fd0a" formatted="false">der Link wurde geändert, bevor die Antwort kam</string>
     <string name="t_f01551fb" formatted="false">Aufnahme enthält keine lesbaren Audiodaten.</string>
     <string name="t_f01db452" formatted="false">Erstelle dort einen Schlüssel, kopiere ihn und füge ihn oben ein. Lade auch ein paar Dollar Guthaben auf OpenRouter auf: Eine einminütige Notiz kostet meist deutlich unter einem Cent.</string>
     <string name="t_f032e365" formatted="false">Schlüssel auf console.anthropic.com abrufen</string>
@@ -955,6 +1014,7 @@
     <string name="t_f1b8c703" formatted="false">Der Ton des Telefons hat aufgehört (Android-Fehler %1$d). Das Mikrofon läuft weiter.</string>
     <string name="t_f1d71ab7" formatted="false">Punkte für Wörter und Tempo sind Schätzungen, keine Messungen deiner Stimme. Minutenpreise, Stand: %1$s.</string>
     <string name="t_f1eb4151" formatted="false">am schnellsten</string>
+    <string name="t_f1f73113" formatted="false">%1$s nimmt keine Meetings an.</string>
     <string name="t_f2132045" formatted="false">Der Link kann aus dem Speicher dieses Telefons nicht gelesen werden: %1$s. Füge ihn unter Einstellungen → Assistent erneut ein.</string>
     <string name="t_f23a5730" formatted="false">Hinterlege zuerst deinen OpenRouter-Key in den Einstellungen von Dictate &amp; Delegate.</string>
     <string name="t_f2744bc8" formatted="false">Live-Transkription verbindet sich neu: Was du sagst, wird aufbewahrt und aufgeschrieben, sobald sie wieder da ist, oder tippe auf Senden</string>
@@ -977,6 +1037,7 @@
     <string name="t_f7362d4a" formatted="false">Jetzt senden</string>
     <string name="t_f747e8fc" formatted="false">Aufgeschrieben.</string>
     <string name="t_f7503f59" formatted="false">Warte, bis diese Notiz fertig ist</string>
+    <string name="t_f7e16354" formatted="false">%1$s hat bis %2$s mitgelesen.</string>
     <string name="t_f7e960db" formatted="false">Nicht an %1$s gesendet</string>
     <string name="t_f8964565" formatted="false">Schließt das Panel. Die Notiz bleibt in Dictate &amp; Delegate erhalten.</string>
     <string name="t_f8a28f83" formatted="false">Schnelleinstellungs-Kachel</string>
@@ -992,6 +1053,7 @@
     <string name="t_fac75a8c" formatted="false">Guthaben und Verbrauch auf openrouter.ai</string>
     <string name="t_fae78e35" formatted="false">Deine letzten Worte konnten nicht geschrieben werden: nicht gesendet</string>
     <string name="t_fb6e7c77" formatted="false">3 · Schwebendes Fenster</string>
+    <string name="t_fb836031" formatted="false">Etwas für %1$s ist vielleicht verloren</string>
     <string name="t_fbe86bc2" formatted="false">Freisprechen mit %1$s</string>
     <string name="t_fc1cb01e" formatted="false">Aufnahme starten</string>
     <string name="t_fc31df0c" formatted="false">%1$d Nachrichten</string>

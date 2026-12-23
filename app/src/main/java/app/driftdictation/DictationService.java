@@ -269,7 +269,7 @@ public final class DictationService extends Service {
   private void newSession(int keyAssistant) {
     stopListening();
     session = new Session();
-    session.assistants = Assistants.ready(this);
+    session.assistants = Assistants.offered(this);
     session.keyAssistant = session.assistants.contains(keyAssistant) ? keyAssistant : -1;
     session.assistant = session.keyAssistant >= 0 ? session.keyAssistant : session.assistants.isEmpty() ? 0 : session.assistants.get(0);
     closing = false;
@@ -624,7 +624,7 @@ public final class DictationService extends Service {
         if (same) {
           s.send = IDLE;
           keepIntent(s, -1);
-        } else if (Link.ready(this, assistant)) {
+        } else if (Link.ready(this, assistant) || Assistants.needsLink(this, assistant)) {
           s.assistant = assistant;
           keepIntent(s, assistant);
         } else say(tr("%1$s isn't set up: Settings → Assistant.", Assistants.name(this, assistant)));
@@ -643,7 +643,10 @@ public final class DictationService extends Service {
       }
       default -> {
         if (s.send.equals(FAILED) && !same) return; // Kept for its own assistant, which sends it again by itself.
-        if (!Link.ready(this, assistant)) {
+        if (Assistants.needsLink(this, assistant)) {
+          if (RECORDING.equals(state)) s.message = needsLinkText();
+          else openForLink(assistant);
+        } else if (!Link.ready(this, assistant)) {
           say(tr("%1$s isn't set up: Settings → Assistant.", Assistants.name(this, assistant)));
           return;
         }
@@ -657,6 +660,20 @@ public final class DictationService extends Service {
     }
     renderBubble();
     touch();
+  }
+
+  private static String needsLinkText() {
+    return tr("Your assistant needs a new link. What you said is kept as a note.");
+  }
+
+  /** The page where the link is pasted, saying why it's there. */
+  private void openForLink(int assistant) {
+    MainActivity.handoffMessage = needsLinkText();
+    startActivity(
+        new Intent(this, MainActivity.class)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .putExtra("open", "connect")
+            .putExtra(RecordActivity.ASSISTANT, assistant));
   }
 
   /** Saves intents in the order they're tapped. */
@@ -861,10 +878,10 @@ public final class DictationService extends Service {
     touch();
   }
 
-  /** The assistant can't be reached just now (why), "" when it can again. */
+  /** The assistant can't be reached just now or pauses (why), "" when it goes on. */
   private void away(Session s, String why) {
     if (session != s || !s.send.equals(DONE) || !s.reply.isEmpty()) return;
-    s.message = why.isEmpty() ? tr("Sent to %1$s", Assistants.name(prefs, s.assistant)) : tr("%1$s can't be reached right now: %2$s", Assistants.name(prefs, s.assistant), why);
+    s.message = why.isEmpty() ? tr("Sent to %1$s", Assistants.name(prefs, s.assistant)) : tr("Waiting for %1$s: %2$s", Assistants.name(prefs, s.assistant), why);
     renderBubble();
   }
 
@@ -1085,7 +1102,7 @@ public final class DictationService extends Service {
 
   /**
    * Who asks for a send, which decides whether it may go (NoteFlow): AUTO only a fresh note that is
-   * due (the flow by itself), NOW also one waiting for its next try (bb just took something), USER
+   * due (the flow by itself), NOW also one waiting for its next try (the assistant just took something), USER
    * any (the user tapped Send or the assistant button now: it's meant for the assistant from now on).
    */
   enum Send {
@@ -1193,6 +1210,7 @@ public final class DictationService extends Service {
     }
     String failed = why;
     Link.Sent files = sent;
+    boolean never = cause instanceof LinkClient.Refused no && !no.again;
     long ms = SystemClock.elapsedRealtime() - asked;
     long end = System.currentTimeMillis();
     Telemetry.message(assistant, id, request, ms, end - NoteFlow.waitingSince(entry.json), entry.json.optInt("chiefTries") + 1, false, cause);
@@ -1208,7 +1226,8 @@ public final class DictationService extends Service {
             if (files != null && files.files() > 0) step.put("files", files.files());
             if (files != null && !files.failed().isEmpty()) step.put("filesFailed", String.join("; ", files.failed()));
             NoteFlow.log(e.json, end - ms, LINK_STEP, "assistant " + (assistant + 1) + " · request " + request + (again ? " (again)" : ""), ms, failed);
-            if (failed != null) NoteFlow.sendFailed(e.json, failed, end);
+            if (never) NoteFlow.notSent(e.json, assistant, failed, end);
+            else if (failed != null) NoteFlow.sendFailed(e.json, failed, end);
             else NoteFlow.sendDone(e.json, end);
           });
       saved = load(context, id);
@@ -1279,6 +1298,7 @@ public final class DictationService extends Service {
                   }));
     } catch (Exception ex) {
       recorder = null;
+      Link.cool(this);
       foreground(false);
       throw ex;
     }
@@ -1352,6 +1372,12 @@ public final class DictationService extends Service {
    */
   private void callAssistant(int assistant) {
     if (!RECORDING.equals(state)) return;
+    if (Assistants.needsLink(this, assistant)) {
+      stopRecording(true); // No call: a note.
+      openForLink(assistant);
+      return;
+    }
+    Link.cool(this);
     transition(STOPPING, tr("Starting the call…"));
     main.removeCallbacks(ticker);
     // The call panel takes the dictation panel's place.
@@ -1393,6 +1419,7 @@ public final class DictationService extends Service {
   /** ✕ while recording: the audio is thrown away, nothing is transcribed or sent, so it costs nothing. */
   private void cancelRecording() {
     if (!RECORDING.equals(state)) return;
+    Link.cool(this);
     transition(STOPPING, tr("Cancelling…"));
     main.removeCallbacks(ticker);
     PcmRecorder current = recorder;
@@ -1673,7 +1700,7 @@ public final class DictationService extends Service {
     else {
       s = new Session();
       s.noteId = id;
-      s.assistants = Assistants.ready(this);
+      s.assistants = Assistants.offered(this);
     }
     long now = System.currentTimeMillis();
     try {
@@ -2163,7 +2190,10 @@ public final class DictationService extends Service {
   public void onDestroy() {
     alive = false;
     main.removeCallbacksAndMessages(null);
-    if (recorder != null) recorder.stop();
+    if (recorder != null) {
+      Link.cool(this);
+      recorder.stop();
+    }
     stopListening();
     worker.shutdownNow();
     // What's being written down stops and stays in the notes, to retry.

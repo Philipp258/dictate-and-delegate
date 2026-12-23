@@ -31,20 +31,25 @@ final class FakeLink implements Closeable {
   static final String KEY = "test-key";
 
   /** What came, in order, each once (by its ID), and every frame as it came. */
-  final List<JSONObject> taken = new ArrayList<>(), frames = new ArrayList<>();
+  final List<JSONObject> taken = new java.util.concurrent.CopyOnWriteArrayList<>(), frames = new java.util.concurrent.CopyOnWriteArrayList<>();
   final Map<String, byte[]> files = new LinkedHashMap<>();
   /** Whatever broke the protocol. */
-  final List<String> wrong = new ArrayList<>();
+  final List<String> wrong = new java.util.concurrent.CopyOnWriteArrayList<>();
   final TreeMap<Long, JSONObject> items = new TreeMap<>();
   int connections;
   String box = "box-1", name = "Ada", open = "https://example.org/chat", key = KEY;
+  /** What goes out does so in pieces of 16 KB, with this between them. */
+  volatile int slowMs;
+  /** Not empty: the key is an invitation; this one comes with the welcome and, once used, is the only one. */
+  volatile String newKey = "";
   JSONArray accepts = new JSONArray().put("files").put("report").put("data").put("meeting");
 
   /** The connection is cut when this holds for a frame, before it's taken; or after it is, before its "got". */
   Predicate<JSONObject> cutBefore = f -> false, cutAfter = f -> false;
   /** The reason a frame is refused with, null when it isn't; again: trying later helps. */
   java.util.function.Function<JSONObject, String> refuse = f -> null;
-  boolean refuseAgain, mute, refuseVersion, down;
+  boolean refuseAgain, refuseVersion;
+  volatile boolean mute, down;
   /** Called with each frame taken. */
   java.util.function.Consumer<JSONObject> onTaken = f -> {};
 
@@ -132,6 +137,14 @@ final class FakeLink implements Closeable {
     }
   }
 
+  private static JSONObject with(JSONObject o, String name, Object value) {
+    try {
+      return o.put(name, value);
+    } catch (JSONException impossible) {
+      throw new IllegalStateException(impossible);
+    }
+  }
+
   private static Object nul(String s) {
     return s == null ? JSONObject.NULL : s;
   }
@@ -198,6 +211,10 @@ final class FakeLink implements Closeable {
       Map<String, String> h = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
       for (String l; !(l = line(in)).isEmpty(); ) h.put(l.substring(0, l.indexOf(':')).trim(), l.substring(l.indexOf(':') + 1).trim());
       if (down) return;
+      if (!newKey.isEmpty() && ("Bearer " + newKey).equals(h.get("Authorization"))) {
+        key = newKey;
+        newKey = "";
+      }
       if (!("Bearer " + key).equals(h.get("Authorization"))) {
         out.write("HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
         return;
@@ -257,9 +274,13 @@ final class FakeLink implements Closeable {
           for (int i = 7; i >= 0; i--) f.write((int) ((long) data.length >> 8 * i));
         }
         f.write(data);
-        out.write(f.toByteArray());
-        out.flush();
-      } catch (IOException ignored) {
+        byte[] all = f.toByteArray();
+        for (int at = 0; at < all.length; at += 16_384) {
+          if (at > 0 && slowMs > 0) Thread.sleep(slowMs);
+          out.write(all, at, Math.min(16_384, all.length - at));
+          out.flush();
+        }
+      } catch (IOException | InterruptedException ignored) {
         /* It reconnects. */
       }
     }
@@ -327,7 +348,8 @@ final class FakeLink implements Closeable {
           if (peer != null && peer != this) peer.close(4409, "replaced");
           peer = this;
           connections++;
-          send(json("t", "welcome", "v", 1, "box", box, "n", n, "name", name, "open", nul(open), "accepts", accepts));
+          JSONObject hi = json("t", "welcome", "v", 1, "box", box, "n", n, "name", name, "open", nul(open), "accepts", accepts);
+          send(newKey.isEmpty() ? hi : with(hi, "key", newKey));
           if (box.equals(f.optString("box"))) for (JSONObject o : items.tailMap(f.optLong("after"), false).values()) send(o);
           if (cutAfter.test(f)) {
             cut();

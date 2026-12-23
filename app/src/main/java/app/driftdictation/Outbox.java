@@ -460,7 +460,7 @@ final class Outbox {
     }
   }
 
-  private static List<HistoryEntry> recent(Context context) {
+  static List<HistoryEntry> recent(Context context) {
     synchronized (DictationService.NOTES) {
       try (HistoryStore h = new HistoryStore(context)) {
         return h.list(300, 0);
@@ -499,6 +499,7 @@ final class Outbox {
       // Once one went, messages get through again: the rest for it go too, also those not due
       // yet. One that can't be reached holds up only its own notes.
       settle(context);
+      Link.settle(context);
       Link.flush(context); // What a call left: its messages, that it's over.
       for (int pass = 0; pass < 2; pass++)
         for (HistoryEntry e : queued(context)) {
@@ -612,7 +613,8 @@ final class Outbox {
           next = Math.min(next, toReport(context, a, forAssistant(list, a, first)).length() == 0 ? now + 3600_000L : Math.max(now, prefs(context).getLong(Assistants.key(a, REPORT_NEXT), now)));
     }
     next = Math.min(next, Everything.next(context));
-    if (Link.pending(context)) next = Math.min(next, now + 60_000);
+    // The longer the newest of it waits, the rarer: an assistant that's off overnight costs no battery all night.
+    if (Link.pending(context)) next = Math.min(next, now + Math.max(60_000, Math.min(3600_000, Link.waiting(context) / 4)));
     if (next != Long.MAX_VALUE) schedule(context, Math.max(0, next - now));
   }
 

@@ -303,17 +303,20 @@ public final class HandsFreeService extends Service {
               public void send(HandsFreeSession.Message m) throws Exception {
                 if (dropped.get()) throw new java.io.IOException("the call was cancelled: not sent");
                 long asked = android.os.SystemClock.elapsedRealtime();
+                to.comes(m.request());
                 try {
                   // Kept already, this changes nothing.
                   to.client.said(m.request(), "call", thisCall, m.text(), System.currentTimeMillis(), m.missed(), null, null, false);
                   to.client.await(m.request(), GONE_MS, SEND_MS);
+                  ended(m, asked, null);
+                  keepNote(m, thisCall, model, callAssistant, null);
                 } catch (Exception ex) {
                   ended(m, asked, ex);
-                  if (ex instanceof LinkClient.Later) keepNote(m, thisCall, model, callAssistant, Link.words(ex.getMessage()));
+                  if (ex instanceof LinkClient.Later && to.client.has(m.request())) keepNote(m, thisCall, model, callAssistant, Link.words(ex.getMessage()));
                   throw ex;
+                } finally {
+                  to.noted(m.request());
                 }
-                ended(m, asked, null);
-                keepNote(m, thisCall, model, callAssistant, null);
               }
 
               public void back(String request) {
@@ -629,7 +632,7 @@ public final class HandsFreeService extends Service {
           keepAwake();
           s.tick();
           Link l = link;
-          if (l != null && !callEnded) s.connectionGone(l.trouble());
+          if (l != null && !callEnded) s.connectionGone(l.trouble(), !l.givenUp());
           if (panel != null) panel.render(s, true);
           main.postDelayed(this, 1000);
         }

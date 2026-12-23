@@ -82,7 +82,7 @@ final class Transcripts {
     log = new File(app.getFilesDir(), "transcript.log");
     state = app.getSharedPreferences("transcripts", Context.MODE_PRIVATE);
     live = new LiveTranscript(null, store, this::log, this::changed);
-    feed = new Meeting.Feed(ends(), files(), this::log, System::currentTimeMillis, this::changed, why -> notifyProblem(tr("Meeting: not all of it arrived"), why + " " + tr("Live transcript → this meeting → Send again.")));
+    feed = new Meeting.Feed(ends(), files(), this::log, System::currentTimeMillis, this::changed, why -> notifyProblem(tr("The meeting isn't finished"), why + " " + tr("Live transcript → this meeting → Send again.")));
     recover();
     String ending = state.getString("ending", "");
     if (!ending.isEmpty()) came(f -> end(ending)); // The app was stopped while it told that a meeting is over.
@@ -306,7 +306,7 @@ final class Transcripts {
     } catch (IOException ex) {
       log("meeting: the end of " + id + " couldn't be told: " + ex.getMessage());
       if (!store.exists(id)) state.edit().remove("ending").apply();
-      else notifyProblem(tr("Meeting: not all of it arrived"), String.valueOf(ex.getMessage()));
+      else notifyProblem(tr("The meeting isn't finished"), String.valueOf(ex.getMessage()));
     }
   }
 
@@ -376,7 +376,11 @@ final class Transcripts {
     return new File(pages, id + ".html");
   }
 
-  /** The page of a transcript's meeting, "" before there is one. */
+  boolean hasPage(String id) {
+    return !id.isEmpty() && pageFile(id).exists();
+  }
+
+  /** The page of a transcript's meeting, "" before there is one. Reads up to 2 MB: not on the main thread. */
   String page(String id) {
     if (id == null || id.isEmpty()) return "";
     File f = pageFile(id);
