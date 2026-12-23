@@ -165,6 +165,7 @@
     <string name="t_233065a4" formatted="false">Odpowiedź nadchodzi…</string>
     <string name="t_236a5def" formatted="false">To, co powiedziano</string>
     <string name="t_23ac253e" formatted="false">Wysyłanie „[meeting ended]”…</string>
+    <string name="t_23d71aec" formatted="false">Bluetooth podczas rozmowy</string>
     <string name="t_2427c428" formatted="false">Wszystkie notatki</string>
     <string name="t_244d0dc6" formatted="false">„Użyj mojego zgłoszenia o mieszkanie dla lokalu przy ul. Głównej 5, oglądanie w sobotę, dodaj, że pracuję z domu”.</string>
     <string name="t_245c8528" formatted="false">Jeszcze nic nie wysłano</string>
@@ -372,6 +373,7 @@
     <string name="t_50363eaa" formatted="false">Jeszcze nie wysłano do: %1$s (próby: %2$d×): %3$s Następna próba sama o %4$s.</string>
     <string name="t_503970b4" formatted="false">Bez tytułu</string>
     <string name="t_5048970e" formatted="false">Częściowy tekst i odnotowane koszty pozostaną w notatkach.</string>
+    <string name="t_5048e962" formatted="false">Jak w rozmowie telefonicznej</string>
     <string name="t_506714de" formatted="false">Dictate &amp; Delegate używa teraz zawsze %1$s</string>
     <string name="t_50a58af6" formatted="false">Najpierw skonfiguruj szefa sztabu w Ustawienia → bb.</string>
     <string name="t_50ae2378" formatted="false">Czeka na Ciebie: otwórz notatkę, przeczytaj ją i dotknij Wyślij.</string>
@@ -479,6 +481,7 @@
     <string name="t_65c84835" formatted="false">Nie rozpoznano mowy</string>
     <string name="t_65d60c24" formatted="false">Nie udało się zainstalować umiejętności asystenta: %1$s</string>
     <string name="t_65d993f1" formatted="false">Ta transkrypcja jest wciąż bieżąca: najpierw dotknij Zakończ, potem ją usuń.</string>
+    <string name="t_6660ac13" formatted="false">Głośnik i mikrofon telefonu albo przewodowy zestaw słuchawkowy</string>
     <string name="t_66aa70b6" formatted="false">Połączenie</string>
     <string name="t_66fadc54" formatted="false">Nie przetranskrybowano lub nie wysłano</string>
     <string name="t_67c5a895" formatted="false">Wczoraj</string>
@@ -502,6 +505,7 @@
     <string name="t_6d7c0d41" formatted="false">cena pokazywana po fakcie</string>
     <string name="t_6dde3895" formatted="false">Anthropic jest teraz zajęty.</string>
     <string name="t_6df56c0c" formatted="false">Jeszcze nie wysłano</string>
+    <string name="t_6f1e3506" formatted="false">Dla samochodu, głośnika lub zestawu słuchawkowego połączonego przez Bluetooth. Zmiana działa od razu, także podczas rozmowy.</string>
     <string name="t_6f2c1806" formatted="false">Usuń</string>
     <string name="t_707aa7bf" formatted="false">Usłyszano %1$s · czekam na pauzę</string>
     <string name="t_70c25729" formatted="false">Sprawdzanie wątku w bb…</string>
@@ -535,6 +539,7 @@
     <string name="t_77a2a807" formatted="false">Usuń notatkę</string>
     <string name="t_77e5aff2" formatted="false">Wysłano do szefa sztabu ↗</string>
     <string name="t_77f722e3" formatted="false">Transkrybowanie… %1$s, ponowna próba teraz (próba %2$d).</string>
+    <string name="t_77fa7736" formatted="false">Nie używaj</string>
     <string name="t_78365208" formatted="false">Otwórz ustawienia Androida</string>
     <string name="t_783d9fbc" formatted="false">Nie udało się odczytać tego obrazu.</string>
     <string name="t_78e66b38" formatted="false">Usunąć dane lokalne?</string>
@@ -796,6 +801,7 @@
     <string name="t_b203fda8" formatted="false">Własny adres</string>
     <string name="t_b214280c" formatted="false">Usuń szablon</string>
     <string name="t_b2323896" formatted="false">AssemblyAI zamknęło połączenie: %1$s (%2$d)</string>
+    <string name="t_b279037f" formatted="false">Telefon nie używa własnego mikrofonu, gdy dźwięk jest przez Bluetooth. Mikrofon Bluetooth jest włączony.</string>
     <string name="t_b2f0175f" formatted="false">Brak słów przez %1$d s dźwięku: transkrypcja na żywo może nie działać</string>
     <string name="t_b30347e8" formatted="false">nie przetranskrybowano, a dźwięku już nie ma (%1$s).</string>
     <string name="t_b30e2311" formatted="false">Po transkrypcji nic nie dzieje się samo: dotykasz ✨, by dopracować, i wybierasz, kto to dostanie. Jev, szybki model decyzyjny, wybiera tylko szablon, który wymieniłeś („użyj mojego zgłoszenia na mieszkanie”), dla Dopracuj, które dotkniesz, a w rozmowach głośnomówiących sprawdza, czy słowo wysyłania miało wysłać. Trwa to około jednej trzeciej sekundy i korzysta z twojego klucza OpenRouter.</string>
@@ -854,6 +860,7 @@
     <string name="t_bed11d96" formatted="false">Skopiowano tekst od szefa</string>
     <string name="t_bf645e29" formatted="false">Odpowiedzi asystenta przychodzą przez ntfy, ze skillami, które aplikacja instaluje w bb.</string>
     <string name="t_c002f56c" formatted="false">Odrzucić dźwięk tego nagrania?</string>
+    <string name="t_c0523171" formatted="false">Dźwięk urządzenia, mikrofon telefonu</string>
     <string name="t_c0d15569" formatted="false">Błąd głosu (%1$s): ten telefon nie ma innego głosu</string>
     <string name="t_c0da8988" formatted="false">Notatki</string>
     <string name="t_c0e43103" formatted="false">nagranie urwało się bez Stop</string>
@@ -1026,6 +1033,7 @@
     <string name="t_e2774654" formatted="false">Otwórz w ntfy</string>
     <string name="t_e281d2a6" formatted="false">Odpowiedź logowania nadeszła z nieoczekiwanego serwera (%1$s).</string>
     <string name="t_e2d972d9" formatted="false">AssemblyAI STT-3.7 Realtime z rozpoznawaniem mówców · około %1$s za godzinę nagrania · zostaje na tym telefonie</string>
+    <string name="t_e2dcb9be" formatted="false">Dźwięk i mikrofon urządzenia</string>
     <string name="t_e35e00df" formatted="false">domyślny</string>
     <string name="t_e36b69a2" formatted="false">Czekam na odpowiedź</string>
     <string name="t_e3725a1f" formatted="false">✓  Zainstalowano w bb</string>
@@ -1145,6 +1153,7 @@
     <string name="t_f8964565" formatted="false">Zamyka panel. Notatka pozostaje w Dictate &amp; Delegate.</string>
     <string name="t_f8a28f83" formatted="false">Kafelek szybkich ustawień</string>
     <string name="t_f8bfec6c" formatted="false">Klucz ElevenLabs</string>
+    <string name="t_f9257bf7" formatted="false">Dla samochodu lub głośnika, który dobrze gra, ale słabo Cię słyszy</string>
     <string name="t_f927dded" formatted="false">Nagrano: %1$s</string>
     <string name="t_f9538cf1" formatted="false">Części tego, co było powiedziane w rozmowie, nie udało się przetranskrybować.</string>
     <string name="t_f9846eda" formatted="false">Możesz dotknąć Dopracuj lub Szef jeszcze w trakcie mówienia. Nic nie trafia nigdzie samo: ty wybierasz. Wymień szablon w tym samym zdaniu („użyj mojego zgłoszenia na mieszkanie”), a Dopracuj użyje go, gdy go dotkniesz.</string>

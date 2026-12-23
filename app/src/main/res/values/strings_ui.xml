@@ -165,6 +165,7 @@
     <string name="t_233065a4" formatted="false">Reply coming…</string>
     <string name="t_236a5def" formatted="false">What you said</string>
     <string name="t_23ac253e" formatted="false">Sending “[meeting ended]”…</string>
+    <string name="t_23d71aec" formatted="false">Bluetooth in a call</string>
     <string name="t_2427c428" formatted="false">All notes</string>
     <string name="t_244d0dc6" formatted="false">“Use my apartment application for the two-room flat on Hauptstraße 5, the viewing is on Saturday, and mention that I work from home.”</string>
     <string name="t_245c8528" formatted="false">Nothing sent yet</string>
@@ -372,6 +373,7 @@
     <string name="t_50363eaa" formatted="false">Not sent to %1$s yet (%2$d× tried): %3$s Next try by itself at %4$s.</string>
     <string name="t_503970b4" formatted="false">Untitled</string>
     <string name="t_5048970e" formatted="false">Partial text and reported costs stay in your notes.</string>
+    <string name="t_5048e962" formatted="false">As in a phone call</string>
     <string name="t_506714de" formatted="false">Dictate &amp; Delegate now always uses %1$s</string>
     <string name="t_50a58af6" formatted="false">Set up your chief of staff in Settings → bb first.</string>
     <string name="t_50ae2378" formatted="false">It waits for you: open the note to read it, then Send.</string>
@@ -479,6 +481,7 @@
     <string name="t_65c84835" formatted="false">No speech recognized</string>
     <string name="t_65d60c24" formatted="false">Couldn\'t install the chief\'s skills: %1$s</string>
     <string name="t_65d993f1" formatted="false">This transcript is still the current one: press End first, then delete it.</string>
+    <string name="t_6660ac13" formatted="false">The phone\'s speaker and microphone, or a wired headset</string>
     <string name="t_66aa70b6" formatted="false">Connection</string>
     <string name="t_66fadc54" formatted="false">Not written down or not sent</string>
     <string name="t_67c5a895" formatted="false">Yesterday</string>
@@ -502,6 +505,7 @@
     <string name="t_6d7c0d41" formatted="false">price shown afterwards</string>
     <string name="t_6dde3895" formatted="false">Anthropic is busy right now.</string>
     <string name="t_6df56c0c" formatted="false">Not sent yet</string>
+    <string name="t_6f1e3506" formatted="false">For a car, a speaker or a headset connected by Bluetooth. A change counts at once, also during a call.</string>
     <string name="t_6f2c1806" formatted="false">Remove</string>
     <string name="t_707aa7bf" formatted="false">Heard %1$s · waiting for a pause</string>
     <string name="t_70c25729" formatted="false">Checking the thread in bb…</string>
@@ -535,6 +539,7 @@
     <string name="t_77a2a807" formatted="false">Delete note</string>
     <string name="t_77e5aff2" formatted="false">Sent to chief of staff ↗</string>
     <string name="t_77f722e3" formatted="false">Transcribing… %1$s, trying again now (try %2$d).</string>
+    <string name="t_77fa7736" formatted="false">Don\'t use it</string>
     <string name="t_78365208" formatted="false">Open Android settings</string>
     <string name="t_783d9fbc" formatted="false">Could not read this image.</string>
     <string name="t_78e66b38" formatted="false">Delete local data?</string>
@@ -796,6 +801,7 @@
     <string name="t_b203fda8" formatted="false">Custom address</string>
     <string name="t_b214280c" formatted="false">Delete template</string>
     <string name="t_b2323896" formatted="false">AssemblyAI closed the connection: %1$s (%2$d)</string>
+    <string name="t_b279037f" formatted="false">Your phone doesn\'t use its own microphone while the sound is on Bluetooth. The Bluetooth microphone is on.</string>
     <string name="t_b2f0175f" formatted="false">No words for %1$d s of sound: live transcription may not be working</string>
     <string name="t_b30347e8" formatted="false">not written down, and its audio is gone (%1$s).</string>
     <string name="t_b30e2311" formatted="false">Nothing happens by itself after a transcript: you tap ✨ to refine and choose who gets it. Jev, a fast decision model, only picks the template you named (\"use my apartment application\") for a Refine you tap, and in hands-free calls checks whether a send word was meant to send. It takes about a third of a second and runs on your OpenRouter key.</string>
@@ -854,6 +860,7 @@
     <string name="t_bed11d96" formatted="false">Copied your chief\'s text</string>
     <string name="t_bf645e29" formatted="false">Your assistant\'s answers come through ntfy, with skills the app installs in bb.</string>
     <string name="t_c002f56c" formatted="false">Discard this recording\'s audio?</string>
+    <string name="t_c0523171" formatted="false">Its sound, the phone\'s microphone</string>
     <string name="t_c0d15569" formatted="false">Voice failed (%1$s): this phone has no other voice</string>
     <string name="t_c0da8988" formatted="false">Notes</string>
     <string name="t_c0e43103" formatted="false">the recording was cut off without Stop</string>
@@ -1026,6 +1033,7 @@
     <string name="t_e2774654" formatted="false">Open in ntfy</string>
     <string name="t_e281d2a6" formatted="false">The sign-in came back from an unexpected server (%1$s).</string>
     <string name="t_e2d972d9" formatted="false">AssemblyAI STT-3.7 Realtime with speaker labels · about %1$s an hour while recording · kept on this phone</string>
+    <string name="t_e2dcb9be" formatted="false">Its sound and its microphone</string>
     <string name="t_e35e00df" formatted="false">default</string>
     <string name="t_e36b69a2" formatted="false">Waiting for the reply</string>
     <string name="t_e3725a1f" formatted="false">✓  Installed in bb</string>
@@ -1145,6 +1153,7 @@
     <string name="t_f8964565" formatted="false">Closes the panel. The note stays in Dictate &amp; Delegate.</string>
     <string name="t_f8a28f83" formatted="false">Quick Settings tile</string>
     <string name="t_f8bfec6c" formatted="false">ElevenLabs key</string>
+    <string name="t_f9257bf7" formatted="false">For a car or speaker that plays well but hears you badly</string>
     <string name="t_f927dded" formatted="false">%1$s recorded</string>
     <string name="t_f9538cf1" formatted="false">Part of what you said in a call couldn\'t be written down.</string>
     <string name="t_f9846eda" formatted="false">You can tap Refine or Chief while you\'re still talking. Nothing goes anywhere by itself: you choose. Name a template in the same breath (“use my apartment application”) and Refine uses it when you tap it.</string>

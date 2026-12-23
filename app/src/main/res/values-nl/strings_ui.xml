@@ -165,6 +165,7 @@
     <string name="t_233065a4" formatted="false">Antwoord komt eraan…</string>
     <string name="t_236a5def" formatted="false">Wat je zei</string>
     <string name="t_23ac253e" formatted="false">„[meeting ended]” versturen…</string>
+    <string name="t_23d71aec" formatted="false">Bluetooth tijdens een gesprek</string>
     <string name="t_2427c428" formatted="false">Alle notities</string>
     <string name="t_244d0dc6" formatted="false">“Gebruik mijn woningreactie voor het tweekamerappartement aan de Hoofdstraat 5, de bezichtiging is zaterdag, en vermeld dat ik vanuit huis werk.”</string>
     <string name="t_245c8528" formatted="false">Nog niets verstuurd</string>
@@ -368,6 +369,7 @@
     <string name="t_50363eaa" formatted="false">Nog niet verzonden naar %1$s (%2$d× geprobeerd): %3$s Volgende poging vanzelf om %4$s.</string>
     <string name="t_503970b4" formatted="false">Naamloos</string>
     <string name="t_5048970e" formatted="false">Gedeeltelijke tekst en geregistreerde kosten blijven in je notities.</string>
+    <string name="t_5048e962" formatted="false">Zoals bij een telefoongesprek</string>
     <string name="t_506714de" formatted="false">Dictate &amp; Delegate gebruikt nu altijd %1$s</string>
     <string name="t_50a58af6" formatted="false">Stel eerst je stafchef in via Instellingen → bb.</string>
     <string name="t_50ae2378" formatted="false">Hij wacht op jou: open de notitie om hem te lezen en tik dan op Verzenden.</string>
@@ -475,6 +477,7 @@
     <string name="t_65c84835" formatted="false">Geen spraak herkend</string>
     <string name="t_65d60c24" formatted="false">Kon skills van stafchef niet installeren: %1$s</string>
     <string name="t_65d993f1" formatted="false">Deze transcriptie is nog de huidige: tik eerst op Beëindigen en verwijder haar dan.</string>
+    <string name="t_6660ac13" formatted="false">De luidspreker en microfoon van de telefoon, of een bedrade headset</string>
     <string name="t_66aa70b6" formatted="false">Verbinding</string>
     <string name="t_66fadc54" formatted="false">Niet uitgeschreven of niet verzonden</string>
     <string name="t_67c5a895" formatted="false">Gisteren</string>
@@ -498,6 +501,7 @@
     <string name="t_6d7c0d41" formatted="false">prijs achteraf getoond</string>
     <string name="t_6dde3895" formatted="false">Anthropic is momenteel overbelast.</string>
     <string name="t_6df56c0c" formatted="false">Nog niet verzonden</string>
+    <string name="t_6f1e3506" formatted="false">Voor een auto, luidspreker of headset via Bluetooth. Een wijziging geldt meteen, ook tijdens een gesprek.</string>
     <string name="t_6f2c1806" formatted="false">Verwijderen</string>
     <string name="t_707aa7bf" formatted="false">%1$s gehoord · wacht op een pauze</string>
     <string name="t_70c25729" formatted="false">Thread in bb controleren…</string>
@@ -531,6 +535,7 @@
     <string name="t_77a2a807" formatted="false">Notitie verwijderen</string>
     <string name="t_77e5aff2" formatted="false">Verzonden naar stafchef ↗</string>
     <string name="t_77f722e3" formatted="false">Transcriberen… %1$s, nu opnieuw proberen (poging %2$d).</string>
+    <string name="t_77fa7736" formatted="false">Niet gebruiken</string>
     <string name="t_78365208" formatted="false">Android-instellingen openen</string>
     <string name="t_783d9fbc" formatted="false">Kon deze afbeelding niet lezen.</string>
     <string name="t_78e66b38" formatted="false">Lokale gegevens verwijderen?</string>
@@ -788,6 +793,7 @@
     <string name="t_b203fda8" formatted="false">Aangepast adres</string>
     <string name="t_b214280c" formatted="false">Sjabloon verwijderen</string>
     <string name="t_b2323896" formatted="false">AssemblyAI sloot de verbinding: %1$s (%2$d)</string>
+    <string name="t_b279037f" formatted="false">Je telefoon gebruikt zijn eigen microfoon niet zolang het geluid via Bluetooth loopt. De Bluetooth-microfoon staat aan.</string>
     <string name="t_b2f0175f" formatted="false">Geen woorden bij %1$d s geluid: live transcriptie werkt misschien niet</string>
     <string name="t_b30347e8" formatted="false">niet uitgeschreven, en de audio is weg (%1$s).</string>
     <string name="t_b30e2311" formatted="false">Na een transcript gebeurt er niets vanzelf: je tikt op ✨ om te verfijnen en kiest wie het krijgt. Jev, een snel beslismodel, kiest alleen het sjabloon dat je noemde (‘gebruik mijn woningaanvraag’) voor een Verfijnen waarop je tikt, en controleert in handsfree gesprekken of een verzendwoord echt bedoeld was. Dat duurt ongeveer een derde seconde en loopt via je OpenRouter-sleutel.</string>
@@ -844,6 +850,7 @@
     <string name="t_bed11d96" formatted="false">Tekst van je stafchef gekopieerd</string>
     <string name="t_bf645e29" formatted="false">De antwoorden van je assistent komen via ntfy, met skills die de app in bb installeert.</string>
     <string name="t_c002f56c" formatted="false">De audio van deze opname verwijderen?</string>
+    <string name="t_c0523171" formatted="false">Geluid van het apparaat, microfoon van de telefoon</string>
     <string name="t_c0d15569" formatted="false">Stem mislukt (%1$s): deze telefoon heeft geen andere stem</string>
     <string name="t_c0da8988" formatted="false">Notities</string>
     <string name="t_c0e43103" formatted="false">de opname is afgebroken zonder Stop</string>
@@ -1014,6 +1021,7 @@
     <string name="t_e2774654" formatted="false">Openen in ntfy</string>
     <string name="t_e281d2a6" formatted="false">De aanmelding kwam terug van een onverwachte server (%1$s).</string>
     <string name="t_e2d972d9" formatted="false">AssemblyAI STT-3.7 Realtime met sprekerherkenning · ongeveer %1$s per uur opname · blijft op deze telefoon</string>
+    <string name="t_e2dcb9be" formatted="false">Geluid en microfoon van het apparaat</string>
     <string name="t_e35e00df" formatted="false">standaard</string>
     <string name="t_e36b69a2" formatted="false">Wacht op het antwoord</string>
     <string name="t_e3725a1f" formatted="false">✓  Geïnstalleerd in bb</string>
@@ -1131,6 +1139,7 @@
     <string name="t_f8964565" formatted="false">Sluit het paneel. De notitie blijft in Dictate &amp; Delegate.</string>
     <string name="t_f8a28f83" formatted="false">Snelle instellingen-tegel</string>
     <string name="t_f8bfec6c" formatted="false">ElevenLabs-sleutel</string>
+    <string name="t_f9257bf7" formatted="false">Voor een auto of luidspreker die goed klinkt maar je slecht hoort</string>
     <string name="t_f927dded" formatted="false">%1$s opgenomen</string>
     <string name="t_f9538cf1" formatted="false">Een deel van wat je in een gesprek zei, kon niet worden uitgeschreven.</string>
     <string name="t_f9846eda" formatted="false">Je kunt al op Verfijnen of Stafchef tikken terwijl je nog praat. Niets gaat vanzelf ergens heen: jij kiest. Noem in dezelfde adem een sjabloon (‘gebruik mijn woningaanvraag’) en Verfijnen gebruikt het als je erop tikt.</string>

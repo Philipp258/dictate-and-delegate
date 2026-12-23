@@ -165,6 +165,7 @@
     <string name="t_233065a4" formatted="false">Réponse en cours…</string>
     <string name="t_236a5def" formatted="false">Ce que tu as dit</string>
     <string name="t_23ac253e" formatted="false">Envoi de « [meeting ended] »…</string>
+    <string name="t_23d71aec" formatted="false">Bluetooth pendant un appel</string>
     <string name="t_2427c428" formatted="false">Toutes les notes</string>
     <string name="t_244d0dc6" formatted="false">« Utilise ma candidature de logement pour le deux-pièces rue Principale, la visite est samedi, et précise que je télétravaille. »</string>
     <string name="t_245c8528" formatted="false">Rien d\'envoyé pour l\'instant</string>
@@ -370,6 +371,7 @@
     <string name="t_50363eaa" formatted="false">Pas encore envoyé à %1$s (%2$d× essayé) : %3$s Prochain essai tout seul à %4$s.</string>
     <string name="t_503970b4" formatted="false">Sans titre</string>
     <string name="t_5048970e" formatted="false">Le texte partiel et les coûts restent dans tes notes.</string>
+    <string name="t_5048e962" formatted="false">Comme lors d\'un appel téléphonique</string>
     <string name="t_506714de" formatted="false">Dictate &amp; Delegate utilise désormais toujours %1$s</string>
     <string name="t_50a58af6" formatted="false">Configure d\'abord ton chef de cabinet dans Paramètres → bb.</string>
     <string name="t_50ae2378" formatted="false">Il t\'attend : ouvre la note pour le lire, puis Envoyer.</string>
@@ -477,6 +479,7 @@
     <string name="t_65c84835" formatted="false">Aucune parole reconnue</string>
     <string name="t_65d60c24" formatted="false">Impossible d\'installer les compétences du chef : %1$s</string>
     <string name="t_65d993f1" formatted="false">Cette transcription est encore celle en cours : appuie d\'abord sur Terminer, puis supprime-la.</string>
+    <string name="t_6660ac13" formatted="false">Le haut-parleur et le micro du téléphone, ou un casque filaire</string>
     <string name="t_66aa70b6" formatted="false">Connexion</string>
     <string name="t_66fadc54" formatted="false">Pas transcrit ou pas envoyé</string>
     <string name="t_67c5a895" formatted="false">Hier</string>
@@ -500,6 +503,7 @@
     <string name="t_6d7c0d41" formatted="false">prix affiché après coup</string>
     <string name="t_6dde3895" formatted="false">Anthropic est saturé pour le moment.</string>
     <string name="t_6df56c0c" formatted="false">Pas encore envoyé</string>
+    <string name="t_6f1e3506" formatted="false">Pour une voiture, une enceinte ou un casque connecté en Bluetooth. Un changement s\'applique tout de suite, même pendant un appel.</string>
     <string name="t_6f2c1806" formatted="false">Supprimer</string>
     <string name="t_707aa7bf" formatted="false">%1$s entendu · j\'attends une pause</string>
     <string name="t_70c25729" formatted="false">Vérification du fil dans bb…</string>
@@ -533,6 +537,7 @@
     <string name="t_77a2a807" formatted="false">Supprimer la note</string>
     <string name="t_77e5aff2" formatted="false">Envoyé au chef de cabinet ↗</string>
     <string name="t_77f722e3" formatted="false">Transcription en cours… %1$s, nouvel essai maintenant (essai %2$d).</string>
+    <string name="t_77fa7736" formatted="false">Ne pas l\'utiliser</string>
     <string name="t_78365208" formatted="false">Ouvrir les paramètres Android</string>
     <string name="t_783d9fbc" formatted="false">Impossible de lire cette image.</string>
     <string name="t_78e66b38" formatted="false">Supprimer les données locales ?</string>
@@ -792,6 +797,7 @@
     <string name="t_b203fda8" formatted="false">Adresse personnalisée</string>
     <string name="t_b214280c" formatted="false">Supprimer le modèle</string>
     <string name="t_b2323896" formatted="false">AssemblyAI a fermé la connexion : %1$s (%2$d)</string>
+    <string name="t_b279037f" formatted="false">Ton téléphone n\'utilise pas son propre micro quand le son passe en Bluetooth. Le micro Bluetooth est actif.</string>
     <string name="t_b2f0175f" formatted="false">Aucun mot pour %1$d s de son : la transcription en direct ne fonctionne peut-être pas</string>
     <string name="t_b30347e8" formatted="false">pas transcrit, et son audio n\'existe plus (%1$s).</string>
     <string name="t_b30e2311" formatted="false">Rien ne se passe tout seul après une transcription : tu touches ✨ pour affiner et tu choisis qui la reçoit. Jev, un modèle de décision rapide, choisit seulement le modèle que tu as nommé (« utilise ma candidature pour l\'appartement ») pour un Affiner que tu touches, et vérifie dans les appels mains libres si un mot d\'envoi était voulu. Cela prend environ un tiers de seconde et passe par ta clé OpenRouter.</string>
@@ -849,6 +855,7 @@
     <string name="t_bed11d96" formatted="false">Texte de ton chef copié</string>
     <string name="t_bf645e29" formatted="false">Les réponses de ton assistant passent par ntfy, avec des skills que l\'app installe dans bb.</string>
     <string name="t_c002f56c" formatted="false">Supprimer l\'audio de cet enregistrement ?</string>
+    <string name="t_c0523171" formatted="false">Son de l\'appareil, micro du téléphone</string>
     <string name="t_c0d15569" formatted="false">Échec vocal (%1$s) : ce téléphone n\'a pas d\'autre voix</string>
     <string name="t_c0da8988" formatted="false">Notes</string>
     <string name="t_c0e43103" formatted="false">l\'enregistrement a été coupé sans toucher Arrêter</string>
@@ -1020,6 +1027,7 @@
     <string name="t_e2774654" formatted="false">Ouvrir dans ntfy</string>
     <string name="t_e281d2a6" formatted="false">La connexion provient d\'un serveur inattendu (%1$s).</string>
     <string name="t_e2d972d9" formatted="false">AssemblyAI STT-3.7 Realtime avec identification des intervenants · environ %1$s par heure d\'enregistrement · conservé sur ce téléphone</string>
+    <string name="t_e2dcb9be" formatted="false">Son et micro de l\'appareil</string>
     <string name="t_e35e00df" formatted="false">par défaut</string>
     <string name="t_e36b69a2" formatted="false">En attente de la réponse</string>
     <string name="t_e3725a1f" formatted="false">✓  Installé dans bb</string>
@@ -1138,6 +1146,7 @@
     <string name="t_f8964565" formatted="false">Ferme le volet. La note reste dans Dictate &amp; Delegate.</string>
     <string name="t_f8a28f83" formatted="false">Tuile des paramètres rapides</string>
     <string name="t_f8bfec6c" formatted="false">Clé ElevenLabs</string>
+    <string name="t_f9257bf7" formatted="false">Pour une voiture ou une enceinte au bon son mais qui vous entend mal</string>
     <string name="t_f927dded" formatted="false">%1$s enregistré</string>
     <string name="t_f9538cf1" formatted="false">Une partie de ce que tu as dit dans un appel n\'a pas pu être transcrite.</string>
     <string name="t_f9846eda" formatted="false">Tu peux toucher Affiner ou Chef pendant que tu parles encore. Rien ne part tout seul : c\'est toi qui choisis. Nomme un modèle dans la même phrase (« utilise ma candidature pour l\'appartement ») et Affiner l\'utilise quand tu le touches.</string>

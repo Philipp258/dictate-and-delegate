@@ -165,6 +165,7 @@
     <string name="t_233065a4" formatted="false">Antwort kommt…</string>
     <string name="t_236a5def" formatted="false">Was du gesagt hast</string>
     <string name="t_23ac253e" formatted="false">„[meeting ended]“ wird gesendet…</string>
+    <string name="t_23d71aec" formatted="false">Bluetooth im Gespräch</string>
     <string name="t_2427c428" formatted="false">Alle Notizen</string>
     <string name="t_244d0dc6" formatted="false">„Nimm meine Wohnungsbewerbung für die 2-Zimmer-Wohnung in der Hauptstraße 5, die Besichtigung ist am Samstag, und erwähne, dass ich im Homeoffice arbeite.“</string>
     <string name="t_245c8528" formatted="false">Noch nichts gesendet</string>
@@ -368,6 +369,7 @@
     <string name="t_50363eaa" formatted="false">Noch nicht an %1$s gesendet (%2$d× versucht): %3$s Nächster Versuch von selbst um %4$s.</string>
     <string name="t_503970b4" formatted="false">Ohne Titel</string>
     <string name="t_5048970e" formatted="false">Teilweiser Text und erfasste Kosten bleiben in den Notizen.</string>
+    <string name="t_5048e962" formatted="false">Wie bei einem Telefonat</string>
     <string name="t_506714de" formatted="false">Dictate &amp; Delegate nutzt jetzt immer %1$s</string>
     <string name="t_50a58af6" formatted="false">Richte deinen Chief of Staff zuerst unter Einstellungen → bb ein.</string>
     <string name="t_50ae2378" formatted="false">Sie wartet auf dich: Öffne die Notiz, lies sie und tippe dann auf Senden.</string>
@@ -475,6 +477,7 @@
     <string name="t_65c84835" formatted="false">Keine Sprache erkannt</string>
     <string name="t_65d60c24" formatted="false">Skills des Chiefs konnten nicht installiert werden: %1$s</string>
     <string name="t_65d993f1" formatted="false">Dieses Transkript ist noch das aktuelle: tippe zuerst auf Beenden und lösche es dann.</string>
+    <string name="t_6660ac13" formatted="false">Lautsprecher und Mikrofon des Handys oder ein kabelgebundenes Headset</string>
     <string name="t_66aa70b6" formatted="false">Verbindung</string>
     <string name="t_66fadc54" formatted="false">Nicht aufgeschrieben oder nicht gesendet</string>
     <string name="t_67c5a895" formatted="false">Gestern</string>
@@ -498,6 +501,7 @@
     <string name="t_6d7c0d41" formatted="false">Preis wird danach angezeigt</string>
     <string name="t_6dde3895" formatted="false">Anthropic ist gerade ausgelastet.</string>
     <string name="t_6df56c0c" formatted="false">Noch nicht gesendet</string>
+    <string name="t_6f1e3506" formatted="false">Für ein Auto, einen Lautsprecher oder ein Headset über Bluetooth. Eine Änderung gilt sofort, auch während eines Gesprächs.</string>
     <string name="t_6f2c1806" formatted="false">Entfernen</string>
     <string name="t_707aa7bf" formatted="false">%1$s gehört · warte auf eine Pause</string>
     <string name="t_70c25729" formatted="false">Thread wird in bb geprüft…</string>
@@ -531,6 +535,7 @@
     <string name="t_77a2a807" formatted="false">Notiz löschen</string>
     <string name="t_77e5aff2" formatted="false">An Chief of Staff gesendet ↗</string>
     <string name="t_77f722e3" formatted="false">Wird transkribiert… %1$s, neuer Versuch jetzt (Versuch %2$d).</string>
+    <string name="t_77fa7736" formatted="false">Nicht verwenden</string>
     <string name="t_78365208" formatted="false">Android-Einstellungen öffnen</string>
     <string name="t_783d9fbc" formatted="false">Bild konnte nicht gelesen werden.</string>
     <string name="t_78e66b38" formatted="false">Lokale Daten löschen?</string>
@@ -788,6 +793,7 @@
     <string name="t_b203fda8" formatted="false">Eigene Adresse</string>
     <string name="t_b214280c" formatted="false">Vorlage löschen</string>
     <string name="t_b2323896" formatted="false">AssemblyAI hat die Verbindung beendet: %1$s (%2$d)</string>
+    <string name="t_b279037f" formatted="false">Dein Handy nutzt sein eigenes Mikrofon nicht, solange der Ton über Bluetooth läuft. Das Bluetooth-Mikrofon ist an.</string>
     <string name="t_b2f0175f" formatted="false">Keine Worte für %1$d s Ton: die Live-Transkription funktioniert vielleicht nicht</string>
     <string name="t_b30347e8" formatted="false">nicht aufgeschrieben, und das Audio ist weg (%1$s).</string>
     <string name="t_b30e2311" formatted="false">Nach einem Transkript passiert nichts von selbst: Du tippst auf ✨ zum Verfeinern und wählst, wer es bekommt. Jev, ein schnelles Entscheidungsmodell, wählt nur die Vorlage, die du genannt hast („nimm meine Wohnungsbewerbung“), für ein Verfeinern, auf das du tippst, und prüft in Freisprechanrufen, ob ein Sendewort zum Senden gemeint war. Das dauert etwa eine Drittelsekunde und läuft über deinen OpenRouter-Schlüssel.</string>
@@ -844,6 +850,7 @@
     <string name="t_bed11d96" formatted="false">Text deines Chiefs kopiert</string>
     <string name="t_bf645e29" formatted="false">Die Antworten deines Assistenten kommen über ntfy, mit Skills, die die App in bb installiert.</string>
     <string name="t_c002f56c" formatted="false">Das Audio dieser Aufnahme verwerfen?</string>
+    <string name="t_c0523171" formatted="false">Ton des Geräts, Mikrofon des Handys</string>
     <string name="t_c0d15569" formatted="false">Stimme fehlgeschlagen (%1$s): Keine andere Stimme auf diesem Smartphone verfügbar</string>
     <string name="t_c0da8988" formatted="false">Notizen</string>
     <string name="t_c0e43103" formatted="false">die Aufnahme wurde ohne Stopp abgebrochen</string>
@@ -1014,6 +1021,7 @@
     <string name="t_e2774654" formatted="false">In ntfy öffnen</string>
     <string name="t_e281d2a6" formatted="false">Die Anmeldung kam von einem unerwarteten Server zurück (%1$s).</string>
     <string name="t_e2d972d9" formatted="false">AssemblyAI STT-3.7 Realtime mit Sprechererkennung · etwa %1$s pro Stunde Aufnahme · bleibt auf diesem Telefon</string>
+    <string name="t_e2dcb9be" formatted="false">Ton und Mikrofon des Geräts</string>
     <string name="t_e35e00df" formatted="false">Standard</string>
     <string name="t_e36b69a2" formatted="false">Warte auf die Antwort</string>
     <string name="t_e3725a1f" formatted="false">✓  In bb installiert</string>
@@ -1131,6 +1139,7 @@
     <string name="t_f8964565" formatted="false">Schließt das Panel. Die Notiz bleibt in Dictate &amp; Delegate erhalten.</string>
     <string name="t_f8a28f83" formatted="false">Schnelleinstellungs-Kachel</string>
     <string name="t_f8bfec6c" formatted="false">ElevenLabs-Schlüssel</string>
+    <string name="t_f9257bf7" formatted="false">Für ein Auto oder einen Lautsprecher mit gutem Ton, aber schlechtem Mikrofon</string>
     <string name="t_f927dded" formatted="false">%1$s aufgenommen</string>
     <string name="t_f9538cf1" formatted="false">Ein Teil von dem, was du in einem Anruf gesagt hast, konnte nicht aufgeschrieben werden.</string>
     <string name="t_f9846eda" formatted="false">Du kannst schon während des Sprechens auf Verfeinern oder Chief tippen. Nichts geht von selbst irgendwohin: Du entscheidest. Nennst du im selben Atemzug eine Vorlage („nimm meine Wohnungsbewerbung“), verwendet Verfeinern sie, wenn du darauf tippst.</string>
