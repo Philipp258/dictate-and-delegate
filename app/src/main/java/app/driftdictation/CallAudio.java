@@ -1,9 +1,13 @@
 package app.driftdictation;
 
+import static app.driftdictation.I18n.tr;
+
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.media.AudioDeviceCallback;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
+import android.media.AudioRecord;
 import java.util.List;
 
 /**
@@ -11,6 +15,9 @@ import java.util.List;
  * replies (call audio) are taken out of the microphone by its echo cancellation. It plays on a
  * headset when one is connected (Bluetooth, else wired or USB), else on the speaker, never the
  * earpiece; a headset that connects or goes away during the call takes over or hands back.
+ *
+ * <p>What a Bluetooth device is used for is the user's choice (BLUETOOTH, Settings → Hands-free):
+ * many cars and speakers play well and hear badly. A change counts at once, also during a call.
  */
 final class CallAudio {
   /** Communication devices in the order they're wanted; the earpiece isn't among them. */
@@ -23,10 +30,27 @@ final class CallAudio {
     AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
   };
 
+  /** The setting: BOTH (sound and microphone, as in a phone call), SOUND (the phone's microphone) or NONE. */
+  static final String BLUETOOTH = "hfBluetooth", BOTH = "both", SOUND = "sound", NONE = "none";
+
+  static String bluetooth(SharedPreferences prefs) {
+    String v = prefs.getString(BLUETOOTH, BOTH);
+    return SOUND.equals(v) || NONE.equals(v) ? v : BOTH;
+  }
+
+  static boolean isBluetooth(int type) {
+    return type == AudioDeviceInfo.TYPE_BLE_HEADSET || type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO;
+  }
+
   /** Which of the device types to use: the first preferred one there is, -1 if none. */
-  static int pick(List<Integer> types) {
-    for (int t : PREFERRED) if (types.contains(t)) return t;
+  static int pick(List<Integer> types, String bluetooth) {
+    for (int t : PREFERRED) if (types.contains(t) && !(isBluetooth(t) && NONE.equals(bluetooth))) return t;
     return -1;
+  }
+
+  /** The phone's own microphone, though the call plays on this device? Else the device's (Android's choice). */
+  static boolean phoneMicrophone(int type, String bluetooth) {
+    return isBluetooth(type) && SOUND.equals(bluetooth);
   }
 
   static String name(int type) {
@@ -37,6 +61,7 @@ final class CallAudio {
       case AudioDeviceInfo.TYPE_USB_HEADSET -> "USB headset";
       case AudioDeviceInfo.TYPE_WIRED_HEADPHONES -> "wired headphones";
       case AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> "speaker";
+      case AudioDeviceInfo.TYPE_BUILTIN_MIC -> "phone's microphone";
       default -> "device type " + type;
     };
   }
@@ -46,7 +71,19 @@ final class CallAudio {
   private final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
   private int mode = AudioManager.MODE_NORMAL;
   private boolean on;
-  private String routed = "";
+  private String routed = "", heard = "";
+  private final Context context;
+  private final SharedPreferences prefs;
+  private AudioRecord microphone;
+  private boolean wantPhone, told;
+  /** Android moves the microphone a moment after it's asked: only then is it known which one it is. */
+  private static final int SETTLE_MS = 2000;
+  private final Runnable check = this::checkMicrophone;
+  /** Held here: the preferences keep only a weak reference. */
+  private final SharedPreferences.OnSharedPreferenceChangeListener changed =
+      (p, key) -> {
+        if (BLUETOOTH.equals(key)) route();
+      };
 
   private final AudioDeviceCallback devices =
       new AudioDeviceCallback() {
@@ -62,6 +99,8 @@ final class CallAudio {
       };
 
   CallAudio(Context context, java.util.function.Consumer<String> log) {
+    this.context = context;
+    prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE);
     audio = context.getSystemService(AudioManager.class);
     this.log = log;
   }
@@ -74,6 +113,50 @@ final class CallAudio {
     audio.setMode(AudioManager.MODE_IN_COMMUNICATION);
     route();
     audio.registerAudioDeviceCallback(devices, main);
+    prefs.registerOnSharedPreferenceChangeListener(changed);
+  }
+
+  /** The call's recorder, before it starts: it gets the microphone the setting asks for. */
+  synchronized void microphone(AudioRecord recorder) {
+    microphone = recorder;
+    route();
+  }
+
+  /** Asks for the phone's microphone, or leaves it to Android (the device the call plays on). */
+  private void chooseMicrophone(int type) {
+    if (microphone == null) return;
+    wantPhone = phoneMicrophone(type, bluetooth(prefs));
+    AudioDeviceInfo phone = null;
+    if (wantPhone)
+      for (AudioDeviceInfo d : audio.getDevices(AudioManager.GET_DEVICES_INPUTS))
+        if (phone == null && d.getType() == AudioDeviceInfo.TYPE_BUILTIN_MIC) phone = d;
+    try {
+      if (!microphone.setPreferredDevice(phone)) log.accept("audio: the choice of microphone was refused");
+    } catch (RuntimeException ex) {
+      log.accept("audio: the choice of microphone failed: " + ex.getMessage());
+    }
+    main.removeCallbacks(check);
+    main.postDelayed(check, SETTLE_MS);
+  }
+
+  /** Which microphone it really is, for the call's log; said when it isn't the chosen one. */
+  private synchronized void checkMicrophone() {
+    if (!on || microphone == null) return;
+    AudioDeviceInfo d;
+    try {
+      d = microphone.getRoutedDevice();
+    } catch (RuntimeException ex) {
+      return; // The recorder is gone: the call is ending.
+    }
+    String now = d == null ? "unknown" : name(d.getType());
+    if (!now.equals(heard)) log.accept("audio: microphone: " + now);
+    heard = now;
+    boolean wrong = wantPhone && d != null && d.getType() != AudioDeviceInfo.TYPE_BUILTIN_MIC;
+    if (wrong && !told) {
+      log.accept("audio: the phone's microphone was asked for, but Android uses the " + now);
+      android.widget.Toast.makeText(context, tr("Your phone doesn't use its own microphone while the sound is on Bluetooth. The Bluetooth microphone is on."), android.widget.Toast.LENGTH_LONG).show();
+    }
+    told = wrong;
   }
 
   /** Picks the device again (one connected or went away). */
@@ -82,7 +165,7 @@ final class CallAudio {
     List<AudioDeviceInfo> available = audio.getAvailableCommunicationDevices();
     List<Integer> types = new java.util.ArrayList<>();
     for (AudioDeviceInfo d : available) types.add(d.getType());
-    int type = pick(types);
+    int type = pick(types, bluetooth(prefs));
     String now = type < 0 ? "the phone's choice" : name(type);
     if (type >= 0) {
       for (AudioDeviceInfo d : available) {
@@ -93,12 +176,16 @@ final class CallAudio {
     }
     if (!now.equals(routed)) log.accept("audio: call mode, on the " + now);
     routed = now;
+    chooseMicrophone(type);
   }
 
   /** The call ended: the device and mode the phone had before. */
   synchronized void stop() {
     if (!on) return;
     on = false;
+    microphone = null;
+    main.removeCallbacks(check);
+    prefs.unregisterOnSharedPreferenceChangeListener(changed);
     audio.unregisterAudioDeviceCallback(devices);
     audio.clearCommunicationDevice();
     audio.setMode(mode);

@@ -3932,6 +3932,7 @@ public final class MainActivity extends Activity {
     Switch open = ui.toggle(prefs.getBoolean(HandsFree.OPEN_AUDIO, true));
     open.setOnCheckedChangeListener((b, on) -> prefs.edit().putBoolean(HandsFree.OPEN_AUDIO, on).apply());
     ui.add(content, ui.row(tr("Keep the call audio open"), tr("A reply starts at once; the call's audio stays on, silent, for the whole call"), open, null), 8);
+    bluetoothSetting();
     ui.add(content, ui.strong(tr("Live transcription"), 15), 24);
     Switch live = ui.toggle(prefs.getBoolean(HandsFree.LIVE, true));
     live.setOnCheckedChangeListener((b, on) -> prefs.edit().putBoolean(HandsFree.LIVE, on).apply());
@@ -3939,6 +3940,32 @@ public final class MainActivity extends Activity {
     ui.add(content, ui.row(tr("Live transcription model"), liveLabel(), null, v -> open("live")), 8);
     talkerSetting();
     recentEvents();
+  }
+
+  /** What a call uses a Bluetooth device for: one of three, the chosen one ticked. */
+  private void bluetoothSetting() {
+    ui.add(content, ui.strong(tr("Bluetooth in a call"), 15), 24);
+    ui.add(content, ui.text(tr("For a car, a speaker or a headset connected by Bluetooth. A change counts at once, also during a call."), 13, Ui.MUTED), 4);
+    LinearLayout card = ui.add(content, ui.card(Ui.BG, 0), 8);
+    card.setPadding(0, 0, 0, 0);
+    String current = CallAudio.bluetooth(prefs);
+    String[][] choices = {
+      {CallAudio.BOTH, tr("Its sound and its microphone"), tr("As in a phone call")},
+      {CallAudio.SOUND, tr("Its sound, the phone's microphone"), tr("For a car or speaker that plays well but hears you badly")},
+      {CallAudio.NONE, tr("Don't use it"), tr("The phone's speaker and microphone, or a wired headset")}
+    };
+    for (String[] c : choices) {
+      if (card.getChildCount() > 0) card.addView(ui.divider());
+      card.addView(
+          ui.row(
+              (c[0].equals(current) ? "✓  " : "") + c[1],
+              c[2],
+              null,
+              v -> {
+                prefs.edit().putString(CallAudio.BLUETOOTH, c[0]).apply();
+                show(page);
+              }));
+    }
   }
 
   /** The live transcription model, and whether its key is there. */

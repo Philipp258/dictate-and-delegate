@@ -163,6 +163,7 @@
     <string name="t_233065a4" formatted="false">Resposta a caminho…</string>
     <string name="t_236a5def" formatted="false">O que disseste</string>
     <string name="t_23ac253e" formatted="false">A enviar «[meeting ended]»…</string>
+    <string name="t_23d71aec" formatted="false">Bluetooth numa chamada</string>
     <string name="t_2427c428" formatted="false">Todas as notas</string>
     <string name="t_244d0dc6" formatted="false">“Usa a candidatura ao apartamento para o T2 na Hauptstraße 5, a visita é no sábado e menciona que trabalho a partir de casa.”</string>
     <string name="t_245c8528" formatted="false">Ainda nada enviado</string>
@@ -364,6 +365,7 @@
     <string name="t_50363eaa" formatted="false">Ainda não enviada para %1$s (%2$d× tentado): %3$s Próxima tentativa sozinha às %4$s.</string>
     <string name="t_503970b4" formatted="false">Sem título</string>
     <string name="t_5048970e" formatted="false">O texto parcial e os custos registados continuam nas tuas notas.</string>
+    <string name="t_5048e962" formatted="false">Como numa chamada telefónica</string>
     <string name="t_506714de" formatted="false">O Dictate &amp; Delegate passa a usar sempre %1$s</string>
     <string name="t_50a58af6" formatted="false">Configura primeiro o teu chefe de gabinete em Definições → bb.</string>
     <string name="t_50ae2378" formatted="false">Está à tua espera: abre a nota para a leres e depois toca em Enviar.</string>
@@ -471,6 +473,7 @@
     <string name="t_65c84835" formatted="false">Nenhuma fala reconhecida</string>
     <string name="t_65d60c24" formatted="false">Não foi possível instalar as habilidades do chefe: %1$s</string>
     <string name="t_65d993f1" formatted="false">Esta transcrição ainda é a atual: toca primeiro em Terminar e depois apaga-a.</string>
+    <string name="t_6660ac13" formatted="false">O altifalante e o microfone do telemóvel, ou um auricular com fio</string>
     <string name="t_66aa70b6" formatted="false">Ligação</string>
     <string name="t_66fadc54" formatted="false">Não transcrita ou não enviada</string>
     <string name="t_67c5a895" formatted="false">Ontem</string>
@@ -494,6 +497,7 @@
     <string name="t_6d7c0d41" formatted="false">preço mostrado depois</string>
     <string name="t_6dde3895" formatted="false">A Anthropic está ocupada agora.</string>
     <string name="t_6df56c0c" formatted="false">Ainda não enviado</string>
+    <string name="t_6f1e3506" formatted="false">Para um carro, uma coluna ou um auricular ligado por Bluetooth. A alteração aplica-se logo, mesmo durante uma chamada.</string>
     <string name="t_6f2c1806" formatted="false">Remover</string>
     <string name="t_707aa7bf" formatted="false">Ouvi %1$s · à espera de uma pausa</string>
     <string name="t_70c25729" formatted="false">A verificar o thread no bb…</string>
@@ -526,6 +530,7 @@
     <string name="t_77a2a807" formatted="false">Apagar nota</string>
     <string name="t_77e5aff2" formatted="false">Enviado ao chefe de gabinete ↗</string>
     <string name="t_77f722e3" formatted="false">A transcrever… %1$s, nova tentativa agora (tentativa %2$d).</string>
+    <string name="t_77fa7736" formatted="false">Não usar</string>
     <string name="t_78365208" formatted="false">Abrir definições do Android</string>
     <string name="t_783d9fbc" formatted="false">Não foi possível ler esta imagem.</string>
     <string name="t_78e66b38" formatted="false">Apagar os dados locais?</string>
@@ -780,6 +785,7 @@
     <string name="t_b203fda8" formatted="false">Endereço personalizado</string>
     <string name="t_b214280c" formatted="false">Eliminar modelo</string>
     <string name="t_b2323896" formatted="false">A AssemblyAI fechou a ligação: %1$s (%2$d)</string>
+    <string name="t_b279037f" formatted="false">O teu telemóvel não usa o próprio microfone enquanto o som está no Bluetooth. O microfone Bluetooth está ligado.</string>
     <string name="t_b2f0175f" formatted="false">Nenhuma palavra em %1$d s de som: a transcrição em direto pode não estar a funcionar</string>
     <string name="t_b30347e8" formatted="false">não transcrita, e o áudio já não existe (%1$s).</string>
     <string name="t_b30e2311" formatted="false">Depois de uma transcrição nada acontece sozinho: tocas em ✨ para refinar e escolhes quem a recebe. O Jev, um modelo de decisão rápido, só escolhe o modelo que indicaste («usa a minha candidatura ao apartamento») para um Refinar em que tocas, e nas chamadas mãos-livres verifica se uma palavra de envio era para enviar. Demora cerca de um terço de segundo e usa a tua chave OpenRouter.</string>
@@ -836,6 +842,7 @@
     <string name="t_be7f9242" formatted="false">Não foi possível guardar o histórico de transcrições.</string>
     <string name="t_bed11d96" formatted="false">Texto do teu chief copiado</string>
     <string name="t_c002f56c" formatted="false">Eliminar o áudio desta gravação?</string>
+    <string name="t_c0523171" formatted="false">O som do dispositivo, o microfone do telemóvel</string>
     <string name="t_c0d15569" formatted="false">Falha na voz (%1$s): este telemóvel não tem outra voz</string>
     <string name="t_c0da8988" formatted="false">Notas</string>
     <string name="t_c0e43103" formatted="false">a gravação foi interrompida sem tocares em Parar</string>
@@ -1007,6 +1014,7 @@
     <string name="t_e2774654" formatted="false">Abrir no ntfy</string>
     <string name="t_e281d2a6" formatted="false">O início de sessão retornou de um servidor inesperado (%1$s).</string>
     <string name="t_e2d972d9" formatted="false">AssemblyAI STT-3.7 Realtime com reconhecimento de oradores · cerca de %1$s por hora de gravação · fica neste telemóvel</string>
+    <string name="t_e2dcb9be" formatted="false">O som e o microfone do dispositivo</string>
     <string name="t_e35e00df" formatted="false">predefinido</string>
     <string name="t_e36b69a2" formatted="false">À espera da resposta</string>
     <string name="t_e3725a1f" formatted="false">✓  Instalado no bb</string>
@@ -1126,6 +1134,7 @@
     <string name="t_f8964565" formatted="false">Fecha o painel. A nota continua no Dictate &amp; Delegate.</string>
     <string name="t_f8a28f83" formatted="false">Mosaico das Definições Rápidas</string>
     <string name="t_f8bfec6c" formatted="false">Chave da ElevenLabs</string>
+    <string name="t_f9257bf7" formatted="false">Para um carro ou uma coluna com bom som mas que te ouve mal</string>
     <string name="t_f927dded" formatted="false">%1$s gravados</string>
     <string name="t_f9538cf1" formatted="false">Parte do que disseste numa chamada não pôde ser transcrita.</string>
     <string name="t_f9846eda" formatted="false">Podes tocar em Refinar ou Chief enquanto ainda falas. Nada vai para lado nenhum sozinho: és tu que escolhes. Indica um modelo na mesma frase («usa a minha candidatura ao apartamento») e o Refinar usa-o quando lhe tocas.</string>

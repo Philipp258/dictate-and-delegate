@@ -163,6 +163,7 @@
     <string name="t_233065a4" formatted="false">Llega la respuesta…</string>
     <string name="t_236a5def" formatted="false">Lo que dijiste</string>
     <string name="t_23ac253e" formatted="false">Enviando «[meeting ended]»…</string>
+    <string name="t_23d71aec" formatted="false">Bluetooth en una llamada</string>
     <string name="t_2427c428" formatted="false">Todas las notas</string>
     <string name="t_244d0dc6" formatted="false">«Usa mi solicitud de piso para el apartamento de dos habitaciones en Hauptstraße 5, la visita es el sábado y menciona que teletrabajo».</string>
     <string name="t_245c8528" formatted="false">Nada enviado todavía</string>
@@ -364,6 +365,7 @@
     <string name="t_50363eaa" formatted="false">Aún no enviada a %1$s (%2$d× intentado): %3$s Próximo intento automático a las %4$s.</string>
     <string name="t_503970b4" formatted="false">Sin título</string>
     <string name="t_5048970e" formatted="false">El texto parcial y los costes informados permanecerán en tus notas.</string>
+    <string name="t_5048e962" formatted="false">Como en una llamada telefónica</string>
     <string name="t_506714de" formatted="false">Dictate &amp; Delegate ahora usa siempre %1$s</string>
     <string name="t_50a58af6" formatted="false">Configura primero a tu jefe de gabinete en Ajustes → bb.</string>
     <string name="t_50ae2378" formatted="false">Te está esperando: abre la nota para leerla y luego toca Enviar.</string>
@@ -471,6 +473,7 @@
     <string name="t_65c84835" formatted="false">No se reconoció voz</string>
     <string name="t_65d60c24" formatted="false">No se pudieron instalar las habilidades del jefe: %1$s</string>
     <string name="t_65d993f1" formatted="false">Esta transcripción sigue siendo la actual: primero pulsa Terminar y luego elimínala.</string>
+    <string name="t_6660ac13" formatted="false">El altavoz y el micrófono del teléfono, o unos auriculares con cable</string>
     <string name="t_66aa70b6" formatted="false">Conexión</string>
     <string name="t_66fadc54" formatted="false">No transcrita o no enviada</string>
     <string name="t_67c5a895" formatted="false">Ayer</string>
@@ -494,6 +497,7 @@
     <string name="t_6d7c0d41" formatted="false">precio mostrado después</string>
     <string name="t_6dde3895" formatted="false">Anthropic está ocupado ahora mismo.</string>
     <string name="t_6df56c0c" formatted="false">Aún no enviado</string>
+    <string name="t_6f1e3506" formatted="false">Para un coche, un altavoz o unos auriculares conectados por Bluetooth. El cambio se aplica al momento, también durante una llamada.</string>
     <string name="t_6f2c1806" formatted="false">Eliminar</string>
     <string name="t_707aa7bf" formatted="false">%1$s oído · esperando una pausa</string>
     <string name="t_70c25729" formatted="false">Comprobando el hilo en bb…</string>
@@ -526,6 +530,7 @@
     <string name="t_77a2a807" formatted="false">Eliminar nota</string>
     <string name="t_77e5aff2" formatted="false">Enviado al jefe de gabinete ↗</string>
     <string name="t_77f722e3" formatted="false">Transcribiendo… %1$s, reintentando ahora (intento %2$d).</string>
+    <string name="t_77fa7736" formatted="false">No usarlo</string>
     <string name="t_78365208" formatted="false">Abrir ajustes de Android</string>
     <string name="t_783d9fbc" formatted="false">No se pudo leer esta imagen.</string>
     <string name="t_78e66b38" formatted="false">¿Eliminar los datos locales?</string>
@@ -780,6 +785,7 @@
     <string name="t_b203fda8" formatted="false">Dirección personalizada</string>
     <string name="t_b214280c" formatted="false">Eliminar plantilla</string>
     <string name="t_b2323896" formatted="false">AssemblyAI cerró la conexión: %1$s (%2$d)</string>
+    <string name="t_b279037f" formatted="false">Tu teléfono no usa su propio micrófono mientras el sonido va por Bluetooth. El micrófono Bluetooth está activo.</string>
     <string name="t_b2f0175f" formatted="false">Ninguna palabra en %1$d s de sonido: puede que la transcripción en directo no funcione</string>
     <string name="t_b30347e8" formatted="false">no transcrita y su audio ya no está (%1$s).</string>
     <string name="t_b30e2311" formatted="false">Después de una transcripción no pasa nada por sí solo: tocas ✨ para refinar y eliges quién lo recibe. Jev, un modelo de decisión rápido, solo elige la plantilla que nombraste («usa mi solicitud de piso») para un Refinar que tocas, y en las llamadas manos libres comprueba si una palabra de envío era para enviar. Tarda alrededor de un tercio de segundo y usa tu clave de OpenRouter.</string>
@@ -836,6 +842,7 @@
     <string name="t_be7f9242" formatted="false">No se pudo guardar el historial de transcripciones.</string>
     <string name="t_bed11d96" formatted="false">Texto de tu jefe copiado</string>
     <string name="t_c002f56c" formatted="false">¿Descartar el audio de esta grabación?</string>
+    <string name="t_c0523171" formatted="false">Su sonido, el micrófono del teléfono</string>
     <string name="t_c0d15569" formatted="false">Error de voz (%1$s): este teléfono no tiene otra voz</string>
     <string name="t_c0da8988" formatted="false">Notas</string>
     <string name="t_c0e43103" formatted="false">la grabación se cortó sin tocar Parar</string>
@@ -1007,6 +1014,7 @@
     <string name="t_e2774654" formatted="false">Abrir en ntfy</string>
     <string name="t_e281d2a6" formatted="false">El inicio de sesión volvió desde un servidor inesperado (%1$s).</string>
     <string name="t_e2d972d9" formatted="false">AssemblyAI STT-3.7 Realtime con identificación de interlocutores · unos %1$s por hora de grabación · se guarda en este teléfono</string>
+    <string name="t_e2dcb9be" formatted="false">Su sonido y su micrófono</string>
     <string name="t_e35e00df" formatted="false">predeterminado</string>
     <string name="t_e36b69a2" formatted="false">Esperando la respuesta</string>
     <string name="t_e3725a1f" formatted="false">✓  Instalado en bb</string>
@@ -1126,6 +1134,7 @@
     <string name="t_f8964565" formatted="false">Cierra el panel. La nota permanece en Dictate &amp; Delegate.</string>
     <string name="t_f8a28f83" formatted="false">Botón de ajustes rápidos</string>
     <string name="t_f8bfec6c" formatted="false">Clave de ElevenLabs</string>
+    <string name="t_f9257bf7" formatted="false">Para un coche o altavoz que suena bien pero te oye mal</string>
     <string name="t_f927dded" formatted="false">%1$s grabados</string>
     <string name="t_f9538cf1" formatted="false">Parte de lo que dijiste en una llamada no se pudo transcribir.</string>
     <string name="t_f9846eda" formatted="false">Puedes tocar Refinar o Jefe mientras aún hablas. Nada va a ningún sitio por sí solo: tú eliges. Nombra una plantilla en la misma frase («usa mi solicitud de piso») y Refinar la usa cuando lo tocas.</string>

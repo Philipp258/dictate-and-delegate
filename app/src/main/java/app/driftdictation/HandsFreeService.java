@@ -539,6 +539,7 @@ public final class HandsFreeService extends Service {
       echo = aec != null && aec.setEnabled(true) == AcousticEchoCanceler.SUCCESS && aec.getEnabled() ? "on" : "couldn't be turned on";
     }
     event("audio: echo cancellation " + echo);
+    if (callAudio != null) callAudio.microphone(recorder);
     recorder.startRecording();
     running = true;
     reader =
