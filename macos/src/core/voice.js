@@ -1,5 +1,5 @@
 'use strict';
-// Reads the chief's replies aloud in hands-free mode: a speech model through OpenRouter
+// Reads the assistant's replies aloud in hands-free mode: a speech model through OpenRouter
 // (POST /audio/speech, MP3 or raw PCM, with the user's OpenRouter key), or the Mac's own voice
 // offline and as the fallback when OpenRouter fails. A reply plays while its audio still comes in
 // (VoiceStream), from its first fifth of a second.

@@ -1,5 +1,5 @@
 'use strict';
-// The Android app's assets (bb skills, the speech-model catalog), shared by both apps. In the
+// The Android app's assets (the speech-model catalog), shared by both apps. In the
 // packaged Mac app they're copied next to the code (resources/assets); in the repo they're read
 // from app/src/main/assets.
 

@@ -2,32 +2,22 @@
 // The live transcript's window and its channel ("transcript"): Start and Pause, New, the list of
 // past transcripts, and Copy or Save as Markdown. The recording itself is core/live-transcript.js;
 // its audio, the microphone and what the Mac plays, comes from the audio window (AudioBridge.mixStart).
-// A transcript linked to a bb thread is a meeting (core/meeting.js): its agent gets the words, and
-// the page it keeps shows beside them.
 
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { BrowserWindow, clipboard, dialog, ipcMain, shell } = require('electron');
+const { BrowserWindow, clipboard, dialog, ipcMain } = require('electron');
 const { pathToFileURL } = require('url');
 const { LiveTranscript, TranscriptStore, toMarkdown, PER_HOUR } = require('../core/live-transcript');
 const streaming = require('../core/streaming-speech');
-const { MeetingFeed } = require('../core/meeting');
 
 const PAGE = path.join(__dirname, '..', 'renderer', 'transcript.html');
-
-/** How often the timer checks whether the agent is due an update and whether its page changed. */
-const TICK_MS = 15_000;
 
 function createTranscripts({ ctx, audio, preload }) {
   const store = new TranscriptStore(ctx.files.transcripts);
   let win = null;
   let live = null;
   let pushTimer = null;
-  /** The transcript the window shows ('' = the one recording): its meeting page is kept current. */
-  let viewed = '';
-  const feed = new MeetingFeed({ bb: ctx.bb, save: (t) => store.save(t), log: ctx.log, name: () => ctx.prefs.get('bbUserName', ''), onChange: () => push() });
-
   /** The window hears each change, at most every 100 ms (a turn's words change many times a second). */
   function push() {
     if (pushTimer) return;
@@ -38,55 +28,8 @@ function createTranscripts({ ctx, audio, preload }) {
   }
 
   function snapshot() {
-    const s = live ? live.snapshot() : { state: 'idle', connection: 'closed', error: '', id: '', startedAt: 0, recordedMs: 0, turns: [], partial: null };
-    const t = live && live.transcript;
-    return { ...s, meeting: (t && t.meeting) || null, feed: { sending: feed.sending, error: feed.error, everyMs: feed.everyMs } };
+    return live ? live.snapshot() : { state: 'idle', connection: 'closed', error: '', id: '', startedAt: 0, recordedMs: 0, turns: [], partial: null };
   }
-
-  // ---------------------------------------------------------------- meeting mode
-
-  function pageFile(id) {
-    return path.join(ctx.files.meetingPages, id + '.html');
-  }
-
-  /** The agent's page for a transcript, as the window loads it; '' before there is one. */
-  function meetingPageUrl(id) {
-    const f = pageFile(id);
-    if (!fs.existsSync(f)) return '';
-    return pathToFileURL(f).href + '?v=' + fs.statSync(f).mtimeMs;
-  }
-
-  /** A meeting that just ended: its agent finishes the page after the last message, so it's fetched for a while still. */
-  let ended = null;
-  const ENDED_WATCH_MS = 10 * 60_000;
-
-  /** Sends the agent what's new when it's due, and fetches the shown meeting's page when it changed. */
-  async function tick() {
-    const t = live && live.transcript;
-    if (t && live.state === 'recording' && feed.due(t)) await feed.send(t).catch(() => {}); // feed.error shows it.
-    if (ended && Date.now() > ended.until) ended = null;
-    const open = win && !win.isDestroyed();
-    const ids = new Set([open ? viewed || (t ? t.id : '') : '', ended ? ended.id : '']);
-    for (const id of ids) {
-      if (!id) continue;
-      const shown = load(id);
-      if (!shown.meeting) continue;
-      const page = await feed.page(shown);
-      if (!page) continue;
-      if (page.html !== null) fs.writeFileSync(pageFile(id), page.html);
-      if (open) win.webContents.send('transcript:page', { id, url: meetingPageUrl(id), artifact: page.artifact });
-    }
-  }
-  /** One tick at a time: a slow bb mustn't stack them. */
-  let ticking = false;
-  function tickOnce() {
-    if (ticking) return;
-    ticking = true;
-    tick()
-      .catch((e) => ctx.log(`meeting: the agent's page didn't load (${e.message})`))
-      .finally(() => (ticking = false));
-  }
-  setInterval(tickOnce, TICK_MS);
 
   function liveTranscript() {
     if (live) return live;
@@ -135,48 +78,10 @@ function createTranscripts({ ctx, audio, preload }) {
     start,
     pause,
     /** Ends this transcript: the next Start begins a new one. */
-    async newTranscript() {
+    newTranscript() {
       audio.mixStop();
-      const t = live && live.transcript;
       if (live) live.finish();
-      if (t && t.meeting) {
-        ended = { id: t.id, until: Date.now() + ENDED_WATCH_MS };
-        await feed.send(t, { ended: true });
-      }
       return snapshot();
-    },
-    /** Links a transcript to its meeting agent's bb thread. */
-    async link(id, idOrLink) {
-      await feed.link(load(id), idOrLink);
-      return load(id);
-    },
-    /** Makes a new bb thread for the transcript being recorded: its agent gets what's said from now on. */
-    async startNew(id) {
-      await feed.startNew(load(id));
-      return load(id);
-    },
-    unlink(id) {
-      feed.unlink(load(id));
-      return load(id);
-    },
-    /** What was said goes to the agent at once, with the words still being spoken. */
-    async sendNow() {
-      const t = live.transcript;
-      await feed.send(t, { now: true, partial: live.partial });
-      return snapshot();
-    },
-    /** The window shows this transcript now: its page URL, '' if the agent wrote none yet. */
-    view(id) {
-      viewed = id;
-      const shownId = id || (live && live.transcript ? live.transcript.id : '');
-      tickOnce();
-      return shownId ? meetingPageUrl(shownId) : '';
-    },
-    /** Opens the meeting page's claude.ai artifact in the browser. */
-    openArtifact(id) {
-      const link = load(id).meeting.artifact;
-      if (!/^https:\/\/claude\.ai\//.test(link)) throw new Error("The meeting agent's artifact link is not a claude.ai link: " + link);
-      shell.openExternal(link);
     },
     list: () => store.list(),
     load,

@@ -1,6 +1,6 @@
 'use strict';
 
-// What you said in a call and the chief hasn't got yet: its sound in files as it's recorded (one
+// What you said in a call and the assistant hasn't got yet: its sound in files as it's recorded (one
 // per part of your turn, and one for the stretch going on), its words once it's written down. In
 // memory only the last RECENT_BYTES of it, so a call that hears a TV for hours doesn't fill the
 // app's memory; the rest is read back when it's written down. A file goes once its words went.
@@ -497,7 +497,7 @@ class CallLeftovers {
       const text = sounds.hung() ? '%1$d s of what you said in a call couldn\'t be stored, storage didn\'t respond: they\'re lost.' : '%1$d s of what you said in a call couldn\'t be stored, storage was full: they\'re lost.';
       gone.push(tr(text, Math.max(1, Math.round(sounds.lost() / HandsFree.BYTES_PER_SECOND))));
     }
-    if (sounds.wordsLost()) gone.push(tr('Words that hadn\'t reached your chief of staff couldn\'t be stored either.'));
+    if (sounds.wordsLost()) gone.push(tr('Words that hadn\'t reached your assistant couldn\'t be stored either.'));
     if (gone.length) this.lost(id, left, gone.join(' '));
   }
 

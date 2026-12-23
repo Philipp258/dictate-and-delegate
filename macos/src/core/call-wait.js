@@ -1,6 +1,6 @@
 'use strict';
 
-// What waits for a call (a failure report to the chief, technical data for Desk, Send everything):
+// What waits for a call (a failure report to the assistant, technical data for Desk, Send everything):
 // it goes once the call has been quiet for QUIET_MS, or, should it never be quiet (a TV), once it
 // waited its longest: then at the first moment no message or reply is on its way in the call, which
 // comes first. (Sound being written down doesn't hold it any more then: with a TV there's always some.)
@@ -8,8 +8,8 @@
 
 /** The call counts as quiet: this long nobody talked, nothing played, was written down or sent. */
 const QUIET_MS = 3 * 60_000;
-/** The longest wait of what goes to the chief, and of technical data with a problem in it. */
-const CHIEF_MS = 30 * 60_000;
+/** The longest wait of what goes to the assistant, and of technical data with a problem in it. */
+const MESSAGE_MS = 30 * 60_000;
 const PROBLEM_MS = 15 * 60_000;
 /** While something is going on in the call: looked at again this soon. */
 const AGAIN_MS = 60_000;
@@ -29,4 +29,4 @@ function ms(quiet, working, onItsWay, waited, longest) {
   return Math.max(5_000, Math.min(QUIET_MS - Math.max(0, quiet), longest - Math.max(0, waited)));
 }
 
-module.exports = { QUIET_MS, CHIEF_MS, PROBLEM_MS, AGAIN_MS, SOON_MS, ms };
+module.exports = { QUIET_MS, MESSAGE_MS, PROBLEM_MS, AGAIN_MS, SOON_MS, ms };

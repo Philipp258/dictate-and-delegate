@@ -63,7 +63,7 @@ function sniff(name, data) {
   return { kind: 'file', mime: 'text/plain' };
 }
 
-/** An image or PDF as bytes, for the chief: { kind, name, mimeType, data, image(), fileName() }. */
+/** An image or PDF as bytes, for the assistant: { kind, name, mimeType, data, image(), fileName() }. */
 class Binary {
   constructor(kind, name, mimeType, data) {
     this.kind = kind;
@@ -188,7 +188,7 @@ class Attachments {
     fs.rmSync(this.dir, { recursive: true, force: true });
   }
 
-  /** Same time limit as saved audio: a week, then only the note's text stays (keep: recordings of notes still queued for the chief). */
+  /** Same time limit as saved audio: a week, then only the note's text stays (keep: recordings of notes still queued for the assistant). */
   prune(keep = new Set()) {
     let notes;
     try {
@@ -234,7 +234,7 @@ class Attachments {
     return s;
   }
 
-  /** Pasted text and text files, for the chief: [[name, text]]. */
+  /** Pasted text and text files, for the assistant: [[name, text]]. */
   texts(note) {
     const out = [];
     for (const i of this.of(note)) {
@@ -244,7 +244,7 @@ class Attachments {
     return out;
   }
 
-  /** Images, then PDFs: what goes to the chief as attachments ([Binary]). */
+  /** Images, then PDFs: what goes to the assistant as attachments ([Binary]). */
   binaries(note) {
     const images = [];
     const others = [];

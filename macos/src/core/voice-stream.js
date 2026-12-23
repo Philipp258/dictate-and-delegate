@@ -222,7 +222,7 @@ class VoiceStream {
  * How many characters of a reply have been heard after playedMs of its audio: in proportion,
  * a third of a second less for the sound still on its way to the ear. While it's still coming
  * its whole length isn't known: then at most at charsPerSecond (a guess on the low side, so the
- * chief is never told you heard more than you did), and never more than its share of what's in.
+ * assistant is never told you heard more than you did), and never more than its share of what's in.
  */
 function heardChars(textLength, playedMs, audioMs, complete, charsPerSecond) {
   const at = Math.max(0, playedMs - 300);

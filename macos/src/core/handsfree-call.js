@@ -1,7 +1,6 @@
 'use strict';
 // Port of the platform-free part of HandsFreeService.java: one hands-free call. It builds the
-// HandsFreeSession and wires it to the pieces the Mac app injects: the microphone, bb, the ntfy
-// replies, Jev, live transcription, the voice, the sounds, the call log, the notes and the costs.
+// HandsFreeSession and wires it to the pieces the Mac app injects: the microphone, the link, Jev, live transcription, the voice, the sounds, the call log, the notes and the costs.
 // The call bar shows snapshot() (onChange says when it changed); the global hotkey calls sendNow().
 //
 // Left out (Android only), for main/ to give Mac equivalents where they matter:
@@ -18,11 +17,7 @@
 //
 // Injected (all in the constructor's options):
 //   prefs: settings ({ get(key, fallback) }), the Android keys (HandsFree.*).
-//   bb: { chiefId() → string, talkerId() → string ("" for none), threadLink?(id) → string,
-//     async sendHandsFree(chiefId, said, request, talker) — to the chief, and with a talker to
-//     both (throws PartlySent when only one got it, anything else when nobody did; may resolve
-//     { took: { threadId: ms } }), async tellEach(Map threadId → text) → { threadId: why } (the
-//     ones that failed) } — BbBridge has all of these.
+//   link: the Link (link.js): what you say goes there, what is read aloud comes from there.
 //   transcribe: async (wav, { model, hints, signal }) → { text, cost (Number|null) } — the speech
 //     model (OpenRouter.transcribe) for turns written down from their audio; signal aborts it.
 //   speechModel: the model id for transcribe (Profile.fixedModel()); hintWords: Profile.hintWords().
@@ -47,30 +42,24 @@
 //   say: (text) → void — a short notice read in a voice that needs no internet, optional.
 //   microphone: { start(onFrame(pcm)) , stop() } — 16 kHz mono PCM16LE (any chunk size; cut into
 //     20 ms = 640-byte frames here); null: frames come through frame() (tests).
-//   replies: ({ sinceSeconds, ours(request), untagged() → request, onReply(request, text,
-//     published, untagged), onTrouble(why | null) }) → { close(), unanswered(requests)?, answered(requests)? } (ChiefText.Replies, started, or ChatReader.replies);
-//     throws without a topic.
-//   ends: the CallEnds, which sees to it that the chief hears of the call's end; optional.
 //   logFile: the hands-free log's path (HandsFreeLog), or null; log: (line) → void as well.
-//   saveNote: async (HistoryEntry) → void — each message kept as a note (HistoryStore.save, and
-//     bump historyRevision).
+//   (each message carries its note, a HistoryEntry's JSON, as the link's note: whoever listens to
+//     the link's "arrived" keeps it, also when the app was stopped in between)
 //   updateNote: async (request, (HistoryEntry) → void) → void — a voice cost added to the note of
 //     the message it answers (DictationService.updateByRequest); optional.
-//   tellTalkerSkill: async () → void — ChiefSkills.safelyTellTalker, at a call start with a talker.
-//   onChange: () → void — snapshot() changed. onEnded: () → void — the call is over and the end
-//     told (or given up after END_BUDGET_MS).
+//   onChange: () → void — snapshot() changed. onEnded: () → void — the call is over and its end
+//     arrived, or is kept until it can (END_WAIT_MS).
 //   clock: () → ms (the session's time; tests set their own).
 //
 // API: new HandsFreeCall(opts); start({ seed }) → the session (seed: PCM of a dictation switched
-// to the call); sendNow(); finish() → Promise (End; resolves once the chief was told); snapshot();
+// to the call); sendNow(); finish() → Promise (End; as onEnded); snapshot();
 // current() → the session or null; frame(pcm640) / audio(pcm) to feed it without a microphone;
 // voiceFailed(why, systemVoice) and chargeVoice({ request, choice, cost, costText, ms }) for a
 // speaker that isn't made through createSpeaker. Statics for the call bar: liveLabel(session),
-// shortLabel, canSend, liveOffShown, liveOffText, voiceFailure, brief; bothTo(chief, talker, …).
+// shortLabel, canSend, liveOffShown, liveOffText, voiceFailure, brief.
 
 const crypto = require('crypto');
 const CallWait = require('./call-wait');
-const chat = require('./chat-answers');
 const HandsFree = require('./handsfree');
 const HandsFreeLog = require('./handsfree-log');
 const netLog = require('./net-log');
@@ -78,20 +67,22 @@ const telemetry = require('./telemetry');
 const { HandsFreeSession, Live, Phase } = require('./handsfree-session');
 const { HistoryEntry } = require('./history-entry');
 const decimal = require('./decimal');
-const { format, tr, withTimeout } = require('./util');
+const { newId } = require('./link');
+const { format, tr, sleep } = require('./util');
 
-/** DictationService.CHIEF_STEP and CHIEF_TARGET: the note's bb step. */
-const CHIEF_STEP = 'bb';
-const CHIEF_TARGET = 'chief of staff';
+/** The note's step for what goes to the assistant (as in dictation.js). */
+const SEND_STEP = 'link';
 
-/**
- * The call's end: messages on their way get SETTLE_MS, words a failed one left are tried until
- * LEFTOVER_MS from the end, and the end waits END_BUDGET_MS at most, so the end line itself (a bb
- * call of a second or two) fits too.
- */
+/** At the end your last words get this long to be written down; the call's end goes behind them. */
 const SETTLE_MS = 20_000;
+/** Words a failed message left are tried until this long from the end. */
 const LEFTOVER_MS = 30_000;
-const END_BUDGET_MS = 45_000;
+/** Then this long for the end to arrive; it's kept, so nothing needs to wait for it longer. */
+const END_WAIT_MS = 5_000;
+
+/** A connection gone this long is shown, and said aloud after this long: a short cut is nobody's business. */
+const GONE_SHOWN_MS = 2_000;
+const GONE_SAID_MS = 8_000;
 
 /** At most this long what still goes after the end is waited for, before what is left becomes a note. */
 const LEFT_MS = 2 * 3600_000;
@@ -101,24 +92,12 @@ const NOTE_LINES = 1000;
 
 const FRAME_BYTES = (HandsFree.RATE * 2 * HandsFree.Segmenter.FRAME_MS) / 1000;
 
-const isPartlySent = (ex) => ex instanceof Error && ex.name === 'PartlySent' && typeof ex.chiefMissed === 'boolean';
 const plainCost = (d) => decimal.plain(decimal.strip(d));
 const two = (n) => String(n).padStart(2, '0');
 const hhmm = (d) => two(d.getHours()) + ':' + two(d.getMinutes());
 const hhmmss = (d) => hhmm(d) + ':' + two(d.getSeconds());
 /** Java's List.toString: "[over, send]". */
 const listText = (l) => '[' + l.join(', ') + ']';
-
-/**
- * The talker's and the chief's messages, the talker's first: tellEach starts the first one first,
- * which a real bb took first more often.
- */
-function bothTo(chief, talker, toChief, toTalker) {
-  const to = new Map();
-  if (talker) to.set(talker, toTalker);
-  to.set(chief, toChief);
-  return to;
-}
 
 /**
  * Send now is offered while you can talk and nothing is on its way, and while a reply plays if
@@ -152,8 +131,8 @@ function liveLabel(s) {
       return tr('Sending…');
     case Live.SENT:
       return tr('Sent ✓');
-    case Live.WAITING_CHIEF:
-      return tr('Waiting for the chief · you can talk');
+    case Live.WAITING_REPLY:
+      return tr('Waiting for %1$s · you can talk', s.who || tr('your assistant'));
     case Live.REPLY_WAITING:
       return tr('Reply waiting · plays when your turn is over');
     case Live.REPLY_COMING:
@@ -193,7 +172,7 @@ function shortLabel(s) {
       return tr('Sending…');
     case Live.SENT:
       return tr('Sent ✓');
-    case Live.WAITING_CHIEF:
+    case Live.WAITING_REPLY:
       return tr('Waiting for the reply');
     case Live.REPLY_WAITING:
       return tr('Reply waiting');
@@ -210,7 +189,7 @@ function shortLabel(s) {
   }
 }
 
-const QUIET_MOMENTS = new Set([Live.LISTENING, Live.WAITING_CHIEF, Live.REPLY_WAITING, Live.REPLY_COMING, Live.SENT]);
+const QUIET_MOMENTS = new Set([Live.LISTENING, Live.WAITING_REPLY, Live.REPLY_WAITING, Live.REPLY_COMING, Live.SENT]);
 
 /**
  * The call bar says live transcription is off for a missing key: in the call's first minute,
@@ -221,7 +200,7 @@ function liveOffShown(s) {
   return QUIET_MOMENTS.has(s.liveState());
 }
 
-const TROUBLE_MOMENTS = new Set([Live.LISTENING, Live.HEARING, Live.WAITING_SEND, Live.WAITING_CHIEF, Live.SENT]);
+const TROUBLE_MOMENTS = new Set([Live.LISTENING, Live.HEARING, Live.WAITING_SEND, Live.WAITING_REPLY, Live.SENT]);
 
 /**
  * The call bar says why your words may not be coming through (HandsFreeSession.troubleShort)
@@ -229,7 +208,8 @@ const TROUBLE_MOMENTS = new Set([Live.LISTENING, Live.HEARING, Live.WAITING_SEND
  */
 function troubleShown(s) {
   if (s.troubleShort() === '') return false;
-  return TROUBLE_MOMENTS.has(s.liveState());
+  // A message that can't get through says why instead of Sending….
+  return TROUBLE_MOMENTS.has(s.liveState()) || (s.liveState() === Live.SENDING && s.away != null);
 }
 
 /**
@@ -278,14 +258,11 @@ class HandsFreeCall {
   constructor(opts) {
     this.opts = opts;
     this.prefs = opts.prefs;
-    this.bb = opts.bb;
+    this.link = opts.link;
     this.clock = opts.clock || (() => Date.now());
     this.session = null;
     /** The last call's session, once it ended (for the call bar). */
     this.lastSession = null;
-    /** This call's talker thread, fixed when the call starts; "" for none. */
-    this.talker = '';
-    this.chief = '';
     /** What this message cost so far (transcription, Jev), and the call in all (also the voice). */
     this.cost = decimal.of(0);
     this.callCost = decimal.of(0);
@@ -295,18 +272,11 @@ class HandsFreeCall {
     this.callId = '';
     this.sinceLastNote = [];
     this.callEnded = false;
-    this.repliesHandle = null;
-    /** Of these requests, those answered to the end; at hanging up it's kept which were (heardOut). */
-    this.answered = null;
-    this.heardOut = null;
-    /** Settles once an earlier call's end, still owed, was told (or couldn't be). */
-    this.owedFirst = null;
+    /** Takes this call off the link's events, and lets go of its connection. */
+    this.letGo = null;
     this.ticker = null;
     this.chunk = Buffer.alloc(0);
-    /** The call start's tell (a promise; it never rejects) and whether it settled: the end waits for it. */
-    this.startTold = null;
-    this.startSettled = false;
-    /** The end told to the chief (a promise), once the call ended. */
+    /** Resolves once the end arrived, or is kept until it can. */
     this.ended = null;
   }
 
@@ -316,24 +286,16 @@ class HandsFreeCall {
   }
 
   /**
-   * Starts the call: the session, live transcription, the call start for the chief (and the
-   * talker), the replies, the microphone, the ticker. seed: PCM of a dictation switched to the
+   * Starts the call: the session, live transcription, the call's start and what comes over the
+   * link, the microphone, the ticker. seed: PCM of a dictation switched to the
    * call, the start of your first turn.
    */
   start({ seed = null } = {}) {
     if (this.session != null) return this.session;
-    const { prefs, bb, opts } = this;
+    const { prefs, opts } = this;
     this.callEnded = false;
     this.startedAt = Date.now();
     this.broke = false;
-    this.talker = bb.talkerId() || '';
-    this.chief = bb.chiefId() || '';
-    // Its replies come from the chief's chat, or through ntfy: fixed for the call.
-    this.fromChat = typeof bb.fromChat === 'function' && bb.fromChat();
-    // The messages of this call that went, and which of them have no answer yet (from the chat only).
-    this.requests = [];
-    this.unanswered = null;
-    this.heardOut = null;
     // Its notes carry it; a voice cost looked up late counts for its own call only.
     this.callId = crypto.randomUUID();
     const callId = this.callId;
@@ -378,19 +340,14 @@ class HandsFreeCall {
         return r.text;
       },
       sender: {
-        send: (said, request, wait) =>
-          call.sendMessage(said, request, model, wait).catch((ex) => {
-            // Your words are kept by the call and go with the next message; this is for the report.
-            if (typeof opts.sendFailed === 'function' && (!isPartlySent(ex) || ex.chiefMissed))
-              opts.sendFailed(request, ex && ex.message ? ex.message : String(ex), isPartlySent(ex), ex);
-            throw ex;
-          }),
+        newRequest: newId,
+        send: (said, request, wait, how) => call.sendMessage(said, request, model, wait, how),
       },
       speaker,
       changed: () => call.changed(),
     });
     this.session = session;
-    session.fromChat = this.fromChat;
+    session.who = this.link.who();
     session.clock = this.clock;
     if (opts.openSounds) session.keepIn(opts.openSounds(callId));
     session.onEvent((e) => call.event(e));
@@ -430,46 +387,7 @@ class HandsFreeCall {
         HandsFree.gate(prefs),
       ),
     );
-    if (this.talker) this.event('talker ' + this.talker + ': every message goes to it and to the chief');
-    // Listening first: the chat's getting the call's start counts for this call (BbBridge.tell).
-    if (opts.replies) {
-      try {
-        const handle = (this.repliesHandle = opts.replies({
-          sinceSeconds: Math.trunc(Date.now() / 1000) - 5,
-          ours: (request) => call.session != null && call.session.ours(request),
-          // Spoken updates without a request ID (from the talker, or from the chief in a call without one) answer the latest request.
-          untagged: () => (call.session == null ? '' : call.session.lastRequest()),
-          onReply: (request, text, published = 0, untagged = false) => {
-            const s = call.session;
-            if (s != null) s.reply(request, text, published, untagged);
-          },
-          // They can't be read for now (null: they can again): messages still go, and what is
-          // written meanwhile is read once it works. On screen for as long as it lasts.
-          onTrouble: (why) => {
-            const s = call.session;
-            if (s == null || (why || '') === s.answersOff) return;
-            if (why && !s.answersOff) s.reason('Your chief\'s answers can\'t be read right now: %1$s', why);
-            if (!why) s.reason('Your chief\'s answers can be read again');
-            s.answersOff = why || '';
-            call.changed();
-          },
-        }));
-        if (handle && handle.unanswered) this.unanswered = handle.unanswered;
-        if (handle && handle.answered) this.answered = handle.answered;
-      } catch {
-        /* No topic: replies can't be read aloud; messages still go. */
-      }
-    }
-    // Kept: the call's end is told only after it, and its messages go only after an earlier call's end (see signal).
-    this.owedFirst = this.chief && opts.ends ? opts.ends.starting(this.chief, callId) : null;
-    this.startTold = this.signal(HandsFree.CALL_STARTED);
-    this.startSettled = false;
-    if (this.startTold) {
-      const told = this.startTold;
-      told.then(() => {
-        if (this.startTold === told) this.startSettled = true;
-      });
-    }
+    this.listen(session, callId);
     if (seed != null && seed.length) {
       try {
         session.seed(Buffer.from(seed));
@@ -498,11 +416,113 @@ class HandsFreeCall {
       const s = call.session;
       if (s == null) return;
       s.tick();
+      call.checkAway();
       call.notify();
     }, 1000);
     if (this.ticker.unref) this.ticker.unref();
     this.changed();
     return session;
+  }
+
+  /** The call on the link: its start goes, and what comes for it is read aloud or shown. */
+  listen(session, callId) {
+    const { link } = this;
+    const release = link.hold(); // Connected for as long as the call lasts.
+    link.callStarted(callId).catch((ex) => this.event("the call's start didn't go: " + ex.message));
+    session.onHeard = (n) => void link.heard([n], callId).catch((ex) => this.event("not told what you heard: " + ex.message));
+    /** The messages that had something read aloud, or a text to insert; the ones the assistant couldn't get yet, and why. */
+    const spoken = new Set();
+    const inserts = new Set();
+    const waiting = new Map();
+    const over = (to) => {
+      session.answered(to);
+      waiting.delete(to);
+      this.showAway(session, waiting);
+    };
+    const on = {
+      say: (m) => {
+        if (m.call !== callId) return;
+        if (m.to) {
+          if (!spoken.has(m.to)) telemetry.answered(m.to);
+          spoken.add(m.to);
+        }
+        // Without a message it answers (news), it's as new as your latest.
+        session.reply(m.to || session.lastRequest(), m.text, m.n);
+      },
+      insert: (m) => {
+        if (!session.ours(m.to)) return;
+        this.event('text to insert for ' + m.to + ': in its note');
+        inserts.add(m.to); // Told once the answer is complete, if nothing else was.
+      },
+      done: (m) => {
+        if (!session.ours(m.to)) return;
+        if (inserts.has(m.to) && !spoken.has(m.to)) session.reply(m.to, tr('The text is ready, in your notes.'));
+        over(m.to);
+      },
+      failed: (m) => {
+        if (!session.ours(m.to)) return;
+        this.event('no answer to ' + m.to + ': ' + m.why);
+        const text = tr('No answer to your message: %1$s', m.why);
+        session.reason('No answer to your message: %1$s', m.why);
+        session.reply(m.to, text);
+        over(m.to);
+      },
+      progress: (m) => {
+        if (!session.ours(m.to)) return;
+        if (m.what === 'waiting') waiting.set(m.to, m.why || '');
+        else waiting.delete(m.to);
+        this.showAway(session, waiting);
+      },
+      status: () => this.showAway(session, waiting),
+    };
+    for (const [e, f] of Object.entries(on)) link.on(e, f);
+    this.goneSince = 0;
+    this.goneSaid = false;
+    this.checkAway = () => this.showAway(session, waiting);
+    this.letGo = () => {
+      for (const [e, f] of Object.entries(on)) link.off(e, f);
+      release();
+    };
+    this.showAway(session, waiting);
+  }
+
+  /**
+   * What keeps your messages from getting through, on screen for as long as it lasts: the
+   * connection is gone (said aloud too when it lasts), or the assistant behind it can't be
+   * reached or pauses (a usage limit): the answer comes later by itself.
+   */
+  showAway(session, waiting) {
+    if (this.session !== session) return;
+    const { link } = this;
+    session.who = link.who();
+    const st = link.status();
+    const now = this.clock();
+    const was = session.away;
+    if (st.ready) this.goneSince = 0;
+    else if (!this.goneSince && st.why) this.goneSince = now;
+    const gone = this.goneSince ? now - this.goneSince : -1;
+    let away = null;
+    if (gone >= GONE_SHOWN_MS || (gone >= 0 && was && was.gone)) {
+      const text = st.kind === 'gone' ? tr("The connection to %1$s is gone (%2$s). What you say is kept and goes once it's back.", link.who(), st.reason) : st.why + ' ' + tr('What you say is kept.');
+      away = { gone: true, text, short: st.kind === 'gone' ? tr('Connection gone · trying again') : tr('Not connected · what you say is kept') };
+      if (!was || !was.gone) session.reason('%1$s', text);
+      if (gone >= GONE_SAID_MS && !this.goneSaid && !session.offline) {
+        this.goneSaid = true;
+        session.notice(tr('The connection to %1$s is gone.', link.who()));
+      }
+    } else if (waiting.size) {
+      const why = [...waiting.values()].at(-1);
+      const short = tr('Waiting for %1$s', link.who());
+      away = { text: why ? tr('Waiting for %1$s: %2$s', link.who(), why) : short, short };
+      if (!was || was.text !== away.text) session.reason('%1$s', away.text);
+    }
+    if (was && was.gone && !(away && away.gone)) {
+      session.reason('The connection to %1$s is back', link.who());
+      if (this.goneSaid) session.notice(tr('The connection to %1$s is back.', link.who()));
+      this.goneSaid = false;
+    }
+    session.away = away;
+    if ((was && was.text) !== (away && away.text)) this.changed();
   }
 
   /**
@@ -587,51 +607,40 @@ class HandsFreeCall {
   }
 
   /**
-   * A message of the call: to the chief, and with a talker to both at once, the same text and
-   * request ID. wait: { from: when the turn ended whose words wait longest, tries: with this one }.
-   * Throws when nobody got it (your words are kept); PartlySent when one did. Each
-   * message that reached someone is kept as a note.
+   * A message of the call. It's in its place on the link when this returns, and what it cost goes
+   * with it as its note; the promise is the link's: once it arrived, or what became of it.
+   * wait: { from: when the turn ended whose words wait longest, tries: with this one }.
    */
-  async sendMessage(said, request, model, { from = 0, tries = 1 } = {}) {
-    // The chief as set now (Android reads it at each send), the talker fixed for the call.
-    this.chief = this.bb.chiefId() || this.chief;
-    if (this.owedFirst) await this.owedFirst;
-    const events = (line) => this.event(line);
+  sendMessage(said, request, model, { from = 0, tries = 1 } = {}, { missed = [], kept = () => {} } = {}) {
     const asked = Date.now();
-    const counted = (why = null, ms = Date.now() - asked) => {
-      telemetry.message({ request, ms, waitedFrom: from, tries, handsFree: true, why });
-      // The words of a message that failed go with the next: with this one they arrived.
-      if (why == null && typeof this.opts.sent === 'function') this.opts.sent(request);
-      if (why == null) this.requests.push(request);
-    };
-    if (!this.talker) {
-      try {
-        await this.bb.sendHandsFree(this.chief, said, request, '', events);
-      } catch (ex) {
-        counted(ex);
+    const spent = { cost: this.cost, unpriced: this.unpriced, seconds: this.seconds, lines: this.sinceLastNote.splice(0) };
+    const note = this.noteOf(said, request, model, spent);
+    Object.assign(this, { cost: decimal.of(0), unpriced: false, seconds: 0 });
+    const frame = { id: request, from: 'call', call: this.callId, text: said, at: asked, missed, parts: [], files: [] };
+    return this.link.said(frame, { keep: true, kept, note }).then(
+      () => {
+        telemetry.message({ request, ms: Date.now() - asked, waitedFrom: from, tries, handsFree: true, why: null });
+        // The words of a message that failed go with the next: with this one they arrived.
+        if (typeof this.opts.sent === 'function') this.opts.sent(request);
+      },
+      (ex) => {
+        telemetry.message({ request, ms: Date.now() - asked, waitedFrom: from, tries, handsFree: true, why: ex });
+        if (!ex.withdrawn) {
+          // Your words are kept by the call and go with the next message, and so does what they cost.
+          this.cost = decimal.add(this.cost, spent.cost);
+          this.unpriced = this.unpriced || spent.unpriced;
+          this.seconds += spent.seconds;
+          this.sinceLastNote.unshift(...spent.lines);
+        }
+        if (typeof this.opts.sendFailed === 'function') this.opts.sendFailed(request, ex.message, ex);
         throw ex;
-      }
-      counted();
-      await this.keepNote(said, request, model);
-      return;
-    }
-    let r;
-    try {
-      r = await this.bb.sendHandsFree(this.chief, said, request, this.talker, events);
-    } catch (ex) {
-      counted(isPartlySent(ex) && !ex.chiefMissed ? null : ex);
-      if (isPartlySent(ex)) await this.keepNote(said, request, model);
-      throw ex;
-    }
-    counted(null, (r && r.took && r.took[this.chief]) || Date.now() - asked);
-    await this.keepNote(said, request, model);
-    const took = (r && r.took) || {};
-    this.event(format('sent %s to the talker too (bb took %d ms for the talker, %d ms for the chief)', request, took[this.talker] || 0, took[this.chief] || 0));
+      },
+    );
   }
 
-  /** Each message is kept as a note, with its transcription cost, like a dictation sent to the chief. */
-  async keepNote(said, request, model) {
-    const e = HistoryEntry.create(crypto.randomUUID(), model, this.seconds);
+  /** The message's note (its JSON), with its transcription cost, like a dictation that was sent. */
+  noteOf(said, request, model, { cost: sum, unpriced, seconds, lines }) {
+    const e = HistoryEntry.create(crypto.randomUUID(), model, seconds);
     Object.assign(e.json, {
       text: said,
       raw: said,
@@ -641,21 +650,17 @@ class HandsFreeCall {
       handsFree: true,
       call: this.callId,
       route: 'chief',
-      chiefThread: this.chief,
-      chiefLink: typeof this.bb.threadLink === 'function' ? this.bb.threadLink(this.chief) : '',
+      chiefThread: this.link.host(),
       chiefSent: Date.now(),
       chiefRequest: request,
+      // What happened in this turn, for a failed one: Activity shows the note, the log its events.
+      handsFreeLog: lines,
     });
-    // What happened in this turn, for a failed one: Activity shows the note, the log its events.
-    e.json.handsFreeLog = this.sinceLastNote.splice(0);
-    const cost = this.unpriced ? null : decimal.plain(this.cost);
+    const cost = unpriced ? null : decimal.plain(sum);
     e.charge(cost);
     e.step('speech', model, 0, cost, null);
-    this.cost = decimal.of(0);
-    this.unpriced = false;
-    this.seconds = 0;
-    e.step(CHIEF_STEP, CHIEF_TARGET, 0, null, null);
-    if (this.opts.saveNote) await this.opts.saveNote(e);
+    e.step(SEND_STEP, this.link.who(), 0, null, null);
+    return e.json;
   }
 
   /**
@@ -687,113 +692,21 @@ class HandsFreeCall {
   }
 
   /**
-   * Tells the chief a call started or ended, so it knows whether spoken messages are heard; and the
-   * talker, with one. In the background; returns its promise, or null without a chief. after: the
-   * session whose messages still on their way go first (in order).
+   * The call's end: your last words, as soon as they're written down, then the end itself, which
+   * names the replies you didn't hear. Resolves once it arrived; all of it is kept until then.
    */
-  signal(line, after = null) {
-    const chief = this.chief;
-    const talker = this.talker;
-    if (!chief) return null;
-    const call = this;
-    const forCall = this.callId;
-    const ends = this.opts.ends || null;
-    let told = false;
-    let chiefSaid = null;
-    const start = line === HandsFree.CALL_ENDED && !this.startSettled ? this.startTold : null;
-    return (async () => {
-      if (start) {
-        const waited = Date.now();
-        call.event('the call\'s end waits for its start to reach the chief');
-        await start;
-        call.event('the call\'s start was told (or given up) after ' + (Date.now() - waited) + ' ms: its end goes now');
-      } else if (after == null && call.owedFirst) await call.owedFirst;
-      const began = Date.now();
-      let said = line;
-      if (after != null) {
-        // Within END_BUDGET_MS: the messages on their way, the words a failed one left (tried a
-        // few times), then the end itself.
-        const start = Date.now();
-        if (!(await after.awaitDelivered(SETTLE_MS))) call.event('a message was still on its way when the call ended');
-        await after.sendLeftover(after.clock() + LEFTOVER_MS - (Date.now() - start));
-        said = line + after.endNote();
-        chiefSaid = line + after.endNoteForChief(); // With last words only the talker got.
-        // Answers nobody will hear in this call: the chief knows which, and tells them its own way.
-        chiefSaid += call.notHeard();
-        // Your last words are a message like any other: an ID of their own (two calls can end with the same words).
-        if (call.fromChat && chiefSaid.includes('[my last words, not sent before the end:')) chiefSaid += '\n\n[request: end' + crypto.randomBytes(4).toString('hex') + ']';
-      }
-      // The call start names the talker for the chief; the talker learns it's the talker (told to
-      // use its skill first, if it wasn't told yet).
-      const starting = said === HandsFree.CALL_STARTED;
-      const chiefLine = starting ? (call.fromChat ? said : HandsFree.callStarted(talker)) : chiefSaid != null ? chiefSaid : said;
-      const talkerLine = starting ? HandsFree.TALKER_CALL_STARTED : said;
-      if (starting && talker && call.opts.tellTalkerSkill) {
-        try {
-          await call.opts.tellTalkerSkill();
-        } catch {
-          /* Safely: the talker still gets the call start. */
-        }
-      }
-      const to = bothTo(chief, talker, chiefLine, talkerLine);
-      let failed;
-      const tell = async (messages) => {
-        try {
-          failed = (await call.bb.tellEach(messages)) || {};
-        } catch (ex) {
-          failed = {};
-          for (const id of messages.keys()) failed[id] = (ex && ex.message) || String(ex);
-        }
-        return !Object.prototype.hasOwnProperty.call(failed, chief);
-      };
-      // An end never goes once a newer call has started: it would read as that one's.
-      const go = (messages) => (after != null && ends ? ends.tell(forCall, () => tell(messages)) : tell(messages).then(() => true));
-      if (!(await go(to))) {
-        call.event('the next call has started: this one\'s end waits until that is over');
-        after.endTold(false);
-        return;
-      }
-      const deadline = began + END_BUDGET_MS;
-      for (let attempt = 1; attempt <= 2 && Object.keys(failed).length > 0; attempt++) {
-        const wait = HandsFreeCall.SIGNAL_RETRY_MS * attempt;
-        if (Date.now() + wait + HandsFreeCall.TELL_MAX_MS > deadline) {
-          call.event('couldn\'t tell ' + Object.keys(failed).length + ' of them: no time left to try again');
-          break;
-        }
-        if ((after != null && call.session != null && call.session !== after) || forCall !== call.callId) {
-          call.event('not tried again: the next call has started');
-          break;
-        }
-        call.event('couldn\'t tell ' + Object.keys(failed).length + ' of them (' + Object.values(failed)[0] + '): trying again in ' + wait / 1000 + ' s');
-        await new Promise((r) => setTimeout(r, wait));
-        const again = new Map();
-        for (const id of Object.keys(failed)) again.set(id, to.get(id));
-        if (!(await go(again))) break;
-      }
-      for (const [id, text] of to) {
-        const who = id === chief ? 'the chief' : 'the talker (' + id + ')';
-        if (Object.prototype.hasOwnProperty.call(failed, id)) call.event('couldn\'t tell ' + who + ' ' + text + ': ' + failed[id]);
-        else call.event('told ' + who + ': ' + text);
-      }
-      told = !Object.prototype.hasOwnProperty.call(failed, chief);
-      if (after != null) after.endTold(told);
-    })()
-      .catch((ex) => call.event('couldn\'t tell the chief: ' + (ex && ex.message)))
-      .then(() => {
-        if (after == null || !ends) return;
-        if (!told) call.event('the call\'s end is told as soon as bb can be reached');
-        ends.settled(forCall, told, chiefSaid || '');
-      });
-  }
-
-  /**
-   * For the call's end: its messages whose answers you didn't hear to their end. What was read only
-   * after you hung up reached nobody, though the message counts as answered by then.
-   */
-  notHeard() {
-    if (!this.unanswered) return '';
-    const heard = this.heardOut || new Set();
-    return chat.unanswered(this.requests.filter((id) => !heard.has(id)));
+  async sayEnd(s, callId, at) {
+    const { letGo } = this; // A new call may have its own by then.
+    const began = Date.now();
+    this.link.callEnding(callId, at); // Should the app stop while your last words are written down.
+    if (!(await s.awaitHandedOver(SETTLE_MS))) this.event("your last words weren't ready in time: the call's end goes first");
+    // Words a failed message left: handed over right here, so they go before the end.
+    s.sendLeftover(s.clock() + LEFTOVER_MS - (Date.now() - began)).catch((ex) => this.event('internal error: ' + ex.message));
+    const missed = s.missedAtEnd();
+    const end = this.link.callEnded(callId, at, new Map(missed.map((m) => [m.n, m.upTo])));
+    letGo();
+    await end;
+    this.event("the call's end arrived" + (missed.length ? ' (' + missed.length + ' replies not heard to their end)' : ''));
   }
 
   /** Each thing that happens: the hands-free log and the note of the next message. */
@@ -836,7 +749,7 @@ class HandsFreeCall {
    * The call bar's state: { active, state, phase, floor, live, liveLabel, shortLabel, pending,
    * reply, reasons [{at, text, times}], cost (Number, the call's so far), canSend, canEnd,
    * voiceError, liveOff (the full text while the call bar shows it, else ""), liveKeyMissing,
-   * held, sent, talker }.
+   * held, sent }.
    */
   snapshot() {
     const s = this.session || this.lastSession;
@@ -861,7 +774,7 @@ class HandsFreeCall {
       floor: s.floor(),
       live: s.liveState(),
       liveLabel: liveLabel(s),
-      shortLabel: shortLabel(s),
+      shortLabel: this.callEnded && this.unsent() ? tr('Not sent yet') : shortLabel(s),
       pending: s.pending(),
       reply: s.replyText(),
       reasons: s.reasons(),
@@ -883,7 +796,6 @@ class HandsFreeCall {
       liveKeyMissing: s.liveKeyMissing(),
       held: s.held(),
       sent: s.sent(),
-      talker: this.talker,
     };
   }
 
@@ -893,22 +805,26 @@ class HandsFreeCall {
    */
   waits(since, longest) {
     const s = this.session;
-    if (s == null) return this.telling ? CallWait.AGAIN_MS : 0; // It ends right now: its last words first.
+    if (s == null) return this.ending ? CallWait.AGAIN_MS : 0; // It ends right now: its last words first.
     return CallWait.ms(s.quietMs(), s.isWorking(), s.onItsWay(), Date.now() - Math.max(since, this.startedAt), longest);
   }
 
+  /** The call is over and its last words wait for the connection. */
+  unsent() {
+    return !this.link.status().ready && this.link.unsent();
+  }
+
   /** Once nothing of the ended call is on its way any more: what is left of it becomes a note to retry. */
-  async leftovers(s, told) {
+  async leftovers(s) {
     await s.awaitSettled(LEFT_MS);
-    await told;
     if (!this.opts.closeSounds) return;
     await this.opts.closeSounds(s.sounds);
     s.soundsClosed();
   }
 
   /**
-   * Ends the call (End, or the session ended itself): once per call. Resolves once the chief was
-   * told the call ended (after your last words), or after END_BUDGET_MS.
+   * Ends the call (End, or the session ended itself): once per call. Resolves once its
+   * end arrived (after your last words), or is kept until it can.
    */
   finish() {
     // Once per call: a second End (or an end the session reported meanwhile) mustn't cut the
@@ -918,8 +834,7 @@ class HandsFreeCall {
     const s = this.session;
     this.session = null;
     this.lastSession = s; // The call bar shows it ended.
-    if (s != null && this.unanswered) this.heardOut = new Set(this.answered ? this.answered(s.requests) : []);
-    if (s != null && this.opts.ends) this.opts.ends.ending(this.chief, this.callId, HandsFree.CALL_ENDED + this.notHeard());
+    const at = Date.now();
     if (s != null) s.end();
     if (s != null)
       telemetry.call({
@@ -939,20 +854,9 @@ class HandsFreeCall {
       }
     }
     this.event('call ended · $' + plainCost(this.callCost) + ' on OpenRouter');
-    // With the end, once: the replies that never reached you. After the messages on their way:
-    // words a failed one left go first, then the notes left.
-    const told = s == null ? null : this.signal(HandsFree.CALL_ENDED, s);
-    if (s != null) this.left = this.leftovers(s, told).catch((ex) => this.event('what the call left couldn\'t be kept as a note: ' + (ex && ex.message)));
-    this.telling = told != null;
-    if (this.repliesHandle) {
-      try {
-        if (typeof this.repliesHandle.close === 'function') this.repliesHandle.close();
-        else if (typeof this.repliesHandle.finish === 'function') this.repliesHandle.finish();
-      } catch {
-        /* Gone already. */
-      }
-      this.repliesHandle = null;
-    }
+    const told = s == null ? Promise.resolve() : this.sayEnd(s, this.callId, at).catch((ex) => this.event("the call's end didn't go: " + (ex && ex.message)));
+    if (s != null) this.left = this.leftovers(s).catch((ex) => this.event('what the call left couldn\'t be kept as a note: ' + (ex && ex.message)));
+    this.ending = s != null;
     const voice = this.opts.voice;
     if (voice && typeof voice.shutdown === 'function') {
       try {
@@ -964,23 +868,17 @@ class HandsFreeCall {
     if (this.ticker) clearInterval(this.ticker);
     this.ticker = null;
     this.notify();
-    // Done once the chief knows the call ended (at most END_BUDGET_MS, messages still on their way first).
-    this.ended = (told ? withTimeout(told, END_BUDGET_MS).catch(() => {}) : Promise.resolve()).then(() => {
-      this.telling = false;
+    const handedOver = s == null ? Promise.resolve() : s.awaitHandedOver(SETTLE_MS);
+    this.ended = Promise.race([told, handedOver.then(() => sleep(END_WAIT_MS))]).then(() => {
+      this.ending = false;
       if (this.session == null && this.opts.onEnded) this.opts.onEnded(); // Unless a new call started meanwhile.
     });
     return this.ended;
   }
 }
 
-/** How long a failed signal waits before it's tried again (then twice that). */
-HandsFreeCall.SIGNAL_RETRY_MS = 3000;
-/** About the longest one tell to bb takes when it fails slowly (its connect and read timeouts). */
-HandsFreeCall.TELL_MAX_MS = 15_000;
-
 module.exports = {
   HandsFreeCall,
-  bothTo,
   canSend,
   liveLabel,
   shortLabel,
@@ -992,5 +890,6 @@ module.exports = {
   brief,
   SETTLE_MS,
   LEFTOVER_MS,
-  END_BUDGET_MS,
+  END_WAIT_MS,
+  GONE_SHOWN_MS,
 };
