@@ -539,8 +539,12 @@ final class LinkClient {
           Conn c = conn;
           long wall = System.currentTimeMillis();
           if (!c.ready) {
-            if (now - c.began >= CONNECT_MS) drop("no answer", true);
-            else next = c.began + CONNECT_MS;
+            // Open, and no welcome: as dead as one that goes silent later.
+            long until = c.greeted == 0 ? c.began + CONNECT_MS : c.greeted + ANSWER_MS[Math.min(dead, ANSWER_MS.length - 1)];
+            if (now >= until) {
+              if (c.greeted != 0) dead++;
+              drop("no answer", true);
+            } else next = until;
           } else {
             long quiet = wall - c.socket.lastFrameAt;
             answered(c);
@@ -649,6 +653,9 @@ final class LinkClient {
     final long began;
     volatile WebSocket socket;
     boolean ready, ping, over;
+
+    /** When it was open and hello went out; 0: not yet. */
+    long greeted;
     long readyAt, pinged;
 
     /** The newest item when it opened: up to this one they are from before it. */
@@ -703,6 +710,8 @@ final class LinkClient {
           hello = new JSONObject().put("t", "hello").put("v", VERSION).put("app", app).put("version", version).put("device", device)
               .put("box", box.isEmpty() ? JSONObject.NULL : box).put("after", past());
           past = past();
+          greeted = clock.getAsLong();
+          LinkClient.this.notifyAll(); // The keeper watches for the welcome.
         }
         s.send(hello.toString());
         while (true) {
