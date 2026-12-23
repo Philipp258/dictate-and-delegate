@@ -774,7 +774,7 @@ class HandsFreeCall {
       floor: s.floor(),
       live: s.liveState(),
       liveLabel: liveLabel(s),
-      shortLabel: shortLabel(s),
+      shortLabel: this.callEnded && this.unsent() ? tr('Not sent yet') : shortLabel(s),
       pending: s.pending(),
       reply: s.replyText(),
       reasons: s.reasons(),
@@ -807,6 +807,11 @@ class HandsFreeCall {
     const s = this.session;
     if (s == null) return this.ending ? CallWait.AGAIN_MS : 0; // It ends right now: its last words first.
     return CallWait.ms(s.quietMs(), s.isWorking(), s.onItsWay(), Date.now() - Math.max(since, this.startedAt), longest);
+  }
+
+  /** The call is over and its last words wait for the connection. */
+  unsent() {
+    return !this.link.status().ready && this.link.unsent();
   }
 
   /** Once nothing of the ended call is on its way any more: what is left of it becomes a note to retry. */

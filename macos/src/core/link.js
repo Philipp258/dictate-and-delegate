@@ -259,6 +259,10 @@ class Link extends EventEmitter {
     return this.s.box;
   }
 
+  unsent() {
+    return this.queue.some((e) => e.frame.t === 'said' && e.frame.call && !this.live.has(e.frame.call));
+  }
+
   accepts(what) {
     return this.configured() && this.s.accepts.includes(what);
   }

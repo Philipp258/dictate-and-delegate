@@ -624,7 +624,7 @@ function createMethods(ctx, shell = {}, push = () => {}) {
           reportLabel: reportLabel(),
         },
         /** What is behind the link and how the connection stands (why: it's gone although it's wanted). */
-        link: { ...link.status(), name: link.name(), who: link.who(), host: link.host(), open: link.open() },
+        link: { ...link.status(), name: link.name(), who: link.who(), host: link.host(), open: link.open(), unsent: link.unsent() && !link.status().ready },
         handsFree: {
           sendWords: prefs.get(HandsFree.SEND_WORDS, HandsFree.DEFAULT_SEND),
           endWords: HandsFree.endSetting(prefs),

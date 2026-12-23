@@ -305,7 +305,6 @@ function resultLine(slot) {
   if (ui.notice && ui.notice.slot === slot) {
     el.textContent = ui.notice.message;
     el.className = 'text gap-8 ' + (ui.notice.ok ? 'ok' : 'warn');
-    ui.notice = null;
   }
   return el;
 }
@@ -315,7 +314,10 @@ function showResult(el, r) {
   el.className = 'text gap-8 ' + (r.ok === false ? 'warn' : r.ok ? 'ok' : 'muted');
 }
 
-/** Runs an action that returns {ok, message}: "working…" meanwhile, then the page again with the outcome. */
+/**
+ * Runs an action that returns {ok, message}: "working…" meanwhile, then the page again with the
+ * outcome, which stays however often the page is drawn again, until he goes elsewhere (leave).
+ */
 async function linkAction(button, resultEl, working, fn) {
   const page = ui.page;
   if (button) button.disabled = true;
@@ -344,7 +346,7 @@ const SETUP = ['key1', 'allow1', 'how1', 'start1', 'insert1', 'try1', 'assistant
 const SECTION = { home: 'home', usage: 'home', notes: 'notes', note: 'notes', handsfree: 'handsfree' };
 
 function leave() {
-  ui.noteShown = null;
+  ui.noteShown = ui.notice = null;
   for (const t of ui.timers) clearInterval(t);
   ui.timers = [];
   ui.callArea = null;
@@ -440,15 +442,13 @@ async function render(fresh = false) {
   document.body.classList.toggle('setup', page === 'welcome' || SETUP.includes(page));
   document.body.classList.toggle('soft', page === 'settings');
   const section = SECTION[page] || 'settings';
-  // A file dropped on the window must not replace the app with it.
-for (const type of ['dragover', 'drop']) document.addEventListener(type, (e) => e.preventDefault());
-
-for (const b of document.querySelectorAll('#sidebar .nav')) b.classList.toggle('on', b.dataset.section === section);
+  for (const b of document.querySelectorAll('#sidebar .nav')) b.classList.toggle('on', b.dataset.section === section);
   const foot = document.getElementById('sidebar-foot');
-  foot.replaceChildren(
+  foot.replaceChildren();
+  add(foot, [
     S && S.hotkey ? h('div', null, 'Dictate: ', h('kbd', null, accelLabel(S.hotkey))) : null,
     S && S.callHotkey && S.link && S.link.configured ? h('div', { class: 'gap-4' }, 'Hands-free: ', h('kbd', null, accelLabel(S.callHotkey))) : null,
-  );
+  ]);
 }
 
 /** Re-renders when nothing is being typed on the page (typing would lose its place). */
@@ -810,6 +810,7 @@ function pageAssistant(root, onboarding) {
     steps(root, false);
     heading(root, 'Connect your assistant', 'Optional. Without it, Dictate & Delegate is a dictation app.');
   } else heading(root, 'Assistant');
+  if (l.why && ui.notice && ui.notice.ok) ui.notice = null; // Not true any more.
   const result = resultLine('link');
   if (l.configured) {
     const test = btn('Test connection', 'outline', () => linkAction(test, result, 'Asking…', () => api('testLink')));
@@ -817,7 +818,7 @@ function pageAssistant(root, onboarding) {
       if (await confirmDialog({ title: 'Forget this link?', message: fmt("Calls and sending to %1$s stop until you paste a link again. Your notes stay.", l.who), ok: 'Forget', cancel: 'Keep', danger: true })) linkAction(forget, result, 'Forgetting…', () => api('forgetLink'));
     }, { danger: true });
     add(root, [
-      card('tint gap-16', strong(fmt('Connected through %1$s to %2$s', l.host, l.who)), l.why ? p(l.why, 'warn small gap-8') : null, l.open ? h('div', { class: 'btns gap-8' }, btn('Open ↗', 'quiet', () => openUrl(l.open))) : null),
+      card((l.why ? 'warncard' : 'tint') + ' gap-16', strong(l.why ? fmt('No connection to %1$s right now', l.who) : fmt('Connected through %1$s to %2$s', l.host, l.who)), l.why ? p(l.why, 'warn small gap-8') : null, l.open ? h('div', { class: 'btns gap-8' }, btn('Open ↗', 'quiet', () => openUrl(l.open))) : null),
       result,
       h('div', { class: 'btns gap-12' }, test, forget),
       strong('Another link', 'gap-24'),
@@ -890,7 +891,7 @@ async function pageHome(root) {
   add(root, h('div', { class: 'gap-12' }, btn('📝 Live transcript of the mic and the Mac', 'outline', () => act(() => api('openTranscript')), { block: true })));
   if (S.link.configured && S.handsFreeAvailable) {
     const snap = await api('call').catch(() => null);
-    add(root, h('div', { class: 'gap-12' }, btn(snap && snap.active ? '🎧 Hands-free is on' : fmt('🎧 Hands-free with %1$s', S.link.who), 'outline', () => go('handsfree'), { block: true })));
+    add(root, [h('div', { class: 'gap-12' }, btn(snap && snap.active ? '🎧 Hands-free is on' : fmt('🎧 Hands-free with %1$s', S.link.who), 'outline', () => go('handsfree'), { block: true })), unsentLine()]);
   }
   add(root, h('div', { class: 'head-row gap-8' },
     p(S.attachmentsPending ? (S.attachmentsPending === 1 ? '1 attachment for this dictation' : fmt('%1$d attachments for this dictation', S.attachmentsPending)) : 'Talking about something? Add it, like an offer you reply to.', 'muted small'),
@@ -1654,6 +1655,9 @@ function hfMeter(el, level, hearing) {
   });
 }
 
+/** The last words of a call that is over, while they wait for the connection. */
+const unsentLine = () => (S.link.unsent ? p(fmt("Not sent yet: the connection to %1$s is gone. It goes by itself once it's back.", S.link.who), 'warn gap-12') : null);
+
 /** The call's part of the page, from a snapshot: started or not, the live line, reasons, words, cost. */
 function callArea(snap) {
   const active = !!(snap && snap.active);
@@ -1666,7 +1670,7 @@ function callArea(snap) {
       }
       await attempt(start, () => api('startCall'));
     }, { block: true, tall: true });
-    return h('div', null, p(fmt('Talk with %1$s while you drive or cook. Pause as long as you like; answers are read aloud.', S.link.who), 'body gap-4'), h('div', { class: 'gap-16' }, start), h('div', { class: 'record-hint' }, 'or press ', h('kbd', null, accelLabel(S.callHotkey)), ' in any app'));
+    return h('div', null, p(fmt('Talk with %1$s while you drive or cook. Pause as long as you like; answers are read aloud.', S.link.who), 'body gap-4'), unsentLine(), h('div', { class: 'gap-16' }, start), h('div', { class: 'record-hint' }, 'or press ', h('kbd', null, accelLabel(S.callHotkey)), ' in any app'));
   }
   const live = h('div', { class: 'live', id: 'hf-live', role: 'status' });
   // What the microphone hears, moving with it, and what that means in words.
@@ -1900,8 +1904,8 @@ dd.on('event', (name, payload) => {
     case 'call':
       return onCall(payload);
     case 'link': // One he opened from outside.
+      if (!['assistant', 'assistant1'].includes(ui.page)) go(target('assistant'));
       ui.notice = { ok: !!payload.ok, message: String(payload.message || ''), slot: 'link' };
-      if (!['assistant', 'assistant1'].includes(ui.page)) return go(target('assistant'));
       return render();
     case 'notes':
       if (['home', 'notes', 'activity', 'usage'].includes(ui.page)) return refreshSoon();
