@@ -441,6 +441,7 @@
     <string name="t_69d3f1cd" formatted="false">Invio: completo ciò che stai dicendo, poi invio</string>
     <string name="t_6a21d63f" formatted="false">Inizia a dettare</string>
     <string name="t_6acf5248" formatted="false">Recenti</string>
+    <string name="t_6af7900c" formatted="false">un altro dispositivo usa ora questo link</string>
     <string name="t_6bc2e735" formatted="false">Mantieni</string>
     <string name="t_6c417d31" formatted="false">Avvia da qualsiasi app: aggiungi Dictate &amp; Delegate a Impostazioni rapide.</string>
     <string name="t_6c799988" formatted="false">Una risposta inizia subito; l\'audio della chiamata resta attivo e silenzioso per l\'intera durata</string>
@@ -548,6 +549,7 @@
     <string name="t_8bec24cc" formatted="false">Verifica e salva</string>
     <string name="t_8bf10d56" formatted="false">Elimina</string>
     <string name="t_8bf44a7a" formatted="false">Impossibile trascrivere quello che hai detto mentre la trascrizione dal vivo non c\'era (%1$s): conservato; nuovo tentativo a breve, oppure premi Invia</string>
+    <string name="t_8c53d682" formatted="false">il link non è più accettato, ne serve uno nuovo</string>
     <string name="t_8c8185ec" formatted="false">Invia a %1$s</string>
     <string name="t_8cb43c6e" formatted="false">Sintesi vocale non riuscita: %1$s</string>
     <string name="t_8cbf9011" formatted="false">nessun permesso per il microfono</string>
@@ -716,6 +718,7 @@
     <string name="t_b72ee5d7" formatted="false">La trascrizione dal vivo non ha dato parole per %1$.1f s del tuo parlato: trascritto dall\'audio</string>
     <string name="t_b73899b6" formatted="false">Utilizzo di Dictate &amp; Delegate</string>
     <string name="t_b7425b3c" formatted="false">Distinguere la tua voce dal rumore di fondo</string>
+    <string name="t_b7cbeaf0" formatted="false">non si sa se è arrivato</string>
     <string name="t_b7db5df4" formatted="false">Verifica connessione</string>
     <string name="t_b80635d0" formatted="false">Consenti microfono</string>
     <string name="t_b80c02ec" formatted="false">Questa nota è stata eliminata.</string>
@@ -795,6 +798,7 @@
     <string name="t_c9e34f57" formatted="false">Un suono durante la risposta non conteneva tue parole: continua</string>
     <string name="t_c9e76ec6" formatted="false">Trascrizione live non attiva: chiave %1$s assente (Impostazioni → Vivavoce)</string>
     <string name="t_ca00a779" formatted="false">Salva chiave</string>
+    <string name="t_ca03859e" formatted="false">Connessione caduta · tocca per sapere perché</string>
     <string name="t_ca4b7d63" formatted="false">Risposta in attesa: controllo se hai finito</string>
     <string name="t_caf67b49" formatted="false">Claude ha rifiutato di perfezionare questo testo.</string>
     <string name="t_cb6c3793" formatted="false">L\'hai annullato. Se era in corso di invio, può ancora arrivare.</string>
@@ -828,6 +832,7 @@
     <string name="t_d3065220" formatted="false">Parla quanto vuoi, pause comprese: di %1$s alla fine per inviare, %2$s per terminare. Invia e il tasto delle cuffie inviano subito. Una risposta suona solo mentre sei in silenzio e non hai nulla da inviare; una che arriva mentre parli viene scartata, e il tuo prossimo messaggio lo dice. Parla sopra una risposta per fermarla.</string>
     <string name="t_d3d608f4" formatted="false">Controllo se hai finito…</string>
     <string name="t_d427e0ec" formatted="false">%1$d min</string>
+    <string name="t_d44d200e" formatted="false">Ciò che era ancora in viaggio non è stato leggibile all\'avvio dell\'app. Guarda gli ultimi messaggi della tua ultima chiamata nelle note.</string>
     <string name="t_d486aa0e" formatted="false">Pronto da inserire</string>
     <string name="t_d4b2bfd0" formatted="false">Connettersi a %1$s?</string>
     <string name="t_d56575b9" formatted="false">ora con %1$s</string>
@@ -951,6 +956,7 @@
     <string name="t_ef5e0754" formatted="false">non è stato possibile aprire il microfono</string>
     <string name="t_efb9f133" formatted="false">Registrato solo silenzio</string>
     <string name="t_efcb8ba3" formatted="false">la connessione si è interrotta</string>
+    <string name="t_eff6fd0a" formatted="false">il link è stato cambiato prima che arrivasse la risposta</string>
     <string name="t_f01551fb" formatted="false">La registrazione non contiene audio leggibile.</string>
     <string name="t_f01db452" formatted="false">Crea una chiave lì, copiala e incollala qui sopra. Aggiungi anche qualche dollaro di credito su OpenRouter: una nota di un minuto costa solitamente molto meno di un centesimo.</string>
     <string name="t_f032e365" formatted="false">Ottieni una chiave su console.anthropic.com</string>
@@ -1001,6 +1007,7 @@
     <string name="t_fac75a8c" formatted="false">Crediti e utilizzo su openrouter.ai</string>
     <string name="t_fae78e35" formatted="false">Le tue ultime parole non sono state trascritte: non inviate</string>
     <string name="t_fb6e7c77" formatted="false">3 · Pannello mobile</string>
+    <string name="t_fb836031" formatted="false">Qualcosa per %1$s potrebbe essere andato perso</string>
     <string name="t_fbe86bc2" formatted="false">Vivavoce con %1$s</string>
     <string name="t_fc1cb01e" formatted="false">Avvia registrazione</string>
     <string name="t_fc31df0c" formatted="false">%1$d messaggi</string>

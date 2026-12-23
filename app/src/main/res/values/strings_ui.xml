@@ -443,6 +443,7 @@
     <string name="t_69d3f1cd" formatted="false">Send: ending what you\'re saying, then it goes</string>
     <string name="t_6a21d63f" formatted="false">Start dictating</string>
     <string name="t_6acf5248" formatted="false">Recent</string>
+    <string name="t_6af7900c" formatted="false">another device uses this link now</string>
     <string name="t_6bc2e735" formatted="false">Keep</string>
     <string name="t_6c417d31" formatted="false">Start from any app: add Dictate &amp; Delegate to Quick Settings.</string>
     <string name="t_6c799988" formatted="false">A reply starts at once; the call\'s audio stays on, silent, for the whole call</string>
@@ -551,6 +552,7 @@
     <string name="t_8bec24cc" formatted="false">Check and save</string>
     <string name="t_8bf10d56" formatted="false">Discard</string>
     <string name="t_8bf44a7a" formatted="false">Couldn\'t write down what you said while live transcription was away (%1$s): kept; tried again shortly, or press Send</string>
+    <string name="t_8c53d682" formatted="false">the link isn\'t accepted any more, a new one is needed</string>
     <string name="t_8c8185ec" formatted="false">Send to %1$s</string>
     <string name="t_8cb43c6e" formatted="false">Voice failed: %1$s</string>
     <string name="t_8cbf9011" formatted="false">no permission to use the microphone</string>
@@ -721,6 +723,7 @@
     <string name="t_b72ee5d7" formatted="false">Live transcription brought no words for %1$.1f s of your speech: written down from its audio</string>
     <string name="t_b73899b6" formatted="false">Using Dictate &amp; Delegate</string>
     <string name="t_b7425b3c" formatted="false">Telling your voice from the background</string>
+    <string name="t_b7cbeaf0" formatted="false">it isn\'t known whether it arrived</string>
     <string name="t_b7db5df4" formatted="false">Test connection</string>
     <string name="t_b80635d0" formatted="false">Allow microphone</string>
     <string name="t_b80c02ec" formatted="false">This note was deleted.</string>
@@ -801,6 +804,7 @@
     <string name="t_c9e34f57" formatted="false">A sound over the reply had no words of yours: it plays on</string>
     <string name="t_c9e76ec6" formatted="false">Live transcription is off: no %1$s key (Settings → Hands-free)</string>
     <string name="t_ca00a779" formatted="false">Save key</string>
+    <string name="t_ca03859e" formatted="false">Connection gone · tap to see why</string>
     <string name="t_ca4b7d63" formatted="false">Reply waits: checking whether you\'re done</string>
     <string name="t_caf67b49" formatted="false">Claude declined to refine this text.</string>
     <string name="t_cb6c3793" formatted="false">You took it back. If it was just being sent, it may still arrive.</string>
@@ -834,6 +838,7 @@
     <string name="t_d3065220" formatted="false">Talk as long as you like, pauses included: say %1$s at the end to send, %2$s to end. Send and the headset button send at once. A reply plays only while you\'re quiet with nothing unsent; one that comes while you talk is dropped, and your next message says so. Talk over a reply to stop it.</string>
     <string name="t_d3d608f4" formatted="false">Checking whether you\'re done…</string>
     <string name="t_d427e0ec" formatted="false">%1$d min</string>
+    <string name="t_d44d200e" formatted="false">What was still on its way couldn\'t be read when the app started. Look at the last messages of your last call in your notes.</string>
     <string name="t_d486aa0e" formatted="false">Ready to insert</string>
     <string name="t_d4b2bfd0" formatted="false">Connect to %1$s?</string>
     <string name="t_d56575b9" formatted="false">now with %1$s</string>
@@ -958,6 +963,7 @@
     <string name="t_ef5e0754" formatted="false">the microphone couldn\'t be opened</string>
     <string name="t_efb9f133" formatted="false">Only silence recorded</string>
     <string name="t_efcb8ba3" formatted="false">the connection was lost</string>
+    <string name="t_eff6fd0a" formatted="false">its link was changed before the answer came</string>
     <string name="t_f01551fb" formatted="false">Recording contains no readable audio.</string>
     <string name="t_f01db452" formatted="false">Create a key there and copy it, then paste it above. Add a few dollars of credits on OpenRouter too: a one-minute note usually costs well under one cent.</string>
     <string name="t_f032e365" formatted="false">Get a key on console.anthropic.com</string>
@@ -1008,6 +1014,7 @@
     <string name="t_fac75a8c" formatted="false">Credits and usage on openrouter.ai</string>
     <string name="t_fae78e35" formatted="false">Your last words couldn\'t be written down: not sent</string>
     <string name="t_fb6e7c77" formatted="false">3 · Floating panel</string>
+    <string name="t_fb836031" formatted="false">Something for %1$s may be lost</string>
     <string name="t_fbe86bc2" formatted="false">Hands-free with %1$s</string>
     <string name="t_fc1cb01e" formatted="false">Start recording</string>
     <string name="t_fc31df0c" formatted="false">%1$d messages</string>

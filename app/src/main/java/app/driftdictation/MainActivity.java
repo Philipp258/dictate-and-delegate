@@ -1118,7 +1118,7 @@ public final class MainActivity extends Activity {
       if (a > 0 && !two)
         card.addView(ui.row(tr("Add a second assistant"), tr("With a link of its own. Hold the other volume key or tap its button to talk to it."), null, v -> openConnection(assistant)));
       else {
-        LinearLayout row = ui.row(two ? Assistants.name(this, a) : tr("Connection"), Link.ready(this, a) ? two ? Link.host(this, a) : tr("Connected to %1$s", Assistants.name(this, a)) : tr("Not set up"), null, v -> openConnection(assistant));
+        LinearLayout row = ui.row(two ? Assistants.name(this, a) : tr("Connection"), Link.ready(this, a) ? Link.line(this, a) : tr("Not set up"), null, v -> openConnection(assistant));
         if (two) ((TextView) ((LinearLayout) row.getChildAt(0)).getChildAt(0)).setTextColor(Assistants.color(a));
         card.addView(row);
       }
@@ -1163,7 +1163,7 @@ public final class MainActivity extends Activity {
       Button forget = ui.button(tr("Forget this link"), Ui.Kind.QUIET, v -> forgetLink(a));
       forget.setTextColor(Ui.WARN);
       buttons.addView(forget);
-      if (a > 0 || Link.ready(this, 1)) nameField(a);
+      nameField(a);
       ui.add(content, ui.strong(tr("Use another link"), 15), 22);
       if (!checked && notice.isEmpty()) {
         // Opened: what works now, not what worked when it was pasted.
@@ -1230,7 +1230,7 @@ public final class MainActivity extends Activity {
         });
   }
 
-  /** With two assistants (or for the second): its name here, instead of the one it gives itself. */
+  /** Its name here, instead of the one it gives itself. */
   private void nameField(int assistant) {
     ui.add(content, ui.strong(tr("Name"), 15), 18);
     EditText name = ui.input(Assistants.name(this, assistant), Assistants.defaultName(assistant), false);
@@ -1570,7 +1570,7 @@ public final class MainActivity extends Activity {
     int shown = 0;
     for (NoteList.Note n : grouped) {
       HistoryEntry e = flowEntry(n);
-      if (e.json.optBoolean("handsFree") || now - e.created() > 7 * 86_400_000L) continue;
+      if (now - e.created() > 7 * 86_400_000L) continue;
       NoteFlow.Status st = noteStatus(e);
       if (!st.problem()) continue;
       if (shown++ == 0) ui.add(needsBox, ui.label(tr("Needs you")), 14);
@@ -1905,7 +1905,7 @@ public final class MainActivity extends Activity {
 
   /** The note was sent to the assistant, or sending it failed. */
   private static boolean assistantNote(HistoryEntry e) {
-    return NoteFlow.meantForAssistant(e.json) || e.json.optBoolean("handsFree") && e.json.has("chiefThread");
+    return NoteFlow.meantForAssistant(e.json) || e.json.optBoolean("handsFree") && e.json.has("chiefRequest");
   }
 
   private void openNote(String id) {
@@ -2157,7 +2157,7 @@ public final class MainActivity extends Activity {
     if (transcribed && (d == NoteFlow.Delivery.NEEDS_OK || d == NoteFlow.Delivery.WAITING && !e.json.has("chiefWaits") || d == NoteFlow.Delivery.DUE)) {
       buttons.addView(ui.button(d == NoteFlow.Delivery.NEEDS_OK ? tr("Send to %1$s", to) : tr("Send now"), Ui.Kind.OUTLINE, v -> sendAgain(id, shown, -1)));
     }
-    if (NoteFlow.meantForAssistant(e.json) && d != NoteFlow.Delivery.SENDING && d != NoteFlow.Delivery.SENT)
+    if ((NoteFlow.meantForAssistant(e.json) || e.json.has("chiefWaits")) && d != NoteFlow.Delivery.SENDING && d != NoteFlow.Delivery.SENT)
       buttons.addView(
           ui.button(
               tr("Don't send"),
@@ -2211,6 +2211,12 @@ public final class MainActivity extends Activity {
    * assistant's address, now or as soon as it can be reached.
    */
   private void sendReport(String what, String why, int assistant) {
+    List<Integer> ready = Assistants.ready(this);
+    int to = ready.contains(assistant) || ready.isEmpty() ? Math.max(0, assistant) : ready.get(0);
+    if (!Link.accepts(this, to, "report")) {
+      toast(tr("%1$s doesn't take reports.", Assistants.name(this, to)));
+      return;
+    }
     Outbox.askReport(this, what, why, assistant);
     toast(tr("Sending the report…"));
     io.execute(

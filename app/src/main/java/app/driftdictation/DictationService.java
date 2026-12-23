@@ -1193,6 +1193,7 @@ public final class DictationService extends Service {
     }
     String failed = why;
     Link.Sent files = sent;
+    boolean never = cause instanceof LinkClient.Refused no && !no.again;
     long ms = SystemClock.elapsedRealtime() - asked;
     long end = System.currentTimeMillis();
     Telemetry.message(assistant, id, request, ms, end - NoteFlow.waitingSince(entry.json), entry.json.optInt("chiefTries") + 1, false, cause);
@@ -1208,7 +1209,8 @@ public final class DictationService extends Service {
             if (files != null && files.files() > 0) step.put("files", files.files());
             if (files != null && !files.failed().isEmpty()) step.put("filesFailed", String.join("; ", files.failed()));
             NoteFlow.log(e.json, end - ms, LINK_STEP, "assistant " + (assistant + 1) + " · request " + request + (again ? " (again)" : ""), ms, failed);
-            if (failed != null) NoteFlow.sendFailed(e.json, failed, end);
+            if (never) NoteFlow.notSent(e.json, assistant, failed, end);
+            else if (failed != null) NoteFlow.sendFailed(e.json, failed, end);
             else NoteFlow.sendDone(e.json, end);
           });
       saved = load(context, id);
@@ -1279,6 +1281,7 @@ public final class DictationService extends Service {
                   }));
     } catch (Exception ex) {
       recorder = null;
+      Link.cool(this);
       foreground(false);
       throw ex;
     }
@@ -1352,6 +1355,7 @@ public final class DictationService extends Service {
    */
   private void callAssistant(int assistant) {
     if (!RECORDING.equals(state)) return;
+    Link.cool(this);
     transition(STOPPING, tr("Starting the call…"));
     main.removeCallbacks(ticker);
     // The call panel takes the dictation panel's place.
@@ -1393,6 +1397,7 @@ public final class DictationService extends Service {
   /** ✕ while recording: the audio is thrown away, nothing is transcribed or sent, so it costs nothing. */
   private void cancelRecording() {
     if (!RECORDING.equals(state)) return;
+    Link.cool(this);
     transition(STOPPING, tr("Cancelling…"));
     main.removeCallbacks(ticker);
     PcmRecorder current = recorder;
@@ -2163,7 +2168,10 @@ public final class DictationService extends Service {
   public void onDestroy() {
     alive = false;
     main.removeCallbacksAndMessages(null);
-    if (recorder != null) recorder.stop();
+    if (recorder != null) {
+      Link.cool(this);
+      recorder.stop();
+    }
     stopListening();
     worker.shutdownNow();
     // What's being written down stops and stays in the notes, to retry.

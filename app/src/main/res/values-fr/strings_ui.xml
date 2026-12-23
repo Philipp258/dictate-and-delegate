@@ -441,6 +441,7 @@
     <string name="t_69d3f1cd" formatted="false">Envoi : fin de ta phrase, puis départ</string>
     <string name="t_6a21d63f" formatted="false">Commencer à dicter</string>
     <string name="t_6acf5248" formatted="false">Récents</string>
+    <string name="t_6af7900c" formatted="false">un autre appareil utilise maintenant ce lien</string>
     <string name="t_6bc2e735" formatted="false">Garder</string>
     <string name="t_6c417d31" formatted="false">Lance depuis n\'importe quelle appli : ajoute Dictate &amp; Delegate aux Réglages rapides.</string>
     <string name="t_6c799988" formatted="false">Une réponse démarre aussitôt ; l\'audio de l\'appel reste actif, silencieux, pendant tout l\'appel</string>
@@ -548,6 +549,7 @@
     <string name="t_8bec24cc" formatted="false">Vérifier et enregistrer</string>
     <string name="t_8bf10d56" formatted="false">Supprimer</string>
     <string name="t_8bf44a7a" formatted="false">Impossible de transcrire ce que tu as dit pendant l\'absence de la transcription en direct (%1$s) : conservé ; nouvel essai sous peu, ou appuie sur Envoyer</string>
+    <string name="t_8c53d682" formatted="false">le lien n\'est plus accepté, il en faut un nouveau</string>
     <string name="t_8c8185ec" formatted="false">Envoyer à %1$s</string>
     <string name="t_8cb43c6e" formatted="false">Échec vocal : %1$s</string>
     <string name="t_8cbf9011" formatted="false">pas d\'autorisation pour le micro</string>
@@ -716,6 +718,7 @@
     <string name="t_b72ee5d7" formatted="false">La transcription en direct n\'a donné aucun mot pour %1$.1f s de ta parole : transcrit depuis l\'audio</string>
     <string name="t_b73899b6" formatted="false">Utiliser Dictate &amp; Delegate</string>
     <string name="t_b7425b3c" formatted="false">Distinguer ta voix du bruit de fond</string>
+    <string name="t_b7cbeaf0" formatted="false">on ne sait pas si le message est arrivé</string>
     <string name="t_b7db5df4" formatted="false">Tester la connexion</string>
     <string name="t_b80635d0" formatted="false">Autoriser le micro</string>
     <string name="t_b80c02ec" formatted="false">Cette note a été supprimée.</string>
@@ -795,6 +798,7 @@
     <string name="t_c9e34f57" formatted="false">Un bruit pendant la réponse ne contenait aucun mot de toi : elle continue</string>
     <string name="t_c9e76ec6" formatted="false">Transcription en direct désactivée : pas de clé %1$s (Paramètres → Mains libres)</string>
     <string name="t_ca00a779" formatted="false">Enregistrer la clé</string>
+    <string name="t_ca03859e" formatted="false">Connexion coupée · touche pour voir pourquoi</string>
     <string name="t_ca4b7d63" formatted="false">Réponse en attente : vérification si tu as fini</string>
     <string name="t_caf67b49" formatted="false">Claude a refusé d\'affiner ce texte.</string>
     <string name="t_cb6c3793" formatted="false">Tu l\'as annulé. Si l\'envoi était en cours, il peut encore arriver.</string>
@@ -828,6 +832,7 @@
     <string name="t_d3065220" formatted="false">Parle aussi longtemps que tu veux, pauses comprises : dis %1$s à la fin pour envoyer, %2$s pour terminer. Envoyer et le bouton du casque envoient tout de suite. Une réponse ne passe que quand tu te tais et que rien n\'est en attente d\'envoi ; une réponse qui arrive pendant que tu parles est abandonnée, et ton prochain message le dit. Parle par-dessus une réponse pour l\'arrêter.</string>
     <string name="t_d3d608f4" formatted="false">Vérification si tu as fini…</string>
     <string name="t_d427e0ec" formatted="false">%1$d min</string>
+    <string name="t_d44d200e" formatted="false">Ce qui était encore en route n\'a pas pu être lu au démarrage de l\'appli. Regarde les derniers messages de ton dernier appel dans tes notes.</string>
     <string name="t_d486aa0e" formatted="false">Prêt à insérer</string>
     <string name="t_d4b2bfd0" formatted="false">Se connecter à %1$s ?</string>
     <string name="t_d56575b9" formatted="false">maintenant avec %1$s</string>
@@ -951,6 +956,7 @@
     <string name="t_ef5e0754" formatted="false">le micro n\'a pas pu être ouvert</string>
     <string name="t_efb9f133" formatted="false">Seulement du silence enregistré</string>
     <string name="t_efcb8ba3" formatted="false">la connexion a été perdue</string>
+    <string name="t_eff6fd0a" formatted="false">le lien a été changé avant l\'arrivée de la réponse</string>
     <string name="t_f01551fb" formatted="false">L\'enregistrement ne contient aucun audio lisible.</string>
     <string name="t_f01db452" formatted="false">Crée une clé là-bas et copie-la, puis colle-la ci-dessus. Ajoute aussi quelques dollars de crédits sur OpenRouter : une note d\'une minute coûte généralement bien moins d\'un centime.</string>
     <string name="t_f032e365" formatted="false">Obtenir une clé sur console.anthropic.com</string>
@@ -1001,6 +1007,7 @@
     <string name="t_fac75a8c" formatted="false">Crédits et utilisation sur openrouter.ai</string>
     <string name="t_fae78e35" formatted="false">Tes derniers mots n\'ont pas pu être transcrits : non envoyés</string>
     <string name="t_fb6e7c77" formatted="false">3 · Panneau flottant</string>
+    <string name="t_fb836031" formatted="false">Quelque chose pour %1$s est peut-être perdu</string>
     <string name="t_fbe86bc2" formatted="false">Mains libres avec %1$s</string>
     <string name="t_fc1cb01e" formatted="false">Démarrer l\'enregistrement</string>
     <string name="t_fc31df0c" formatted="false">%1$d messages</string>

@@ -443,6 +443,7 @@
     <string name="t_69d3f1cd" formatted="false">Wyślij: kończę Twoją wypowiedź i wysyłam</string>
     <string name="t_6a21d63f" formatted="false">Zacznij dyktować</string>
     <string name="t_6acf5248" formatted="false">Ostatnie</string>
+    <string name="t_6af7900c" formatted="false">tego linku używa teraz inne urządzenie</string>
     <string name="t_6bc2e735" formatted="false">Zachowaj</string>
     <string name="t_6c417d31" formatted="false">Uruchamiaj z dowolnej aplikacji: dodaj Dictate &amp; Delegate do Szybkich ustawień.</string>
     <string name="t_6c799988" formatted="false">Odpowiedź zaczyna się natychmiast; dźwięk połączenia pozostaje włączony i wyciszony przez całe połączenie</string>
@@ -551,6 +552,7 @@
     <string name="t_8bec24cc" formatted="false">Sprawdź i zapisz</string>
     <string name="t_8bf10d56" formatted="false">Odrzuć</string>
     <string name="t_8bf44a7a" formatted="false">Nie udało się zapisać tego, co mówiłeś, gdy transkrypcji na żywo nie było (%1$s): zachowane; zaraz ponowna próba albo naciśnij Wyślij</string>
+    <string name="t_8c53d682" formatted="false">link nie jest już przyjmowany, potrzebny jest nowy</string>
     <string name="t_8c8185ec" formatted="false">Wyślij do: %1$s</string>
     <string name="t_8cb43c6e" formatted="false">Błąd głosu: %1$s</string>
     <string name="t_8cbf9011" formatted="false">brak uprawnienia do mikrofonu</string>
@@ -721,6 +723,7 @@
     <string name="t_b72ee5d7" formatted="false">Transkrypcja na żywo nie dała słów przez %1$.1f s twojej mowy: spisano z nagrania</string>
     <string name="t_b73899b6" formatted="false">Korzystanie z Dictate &amp; Delegate</string>
     <string name="t_b7425b3c" formatted="false">Odróżnianie Twojego głosu od tła</string>
+    <string name="t_b7cbeaf0" formatted="false">nie wiadomo, czy dotarło</string>
     <string name="t_b7db5df4" formatted="false">Testuj połączenie</string>
     <string name="t_b80635d0" formatted="false">Zezwól na mikrofon</string>
     <string name="t_b80c02ec" formatted="false">Ta notatka została usunięta.</string>
@@ -801,6 +804,7 @@
     <string name="t_c9e34f57" formatted="false">Dźwięk w trakcie odpowiedzi nie zawierał twoich słów: odtwarzanie trwa dalej</string>
     <string name="t_c9e76ec6" formatted="false">Transkrypcja na żywo jest wyłączona: brak klucza %1$s (Ustawienia → Tryb głośnomówiący)</string>
     <string name="t_ca00a779" formatted="false">Zapisz klucz</string>
+    <string name="t_ca03859e" formatted="false">Brak połączenia · dotknij, by zobaczyć powód</string>
     <string name="t_ca4b7d63" formatted="false">Odpowiedź czeka: sprawdzam, czy to koniec</string>
     <string name="t_caf67b49" formatted="false">Claude odmówił dopracowania tego tekstu.</string>
     <string name="t_cb6c3793" formatted="false">Wysyłka cofnięta. Jeśli właśnie trwała, może jeszcze dotrzeć.</string>
@@ -834,6 +838,7 @@
     <string name="t_d3065220" formatted="false">Mów, ile chcesz, z przerwami: powiedz %1$s na końcu, żeby wysłać, %2$s, żeby zakończyć. Wyślij i przycisk słuchawek wysyłają od razu. Odpowiedź gra tylko, gdy milczysz i nie masz nic niewysłanego; ta, która przyjdzie, gdy mówisz, przepada, a twoja następna wiadomość o tym powie. Mów przez odpowiedź, żeby ją zatrzymać.</string>
     <string name="t_d3d608f4" formatted="false">Sprawdzam, czy to już koniec…</string>
     <string name="t_d427e0ec" formatted="false">%1$d min</string>
+    <string name="t_d44d200e" formatted="false">Tego, co było jeszcze w drodze, nie udało się odczytać przy starcie aplikacji. Zobacz ostatnie wiadomości z ostatniej rozmowy w notatkach.</string>
     <string name="t_d486aa0e" formatted="false">Gotowe do wstawienia</string>
     <string name="t_d4b2bfd0" formatted="false">Połączyć z: %1$s?</string>
     <string name="t_d56575b9" formatted="false">teraz model %1$s</string>
@@ -958,6 +963,7 @@
     <string name="t_ef5e0754" formatted="false">nie udało się otworzyć mikrofonu</string>
     <string name="t_efb9f133" formatted="false">Nagrano tylko ciszę</string>
     <string name="t_efcb8ba3" formatted="false">połączenie zostało zerwane</string>
+    <string name="t_eff6fd0a" formatted="false">link zmieniono, zanim przyszła odpowiedź</string>
     <string name="t_f01551fb" formatted="false">Nagranie nie zawiera czytelnego dźwięku.</string>
     <string name="t_f01db452" formatted="false">Utwórz tam klucz, skopiuj go i wklej powyżej. Doładuj też konto kwotą kilku dolarów na OpenRouter: minuta notatki kosztuje zwykle znacznie poniżej jednego centa.</string>
     <string name="t_f032e365" formatted="false">Pobierz klucz na console.anthropic.com</string>
@@ -1008,6 +1014,7 @@
     <string name="t_fac75a8c" formatted="false">Środki i zużycie na openrouter.ai</string>
     <string name="t_fae78e35" formatted="false">Twoich ostatnich słów nie dało się spisać: nie wysłano</string>
     <string name="t_fb6e7c77" formatted="false">3 · Pływający panel</string>
+    <string name="t_fb836031" formatted="false">Coś dla %1$s mogło zginąć</string>
     <string name="t_fbe86bc2" formatted="false">Tryb głośnomówiący: %1$s</string>
     <string name="t_fc1cb01e" formatted="false">Rozpocznij nagrywanie</string>
     <string name="t_fc31df0c" formatted="false">%1$d wiadomości</string>

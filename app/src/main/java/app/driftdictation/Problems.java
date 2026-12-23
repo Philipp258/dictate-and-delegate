@@ -80,6 +80,11 @@ final class Problems {
     show(context, "text:" + assistant, "", tr("A text from %1$s couldn't be stored", Assistants.name(context, assistant)), tr("%1$s It's fetched again.", why), "");
   }
 
+  /** What a link kept to send couldn't be read when the app started. */
+  static void linkStateLost(Context context, int assistant) {
+    show(context, "link:" + assistant, "", tr("Something for %1$s may be lost", Assistants.name(context, assistant)), tr("What was still on its way couldn't be read when the app started. Look at the last messages of your last call in your notes."), "");
+  }
+
   /** Written down, meant for an assistant, but too old to go by itself: the user reads it and sends it. */
   static void waitsForYou(Context context, HistoryEntry e) {
     show(
