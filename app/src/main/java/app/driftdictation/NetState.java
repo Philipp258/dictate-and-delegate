@@ -26,6 +26,15 @@ final class NetState {
     try {
       cm.registerDefaultNetworkCallback(
           new ConnectivityManager.NetworkCallback() {
+            private Network last;
+
+            @Override
+            public void onAvailable(Network n) {
+              boolean other = last != null && !n.equals(last);
+              last = n;
+              if (other) Link.networkChanged(); // Its connection was over the old one.
+            }
+
             @Override
             public void onCapabilitiesChanged(Network n, NetworkCapabilities caps) {
               NetLog.networkChanged(describe(app, cm, n, caps));

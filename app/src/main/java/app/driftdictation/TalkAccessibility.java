@@ -13,8 +13,7 @@ import android.view.accessibility.AccessibilityNodeInfo;
  * stops a dictation (the chosen key for the first assistant; with a second assistant set up, the
  * other volume key for that one), and Insert puts text at the cursor of the field you're typing in. It asks for
  * no accessibility events, so it never sees what happens on screen; it looks up the focused field
- * only when you tap Insert. While it runs, it also takes the Copy button of the chief's ntfy
- * notifications (ntfy sends that as an implicit broadcast, which only a running receiver gets).
+ * only when you tap Insert.
  */
 public final class TalkAccessibility extends AccessibilityService {
   static volatile TalkAccessibility instance;
@@ -24,9 +23,6 @@ public final class TalkAccessibility extends AccessibilityService {
 
   static final String OFF = "off", DOWN = "down", UP = "up";
   static final int DEFAULT_HOLD_MS = 500;
-
-  /** ntfy's broadcast action on the chief's paste message: copy that request's text. */
-  static final String COPY_ACTION = "app.driftdictation.COPY_CHIEF_TEXT";
 
   private final Handler main = new Handler(Looper.getMainLooper());
   private SharedPreferences prefs;
@@ -38,7 +34,6 @@ public final class TalkAccessibility extends AccessibilityService {
         fired = true;
         holdFired();
       };
-  private BroadcastReceiver copy;
 
   @Override
   protected void onServiceConnected() {
@@ -46,8 +41,6 @@ public final class TalkAccessibility extends AccessibilityService {
     instance = this;
     I18n.init(this);
     prefs = getSharedPreferences("settings", MODE_PRIVATE);
-    copy = new ChiefText.CopyReceiver();
-    registerReceiver(copy, new IntentFilter(COPY_ACTION), RECEIVER_EXPORTED);
   }
 
   @Override
@@ -73,14 +66,6 @@ public final class TalkAccessibility extends AccessibilityService {
   private void stop() {
     instance = null;
     main.removeCallbacksAndMessages(null);
-    if (copy != null) {
-      try {
-        unregisterReceiver(copy);
-      } catch (IllegalArgumentException ignored) {
-        /* Already gone. */
-      }
-      copy = null;
-    }
   }
 
   /** Whether Android has the service switched on for Dictate & Delegate (it may still be starting). */
@@ -111,16 +96,16 @@ public final class TalkAccessibility extends AccessibilityService {
 
   /**
    * The other volume key, which starts a dictation for the second assistant: when a key is chosen
-   * for the first, a second assistant has a chief, and it isn't switched off (Settings → Start).
+   * for the first, a second assistant has a link, and it isn't switched off (Settings → Start).
    * 0 otherwise.
    */
   static int secondKey(SharedPreferences prefs) {
     return secondKey(startKey(prefs), secondOn(prefs));
   }
 
-  /** A second assistant has a chief, and its key isn't switched off. */
+  /** A second assistant is set up, and its key isn't switched off. */
   private static boolean secondOn(SharedPreferences prefs) {
-    return prefs.getBoolean(Assistants.OTHER_KEY, true) && !prefs.getString(Assistants.key(1, BbBridge.CHIEF_ID), "").isEmpty();
+    return prefs.getBoolean(Assistants.OTHER_KEY, true) && (!prefs.getString(Assistants.key(1, Link.HOST), "").isEmpty() || Assistants.needsLink(prefs, 1));
   }
 
   /** The other volume key than first (0 when first is 0 or the second assistant's is off). */
@@ -156,7 +141,7 @@ public final class TalkAccessibility extends AccessibilityService {
     if (holding ? key != heldKey : assistant < 0) return false;
     // During a hands-free call the volume keys are the volume, nothing else: a call doesn't start
     // dictations, and Android sends them to the call's media session (the replies' stream).
-    // A call that ended (still telling its chief so) doesn't count: the key works again at once.
+    // A call that ended (still telling its assistant so) doesn't count: the key works again at once.
     if (HandsFreeService.inCall() && !holding) return false;
     if (e.getAction() == KeyEvent.ACTION_DOWN) {
       if (e.getRepeatCount() > 0) return holding;

@@ -16,7 +16,7 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 
 /**
- * Secrets (API keys, bb tokens, the ntfy topic) never leave app-private storage unencrypted; key
+ * Secrets (API keys, the links to assistants) never leave app-private storage unencrypted; key
  * material stays in Android Keystore. Values that aren't secrets (PLAIN) are kept plain in
  * app-private storage, like notes; earlier versions sealed them too, and they move on first read.
  */

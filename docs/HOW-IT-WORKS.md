@@ -1,19 +1,19 @@
 # How Dictate & Delegate works
 
-The short version is in the [README](../README.md). This page has the details: every feature, the diagrams, and how sign-in to bb works.
+The short version is in the [README](../README.md). This page has the details: every feature, the diagrams, and how the link to your assistant works.
 
 ## Features
 | | |
 |---|---|
 | **Start anywhere** | Hold volume down or up (Accessibility), tap the Quick Settings tile, or use the button in the app. A short press still changes the volume. With a second assistant, the other volume key starts a dictation for it. |
-| **Floating panel** | Appears over any app, never takes focus, and can be dragged anywhere. While you record: ■ stop, ✨ Refine, 🧑‍💼 Chief, ✕ cancel, 📎 attach. Tap ✨ or 🧑‍💼 while still talking, and it runs as soon as the transcript is ready. Nothing runs or goes anywhere unless you tap it. |
+| **Floating panel** | Appears over any app, never takes focus, and can be dragged anywhere. While you record: ■ stop, ✨ Refine, 🧑‍💼 your assistant, ✕ cancel, 📎 attach. Tap ✨ or 🧑‍💼 while still talking, and it runs as soon as the transcript is ready. Nothing runs or goes anywhere unless you tap it. |
 | **📥 Insert** | Pastes the text at the cursor of the app you're in, through the clipboard; what you had copied is put back when Android allows it, otherwise the panel says the text is on the clipboard too. If Insert can't reach a field it copies instead, and the panel tells you. |
 | **✨ Refine** | One call to Claude Sonnet 5.5 (or the model you pick) works out what the text is for (message, email, note, reply), follows what you asked, fills in a template you named, and keeps your language and facts. **Insert refined** then replaces the raw transcript in place, if you haven't changed it. Runs through OpenRouter, or through Anthropic directly with your own Anthropic key. |
 | **Templates** | Texts you write again and again (an application, a standard reply). Say "use my apartment application for…", tap ✨ Refine, and it fills it in. |
-| **📎 Attach** | Talking about something, like a listing you're replying to? While you record, add what you copied, an image or a PDF. Refine reads it, and the chief gets it too. |
-| **🧑‍💼 Chief of staff** | Sends what you said, plus anything you attached with 📎 (copied text, images, PDFs), to a bb thread on your computer that acts for you: small things itself, bigger work in parallel child threads. In a call it reads the answers aloud; outside one, telling you is up to your agent. |
-| **Two assistants** | A second bb with its own sign-in and chief, say "Personal" and "Work". The panel then has one round button for each, its initial in its colour (tap: send to it, hold while recording: call it), so it stays one row; holding the other volume key starts a dictation for the second (it only puts its buttons first). Calls, notes and failure reports stay with their assistant. |
-| **Text back** | When the chief writes something for you to paste, **Insert from chief** appears on the panel, and the note keeps it. |
+| **📎 Attach** | Talking about something, like a listing you're replying to? While you record, add what you copied, an image or a PDF. Refine reads it, and your assistant gets it too. |
+| **🧑‍💼 Your assistant** | Sends what you said, plus anything you attached with 📎 (copied text, images, PDFs), to an agent of your own, over one link you paste once. In a call it reads the answers aloud; outside one, telling you is up to your agent. |
+| **Two assistants** | A second agent with its own link, say "Personal" and "Work". The panel then has one round button for each, its initial in its colour (tap: send to it, hold while recording: call it), so it stays one row; holding the other volume key starts a dictation for the second (it only puts its buttons first). Calls, notes and failure reports stay with their assistant. |
+| **Text back** | When your assistant sends something for you to paste, the panel offers to insert it, and the note keeps it. |
 | **Costs in view** | Every note shows what it cost, usually a fraction of a cent. Activity shows which model did what and how long it took. |
 | **Notes** | Every dictation is kept on the phone, in the app's private storage: what you said and the refined version. Redo a note with a more accurate speech model. |
 
@@ -25,16 +25,16 @@ Eight languages in the app: English, German, French, Spanish, Italian, Portugues
 ```mermaid
 flowchart LR
     rec["🎙️ You talk<br/>(volume key or tile, over any app)"] --> stt["Speech model<br/>MAI-Transcribe 2.5"]
-    stt --> panel["Floating panel<br/>✕ · 📥 Insert · ✨ Refine · 🧑‍💼 Chief"]
+    stt --> panel["Floating panel<br/>✕ · 📥 Insert · ✨ Refine · 🧑‍💼 Assistant"]
     stt -.->|"only with templates"| jev{"Jev<br/>decision model"}
     jev -.->|"the template<br/>you named"| x
     panel -->|"📥 Insert"| t["📝 Transcript<br/>at the cursor"]
     panel -->|"✨ Refine"| x["✍️ Refined text<br/>Claude Sonnet 5.5<br/>→ Insert refined"]
-    panel -->|"🧑‍💼 Chief"| c["🧑‍💼 Your chief<br/>a bb thread on your computer<br/>→ Open chat ↗"]
-    c -.->|"text to insert,<br/>from the chat"| back["📥 Insert from chief"]
+    panel -->|"🧑‍💼 Assistant"| c["🧑‍💼 Your own agent<br/>on your computer or a server"]
+    c -.->|"text to insert"| back["📥 Insert it"]
 ```
 
-You choose where the transcript goes: nothing is refined or sent because of what you said (saying your chief's name sent a dictation there by itself until 3.7.0). If you have templates, Jev (about 0.3 s, a tiny fraction of a cent) answers one question after the transcript: which template does it name? A Refine you tap then uses it; if Jev fails, Refine runs without one. With two assistants, the panel has a button for each (its initial), and the dictation goes to the one you tap.
+You choose where the transcript goes: nothing is refined or sent because of what you said. If you have templates, Jev (about 0.3 s, a tiny fraction of a cent) answers one question after the transcript: which template does it name? A Refine you tap then uses it; if Jev fails, Refine runs without one. With two assistants, the panel has a button for each (its initial), and the dictation goes to the one you tap.
 
 ## Who talks to whom
 
@@ -42,32 +42,25 @@ There is no Dictate & Delegate server. The phone talks directly to the services 
 
 ```mermaid
 flowchart TB
-    subgraph phone["📱 Your phone"]
-        app["Dictate & Delegate"]
-        pwa["bb in the browser"]
-    end
+    app["📱 Dictate & Delegate"]
     subgraph cloud["Internet"]
         or["OpenRouter<br/>speech, Jev, Refine"]
         an["Anthropic (optional)<br/>Refine with your own key"]
-        connect["bb Connect<br/>&lt;handle&gt;.getbb.app"]
     end
-    subgraph mac["💻 Your computer"]
-        mcp["bb's MCP server<br/>(bb--mcp plugin)"]
-        chief["Chief-of-staff thread"]
-        kids["Child threads"]
+    subgraph mac["💻 Your computer or server"]
+        svc["The service behind your link"]
+        agent["Your agent"]
     end
     app -- "audio & text,<br/>your OpenRouter key" --> or
     app -. "Refine text,<br/>your Anthropic key" .-> an
-    app -- "MCP over HTTPS,<br/>your bb sign-in" --> connect --> mcp
-    mcp -- "bb thread tell" --> chief
-    chief -- "bb thread spawn" --> kids
-    chief -- "answers, text to insert" --> mcp
+    app <-- "one connection, your link's key:<br/>what you say, files, answers, text to insert" --> svc
+    svc <--> agent
 ```
 
 - **OpenRouter** runs speech, Jev and Refine. You pay OpenRouter directly for what you use; a one-minute note usually costs well under a cent. With your own **Anthropic** key, Refine goes to Anthropic directly on your Anthropic credits, with OpenRouter as the fallback.
-- **bb** is an agentic IDE that runs coding agents (Claude Code, Codex, …) on your own computer. Dictate & Delegate uses bb's built-in MCP server to send what you say to the chat you picked, and to read the answers there: during a call, and after a dictation while the panel or the app is open. It installs nothing in bb. The little an agent has to know (how to give back text to insert, how to write for a call) comes with the messages.
-- **Notifications** aren't the app's job: your agent or bb tells you when something is done while you aren't with the app.
-- **A second assistant** is a second copy of the bb part: its own bb (another computer, or the same with another handle), sign-in and chat. A hands-free call reads only the chat of the assistant it's with.
+- **Your assistant** is whatever is behind the link: the app knows its address, its key and the name it gives itself, nothing else, and installs nothing there. How it works, which conversation a message goes to and what the agent has to know is settled on that side.
+- **Notifications** of answers aren't the app's job: your agent tells you when something is done while you aren't with the app.
+- **A second assistant** is a second link. A hands-free call hears only the assistant it's with.
 
 ## Handing off a task
 
@@ -76,52 +69,30 @@ sequenceDiagram
     actor You
     participant TR as Dictate & Delegate
     participant OR as OpenRouter
-    participant BB as bb (MCP)
-    participant CoS as Chief of staff
+    participant A as Your assistant
     You->>TR: "Find three Italian places near the office", tap 🧑‍💼
+    Note over TR,A: connected since you started talking
     TR->>OR: transcribe
     OR-->>TR: the transcript
-    TR->>BB: bb thread tell (what you said + attachments + [request: k3x9qa])
-    BB->>CoS: new message
-    TR-->>You: panel: "Open chat ↗"
-    CoS->>CoS: works, maybe with child threads
+    TR->>A: what you said + attachments
+    A-->>TR: got it (kept there from now on)
+    TR-->>You: "Sent to Ada"
+    A->>A: works
     opt text for you to paste
-        CoS->>BB: answer with the text marked to insert
-        TR->>BB: panel open: reads the chat
-        BB-->>TR: "Insert from chief"
+        A-->>TR: text to insert
+        TR-->>You: panel: insert it; the note keeps it
     end
-    CoS->>BB: the answer, in the chat
-    You->>BB: "Open chat ↗"
+    A-->>TR: done
 ```
 
-Every note keeps its own journey, saved on the note, never only in memory: what it's for (just a dictation, or a request to your chief of staff, saved the moment you tap the assistant's button, also while recording), and two steps, writing it down and sending it, each with its state, every try, and the real error. Closing the panel, a retry, the app being stopped or a restart can't lose any of it. The note page says in one line where it is ("For Personal: not written down: … The audio is kept.", "Sent to Personal at 13:06 · request 7z8qzk"), **Details** under it shows every step and try with what the server answered, and the network log's lines for that note, to copy. Home lists what needs you under **Needs you**, one line each, and a phone notification says so too until it's resolved.
+Every note keeps its own journey, saved on the note, never only in memory: what it's for (just a dictation, or a request to your assistant, saved the moment you tap the assistant's button, also while recording), and two steps, writing it down and sending it, each with its state, every try, and the real error. Closing the panel, a retry, the app being stopped or a restart can't lose any of it. The note page says in one line where it is ("For Personal: not written down: … The audio is kept.", "Sent to Personal at 13:06 · request 7z8qzk"), **Details** under it shows every step and try with what the server answered, and the network log's lines for that note, to copy. Home lists what needs you under **Needs you**, one line each, and a phone notification says so too until it's resolved.
 
-If the speech model can't be reached or the connection breaks off while the recording is going up (mobile data does this), the app tries again by itself for about a minute and a half, only while that can't cost twice: once OpenRouter could have the whole recording, a break isn't retried, since the model may already be working. If the model answers busy or rate-limited (HTTP 429) or with a server error (5xx), it's tried again twice, then with a second model from another provider on the same OpenRouter key (GPT Transcribe by default; Speech model → When it's busy), then both once more, over about a minute; the note says which model wrote it down. A recording that still isn't written down stays in your notes with its audio and **Retry** / **Discard**, with the error as the model's host gave it. Retry acts on that one recording only and never takes over the panel; once it's written down it goes on to the chief it was meant for. None of this holds you up: each recording is written down on its own, so you can record the next one at once, and ✕ on the panel stops trying (nothing then goes on by itself).
+If the speech model can't be reached or the connection breaks off while the recording is going up (mobile data does this), the app tries again by itself for about a minute and a half, only while that can't cost twice: once OpenRouter could have the whole recording, a break isn't retried, since the model may already be working. If the model answers busy or rate-limited (HTTP 429) or with a server error (5xx), it's tried again twice, then with a second model from another provider on the same OpenRouter key (GPT Transcribe by default; Speech model → When it's busy), then both once more, over about a minute; the note says which model wrote it down. A recording that still isn't written down stays in your notes with its audio and **Retry** / **Discard**, with the error as the model's host gave it. Retry acts on that one recording only and never takes over the panel; once it's written down it goes on to the assistant it was meant for. None of this holds you up: each recording is written down on its own, so you can record the next one at once, and ✕ on the panel stops trying (nothing then goes on by itself).
 
-If bb can't be reached, the app tries again a few times within seconds (bb Connect's tunnel to your computer drops now and then and is back quickly). If that isn't enough, the note keeps what you said and the request ID, says why, and sends it again by itself, further apart each time, also after a restart or once the network is back, but only while it's fresh: within 15 minutes of the recording ending, your tap on the assistant's button, or your Send. After that it never goes by itself; it waits, with a notification, until you read it and tap **Send** or **Don't send**. A recording cut off without Stop, or one you stopped with ✕, also waits for you. A try after one whose answer got lost checks the thread first, so the chief never gets a note twice. **Retry now** and **Send report** are on the note; once bb takes messages again, what failed shows in Desk (see Problems and speed in Settings); where bb has no Desk for it, the chief gets an `[app failure report]` with what failed, when, and the network log around it. While a call with that chief is on, the report waits until the call has been quiet for 3 minutes, at most half an hour. With two assistants, each note is tried again with the assistant it was meant for, also days later, one bb being down doesn't hold up the other's notes, and each failure is reported to its own assistant's chief; one that belongs to neither (a recording that wasn't written down) goes to the first assistant that takes messages.
+If the assistant can't be reached, the note keeps what you said, says why, and it goes by itself as soon as the connection is back, also after a restart, but only while it's fresh: within 15 minutes of the recording ending, your tap on the assistant's button, or your Send. After that it never goes by itself; it waits, with a notification, until you read it and tap **Send** or **Don't send**. A recording cut off without Stop, or one you stopped with ✕, also waits for you. A message keeps its ID however often it's sent, so it never counts twice there. **Retry now** and **Send report** are on the note. What failed on the way goes to the assistant's side as a report, if it takes those. With two assistants, one being down doesn't hold up the other's notes, and each failure is reported where it belongs; one that belongs to neither (a recording that wasn't written down) goes to the first.
 
-## Signing in to bb
+## The link to your assistant
 
-Dictate & Delegate reaches your bb through bb Connect (`https://<handle>.getbb.app/mcp`) with OAuth 2.1 and PKCE: no password or secret goes into the app. bb has no app registration; an app's ID is the address of a small public JSON file describing it. Dictate & Delegate's lives on this repo's GitHub Pages ([client.json](https://philipp258.github.io/dictate-and-delegate/oauth/client.json)).
+A link is an address and a key: `https://…/#key`. The same with `dictate-delegate://` instead of `https://` opens the app, for a button or a QR code. The app keeps it encrypted on the phone. A link can be an invitation: at the first connection the other side gives the app a new key, which is stored in place of the one from the link and used from then on, so the link is worthless afterwards.
 
-```mermaid
-sequenceDiagram
-    actor You
-    participant TR as Dictate & Delegate
-    participant Browser
-    participant BB as getbb.app
-    participant GH as GitHub Pages
-    TR->>Browser: open /oauth/authorize (client ID = client.json URL, PKCE challenge)
-    BB->>GH: fetch client.json (name, allowed redirect)
-    You->>Browser: sign in and approve Dictate & Delegate
-    BB->>Browser: redirect to callback.html with a one-time code
-    Browser->>GH: load callback.html
-    GH-->>Browser: the page opens talkrouter://oauth/callback with the code
-    Browser->>TR: the app gets the code
-    TR->>BB: exchange code + PKCE verifier for tokens
-    BB-->>TR: access and refresh token (kept encrypted on the phone)
-    TR->>BB: MCP calls with the token, refreshed when it expires
-```
-
-The redirect goes through a page on GitHub Pages because bb only accepts an `https` address next to the client file. The code is useless without the verifier, which never leaves the phone. With two assistants, each signs in on its own and keeps its own tokens; the sign-in waiting for the browser remembers which assistant it's for. Instead of bb Connect you can enter any address of bb's MCP server yourself, for example one on your tailnet, with an optional token.
-
+Over it runs one WebSocket, opened when a recording or a call starts and closed once nothing is expected any more (10 minutes after a message at most, not all day). What you say is written down on the phone before it goes and stays there until the other side says it has it; after a drop it goes again with the same ID. What comes back is numbered: after a drop the app says how far it got, so nothing is lost and nothing comes twice. A text that can't be stored (the phone is full) is tried again every minute and holds up nothing behind it. In a call the app also tells how far each answer was heard. Lost connections are noticed within seconds and tried again after 1, 2, 5 and then every 10 seconds, at once when the phone's network changes. After a drop an answer still plays if it's for your newest message; news from before something you've said since doesn't, and your next message tells that it didn't.

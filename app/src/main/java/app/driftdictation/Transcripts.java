@@ -13,30 +13,19 @@ import android.os.Handler;
 import android.os.Looper;
 import java.io.File;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
 
 /**
- * The live transcript and meeting mode for the whole app (the Mac's main/transcript.js): the one
- * transcript recording or paused (LiveTranscript), its meeting agent (Meeting.Feed), the saved
- * transcripts, and the agent's pages. The screen (TranscriptActivity) and the recording service
- * (TranscriptService) both work through it, so recording goes on with the screen closed.
+ * The live transcript for the whole app: the one transcript recording or paused (LiveTranscript) and
+ * the saved ones. The screen (TranscriptActivity) and the recording service (TranscriptService)
+ * both work through it, so recording goes on with the screen closed.
  *
- * <p>Every 15 s it sends the agent what's new when it's due, and fetches the shown meeting's page
- * when it changed. A recording the app was closed in (Android ended the process) is found at the
- * next start and shown as stopped, saying so, with Resume.
+ * <p>A recording the app was closed in (Android ended the process) is found at the next start and
+ * shown as stopped, saying so, with Resume.
  */
 final class Transcripts {
-  /** How often the timer checks whether the agent is due an update and whether its page changed. */
-  static final long TICK_MS = 15_000;
-  /** A meeting that just ended: its agent finishes the page after the last message, so it's fetched for a while still. */
-  static final long ENDED_WATCH_MS = 10 * 60_000;
   /** The notification that says a recording stopped by itself. */
   static final String PROBLEM_CHANNEL = "transcript_problems";
 
@@ -50,58 +39,31 @@ final class Transcripts {
   final Context app;
   final LiveTranscript.Store store;
   final LiveTranscript live;
-  final Meeting.Feed feed;
-  final File log, pages;
+  final File log;
   private final SharedPreferences state;
   private final Handler main = new Handler(Looper.getMainLooper());
   private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
-  private final List<java.util.function.Consumer<String>> pageListeners = new CopyOnWriteArrayList<>();
-  private final ScheduledExecutorService ticker = Executors.newSingleThreadScheduledExecutor(r -> new Thread(r, "transcript-tick"));
 
-  /** The transcript the screen shows ("" = the one recording), and whether the screen is open. */
-  volatile String viewed = "";
-  volatile boolean screenOpen;
   /** What's wrong with the audio now (a call, a silenced microphone): "" when nothing. */
   volatile String audioWarning = "";
   /** Whether the phone's sound is recorded, and why not when it stopped ("" when nothing to say). */
   volatile boolean phoneSound;
   volatile String phoneNote = "";
-  /** A meeting whose "[meeting ended]" didn't reach its agent (its ID, "" for none), and why. */
-  volatile String endFailed = "", endError = "";
-  private volatile String endedId = "";
-  private volatile long endedUntil;
   /** The user paused (not a failure): no "stopped" notification. */
   private volatile boolean userStop;
   private LiveTranscript.State lastState = LiveTranscript.State.IDLE;
   private final java.util.concurrent.atomic.AtomicBoolean pushQueued = new java.util.concurrent.atomic.AtomicBoolean();
   /** A recording cut off that couldn't be read back ("" when none): said on screen. */
   volatile String recoverError = "";
-  /** The transcript just ended (its last page still comes): one copy in memory, not a second from the file. */
-  private volatile LiveTranscript.Transcript ended;
 
   private Transcripts(Context app) {
     this.app = app;
     I18n.init(app);
     store = new LiveTranscript.Store(new File(app.getFilesDir(), "transcripts"));
-    pages = new File(app.getFilesDir(), "meeting-pages");
-    //noinspection ResultOfMethodCallIgnored
-    pages.mkdirs();
     log = new File(app.getFilesDir(), "transcript.log");
     state = app.getSharedPreferences("transcripts", Context.MODE_PRIVATE);
     live = new LiveTranscript(null, store, this::log, this::changed);
-    feed =
-        new Meeting.Feed(
-            this::bb,
-            this::save,
-            this::log,
-            System::currentTimeMillis,
-            () -> app.getSharedPreferences("settings", Context.MODE_PRIVATE).getString(ChiefSkills.USER_NAME, ""),
-            this::changed,
-            Meeting.EVERY_MS);
-    endFailed = state.getString("endFailed", "");
-    endError = state.getString("endError", "");
     recover();
-    ticker.scheduleWithFixedDelay(this::tickQuietly, TICK_MS, TICK_MS, TimeUnit.MILLISECONDS);
   }
 
   /** A transcript that was recording when the app was closed: taken up as stopped, saying so. */
@@ -121,19 +83,6 @@ final class Transcripts {
       recoverError = tr("The transcript that was being recorded (%1$s) can't be read back: %2$s", id, String.valueOf(ex.getMessage()));
       log("live transcript: " + recoverError);
     }
-  }
-
-  private Meeting.Bb bb(int assistant) {
-    BbBridge b = new BbBridge(app, Assistants.clamp(assistant));
-    return new Meeting.Bb() {
-      public org.json.JSONObject run(String code) throws Exception {
-        return b.run(code);
-      }
-
-      public void tell(String threadId, String message) throws Exception {
-        b.tell(threadId, message, List.of());
-      }
-    };
   }
 
   // ------------------------------------------------------------------ the log
@@ -158,14 +107,6 @@ final class Transcripts {
 
   void unlisten(Runnable r) {
     listeners.remove(r);
-  }
-
-  void listenPages(java.util.function.Consumer<String> r) {
-    pageListeners.add(r);
-  }
-
-  void unlistenPages(java.util.function.Consumer<String> r) {
-    pageListeners.remove(r);
   }
 
   /** The screen and the notification hear each change, at most every 100 ms. */
@@ -235,7 +176,6 @@ final class Transcripts {
   /** Recording starts (the service has the microphone): a new transcript, or the paused one goes on. */
   void start(String key) {
     live.key(key);
-    endFailed = "";
     userStop = false;
     audioWarning = "";
     live.start();
@@ -255,47 +195,13 @@ final class Transcripts {
     TranscriptService.stop(app);
   }
 
-  /**
-   * Ends this transcript: the next Start begins a new one. A meeting's agent gets "[meeting
-   * ended]" with what wasn't sent yet (blocking: bb is asked).
-   */
-  void newTranscript() throws Exception {
+  /** Ends this transcript: the next Start begins a new one. */
+  void newTranscript() {
     userStop = true;
     TranscriptService.stop(app);
-    LiveTranscript.Transcript t = live.finish();
+    live.finish();
     state.edit().remove("recording").remove("current").apply();
     audioWarning = phoneNote = "";
-    if (t != null && t.meeting != null) {
-      ended = t;
-      endedId = t.id;
-      endedUntil = System.currentTimeMillis() + ENDED_WATCH_MS;
-      sendEnd(t);
-    }
-  }
-
-  /** Sends "[meeting ended]" (again, after it failed). */
-  void sendEnd(LiveTranscript.Transcript t) throws Exception {
-    try {
-      feed.send(t, false, true, null);
-      if (t.id.equals(endFailed)) {
-        endFailed = endError = "";
-        state.edit().remove("endFailed").remove("endError").apply();
-      }
-    } catch (Exception ex) {
-      endFailed = t.id;
-      endError = feed.error.isEmpty() ? String.valueOf(ex.getMessage()) : feed.error;
-      notifyProblem(tr("“[meeting ended]” didn't reach the meeting agent"), endError);
-      state.edit().putString("endFailed", endFailed).putString("endError", endError).apply();
-      throw ex;
-    } finally {
-      changed();
-    }
-  }
-
-  void sendNow() throws Exception {
-    LiveTranscript.Transcript t = live.transcript();
-    if (t == null) throw new IOException(tr("Nothing is being recorded."));
-    feed.send(t, true, false, live.partial());
   }
 
   // ------------------------------------------------------------------ transcripts
@@ -304,141 +210,31 @@ final class Transcripts {
   LiveTranscript.Transcript load(String id) throws IOException {
     LiveTranscript.Transcript t = live.transcript();
     if (t != null && t.id.equals(id)) return t;
-    LiveTranscript.Transcript e = ended;
-    if (e != null && e.id.equals(id)) return e;
     return store.load(id);
-  }
-
-  private void save(LiveTranscript.Transcript t) {
-    LiveTranscript.Transcript now = live.transcript();
-    if (now == t) live.saveNow(t);
-    else
-      try {
-        store.save(t);
-      } catch (IOException ex) {
-        log("live transcript: " + t.id + " couldn't be saved: " + ex.getMessage());
-        feed.error = tr("The transcript couldn't be saved on this phone: %1$s", String.valueOf(ex.getMessage()));
-      }
   }
 
   void remove(String id) throws IOException {
     LiveTranscript.Transcript t = live.transcript();
     if (t != null && t.id.equals(id)) throw new IOException(tr("This transcript is still the current one: press End first, then delete it."));
-    LiveTranscript.Transcript e = ended;
-    if (e != null && e.id.equals(id)) {
-      ended = null;
-      endedId = "";
-    }
     store.remove(id);
-    //noinspection ResultOfMethodCallIgnored
-    pageFile(id).delete();
     log("live transcript: deleted " + id);
   }
 
-  /** Delete local data: every transcript, page and the log (nothing may be recording). */
+  /** Delete local data: every transcript and the log (nothing may be recording). */
   static void deleteAll(Context context) {
     Transcripts t = get(context);
     t.userStop = true;
     TranscriptService.stop(context);
     t.live.finish();
     t.state.edit().clear().apply();
-    t.ended = null;
-    t.endedId = t.endFailed = t.endError = t.phoneNote = t.audioWarning = t.recoverError = "";
-    t.feed.error = t.feed.pageError = "";
-    for (File dir : new File[] {t.store.dir, t.pages}) {
+    t.phoneNote = t.audioWarning = t.recoverError = "";
+    for (File dir : new File[] {t.store.dir, new File(t.app.getFilesDir(), "meeting-pages") /* Pages kept by an app before 4.0. */}) {
       File[] files = dir.listFiles();
       if (files != null) for (File f : files) //noinspection ResultOfMethodCallIgnored
         f.delete();
     }
     //noinspection ResultOfMethodCallIgnored
     t.log.delete();
-  }
-
-  File pageFile(String id) {
-    if (!id.matches("[\\w-]+")) throw new IllegalArgumentException("Not a transcript: " + id);
-    return new File(pages, id + ".html");
-  }
-
-  /** When the saved page was last written (0: none). */
-  long pageTime(String id) {
-    return id == null || id.isEmpty() ? 0 : pageFile(id).lastModified();
-  }
-
-  /** The agent's page for a transcript, "" before there is one. */
-  String page(String id) {
-    if (id == null || id.isEmpty()) return "";
-    File f = pageFile(id);
-    try {
-      return f.exists() ? new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8) : "";
-    } catch (IOException ex) {
-      log("meeting: the saved page of " + id + " can't be read: " + ex.getMessage());
-      return "";
-    }
-  }
-
-  // ------------------------------------------------------------------ meeting mode
-
-  void link(String id, String idOrLink, int assistant) throws Exception {
-    feed.link(load(id), idOrLink, assistant);
-  }
-
-  void startNew(String id, int assistant) throws Exception {
-    feed.startNew(load(id), assistant);
-  }
-
-  void unlink(String id) throws Exception {
-    feed.unlink(load(id));
-    //noinspection ResultOfMethodCallIgnored
-    pageFile(id).delete();
-  }
-
-  /** The screen shows this transcript now ("" = the one recording): its page is fetched at once. */
-  void view(String id) {
-    viewed = id;
-    ticker.execute(this::tickQuietly);
-  }
-
-  private void tickQuietly() {
-    try {
-      tick();
-    } catch (Throwable ex) {
-      log("meeting: the 15 s check failed: " + ex);
-    }
-  }
-
-  /** Sends the agent what's new when it's due, and fetches the shown meeting's page when it changed. */
-  private void tick() { // One at a time: the ticker has one thread. Not under a lock: bb may take a minute.
-    LiveTranscript.Transcript t = live.transcript();
-    if (t != null && live.state() == LiveTranscript.State.RECORDING && feed.due(t))
-      try {
-        feed.send(t, false, false, null);
-      } catch (Exception ex) {
-        /* feed.error shows it; it's tried again at the next tick. */
-      }
-    if (!endedId.isEmpty() && System.currentTimeMillis() > endedUntil) endedId = "";
-    java.util.Set<String> ids = new java.util.LinkedHashSet<>();
-    if (screenOpen) ids.add(viewed.isEmpty() ? t == null ? "" : t.id : viewed);
-    ids.add(endedId);
-    for (String id : ids) {
-      if (id.isEmpty()) continue;
-      LiveTranscript.Transcript shown;
-      try {
-        shown = load(id);
-      } catch (IOException ex) {
-        continue;
-      }
-      if (shown.meeting == null) continue;
-      try {
-        Meeting.Page p = feed.page(shown);
-        if (p != null && p.html() != null) Files.write(pageFile(id).toPath(), p.html().getBytes(StandardCharsets.UTF_8));
-        if (p != null) main.post(() -> {
-          for (java.util.function.Consumer<String> l : pageListeners) l.accept(id);
-        });
-      } catch (Exception ex) {
-        /* feed.pageError shows it; tried again at the next tick. */
-      }
-      changed();
-    }
   }
 
   /** "Wed 16 Dec, 14:05" in the phone's language. */

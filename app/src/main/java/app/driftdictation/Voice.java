@@ -22,7 +22,7 @@ import java.util.Locale;
 import org.json.JSONObject;
 
 /**
- * Reads the chief's replies aloud in hands-free mode: a speech model through OpenRouter
+ * Reads the assistant's replies aloud in hands-free mode: a speech model through OpenRouter
  * (POST /audio/speech, MP3 or raw PCM, with the user's OpenRouter key), or Android's own voice
  * offline and as the fallback when OpenRouter fails. A reply plays while its audio still comes in
  * (VoiceStream: MP3 decoded as it arrives), from its first fifth of a second. Replies play as call

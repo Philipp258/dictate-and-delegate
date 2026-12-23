@@ -8,12 +8,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The assistants: up to two bbs, each with its own address, sign-in, chief of staff, ntfy topic
- * and skills (BbBridge with the assistant's number). The first keeps the settings it always had;
- * the second's settings and vault entries carry the prefix "a2.". Each has a name the user picks
- * ("Personal", "Work") and a colour, so the panel, calls and notes say where something goes.
- * Nothing is routed by what was said: the user picks the assistant on the panel, with the volume
- * key that started the dictation (down for the first, up for the second), or by the call they start.
+ * The assistants: up to two, each behind its own link (Link). The second's settings and vault
+ * entries carry the prefix "a2.". Each has the name it gives itself, or one the user picks, and a
+ * colour, so the panel, calls and notes say where something goes. Nothing is routed by what was
+ * said: the user picks the assistant on the panel, with the volume key that started the dictation
+ * (down for the first, up for the second), or by the call they start.
  */
 final class Assistants {
   private Assistants() {}
@@ -47,11 +46,12 @@ final class Assistants {
   }
 
   static String defaultName(int assistant) {
-    return assistant == 0 ? tr("Personal") : tr("Work");
+    return assistant == 0 ? tr("your assistant") : tr("your second assistant");
   }
 
   static String name(SharedPreferences prefs, int assistant) {
     String n = prefs.getString(key(assistant, NAME), "").trim();
+    if (n.isEmpty()) n = prefs.getString(key(assistant, Link.NAME), "").trim();
     return n.isEmpty() ? defaultName(assistant) : n;
   }
 
@@ -100,73 +100,38 @@ final class Assistants {
     return out;
   }
 
-  /** What the network log calls an assistant's bb: "bb" for the first, "bb2" for the second. */
-  static String logName(int assistant) {
-    return assistant == 0 ? "bb" : "bb" + (assistant + 1);
-  }
-
-  /** The assistants whose chief can get requests, in order. */
+  /** The assistants with a link, in order. */
   static List<Integer> ready(Context context) {
     List<Integer> out = new ArrayList<>();
-    for (int a = 0; a < COUNT; a++) if (BbBridge.ready(context, a)) out.add(a);
+    for (int a = 0; a < COUNT; a++) if (Link.ready(context, a)) out.add(a);
     return out;
   }
 
-  /** The assistants with bb connected (a chief may still be missing). */
-  static List<Integer> connected(Context context) {
+  private static final String BEFORE_LINKS = "chiefId";
+
+  static boolean needsLink(SharedPreferences prefs, int assistant) {
+    return !prefs.getString(key(assistant, BEFORE_LINKS), "").isEmpty() && prefs.getString(key(assistant, Link.HOST), "").isEmpty();
+  }
+
+  static boolean needsLink(Context context, int assistant) {
+    return needsLink(context.getSharedPreferences("settings", Context.MODE_PRIVATE), assistant);
+  }
+
+  /** It has a link now, or he goes on without it. */
+  static void linkSettled(Context context, int assistant) {
+    context.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().remove(key(assistant, BEFORE_LINKS)).apply();
+  }
+
+  /** The assistants whose buttons are there: also those that need a new link, so pressing one says so. */
+  static List<Integer> offered(Context context) {
     List<Integer> out = new ArrayList<>();
-    for (int a = 0; a < COUNT; a++) if (new BbBridge(context, a).connected()) out.add(a);
+    for (int a = 0; a < COUNT; a++) if (Link.ready(context, a) || needsLink(context, a)) out.add(a);
     return out;
   }
 
-  /** More than one assistant can get requests: the panel, calls and notes name them. */
+  /** More than one assistant is set up: the panel, calls and notes name them. */
   static boolean several(Context context) {
     return ready(context).size() > 1;
-  }
-
-  /**
-   * The other assistant already uses this bb (the same bb Connect handle, or the same custom MCP
-   * address): -1 if none does. Two assistants on one bb would share its skills, so one topic would
-   * win and the other's replies and text to paste would go astray; it's refused.
-   */
-  static int sameBb(Context context, int assistant, String handle, String url) {
-    for (int a = 0; a < COUNT; a++) {
-      if (a == assistant) continue;
-      BbBridge other = new BbBridge(context, a);
-      if (!other.connected()) continue;
-      if (handle != null && !handle.isEmpty() && other.mode().equals(BbBridge.CONNECT) && handle.equalsIgnoreCase(other.handle())) return a;
-      if (url != null && !url.isEmpty() && other.mode().equals(BbBridge.CUSTOM) && sameAddress(url, other.url())) return a;
-    }
-    return -1;
-  }
-
-  /**
-   * Removes an assistant (Settings → bb → Remove this assistant): signs out of its bb (revoking in
-   * the background), forgets its chief, topic and settings; its notes still waiting stop being
-   * tried (they stay, "not sent"), and its failures aren't reported. Network: not on the main thread.
-   */
-  static void remove(Context context, int assistant) {
-    BbBridge bb = new BbBridge(context, assistant);
-    bb.disconnect();
-    bb.forgetChief();
-    SharedPreferences.Editor e = context.getSharedPreferences("settings", Context.MODE_PRIVATE).edit();
-    for (String k :
-        new String[] {
-          BbBridge.MODE, BbBridge.HANDLE, BbBridge.URL, BbBridge.LINK_BASE, BbBridge.CHIEF_ID, BbBridge.CHIEF_NAME,
-          BbBridge.TALKER_ID, BbBridge.TALKER_ON, BbBridge.NTFY_SERVER, BbBridge.ANSWERS, Answers.STATE, Answers.NOTED, Answers.AWAITED, ChiefSkills.INSTALLED, ChiefSkills.CHECKED_VERSION,
-          ChiefSkills.CHIEF_TOLD, ChiefSkills.TALKER_TOLD, NAME
-        })
-      e.remove(key(assistant, k));
-    e.apply();
-    Vault v = new Vault(context);
-    v.remove(key(assistant, BbBridge.TOKEN));
-    v.remove(key(assistant, BbBridge.NTFY_TOPIC));
-    Outbox.forget(context, assistant);
-  }
-
-  /** Two MCP addresses for the same server: equal apart from case and a trailing slash. */
-  static boolean sameAddress(String a, String b) {
-    return a.trim().replaceAll("/+$", "").equalsIgnoreCase(b.trim().replaceAll("/+$", ""));
   }
 
   /** The assistant a note went to (or goes to): its "assistant" field, the first for older notes. */

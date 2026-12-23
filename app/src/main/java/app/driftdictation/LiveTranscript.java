@@ -59,19 +59,17 @@ final class LiveTranscript {
   /** The speaker of a gap line. */
   static final String GAP = "~gap";
 
-  /** The gap line's text: "No connection 14:05–14:07: words said then may be missing." (English: the agent reads it too). */
+  /** The gap line's text: "No connection 14:05–14:07: words said then may be missing." (English, as in the Markdown). */
   static String gapText(long from, long to) {
     return "No connection " + clockTime(from) + "–" + clockTime(to) + ": words said then may be missing.";
   }
 
-  /** A transcript as it's saved: { id, startedAt, endedAt, recordedMs, turns, meeting }. */
+  /** A transcript as it's saved: { id, startedAt, endedAt, recordedMs, turns }. */
   static final class Transcript {
     final String id;
     final long startedAt;
     long endedAt, recordedMs;
     private final List<Turn> turns = new ArrayList<>();
-    /** The meeting it's linked to (Meeting.Link), null when it isn't one. */
-    Meeting.Link meeting;
 
     Transcript(String id, long startedAt) {
       this.id = id;
@@ -96,7 +94,6 @@ final class LiveTranscript {
         JSONArray a = new JSONArray();
         for (Turn t : turns) a.put(new JSONObject().put("speaker", t.speaker()).put("text", t.text()).put("at", t.at()));
         JSONObject o = new JSONObject().put("id", id).put("startedAt", startedAt).put("endedAt", endedAt).put("recordedMs", recordedMs).put("turns", a);
-        if (meeting != null) o.put("meeting", meeting.json());
         return o;
       } catch (org.json.JSONException ex) {
         throw new IllegalStateException(ex);
@@ -112,14 +109,12 @@ final class LiveTranscript {
         JSONObject x = a.optJSONObject(i);
         if (x != null) t.turns.add(new Turn(x.optString("speaker"), x.optString("text"), x.optLong("at")));
       }
-      JSONObject m = o.optJSONObject("meeting");
-      if (m != null) t.meeting = Meeting.Link.from(m);
       return t;
     }
   }
 
   /** What the list shows of a transcript (text: all its words, for search). */
-  record Summary(String id, long startedAt, long endedAt, long recordedMs, int words, String preview, String text, String meeting) {}
+  record Summary(String id, long startedAt, long endedAt, long recordedMs, int words, String preview, String text) {}
 
   static Summary summary(Transcript t) {
     StringBuilder all = new StringBuilder();
@@ -130,7 +125,7 @@ final class LiveTranscript {
       for (String w : x.text().trim().split("\\s+")) if (!w.isEmpty()) words++;
     }
     String text = all.toString();
-    return new Summary(t.id, t.startedAt, t.endedAt, t.recordedMs, words, text.length() > 140 ? text.substring(0, 140) : text, text, t.meeting == null ? "" : t.meeting.title.isEmpty() ? t.meeting.threadId : t.meeting.title);
+    return new Summary(t.id, t.startedAt, t.endedAt, t.recordedMs, words, text.length() > 140 ? text.substring(0, 140) : text, text);
   }
 
   /** Each transcript one JSON file in dir. */
@@ -200,7 +195,7 @@ final class LiveTranscript {
     return String.format(Locale.ROOT, "%02d:%02d", d.getHour(), d.getMinute());
   }
 
-  /** "Speaker A"; English, as in the Markdown and what the meeting agent gets. */
+  /** "Speaker A"; English, as in the Markdown. */
   static String speakerName(String label) {
     return label == null || label.isEmpty() ? "Speaker" : "Speaker " + label;
   }
@@ -257,7 +252,7 @@ final class LiveTranscript {
 
   /** What the screen shows: a copy, safe to read on any thread. */
   /** lastWords: when words last came from AssemblyAI in this recording (0: none yet). */
-  record Snapshot(State state, Connection connection, String error, String id, long startedAt, long recordedMs, List<Turn> turns, Partial partial, Meeting.Link meeting, long lastWords) {}
+  record Snapshot(State state, Connection connection, String error, String id, long startedAt, long recordedMs, List<Turn> turns, Partial partial, long lastWords) {}
 
   private volatile String key;
   private final Store store;
@@ -451,7 +446,7 @@ final class LiveTranscript {
   synchronized Snapshot snapshot() {
     Transcript t = transcript;
     long recorded = t == null ? 0 : t.recordedMs + (recordingSince > 0 ? clock.getAsLong() - recordingSince : 0);
-    return new Snapshot(state, connection, error, t == null ? "" : t.id, t == null ? 0 : t.startedAt, recorded, t == null ? List.of() : t.turns(), partial, t == null ? null : t.meeting, lastWords);
+    return new Snapshot(state, connection, error, t == null ? "" : t.id, t == null ? 0 : t.startedAt, recorded, t == null ? List.of() : t.turns(), partial, lastWords);
   }
 
   /** The transcript recording now (or paused), null when there's none. */
@@ -799,11 +794,6 @@ final class LiveTranscript {
       error = tr("The transcript couldn't be saved on this phone: %1$s", String.valueOf(ex.getMessage()));
       log.accept("live transcript: " + error);
     }
-  }
-
-  /** Saves the transcript as it is (after its meeting link changed). */
-  synchronized void saveNow(Transcript t) {
-    save(t);
   }
 
   private void changed() {

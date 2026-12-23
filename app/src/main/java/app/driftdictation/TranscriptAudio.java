@@ -26,7 +26,7 @@ import java.io.IOException;
  * microphone and other apps get silence ("Sharing audio input"). Both are said on screen, never
  * left silently missing: a call shows as a warning, and silence from the microphone too.
  */
-final class MeetingAudio {
+final class TranscriptAudio {
   interface Sink {
     /** A 20 ms frame of 16 kHz 16-bit mono PCM (on the microphone's thread). */
     void frame(byte[] pcm, int length);
@@ -66,7 +66,7 @@ final class MeetingAudio {
       };
 
   /** projection: what the user allowed for the phone's sound, null for the microphone only. */
-  MeetingAudio(Context context, MediaProjection projection, Sink sink) {
+  TranscriptAudio(Context context, MediaProjection projection, Sink sink) {
     this.context = context;
     this.projection = projection;
     this.sink = sink;
