@@ -954,6 +954,19 @@ final class HandsFreeSession {
     if (!before.equals(why)) listener.changed();
   }
 
+  /** The phone's microphone was asked for, but Android gives the Bluetooth one: said once aloud (in a car nobody looks), and shown while it lasts. */
+  private volatile boolean otherMicrophone;
+
+  void microphoneNotAsAsked(boolean wrong) {
+    if (wrong == otherMicrophone || state == State.ENDED) return;
+    otherMicrophone = wrong;
+    if (wrong) {
+      reason("Your phone doesn't use its own microphone while the sound is on Bluetooth. The Bluetooth microphone is on.");
+      notice(tr("The Bluetooth microphone is on."));
+    }
+    listener.changed();
+  }
+
   /**
    * Why your words may not be coming through, in a few words, or "": live transcription failed or
    * has no key (the whole call), or it brought no words for NO_WORDS_MS of your speech.
@@ -969,6 +982,7 @@ final class HandsFreeSession {
     if (!liveOff.isEmpty()) return tr("Live transcription is off: no %1$s key (Settings → Hands-free)", liveOff);
     long ms = speechSinceWords.get();
     if (streaming() && ms >= NO_WORDS_MS) return tr("No words for %1$d s of sound: live transcription may not be working", ms / 1000);
+    if (otherMicrophone) return tr("Your phone doesn't use its own microphone while the sound is on Bluetooth. The Bluetooth microphone is on.");
     return "";
   }
 

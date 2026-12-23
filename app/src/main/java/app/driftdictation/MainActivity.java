@@ -1359,18 +1359,20 @@ public final class MainActivity extends Activity {
             13,
             Ui.MUTED),
         4);
-    ui.add(content, ui.strong(tr("Your name"), 15), 14);
-    EditText name =
-        ui.input(prefs.getString(ChiefSkills.USER_NAME, ""), tr("Optional: what your chief calls you"), false);
-    name.setFilters(new InputFilter[] {new InputFilter.LengthFilter(40)});
-    ui.add(content, name, 6);
-    autosave(
-        name,
-        t -> {
-          prefs.edit().putString(ChiefSkills.USER_NAME, t.trim()).apply();
-          main.removeCallbacks(skillsAfterName);
-          main.postDelayed(skillsAfterName, 1500);
-        });
+    if (!bb.fromChat()) { // It only goes into the skill.
+      ui.add(content, ui.strong(tr("Your name"), 15), 14);
+      EditText name =
+          ui.input(prefs.getString(ChiefSkills.USER_NAME, ""), tr("Optional: what your chief calls you"), false);
+      name.setFilters(new InputFilter[] {new InputFilter.LengthFilter(40)});
+      ui.add(content, name, 6);
+      autosave(
+          name,
+          t -> {
+            prefs.edit().putString(ChiefSkills.USER_NAME, t.trim()).apply();
+            main.removeCallbacks(skillsAfterName);
+            main.postDelayed(skillsAfterName, 1500);
+          });
+    }
     int assistant = bbShown;
     if (!bb.fromChat()) skillsLine = ui.add(content, ui.text("", 14, Ui.MUTED), 12);
     if (!bb.fromChat()) ui.add(content, ui.button(tr("Check the skills in bb"), Ui.Kind.QUIET, v -> ChiefSkills.sync(this, assistant, true)), 4);

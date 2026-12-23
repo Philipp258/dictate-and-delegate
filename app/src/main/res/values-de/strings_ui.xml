@@ -165,6 +165,7 @@
     <string name="t_233065a4" formatted="false">Antwort kommt…</string>
     <string name="t_236a5def" formatted="false">Was du gesagt hast</string>
     <string name="t_23ac253e" formatted="false">„[meeting ended]“ wird gesendet…</string>
+    <string name="t_23b62d04" formatted="false">Das Bluetooth-Mikrofon ist an.</string>
     <string name="t_23d71aec" formatted="false">Bluetooth im Gespräch</string>
     <string name="t_2427c428" formatted="false">Alle Notizen</string>
     <string name="t_244d0dc6" formatted="false">„Nimm meine Wohnungsbewerbung für die 2-Zimmer-Wohnung in der Hauptstraße 5, die Besichtigung ist am Samstag, und erwähne, dass ich im Homeoffice arbeite.“</string>
@@ -506,6 +507,7 @@
     <string name="t_6f2c1806" formatted="false">Entfernen</string>
     <string name="t_707aa7bf" formatted="false">%1$s gehört · warte auf eine Pause</string>
     <string name="t_70c25729" formatted="false">Thread wird in bb geprüft…</string>
+    <string name="t_70d6def2" formatted="false">Der Text ist fertig, er steht in deinen Notizen.</string>
     <string name="t_7143d377" formatted="false">Zweiten Assistenten hinzufügen</string>
     <string name="t_716005d9" formatted="false">Auf diesem Telefon läuft ein Anruf: Android lässt andere Apps den Ton eines Anrufs nicht aufnehmen. Nur was das Mikrofon hört, wird aufgeschrieben.</string>
     <string name="t_71cc04b4" formatted="false">bb hat keinen Anmeldecode gesendet. Starte sie erneut.</string>

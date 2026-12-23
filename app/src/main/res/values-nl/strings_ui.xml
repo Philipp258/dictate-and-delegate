@@ -165,6 +165,7 @@
     <string name="t_233065a4" formatted="false">Antwoord komt eraan…</string>
     <string name="t_236a5def" formatted="false">Wat je zei</string>
     <string name="t_23ac253e" formatted="false">„[meeting ended]” versturen…</string>
+    <string name="t_23b62d04" formatted="false">De bluetoothmicrofoon staat aan.</string>
     <string name="t_23d71aec" formatted="false">Bluetooth tijdens een gesprek</string>
     <string name="t_2427c428" formatted="false">Alle notities</string>
     <string name="t_244d0dc6" formatted="false">“Gebruik mijn woningreactie voor het tweekamerappartement aan de Hoofdstraat 5, de bezichtiging is zaterdag, en vermeld dat ik vanuit huis werk.”</string>
@@ -506,6 +507,7 @@
     <string name="t_6f2c1806" formatted="false">Verwijderen</string>
     <string name="t_707aa7bf" formatted="false">%1$s gehoord · wacht op een pauze</string>
     <string name="t_70c25729" formatted="false">Thread in bb controleren…</string>
+    <string name="t_70d6def2" formatted="false">De tekst is klaar, in je notities.</string>
     <string name="t_7143d377" formatted="false">Tweede assistent toevoegen</string>
     <string name="t_716005d9" formatted="false">Er is een gesprek op deze telefoon: Android laat andere apps het geluid van een gesprek niet opnemen. Alleen wat de microfoon hoort wordt opgeschreven.</string>
     <string name="t_71cc04b4" formatted="false">bb stuurde geen aanmeldcode. Start opnieuw.</string>

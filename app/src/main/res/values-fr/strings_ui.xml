@@ -165,6 +165,7 @@
     <string name="t_233065a4" formatted="false">Réponse en cours…</string>
     <string name="t_236a5def" formatted="false">Ce que tu as dit</string>
     <string name="t_23ac253e" formatted="false">Envoi de « [meeting ended] »…</string>
+    <string name="t_23b62d04" formatted="false">Le micro Bluetooth est actif.</string>
     <string name="t_23d71aec" formatted="false">Bluetooth pendant un appel</string>
     <string name="t_2427c428" formatted="false">Toutes les notes</string>
     <string name="t_244d0dc6" formatted="false">« Utilise ma candidature de logement pour le deux-pièces rue Principale, la visite est samedi, et précise que je télétravaille. »</string>
@@ -508,6 +509,7 @@
     <string name="t_6f2c1806" formatted="false">Supprimer</string>
     <string name="t_707aa7bf" formatted="false">%1$s entendu · j\'attends une pause</string>
     <string name="t_70c25729" formatted="false">Vérification du fil dans bb…</string>
+    <string name="t_70d6def2" formatted="false">Le texte est prêt, dans tes notes.</string>
     <string name="t_7143d377" formatted="false">Ajouter un deuxième assistant</string>
     <string name="t_716005d9" formatted="false">Un appel est en cours sur ce téléphone : Android ne laisse pas les autres applis enregistrer le son d\'un appel. Seul ce que le micro entend est transcrit.</string>
     <string name="t_71cc04b4" formatted="false">bb n\'a envoyé aucun code de connexion. Recommence.</string>

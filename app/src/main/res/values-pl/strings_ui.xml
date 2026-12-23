@@ -165,6 +165,7 @@
     <string name="t_233065a4" formatted="false">Odpowiedź nadchodzi…</string>
     <string name="t_236a5def" formatted="false">To, co powiedziano</string>
     <string name="t_23ac253e" formatted="false">Wysyłanie „[meeting ended]”…</string>
+    <string name="t_23b62d04" formatted="false">Mikrofon Bluetooth jest włączony.</string>
     <string name="t_23d71aec" formatted="false">Bluetooth podczas rozmowy</string>
     <string name="t_2427c428" formatted="false">Wszystkie notatki</string>
     <string name="t_244d0dc6" formatted="false">„Użyj mojego zgłoszenia o mieszkanie dla lokalu przy ul. Głównej 5, oglądanie w sobotę, dodaj, że pracuję z domu”.</string>
@@ -510,6 +511,7 @@
     <string name="t_6f2c1806" formatted="false">Usuń</string>
     <string name="t_707aa7bf" formatted="false">Usłyszano %1$s · czekam na pauzę</string>
     <string name="t_70c25729" formatted="false">Sprawdzanie wątku w bb…</string>
+    <string name="t_70d6def2" formatted="false">Tekst jest gotowy, w twoich notatkach.</string>
     <string name="t_7143d377" formatted="false">Dodaj drugiego asystenta</string>
     <string name="t_716005d9" formatted="false">Na tym telefonie trwa rozmowa: Android nie pozwala innym aplikacjom nagrywać dźwięku rozmowy. Zapisywane jest tylko to, co słyszy mikrofon.</string>
     <string name="t_71cc04b4" formatted="false">bb nie przesłało kodu logowania. Rozpocznij ponownie.</string>

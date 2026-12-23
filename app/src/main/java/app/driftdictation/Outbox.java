@@ -385,7 +385,7 @@ final class Outbox {
     JobScheduler js = context.getSystemService(JobScheduler.class);
     if (js != null && js.getPendingJob(JOB) != null) return;
     // Also for notes that wait for the transcript or the user: one may need its notification.
-    if (waiting(context) || failuresWaiting(context) > 0 || !queuedRecordings(context).isEmpty() || Everything.waiting(context)) schedule(context, 0);
+    if (waiting(context) || failuresWaiting(context) > 0 || !queuedRecordings(context).isEmpty() || Everything.waiting(context) || CallEnds.next(context) < Long.MAX_VALUE) schedule(context, 0);
   }
 
   static int waitingCount(Context context) {
@@ -512,6 +512,7 @@ final class Outbox {
       // Once one went, that bb takes messages again: the rest for it go too, also those not due
       // yet. One that can't be reached holds up only its own notes.
       settle(context);
+      CallEnds.flush(context); // First: what follows isn't said in a call any more.
       for (int pass = 0; pass < 2; pass++)
         for (HistoryEntry e : queued(context)) {
           int a = NoteFlow.assistant(e.json);
@@ -632,6 +633,7 @@ final class Outbox {
           next = Math.min(next, forChief(context, a, forAssistant(list, a, first)).length() == 0 ? now + 3600_000L : Math.max(now, prefs(context).getLong(Assistants.key(a, REPORT_NEXT), now)));
     }
     next = Math.min(next, Everything.next(context));
+    next = Math.min(next, CallEnds.next(context));
     if (next != Long.MAX_VALUE) schedule(context, Math.max(0, next - now));
   }
 

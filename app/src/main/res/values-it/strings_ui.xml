@@ -165,6 +165,7 @@
     <string name="t_233065a4" formatted="false">Risposta in arrivo…</string>
     <string name="t_236a5def" formatted="false">Quanto detto</string>
     <string name="t_23ac253e" formatted="false">Invio di «[meeting ended]»…</string>
+    <string name="t_23b62d04" formatted="false">Il microfono Bluetooth è attivo.</string>
     <string name="t_23d71aec" formatted="false">Bluetooth in chiamata</string>
     <string name="t_2427c428" formatted="false">Tutte le note</string>
     <string name="t_244d0dc6" formatted="false">“Usa la mia richiesta di appartamento per il bilocale in Hauptstraße 5, la visita è sabato e aggiungi che lavoro da casa.”</string>
@@ -508,6 +509,7 @@
     <string name="t_6f2c1806" formatted="false">Rimuovi</string>
     <string name="t_707aa7bf" formatted="false">Sentito %1$s · attendo una pausa</string>
     <string name="t_70c25729" formatted="false">Verifica del thread in bb…</string>
+    <string name="t_70d6def2" formatted="false">Il testo è pronto, nelle tue note.</string>
     <string name="t_7143d377" formatted="false">Aggiungi un secondo assistente</string>
     <string name="t_716005d9" formatted="false">C\'è una chiamata su questo telefono: Android non lascia che altre app registrino l\'audio di una chiamata. Viene trascritto solo ciò che sente il microfono.</string>
     <string name="t_71cc04b4" formatted="false">bb non ha inviato alcun codice di accesso. Riavvia la procedura.</string>
