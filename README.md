@@ -73,7 +73,7 @@ https://github.com/user-attachments/assets/1d1d507f-47d5-4513-99e1-ce83b8d83619
 
 The app's rules (first: you can interrupt the assistant, it never interrupts you) are in [docs/PRINCIPLES.md](docs/PRINCIPLES.md); every change is reviewed against them.
 
-<img src="docs/images/how-it-works.svg" width="100%" alt="Your phone sends audio to a speech-to-text model; the transcript always comes back to insert. Then you decide: one text-model call that comes back in seconds to insert, or an independent agent on its own machine (bb) that comes back minutes to hours later through a notification or text to insert.">
+<img src="docs/images/how-it-works.svg" width="100%" alt="Your phone sends audio to a speech-to-text model; the transcript always comes back to insert. Then you decide: one text-model call that comes back in seconds to insert, or an independent agent on its own machine, over one link, that comes back minutes to hours later: aloud in a call, or as text to insert.">
 
 Your words always come back to you first, a few seconds after you stop talking. From there, you decide with one tap whether the text goes on to a text model for a finished text, or to an independent agent on its own machine. Nothing goes anywhere by itself. Both come back to your phone.
 
@@ -91,9 +91,9 @@ Press a shortcut in any app and talk. A small floating panel stays next to whate
 - predefined text templates (like a sample job application),
 - any instruction you dictate ("Write an application to startup X based on our template. Emphasize that…").
 
-### Agents through bb
+### Your own agent, over one link
 
-Dictate & Delegate sends your dictation to an agent running on its own machine, your laptop or a server, through [bb](https://getbb.app), with Claude Code or Codex on your existing subscription. Usually you'd have a kind of "coordinator" or "chief of staff" agent there that routes and manages all larger independent work. This can include coding, research, recurring tasks and a lot of other things. You can set up two of them, say one for personal things and one for work, each on its own bb: the panel then has a button for each.
+Dictate & Delegate sends what you say to your own agent, on your laptop or a server. The app knows nothing about it but one link: an address and a key you paste once. Everything goes over that one connection: calls, dictations with their attachments, answers read aloud, and text to insert. What is behind it is up to you. Usually you'd have a kind of "coordinator" or "chief of staff" agent there that routes and manages all larger independent work: coding, research, recurring tasks and a lot of other things. You can connect two of them, say one for personal things and one for work, each with its own link: the panel then has a button for each.
 
 ### Models and cost
 
@@ -103,16 +103,12 @@ The latest speech models: MAI-Transcribe 2.5 by default, 65 languages, and you c
 
 It's MIT licensed, so you can read exactly what it sends, or build it yourself. Your voice and text go only to the providers you choose; there's no Dictate & Delegate server.
 
-## Why bb
-
-bb runs Claude Code and Codex and adds nice extra features on top. It works with common subscriptions like Claude and ChatGPT, has full remote control, and gives Dictate & Delegate a nice interface to communicate with.
-
 ## Install
 
-**You need:** an [OpenRouter](https://openrouter.ai) key and an Android phone with Android 14 or newer. For agents: [bb](https://getbb.app) with Claude Code or Codex.
+**You need:** an [OpenRouter](https://openrouter.ai) key and an Android phone with Android 14 or newer. For an agent: a service that speaks the app's protocol in front of it, which gives you the link.
 
 1. Download the APK of the newest Android release (tag `v…`) from [Releases](https://github.com/Philipp258/dictate-and-delegate/releases) and open it on your phone. After that the app updates itself: it shows **Update to …** on Home when there's a new version (Settings → About → Check for updates checks at once), and Android asks you to confirm the install.
 2. Open Dictate & Delegate and paste your OpenRouter key. Setup walks you through the microphone, the start key and Insert.
-3. Optional: in bb, run `bb plugin enable bb--mcp`, then sign in from Dictate & Delegate. It sets up your agent.
+3. Optional: paste your agent's link (Settings → **Assistant**), or open or scan it on the phone.
 
 [More on how it works](docs/HOW-IT-WORKS.md) · [Using the app](docs/GUIDE.md) · [Build & test](docs/DEVELOPMENT.md)

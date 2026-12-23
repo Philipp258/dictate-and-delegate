@@ -2995,6 +2995,7 @@ public final class MainActivity extends Activity {
     everythingLine.setMaxLines(8);
     card.addView(all);
     renderEverything();
+    ui.add(content, copyNetworkLog(), 6);
   }
 
   private void renderEverything() {
