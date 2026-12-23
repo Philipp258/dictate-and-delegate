@@ -810,6 +810,7 @@ public final class HandsFreeService extends Service {
   /** As above, after the messages still on their way in that session are delivered (in order). */
   private Thread signal(BbBridge bb, String line, HandsFreeSession after, java.util.List<String> openThen) {
     String thisCall = callId;
+    long hungUp = System.currentTimeMillis();
     String chief = bb.chiefId(), talker = this.talker;
     int callAssistant = bb.assistant;
     if (chief.isEmpty()) return null;
@@ -871,7 +872,7 @@ public final class HandsFreeService extends Service {
                 else event("told " + who + ": " + to.get(id));
               }
               if (after != null) after.endTold(!failed.containsKey(chief));
-              if (failed.containsKey(chief)) CallEnds.owed(this, callAssistant, thisCall, to.get(chief));
+              if (failed.containsKey(chief)) CallEnds.owed(this, callAssistant, thisCall, to.get(chief), hungUp);
               else CallEnds.settled(this, callAssistant, thisCall);
             },
             "call-signal");

@@ -56,11 +56,11 @@ final class CallEnds {
   }
 
   /** The end couldn't be told now: the outbox goes on trying. */
-  static synchronized void owed(Context c, int assistant, String call, String end) {
+  static synchronized void owed(Context c, int assistant, String call, String end, long hungUp) {
     JSONObject o = open(c, assistant);
     if (o == null || !o.optString("call").equals(call)) return; // The next call has started: that says it too.
     try {
-      save(c, assistant, o.put("end", withoutLastWords(end) + "\n\n[told late: the call ended at " + java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS) + "]").put("next", System.currentTimeMillis() + AGAIN_MS[0]));
+      save(c, assistant, o.put("end", withoutLastWords(end) + "\n\n[told late: the call ended at " + java.time.Instant.ofEpochSecond(hungUp / 1000) + "]").put("next", System.currentTimeMillis() + AGAIN_MS[0]));
     } catch (JSONException impossible) {
       throw new IllegalStateException(impossible);
     }
