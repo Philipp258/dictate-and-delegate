@@ -1639,11 +1639,12 @@ class Dictation extends EventEmitter {
     this.say(why);
   }
 
-  /** Where the message is on its way (what: 'waiting', 'delivered', 'working'); why it waits, if it does. */
+  /** Where the message is on its way (what: 'waiting', 'delivered', 'working'); why it waits, if it does:
+   * the assistant can't be reached, or has the message and pauses (a usage limit). */
   progress(request, what, why) {
     const s = this.session;
     if (!request || s.request !== request || s.reply) return;
-    this.say(what === 'waiting' && why ? tr("%1$s can't be reached right now: %2$s", this.link.who(true), why) : tr('Sent to %1$s', this.link.who()));
+    this.say(what === 'waiting' && why ? tr('Waiting for %1$s: %2$s', this.link.who(), why) : tr('Sent to %1$s', this.link.who()));
   }
 
   // ---------------------------------------------------------------- inserting

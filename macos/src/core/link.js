@@ -210,7 +210,7 @@ class Link extends EventEmitter {
     Object.assign(this, { state, key, hello, log, clock, WebSocket, fetch: f, addresses });
     this.times = { ...TIMES, ...times };
     const saved = state.get(KEY, {});
-    /** address, box, after, name, open, accepts; queue: frames kept; awaited: { id: { at, call } }; calls: { id: { at, says, ended? } }. */
+    /** address, box, after, name, open, accepts; queue: frames kept; awaited: { id: { at, call, waits } } (waits: why the answer waits); calls: { id: { at, says, ended? } }. */
     this.s = { address: '', box: null, after: 0, name: '', open: '', accepts: [], awaited: {}, calls: {}, ...saved };
     /** What goes, in order: { frame, at, keep, note, sentAt, resolve, reject, done }; a kept one is in the file too. */
     this.queue = (saved.queue || []).map((e) => ({ ...e, keep: true, old: true }));
@@ -261,6 +261,11 @@ class Link extends EventEmitter {
 
   unsent() {
     return this.queue.some((e) => e.frame.t === 'said' && e.frame.call && !this.live.has(e.frame.call));
+  }
+
+  /** Why the answer to this message waits: the assistant can't be reached, or it pauses (a usage limit); "" when it doesn't. */
+  waits(id) {
+    return (this.s.awaited[id] || {}).waits || '';
   }
 
   accepts(what) {
@@ -489,7 +494,8 @@ class Link extends EventEmitter {
     if (this.stopped || !this.configured() || this.replaced) return false;
     const now = this.clock();
     if (this.holds.size || this.queue.length || this.warmTill > now || this.lookTill > now) return true;
-    return Object.values(this.s.awaited).some((a) => now - a.at < this.times.await);
+    // One that waits comes at a time nobody here knows, maybe hours from now.
+    return Object.values(this.s.awaited).some((a) => a.waits || now - a.at < this.times.await);
   }
 
   /** Brings the connection to what is needed now, and comes back when that changes by itself. */
@@ -666,7 +672,17 @@ class Link extends EventEmitter {
       return this.log('link: something unreadable came');
     }
     if (m.t === 'got' || m.t === 'refused') return this.answered(m);
-    if (m.t === 'state') return void this.emit('progress', m);
+    if (m.t === 'state') {
+      const a = this.s.awaited[m.to];
+      if (a && (a.waits || m.what === 'waiting')) {
+        delete a.waits;
+        if (m.what === 'waiting') a.waits = String(m.why || tr('it goes on by itself'));
+        else a.at = this.clock(); // It goes on: from now on an answer can come.
+        this.save();
+        this.tend();
+      }
+      return void this.emit('progress', m);
+    }
     if (!(m.n > 0)) return this.log('link: unknown: ' + clip(m.t));
     const { s } = this;
     if (m.n <= s.after) return; // Had it.
