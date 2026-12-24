@@ -5,25 +5,29 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- The live transcript: the phone's own sound, only when the user allows Android's sharing at Start. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <!-- Only asked for when you start hands-free mode: its controls on the lock screen. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- The outbox's job (notes not sent yet) stays scheduled across restarts. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-feature android:name="android.hardware.microphone" android:required="true" />
-    <application android:label="@string/app_name" android:theme="@style/AppTheme" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher"
+    <application android:name=".App" android:label="@string/app_name" android:theme="@style/AppTheme" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher"
         android:enableOnBackInvokedCallback="true" android:localeConfig="@xml/locales_config"
         android:dataExtractionRules="@xml/data_extraction_rules" android:allowBackup="false" android:fullBackupContent="false" android:usesCleartextTraffic="false" android:networkSecurityConfig="@xml/network_security_config" android:supportsRtl="true">
-        <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize">
+        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop" android:windowSoftInputMode="adjustResize">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
-        </activity>
-        <!-- bb Connect sign-in: the browser comes back to talkrouter://oauth/callback. -->
-        <activity android:name=".BbSignInActivity" android:exported="true" android:excludeFromRecents="true"
-            android:launchMode="singleTask" android:taskAffinity="app.driftdictation.signin">
+            <!-- An assistant's link, opened or scanned: the app shows where it leads and asks. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="talkrouter" android:host="oauth" android:path="/callback" />
+                <data android:scheme="dictate-delegate" />
             </intent-filter>
         </activity>
         <activity android:name=".AttachActivity" android:exported="false" android:excludeFromRecents="true"
@@ -44,7 +48,17 @@
         <service android:name=".DictationService" android:exported="false" android:foregroundServiceType="specialUse|microphone">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-started dictation: keeps the floating stop control and the upload of the recording alive after the user taps stop; microphone type only while recording" />
         </service>
-        <!-- Hands-free mode: listens, sends to the chief and reads its replies aloud until you end it. -->
+        <!-- Hands-free mode: listens, sends to the assistant and reads its replies aloud until you end it. -->
         <service android:name=".HandsFreeService" android:exported="false" android:foregroundServiceType="microphone|mediaPlayback" />
+        <!-- Live transcript: records in the background until Pause or End. -->
+        <activity android:name=".TranscriptActivity" android:exported="false" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode" />
+        <service android:name=".TranscriptService" android:exported="false" android:foregroundServiceType="microphone|mediaProjection" />
+        <!-- In-app updates: what the installer says about an update the app handed it. -->
+        <receiver android:name=".UpdateReceiver" android:exported="false" />
+        <!-- Sends notes that didn't arrive again, and the failure report, once there's a network. -->
+        <service android:name=".Outbox$Job" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
+        <!-- Sends technical data (times, sizes, errors; never text or audio) over the assistant's link. -->
+        <service android:name=".Telemetry$Job" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>
 </manifest>

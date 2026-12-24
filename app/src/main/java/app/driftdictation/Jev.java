@@ -4,47 +4,23 @@ import android.content.Context;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Locale;
-import java.util.regex.Pattern;
 import org.json.JSONObject;
 
 /**
- * Jev, TypeSafe's decision model through OpenRouter (POST /api/alpha/decisions): after the
- * transcript, it answers up to three questions about the dictation, each with a probability. Talk
- * Router acts on its own only when the answer is clear; otherwise the panel's buttons are one tap
- * away. Jev never sees question names, so the instructions and criteria carry all the meaning;
- * scripts/qa/jev-check.py checks them on labelled dictations and reads them from this file.
+ * Jev, TypeSafe's decision model through OpenRouter (POST /api/alpha/decisions). After a
+ * dictation it answers one question, only when there are saved templates: which one the dictation
+ * names, for a Refine the user taps. It never decides where a dictation goes or that Refine starts:
+ * the user does, on the panel. In hands-free calls it says whether a turn is done. Jev never sees
+ * question names, so the instructions and criteria carry all the meaning; scripts/qa/jev-check.py
+ * checks them on labelled examples and reads them from this file.
  */
 final class Jev {
   static final String MODEL = "~typesafe/jev-latest", NAME = "Jev";
 
-  /** Slower than this and nothing happens by itself; the buttons still work. */
+  /** Slower than this and nothing is decided; the buttons still work. */
   static final int TIMEOUT_MS = 3000;
 
-  /** Refine starts by itself at this probability (or when a template is named). */
-  static final double REFINE_AT = 0.5;
-
-  /** Sent to the chief by itself only this sure that it is meant for it (its name came up first). */
-  static final double CHIEF_AT = 0.8;
-
-  /** Between this and CHIEF_AT the 🧑‍💼 button is highlighted as a hint, nothing is sent. */
-  static final double HINT_AT = 0.5;
-
   static final String NONE = "none";
-
-  static final String REFINE =
-      "Does the speaker want this dictation turned into a finished text by an assistant, or"
-          + " does it clearly need that before anyone can read it?";
-  static final String REFINE_YES =
-      "The speaker asks for a text to be written or changed (tidy this up, make it more formal,"
-          + " turn it into an email, a list or a reply, translate it, shorten it, fill in a"
-          + " template, draft something), or the dictation is a message, email or note so full of"
-          + " filler words, false starts and self-corrections (\"no wait\", \"I mean\") that it"
-          + " can't be sent as it is.";
-  static final String REFINE_NO =
-      "The speaker dictated something that reads fine as said: a message, note or to-do in"
-          + " plain sentences. Asking the reader to write something (\"can you send me the"
-          + " report\") is part of the message, and a task for someone else is not a request to"
-          + " write a text.";
 
   static final String TEMPLATE =
       "Which of the speaker's saved templates does the dictation ask to use? The speaker names"
@@ -52,70 +28,12 @@ final class Jev {
   static final String TEMPLATE_NONE = "The dictation doesn't ask for any of the saved templates.";
   static final String TEMPLATE_OPTION = "The speaker asks to use their saved template \"%s\".";
 
-  static final String CHIEF =
-      "The speaker's chief of staff, an AI agent, is called %1$s. Is the dictation, or part of"
-          + " it, meant for %1$s: does the speaker talk to %1$s or say that this should go to"
-          + " %1$s, for example \"%1$s, …\", \"hey %1$s, …\", \"this is for %1$s\", \"send"
-          + " this to %1$s\", \"I want to talk to %1$s about …\", \"%1$s should look at this as"
-          + " well\", in any language (German: \"%1$s, …\", \"das ist für %1$s\", \"schick das"
-          + " an %1$s\")?";
-  static final String CHIEF_YES =
-      "The speaker addresses %1$s directly or says the dictation should go to %1$s or be handled"
-          + " by %1$s: an instruction about where this dictation goes.";
-  static final String CHIEF_NO =
-      "%1$s only comes up in what the dictation says: a message to someone else that mentions"
-          + " %1$s (\"I'll bring %1$s along\", \"%1$s and I met yesterday\", \"say hi to %1$s"
-          + " from me\"), a text to be written for %1$s as its reader (\"write a thank-you note to"
-          + " %1$s\"), or a note about %1$s, without asking for this to go to %1$s.";
+  /** What Jev answered: the template the dictation names ("" for none), and the cost. */
+  record Answers(String template, BigDecimal cost) {}
 
-  /**
-   * Whether the chief's name comes up in the dictation: case-insensitive, as a whole word, also
-   * with a possessive ("Henry's", "Henrys") and as speech models mishear it ("Henri", "Henrie").
-   * Only then is Jev asked whether the dictation is meant for the chief. No name, no chief.
-   */
-  static boolean mentions(String dictation, String name) {
-    if (dictation == null || name == null || name.isBlank()) return false;
-    return namePattern(name).matcher(dictation).find();
-  }
-
-  static Pattern namePattern(String name) {
-    String n = name.trim().toLowerCase(Locale.ROOT);
-    java.util.Set<String> forms = new java.util.LinkedHashSet<>();
-    forms.add(n);
-    if (n.endsWith("y")) {
-      String stem = n.substring(0, n.length() - 1);
-      forms.add(stem + "i");
-      forms.add(stem + "ie");
-      forms.add(stem + "ey");
-    } else if (n.endsWith("ie")) forms.add(n.substring(0, n.length() - 2) + "y");
-    else if (n.endsWith("i")) forms.add(n.substring(0, n.length() - 1) + "y");
-    StringBuilder alt = new StringBuilder();
-    for (String f : forms) {
-      if (alt.length() > 0) alt.append('|');
-      // Spaces and hyphens in a name match either: "chief of staff", "chief-of-staff".
-      String[] parts = f.split("[\\s-]+");
-      for (int i = 0; i < parts.length; i++) alt.append(i > 0 ? "[\\s-]+" : "").append(Pattern.quote(parts[i]));
-    }
-    return Pattern.compile(
-        "(?<![\\p{L}\\p{N}])(?:" + alt + ")(?:'s|’s|s)?(?![\\p{L}\\p{N}])",
-        Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
-  }
-
-  /** What Jev answered: a probability per noul (null when not asked), the template, the cost. */
-  record Answers(Double refine, String template, Double chief, BigDecimal cost) {}
-
-  /** What happens by itself (refine, send to the chief), the template for Refine, the hint. */
-  record Decision(boolean refine, String template, boolean chief, boolean hint) {}
-
-  /**
-   * The request: the dictation as state, and only the questions that matter now: refine when
-   * Refine may start by itself, template when there are templates (a tapped Refine uses it too),
-   * chief when there is a chief to send to and its name (chiefName, else empty) comes up.
-   */
-  static JSONObject body(String dictation, List<String> templates, boolean refine, String chiefName)
-      throws Exception {
+  /** The request: the dictation as state, and the template question over the template names. */
+  static JSONObject body(String dictation, List<String> templates) throws Exception {
     JSONObject questions = new JSONObject();
-    if (refine) questions.put("refine", noul(REFINE, REFINE_YES, REFINE_NO));
     JSONObject options = new JSONObject().put(NONE, TEMPLATE_NONE);
     for (String name : templates)
       if (!name.equalsIgnoreCase(NONE)) options.put(name, String.format(Locale.ROOT, TEMPLATE_OPTION, name));
@@ -123,27 +41,13 @@ final class Jev {
       questions.put(
           "template",
           new JSONObject().put("type", "choice").put("instructions", TEMPLATE).put("criteria", options));
-    if (!chiefName.isEmpty())
-      questions.put(
-          "chief",
-          noul(
-              String.format(Locale.ROOT, CHIEF, chiefName),
-              String.format(Locale.ROOT, CHIEF_YES, chiefName),
-              String.format(Locale.ROOT, CHIEF_NO, chiefName)));
     return new JSONObject()
         .put("model", MODEL)
         .put("state", new JSONObject().put("dictation", dictation))
         .put("questions", questions);
   }
 
-  private static JSONObject noul(String instructions, String yes, String no) throws Exception {
-    return new JSONObject()
-        .put("type", "noul")
-        .put("instructions", instructions)
-        .put("criteria", new JSONObject().put("true", yes).put("false", no));
-  }
-
-  /** Reads the answers; anything missing or unreadable counts as not asked. */
+  /** Reads the answer; anything missing or unreadable counts as no template. */
   static Answers parse(JSONObject response, List<String> templates) {
     JSONObject answers = response.optJSONObject("answers");
     if (answers == null) answers = new JSONObject();
@@ -152,50 +56,180 @@ final class Jev {
     if (t != null)
       for (String name : templates)
         if (name.equals(t.optString("choice"))) template = name;
-    return new Answers(
-        probability(answers.optJSONObject("refine")),
-        template,
-        probability(answers.optJSONObject("chief")),
-        OpenRouter.cost(response));
+    return new Answers(template, OpenRouter.cost(response));
   }
 
-  private static Double probability(JSONObject answer) {
-    if (answer == null || !(answer.opt("noul") instanceof Number n)) return null;
-    double p = n.doubleValue();
-    return Double.isFinite(p) ? Math.max(0, Math.min(1, p)) : null;
+  /** For Activity: the template it named, "" for none. */
+  static String detail(Answers a) {
+    return a.template();
+  }
+
+  // ------------------------------------------------------------------ hands-free: is the turn done?
+
+  /**
+   * The hands-free question: where the speaker is at a pause, one choice with its reason. The send
+   * word is judged from its context, not by rules on its spelling or punctuation, which change with
+   * the speech model. The examples are made up, so a test set from real calls
+   * (macos/scripts/qa/turn-eval.js) measures how this generalizes.
+   */
+  static final String TURN =
+      "The speaker talks to their AI chief of staff on a hands-free phone call. This is everything"
+          + " they've said in this turn so far, and they just paused. Which describes where they are?";
+
+  /** The same, when the last word may be a send word: what's known about it. */
+  static final String TURN_WITH_WORD =
+      TURN
+          + " They send a turn by saying a send word (\"send_words\") as the very last word; the speech model may"
+          + " write it oddly (\"or\", \"Ova\", any punctuation). \"send_word_at_end\" is that last word,"
+          + " \"pause_before_ms\" the silence before it and \"quiet_after_ms\" the silence since (null: unknown).";
+
+  /** The choices, in this order: the first ones mean the turn is done. */
+  static final String[] TURN_CHOICES = {"over", "question", "request", "end", "unfinished", "more"};
+
+  static String turnCriterion(String choice, List<String> sendWords, List<String> endWords) {
+    return switch (choice) {
+      case "over" ->
+          "Ends with a cue that this turn is finished and can go: " + quoted(sendWords, "\"over\"")
+              + " (also mis-heard, like \"…ship it on Monday, or.\" or \"…still there, Ova?\"), \"send it\", \"go ahead\","
+              + " \"that's it\", \"that's all\". The speaker says it on purpose to send, so it counts even when what"
+              + " came before rambles or trails off (\"Well, over.\"). Said twice or more (\"Over. Over.\") it's"
+              + " emphasis: they're surely done.";
+      case "question" -> "Has fully asked a question and is now waiting for the answer.";
+      case "request" -> "Has said a complete request, instruction or statement and is clearly finished with it.";
+      case "end" ->
+          "Wants to end the whole call: " + quoted(endWords, "\"end the call\"") + ", \"hang up\", \"bye\", \"talk later\".";
+      case "unfinished" ->
+          "Stopped in the middle of a sentence or thought: the last sentence is cut off. Also when its last"
+              + " word looks like a send word but belongs to an unfinished phrase whose next words are missing"
+              + " (\"…then we hand over\", \"…we have authority over\", \"…I keep saying over\", \"…do it today or\").";
+      default ->
+          "Is still thinking aloud, listing, or has announced more to come (\"and also\", \"first\","
+              + " \"wait\", \"let me think\").";
+    };
   }
 
   /**
-   * autoRefine and autoChief are the two switches in Settings → Models & providers → Decisions; chiefReady: bb is
-   * connected and a chief is set; named: the chief's name comes up (mentions). Only then can it go
-   * to the chief, at CHIEF_AT; between HINT_AT and CHIEF_AT, or when Jev failed, 🧑‍💼 is only
-   * highlighted. What goes to the chief isn't refined by itself.
+   * Asked as well, in the same request, when the last word is only how the send word may be misheard
+   * ("or"): "…did it work? Or" is a finished question, so the turn question alone says done, and it
+   * went out although the speaker had only broken off.
    */
-  static Decision decide(Answers a, boolean autoRefine, boolean autoChief, boolean chiefReady, boolean named) {
-    boolean ask = chiefReady && named;
-    if (a == null) return new Decision(false, "", false, ask);
-    Double c = a.chief();
-    boolean chief = ask && autoChief && c != null && c >= CHIEF_AT;
-    boolean hint = ask && !chief && (c == null || c >= HINT_AT);
-    boolean template = !a.template().isEmpty();
-    boolean refine = !chief && autoRefine && (template || (a.refine() != null && a.refine() >= REFINE_AT));
-    return new Decision(refine, a.template(), chief, hint);
+  static final String LAST_WORD =
+      "The speaker sends what they've said by saying a send word (\"send_words\") as the very last word."
+          + " The speech model wrote \"send_word_at_end\" there instead, which may be the send word"
+          + " misheard or a word they really said. Which is it?";
+
+  static final String[] LAST_WORD_CHOICES = {"send_word", "own_word"};
+
+  static String lastWordCriterion(String choice) {
+    return choice.equals("send_word")
+        ? "The send word, misheard: what comes before is complete without it, and the word makes no sense as a"
+            + " part of it or as the start of something more (\"…ship it on Monday, ober.\", \"…still there, Ova?\")."
+        : "Their own word: it belongs to the sentence, or starts another part that they broke off"
+            + " (\"…did it work? Or\", \"…today or\", \"…they made us an offer\"). Also when it could be either.";
   }
 
-  /** For Activity: "refine 0.82 · chief 0.03 · Apartment application". */
-  static String detail(Answers a) {
+  /** At this probability a word that only sounds like the send word counts as it. */
+  static final double LAST_WORD_AT = 0.7;
+
+  /** The most a verdict says for sending below that: under the session's PHRASE_SEND_AT. */
+  static final double NOT_SENT = 0.5;
+
+  private static String quoted(List<String> words, String fallback) {
     StringBuilder s = new StringBuilder();
-    if (a.refine() != null) s.append(String.format(Locale.ROOT, "refine %.2f", a.refine()));
-    if (a.chief() != null)
-      s.append(s.length() > 0 ? " · " : "").append(String.format(Locale.ROOT, "chief %.2f", a.chief()));
-    if (!a.template().isEmpty()) s.append(s.length() > 0 ? " · " : "").append(a.template());
-    return s.toString();
+    for (String w : words) if (!w.isBlank()) s.append(s.length() == 0 ? "" : ", ").append('"').append(w.trim()).append('"');
+    return s.length() == 0 ? fallback : s.toString();
   }
 
-  /** Asks Jev; throws when it fails or takes longer than TIMEOUT_MS. */
-  static Answers ask(Context context, String dictation, List<String> templates, boolean refine, String chiefName)
+  /** The end of what was said is enough to judge it, and keeps the request small. */
+  static final int SAID_CHARS = 1500;
+
+  static JSONObject turnBody(String said, List<String> sendWords, List<String> endWords) throws Exception {
+    return turnBody(said, sendWords, endWords, HandsFreeSession.Ending.NONE);
+  }
+
+  /** ending: the send-word candidate at the very end and the pauses around it (Ending.NONE: none). */
+  static JSONObject turnBody(String said, List<String> sendWords, List<String> endWords, HandsFreeSession.Ending ending) throws Exception {
+    JSONObject criteria = new JSONObject();
+    for (String c : TURN_CHOICES) criteria.put(c, turnCriterion(c, sendWords, endWords));
+    String text = said.length() > SAID_CHARS ? "…" + said.substring(said.length() - SAID_CHARS) : said;
+    JSONObject state = new JSONObject().put("said", text);
+    boolean word = ending != null && !ending.candidate().isEmpty();
+    // The send-word fields go in only when there is a candidate. Sent empty, they made Jev pick
+    // "over" for turns without a send word (4 of 6 such pauses in the test set were sent).
+    if (word) {
+      org.json.JSONArray words = new org.json.JSONArray();
+      for (String w : sendWords == null || sendWords.isEmpty() ? List.of("over") : sendWords) words.put(w);
+      state.put("send_words", words)
+          .put("send_word_at_end", ending.candidate())
+          .put("pause_before_ms", ending.pauseBeforeMs() == null ? JSONObject.NULL : (Object) Math.round(ending.pauseBeforeMs()))
+          .put("quiet_after_ms", ending.quietAfterMs() == null ? JSONObject.NULL : (Object) Math.round(ending.quietAfterMs()));
+    }
+    JSONObject questions =
+        new JSONObject()
+            .put("turn", new JSONObject().put("type", "choice").put("instructions", word ? TURN_WITH_WORD : TURN).put("criteria", criteria));
+    if (word && misheard(said, sendWords)) {
+      JSONObject which = new JSONObject();
+      for (String c : LAST_WORD_CHOICES) which.put(c, lastWordCriterion(c));
+      questions.put("last_word", new JSONObject().put("type", "choice").put("instructions", LAST_WORD).put("criteria", which));
+    }
+    return new JSONObject().put("model", MODEL).put("state", state).put("questions", questions);
+  }
+
+  /** What was said doesn't end with a send word as such, only with what one may be misheard as. */
+  static boolean misheard(String said, List<String> sendWords) {
+    List<String> words = sendWords == null || sendWords.isEmpty() ? List.of("over") : sendWords;
+    return HandsFree.endsWith(said, words) == null && HandsFree.endsWith(said, HandsFree.sendCandidates(words)) != null;
+  }
+
+  /** turnVerdict for a turn that ends in a misheard send word: done only if that's what it was. */
+  static HandsFreeSession.Verdict misheardVerdict(JSONObject response) {
+    HandsFreeSession.Verdict v = turnVerdict(response);
+    JSONObject last = response.optJSONObject("answers").optJSONObject("last_word"); // turnVerdict threw without answers
+    double send = 0;
+    if (last != null) {
+      JSONObject p = last.optJSONObject("probabilities");
+      if (p != null) send = p.optDouble("send_word", 0);
+      else if (last.optString("choice").equals("send_word")) send = last.optDouble("confidence", 1);
+    }
+    if (send >= LAST_WORD_AT) return new HandsFreeSession.Verdict(v.choice(), Math.min(v.send(), send), v.end(), v.cost());
+    // "own word": the sentence broke off or goes on, whatever the turn question made of it.
+    boolean more = v.choice().equals("more") || v.choice().equals("end");
+    // Whatever the numbers: never enough to send (PHRASE_SEND_AT is lower than LAST_WORD_AT).
+    return new HandsFreeSession.Verdict(more ? v.choice() : "unfinished", Math.min(NOT_SENT, Math.min(v.send(), send)), v.end(), v.cost());
+  }
+
+  /**
+   * Jev's answer: its choice, the probability the turn is done (over, question and request
+   * together) and that the call should end.
+   */
+  static HandsFreeSession.Verdict turnVerdict(JSONObject response) {
+    JSONObject answers = response.optJSONObject("answers");
+    JSONObject turn = answers == null ? null : answers.optJSONObject("turn");
+    if (turn == null) throw new IllegalStateException("Jev gave no answer");
+    JSONObject p = turn.optJSONObject("probabilities");
+    String choice = turn.optString("choice");
+    double send, end;
+    if (p != null) {
+      send = p.optDouble("over", 0) + p.optDouble("question", 0) + p.optDouble("request", 0);
+      end = p.optDouble("end", 0);
+    } else { // Only the choice: as sure as it says.
+      double c = turn.optDouble("confidence", 1);
+      send = choice.equals("over") || choice.equals("question") || choice.equals("request") ? c : 0;
+      end = choice.equals("end") ? c : 0;
+    }
+    return new HandsFreeSession.Verdict(choice, Math.min(1, send), end, OpenRouter.cost(response));
+  }
+
+  /** Hands-free: asks Jev whether the turn is done; throws when it fails or is slower than TIMEOUT_MS. */
+  static HandsFreeSession.Verdict turn(Context context, String said, List<String> sendWords, List<String> endWords, HandsFreeSession.Ending ending)
       throws Exception {
-    JSONObject r = new OpenRouter(context).decide(body(dictation, templates, refine, chiefName), TIMEOUT_MS);
+    JSONObject answer = new OpenRouter(context).decide(turnBody(said, sendWords, endWords, ending), TIMEOUT_MS);
+    return ending != null && !ending.candidate().isEmpty() && misheard(said, sendWords) ? misheardVerdict(answer) : turnVerdict(answer);
+  }
+
+  /** Asks Jev which template the dictation names; throws when it fails or takes longer than TIMEOUT_MS. */
+  static Answers ask(Context context, String dictation, List<String> templates) throws Exception {
+    JSONObject r = new OpenRouter(context).decide(body(dictation, templates), TIMEOUT_MS);
     return parse(r, templates);
   }
 }

@@ -1,6 +1,7 @@
 .gradle/
 .tools/
 **/build/
+__pycache__/
 local.properties
 .signing/
 *.jks

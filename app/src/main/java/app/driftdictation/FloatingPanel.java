@@ -11,10 +11,14 @@ import android.widget.*;
 
 /**
  * The floating panel over other apps, icon buttons named for accessibility (long press shows the
- * name). While recording: the timer with stop, Refine and Chief to choose ahead, ✕ to cancel, and
- * 📎. Afterwards: ✕, Insert, Refine (then Insert refined), Chief (then Open chat
- * ↗), and Insert from chief when the chief sent text back. Ready, error and empty show the small
- * icon instead. Its window never takes focus, so the cursor stays in the app you're in; drag it
+ * name). While recording: the timer with stop, Refine and the assistant to choose ahead, 📞 to go on as a
+ * call, ✕ to cancel, and 📎. Afterwards: ✕, Insert, Refine (then Insert refined), the assistant
+ * (then its page ↗), and Insert text when it sent some back. With two assistants set up, each
+ * is one round button with its initial in its colour (P, W) instead of 🧑‍💼 and 📞: a tap sends to
+ * it, holding it while recording starts a call with it; the one whose volume key started the
+ * dictation comes first, so the row is as short as with one. While it's written down: ✕ stops
+ * trying (the recording stays in the notes) and 🎙 records something new; when it couldn't be,
+ * ↻ tries again. Ready, error and empty show the small icon instead. Its window never takes focus, so the cursor stays in the app you're in; drag it
  * anywhere.
  */
 final class FloatingPanel extends FrameLayout {
@@ -24,9 +28,15 @@ final class FloatingPanel extends FrameLayout {
       long elapsed,
       int attached,
       String refine,
-      String chief,
-      boolean chiefAvailable,
-      boolean hint,
+      String send,
+      /** The assistant send is about. */
+      int assistant,
+      /** The assistants offered, in order. */
+      java.util.List<Integer> assistants,
+      /** Each assistant's name. */
+      String[] names,
+      /** The assistant whose volume key started the dictation, -1 none: its buttons come first. */
+      int keyAssistant,
       boolean reply,
       String message,
       int opacity) {}
@@ -38,18 +48,24 @@ final class FloatingPanel extends FrameLayout {
 
     void attach();
 
-    /** 📞 while recording: switch to a hands-free call with the chief, keeping what was said. */
-    void call();
+    /** An assistant's 📞 while recording: switch to a hands-free call with it, keeping what was said. */
+    void call(int assistant);
 
     void insert();
 
     void refine();
 
-    void chief();
+    void send(int assistant);
 
-    void insertFromChief();
+    void insertReceived();
 
     void tapIcon();
+
+    /** 🎙 while a recording is written down or wasn't: record something new. */
+    void record();
+
+    /** ↻ on a recording that wasn't written down: try again. */
+    void retry();
   }
 
   interface Drag {
@@ -60,11 +76,15 @@ final class FloatingPanel extends FrameLayout {
     void end();
   }
 
-  private static final int INK = 0xf2182420, PILL = 0x2effffff, TEAL = 0xff28b89a, AMBER = 0xffedb14a;
+  private static final int INK = 0xf2182420, PILL = 0x2effffff, TEAL = 0xff28b89a;
 
   private final OverlayIcon icon;
   private final LinearLayout bar, extra;
-  private final TextView attach, timer, close, insert, refine, chief, fromChief, status, call;
+  private final TextView attach, timer, close, insert, refine, received, status, mic, retry;
+  /** Each assistant's button and 📞. */
+  private final TextView[] sends = new TextView[Assistants.COUNT], calls = new TextView[Assistants.COUNT];
+  /** What holding an assistant's button does: the call's name, null when holding only shows its name. */
+  private final String[] holdCall = new String[Assistants.COUNT];
   private final Row row;
   private final Actions actions;
   private final Drag drag;
@@ -72,8 +92,8 @@ final class FloatingPanel extends FrameLayout {
   private final int slop;
   private float downX, downY;
   private boolean dragging, small = true;
-  /** Which order the buttons are in: null before the first render. */
-  private Boolean recordingOrder;
+  /** Which order the buttons are in (recording or not, which assistant first): null before the first render. */
+  private String order;
 
   FloatingPanel(Context context, Actions actions, Drag drag) {
     super(context);
@@ -98,19 +118,47 @@ final class FloatingPanel extends FrameLayout {
     timer.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
     attach = pill(row, "📎", v -> actions.attach());
     name(attach, tr("Add context to this dictation"));
-    call = pill(row, "📞", v -> actions.call());
-    name(call, tr("Hands-free call with your chief"));
+    for (int a = 0; a < Assistants.COUNT; a++) {
+      int assistant = a;
+      calls[a] = pill(row, "📞", v -> actions.call(assistant));
+    }
     close = pill(row, "✕", v -> actions.close());
+    mic = pill(row, "🎙", v -> actions.record());
+    name(mic, tr("Record something new"));
+    retry = pill(row, "↻", v -> actions.retry());
+    name(retry, tr("Try again"));
     insert = pill(row, "📥", v -> actions.insert());
     refine = pill(row, "", v -> actions.refine());
-    chief = pill(row, "", v -> actions.chief());
+    for (int a = 0; a < Assistants.COUNT; a++) {
+      int assistant = a;
+      sends[a] = pill(row, "", v -> actions.send(assistant));
+      // With two assistants, holding one while recording calls it (there's no 📞 of its own).
+      sends[a].setOnLongClickListener(
+          v -> {
+            if (holdCall[assistant] == null) return false; // Shows its name.
+            v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+            actions.call(assistant);
+            return true;
+          });
+      sends[a].setAccessibilityDelegate(
+          new View.AccessibilityDelegate() {
+            @Override
+            public void onInitializeAccessibilityNodeInfo(View host, android.view.accessibility.AccessibilityNodeInfo info) {
+              super.onInitializeAccessibilityNodeInfo(host, info);
+              if (holdCall[assistant] != null)
+                info.addAction(
+                    new android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
+                        android.view.accessibility.AccessibilityNodeInfo.ACTION_LONG_CLICK, holdCall[assistant]));
+            }
+          });
+    }
     extra = new LinearLayout(context);
     extra.setGravity(Gravity.CENTER_VERTICAL);
     LinearLayout.LayoutParams el = new LinearLayout.LayoutParams(-2, -2);
     el.topMargin = dp(6);
     bar.addView(extra, el);
-    fromChief = pill(extra, "🧑‍💼 📥", v -> actions.insertFromChief());
-    name(fromChief, tr("Insert from chief"));
+    received = pill(extra, "🧑‍💼 📥", v -> actions.insertReceived());
+    name(received, tr("Insert text"));
     status = new TextView(context);
     status.setTextColor(0xccffffff);
     status.setTextSize(12);
@@ -170,7 +218,10 @@ final class FloatingPanel extends FrameLayout {
 
   /** Whether every shown button has room for its whole label (for the device tests). */
   boolean fits() {
-    for (TextView t : new TextView[] {attach, timer, close, insert, refine, chief, fromChief}) {
+    java.util.List<TextView> all = new java.util.ArrayList<>(java.util.List.of(attach, timer, close, insert, refine, received, mic, retry));
+    all.addAll(java.util.List.of(sends));
+    all.addAll(java.util.List.of(calls));
+    for (TextView t : all) {
       if (t.getVisibility() != VISIBLE || t.getLayout() == null) continue;
       float need = t.getPaint().measureText(t.getText().toString()) + t.getPaddingLeft() + t.getPaddingRight();
       if (t.getWidth() + 1 < need) return false;
@@ -238,7 +289,9 @@ final class FloatingPanel extends FrameLayout {
     boolean recording = DictationService.RECORDING.equals(m.state());
     boolean working = DictationService.STOPPING.equals(m.state()) || DictationService.UPLOADING.equals(m.state());
     boolean ready = DictationService.done(m.state());
-    small = !recording && !working && !ready;
+    boolean uploading = DictationService.UPLOADING.equals(m.state());
+    boolean unfinished = DictationService.UNFINISHED.equals(m.state());
+    small = !recording && !working && !ready && !unfinished;
     icon.setVisibility(small ? VISIBLE : GONE);
     bar.setVisibility(small ? GONE : VISIBLE);
     if (small) {
@@ -247,25 +300,46 @@ final class FloatingPanel extends FrameLayout {
       return;
     }
     setAlpha(1f);
-    // While recording: ■ ✨ 🧑‍💼 ✕ 📎; afterwards: ✕ 📥 ✨ 🧑‍💼.
-    if (!Boolean.valueOf(recording).equals(recordingOrder)) {
-      recordingOrder = recording;
+    // While recording: ■ ✨ 🧑‍💼 📞 📎 ✕ (with two assistants ■ ✨ P W 📎 ✕); afterwards: 📥 ✨ 🧑‍💼 ✕
+    // (📥 ✨ P W ✕). The ✕ is always last, on the outer edge where close and cancel usually are.
+    java.util.List<Integer> first = new java.util.ArrayList<>();
+    if (m.keyAssistant() >= 0) first.add(m.keyAssistant());
+    for (int a = 0; a < Assistants.COUNT; a++) if (!first.contains(a)) first.add(a);
+    String next = recording + ":" + first;
+    if (!next.equals(order)) {
+      order = next;
       row.removeAllViews();
-      for (TextView t :
-          recording
-              ? new TextView[] {timer, refine, chief, call, close, attach, insert}
-              : new TextView[] {close, insert, refine, chief, timer, attach, call})
-        row.addView(t, new ViewGroup.LayoutParams(-2, dp(40)));
+      java.util.List<TextView> views = new java.util.ArrayList<>();
+      if (recording) {
+        views.addAll(java.util.List.of(timer, refine));
+        for (int a : first) views.addAll(java.util.List.of(sends[a], calls[a]));
+        views.addAll(java.util.List.of(attach, insert, retry, mic, close));
+      } else {
+        views.addAll(java.util.List.of(retry, insert, refine));
+        for (int a : first) views.add(sends[a]);
+        views.addAll(java.util.List.of(mic, timer, attach));
+        for (int a : first) views.add(calls[a]);
+        views.add(close);
+      }
+      for (TextView t : views) row.addView(t, new ViewGroup.LayoutParams(-2, dp(40)));
     }
     attach.setVisibility(recording ? VISIBLE : GONE);
-    call.setVisibility(recording && m.chiefAvailable() ? VISIBLE : GONE);
     attach.setText(m.attached() > 0 ? "📎 " + m.attached() : "📎");
     timer.setVisibility(recording ? VISIBLE : GONE);
     timer.setText("● " + AudioFiles.elapsed(m.elapsed()) + "  ■");
     style(timer, 0xffe5484d, 0);
-    close.setVisibility(working ? GONE : VISIBLE);
-    name(close, recording ? tr("Cancel: nothing is transcribed or sent") : tr("Close"));
-    insert.setVisibility(recording ? GONE : VISIBLE);
+    // Only while the recording is saved (a moment) there's nothing to tap; while it's written
+    // down ✕ stops trying, and you can record something new.
+    close.setVisibility(working && !uploading ? GONE : VISIBLE);
+    name(
+        close,
+        recording
+            ? tr("Cancel: nothing is transcribed or sent")
+            : uploading ? tr("Stop trying: the recording stays in your notes to retry") : tr("Close"));
+    mic.setVisibility(uploading || unfinished ? VISIBLE : GONE);
+    retry.setVisibility(unfinished ? VISIBLE : GONE);
+    style(retry, TEAL, 0);
+    insert.setVisibility(recording || unfinished ? GONE : VISIBLE);
     insert.setText(working ? "…" : "📥");
     name(insert, working ? tr("Transcribing…") : tr("Insert"));
     insert.setEnabled(ready);
@@ -292,32 +366,57 @@ final class FloatingPanel extends FrameLayout {
         refine,
         m.refine().equals(DictationService.DONE) ? TEAL : PILL,
         m.refine().equals(DictationService.QUEUED) || m.refine().equals(DictationService.RUNNING) ? TEAL : 0);
-    chief.setVisibility(m.chiefAvailable() ? VISIBLE : GONE);
-    chief.setText(
-        switch (m.chief()) {
-          case DictationService.QUEUED -> "🧑‍💼 ✓";
-          case DictationService.RUNNING -> "🧑‍💼 …";
-          case DictationService.DONE -> "🧑‍💼 ↗";
-          case DictationService.FAILED -> "🧑‍💼 ↻";
-          default -> "🧑‍💼";
-        });
-    boolean hinted = m.hint() && m.chief().equals(DictationService.IDLE);
-    name(
-        chief,
-        switch (m.chief()) {
-          case DictationService.QUEUED -> tr("🧑‍💼 Chief ✓");
-          case DictationService.RUNNING -> tr("🧑‍💼 Sending…");
-          case DictationService.DONE -> tr("Open chat ↗");
-          case DictationService.FAILED -> tr("🧑‍💼 Send again");
-          default ->
-              hinted ? tr("Chief, suggested: this may be a task for your chief of staff") : tr("🧑‍💼 Chief");
-        });
-    boolean chiefBusy = m.chief().equals(DictationService.QUEUED) || m.chief().equals(DictationService.RUNNING);
-    style(chief, PILL, chiefBusy ? TEAL : hinted ? AMBER : 0);
+    refine.setVisibility(unfinished ? GONE : VISIBLE);
+    boolean several = m.assistants().size() > 1;
+    String[] initials = Assistants.initials(m.names());
+    // Once the dictation is on its way (or kept to try again) it belongs to its assistant: the
+    // other's button goes.
+    boolean bound = !m.send().equals(DictationService.IDLE) && !m.send().equals(DictationService.QUEUED);
+    for (int a = 0; a < Assistants.COUNT; a++) {
+      boolean offered = m.assistants().contains(a);
+      sends[a].setVisibility(offered && !unfinished && (!bound || a == m.assistant()) ? VISIBLE : GONE);
+      // With two, the call is holding the assistant's button: no 📞 of its own.
+      calls[a].setVisibility(offered && recording && !several ? VISIBLE : GONE);
+      holdCall[a] = several && offered && recording ? tr("Hands-free call with %1$s", m.names()[a]) : null;
+      String state = a == m.assistant() ? m.send() : DictationService.IDLE;
+      sends[a].setText(
+          (several ? initials[a] : "🧑‍💼")
+              + switch (state) {
+                case DictationService.QUEUED -> " ✓";
+                case DictationService.RUNNING -> " …";
+                case DictationService.DONE -> " ↗";
+                case DictationService.FAILED -> " ↻";
+                default -> "";
+              });
+      name(
+          sends[a],
+          switch (state) {
+            case DictationService.QUEUED -> tr("Goes to %1$s ✓", m.names()[a]);
+            case DictationService.RUNNING -> tr("Sending to %1$s…", m.names()[a]);
+            case DictationService.DONE -> tr("Open the chat with %1$s ↗", m.names()[a]);
+            case DictationService.FAILED -> tr("Send to %1$s again", m.names()[a]);
+            default -> tr("Send to %1$s", m.names()[a]);
+          });
+      boolean busy = state.equals(DictationService.QUEUED) || state.equals(DictationService.RUNNING);
+      // With two, each its initial in its colour: half see-through, solid with dark ink once it's
+      // chosen or on its way, so it's plain which one it goes to; alone, as always.
+      sends[a].setTypeface(Ui.MEDIUM, several ? Typeface.BOLD : Typeface.NORMAL);
+      sends[a].setTextSize(several ? 16 : 14);
+      sends[a].setTextColor(several && busy ? INK | 0xff000000 : 0xffffffff);
+      if (several) style(sends[a], busy ? Assistants.bright(a) : tint(Assistants.bright(a)), Assistants.bright(a));
+      else style(sends[a], PILL, busy ? TEAL : 0);
+      calls[a].setText("📞");
+      name(calls[a], tr("Hands-free call with %1$s", m.names()[a]));
+    }
     extra.setVisibility(m.reply() ? VISIBLE : GONE);
-    style(fromChief, TEAL, 0);
+    style(received, TEAL, 0);
     status.setText(m.message());
     status.setVisibility(m.message().isEmpty() ? GONE : VISIBLE);
+  }
+
+  /** A colour, half see-through over the panel's dark background. */
+  private static int tint(int color) {
+    return (color & 0x00ffffff) | 0x66000000;
   }
 
   // Dragging: a move past the touch slop anywhere on the panel moves its window; taps still reach

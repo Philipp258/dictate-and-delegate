@@ -1,0 +1,4191 @@
+package app.driftdictation;
+
+import static org.junit.Assert.*;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import org.json.JSONObject;
+import org.junit.Test;
+
+public class HandsFreeTest {
+  /** A test waiting on something that never comes fails instead of hanging the run. */
+  @org.junit.Rule public org.junit.rules.Timeout timeout = org.junit.rules.Timeout.seconds(30);
+
+  /**
+   * The fake's pause ends a stretch after 1 s (the app's after 5 s). The quiet a send or end word
+   * waits for is lowered here to stay under it; tests of that quiet use the app's values.
+   */
+  static final long APP_SEND_QUIET_MS = HandsFreeSession.sendQuietMs, APP_END_QUIET_MS = HandsFreeSession.endQuietMs;
+
+  static {
+    HandsFreeSession.sendQuietMs = 300;
+    HandsFreeSession.endQuietMs = 700;
+  }
+
+  final List<String> send = HandsFree.list(HandsFree.DEFAULT_SEND), end = HandsFree.list(HandsFree.DEFAULT_END);
+
+  @Test
+  public void wordListsComeFromTheSetting() {
+    // English, one word per action, by default: "over", which Jev confirms (see below).
+    assertEquals(List.of("over"), send);
+    assertEquals(List.of("end the call"), end);
+    assertEquals(List.of("a", "b c"), HandsFree.list(" a ,, b c\n ,"));
+    assertEquals(List.of(), HandsFree.list(""));
+  }
+
+  @Test
+  public void aSendWordCountsOnlyAtTheEnd() {
+    assertEquals("Book a table for Friday.", HandsFree.endsWith("Book a table for Friday. Over.", send));
+    assertEquals("book a table", HandsFree.endsWith("book a table, over!", send));
+    assertEquals("Buch einen Tisch.", HandsFree.endsWith("Buch einen Tisch. Schick ab.", HandsFree.list("over, schick ab")));
+    assertEquals("", HandsFree.endsWith("Over.", send));
+    assertEquals(2, HandsFree.endings("…of the two buses. Over. Over.", send));
+    assertEquals(3, HandsFree.endings("…of the two buses. Over. Over. Over.", send));
+    assertEquals(3, HandsFree.endings("Over over, over", send));
+    assertEquals(1, HandsFree.endings("…to Jana over. So, over.", send));
+    assertEquals(1, HandsFree.endings("Over.", send));
+    assertEquals(0, HandsFree.endings("Over the weekend I want to rest.", send));
+    // Not at the end, or only part of a word: keep listening.
+    assertNull(HandsFree.endsWith("Over the weekend I want to rest.", send));
+    assertNull(HandsFree.endsWith("We went to Hanover", send));
+    assertNull(HandsFree.endsWith("I'll hand it over to her soon", send));
+    // "over" ending a sentence matches too: whether it was the send word is Jev's to say.
+    assertEquals("The hall stays closed for 3 days until the fair is", HandsFree.endsWith("The hall stays closed for 3 days until the fair is over.", send));
+    // Apostrophes, accents and case don't matter.
+    assertEquals("Thanks.", HandsFree.endsWith("Thanks. End the call.", end));
+    assertEquals("Danke", HandsFree.endsWith("Danke, das war's!", HandsFree.list("das wars")));
+    // "That's all" alone no longer ends hands-free.
+    assertNull(HandsFree.endsWith("That's all.", end));
+
+    assertNull(HandsFree.endsWith("", send));
+  }
+
+  // ------------------------------------------------------------------ voice activity
+
+  static byte[] frame(int amplitude) {
+    byte[] f = new byte[640];
+    for (int i = 0; i < 320; i++) {
+      int s = (int) (amplitude * Math.sin(i * 2 * Math.PI * 220 / 16000.0));
+      f[2 * i] = (byte) s;
+      f[2 * i + 1] = (byte) (s >> 8);
+    }
+    return f;
+  }
+
+  static void feed(HandsFree.Segmenter s, int amplitude, int ms) {
+    for (int i = 0; i < ms / 20; i++) s.frame(frame(amplitude));
+  }
+
+  @Test
+  public void speechBetweenPausesBecomesOneStretchWithoutTheSilence() {
+    List<byte[]> out = new ArrayList<>();
+    HandsFree.Segmenter s = new HandsFree.Segmenter(3000, out::add);
+    feed(s, 50, 2000); // Room noise.
+    feed(s, 6000, 1000); // Speech.
+    feed(s, 50, 1500); // A short pause: still the same stretch.
+    assertTrue(out.isEmpty());
+    feed(s, 6000, 1000);
+    feed(s, 50, 3100); // The pause that ends it.
+    assertEquals(1, out.size());
+    // 2 s of speech, the 1.5 s pause inside, and 0.3 s before and after; not the 3 s pause.
+    double seconds = out.get(0).length / (double) AudioFiles.BYTES_PER_SECOND;
+    assertEquals(4.1, seconds, 0.1);
+    assertTrue(s.quietMs() >= 3000);
+  }
+
+  @Test
+  public void aClickIsNotSpeechAndFlushEndsAStretch() {
+    List<byte[]> out = new ArrayList<>();
+    HandsFree.Segmenter s = new HandsFree.Segmenter(3000, out::add);
+    feed(s, 50, 1000);
+    feed(s, 9000, 20); // One loud frame.
+    feed(s, 50, 4000);
+    assertTrue(out.isEmpty());
+    feed(s, 6000, 600);
+    assertTrue(s.speaking());
+    s.flush();
+    assertEquals(1, out.size());
+    assertFalse(s.speaking());
+  }
+
+  // ------------------------------------------------------------------ the session
+
+  /** A session whose speech model returns queued texts, one per stretch. */
+  static final class Fake {
+    final List<String> transcripts = new CopyOnWriteArrayList<>(), sent = new CopyOnWriteArrayList<>(),
+        spoken = new CopyOnWriteArrayList<>(), log = new CopyOnWriteArrayList<>();
+    /** The prepared voices let go of (not played). */
+    final List<Object> dropped = new CopyOnWriteArrayList<>();
+    /** Ends the reply being read, played to the end. */
+    volatile Runnable done, fail;
+    /** The voice: its audio starts at once (as long as this is true), or never. */
+    volatile boolean audioStarts = true, audioPlaying, stopped;
+    volatile int heardChars;
+    /** While set, the speech model waits for it (a slow transcription). */
+    volatile java.util.concurrent.CountDownLatch slow;
+    /** While set, sending waits for it (a slow connection). */
+    volatile java.util.concurrent.CountDownLatch slowLink;
+    /** How often the speech model was asked for a part, and for a whole turn of several. */
+    final java.util.concurrent.atomic.AtomicInteger transcriptions = new java.util.concurrent.atomic.AtomicInteger(),
+        wholes = new java.util.concurrent.atomic.AtomicInteger();
+    /** What each part's audio was written down as: a whole turn is its parts' texts. */
+    final java.util.Map<java.nio.ByteBuffer, String> heard = new java.util.concurrent.ConcurrentHashMap<>();
+    /** Each stretch of speech a little louder than the last, so no two parts are the same audio. */
+    int stretches;
+    /** What a whole turn's pass makes of its parts' texts (it hears the words at their edges better). */
+    volatile java.util.function.UnaryOperator<String> wholeAs = t -> t;
+    /** The whole turn's pass fails. */
+    volatile boolean wholeFails;
+    /** While set, the whole turn's pass waits for it (a slow one). */
+    volatile java.util.concurrent.CountDownLatch slowWhole;
+    /** While set, there's no connection: nothing is delivered. */
+    volatile boolean linkDown;
+    /** What preparing a reply does (fetching its audio); by default nothing. */
+    volatile java.util.function.Function<String, Object> prepare = text -> text;
+    final java.util.concurrent.atomic.AtomicLong now = new java.util.concurrent.atomic.AtomicLong(1_000_000);
+    final HandsFreeSession session;
+    /** Set: what's said goes over this link, as in the app, not into "sent". */
+    volatile LinkClient link;
+    /** How many replies are playing or have played: counted once the session knows it started. */
+    final java.util.concurrent.atomic.AtomicInteger plays = new java.util.concurrent.atomic.AtomicInteger();
+    final List<HandsFreeSession.Cue> cues = new CopyOnWriteArrayList<>();
+
+    Fake(String... texts) {
+      transcripts.addAll(List.of(texts));
+      session =
+          new HandsFreeSession(
+              1000,
+              HandsFree.DEFAULT_TAKE_MS,
+              HandsFree.DEFAULT_GATE,
+              HandsFree.LEVEL,
+              HandsFree.list(HandsFree.DEFAULT_SEND),
+              HandsFree.list(HandsFree.DEFAULT_END),
+              wav -> {
+                java.util.concurrent.CountDownLatch l = slow;
+                if (l != null) l.await();
+                List<java.nio.ByteBuffer> parts = parts(wav);
+                if (parts.size() > 1) {
+                  // The whole turn in one pass: what its parts were written down as (once they are).
+                  StringBuilder all = new StringBuilder();
+                  boolean known = heard.containsKey(parts.get(0)); // Else none was written down yet.
+                  for (int i = 0; known && i < 100 && !heard.keySet().containsAll(parts); i++) Thread.sleep(20);
+                  known &= heard.keySet().containsAll(parts);
+                  for (java.nio.ByteBuffer p : parts) {
+                    String t = heard.getOrDefault(p, "");
+                    if (!t.isEmpty()) all.append(all.length() == 0 ? "" : " ").append(t);
+                  }
+                  if (known) {
+                    wholes.incrementAndGet();
+                    java.util.concurrent.CountDownLatch w = slowWhole;
+                    if (w != null) w.await();
+                    if (wholeFails) throw new java.io.IOException("Fake provider error");
+                    return wholeAs.apply(all.toString());
+                  }
+                }
+                // Parts never written down on their own (after a failure): written down together,
+                // once (the same audio again gets the same text).
+                java.nio.ByteBuffer key = java.nio.ByteBuffer.wrap(wav);
+                synchronized (heard) {
+                  String again = heard.get(key);
+                  if (again != null) return again;
+                  transcriptions.incrementAndGet();
+                  String t = transcripts.remove(0);
+                  // The last one at once with its text: a whole turn waits until all are there.
+                  for (java.nio.ByteBuffer p : parts.subList(0, parts.size() - 1)) heard.put(p, "");
+                  heard.put(parts.get(parts.size() - 1), t);
+                  heard.put(key, t);
+                  return t;
+                }
+              },
+              new HandsFreeSession.Sender() {
+                final java.util.concurrent.atomic.AtomicInteger ids = new java.util.concurrent.atomic.AtomicInteger();
+
+                public String newRequest() {
+                  return link != null ? LinkClient.newId() : "r" + ids.incrementAndGet();
+                }
+
+                private void said(HandsFreeSession.Message m, boolean keep) throws java.io.IOException {
+                  link.said(m.request(), "call", LinkCallTest.CALL, m.text(), 5, m.missed(), null, null, keep);
+                }
+
+                public boolean keep(HandsFreeSession.Message m) {
+                  if (link == null) return false;
+                  try {
+                    said(m, true);
+                    return true;
+                  } catch (java.io.IOException ex) {
+                    return false;
+                  }
+                }
+
+                public void back(String request) {
+                  if (link != null) link.back(request);
+                }
+
+                public void leave(String request) {
+                  if (link != null) link.leaveIt(request);
+                }
+
+                public void reading(long n) {
+                  if (link != null) link.reading(n);
+                }
+
+                public void heard(long n) {
+                  if (link != null) link.heard(n);
+                }
+
+                public void send(HandsFreeSession.Message m) throws Exception {
+                  if (link != null) {
+                    said(m, false);
+                    link.await(m.request(), 300, 5_000);
+                    return;
+                  }
+                  java.util.concurrent.CountDownLatch l = slowLink;
+                  if (l != null) l.await();
+                  if (linkDown) throw new java.io.IOException("no connection");
+                  sent.add(m.text() + notes(m.missed()));
+                }
+              },
+              new HandsFreeSession.Speaker() {
+                volatile HandsFreeSession.Playback playback;
+
+                public Object prepare(String request, String text) {
+                  return prepare.apply(text);
+                }
+
+                public void play(String request, String text, Object prepared, HandsFreeSession.Playback p) {
+                  playback = p;
+                  done = () -> p.ended(true);
+                  fail = () -> p.ended(false);
+                  spoken.add(text);
+                  if (audioStarts) p.started(2000);
+                  plays.incrementAndGet();
+                }
+
+                public boolean playing() {
+                  return audioPlaying;
+                }
+
+                public int heardChars() {
+                  return heardChars;
+                }
+
+                public void drop(Object prepared) {
+                  if (prepared != null) dropped.add(prepared);
+                }
+
+                public void stop() {
+                  stopped = true;
+                  HandsFreeSession.Playback p = playback;
+                  playback = null;
+                  done = null;
+                  if (p != null) p.ended(false);
+                }
+              },
+              () -> {});
+      session.onEvent(log::add);
+      session.clock = now::get;
+    }
+
+    private final java.util.concurrent.atomic.AtomicLong items = new java.util.concurrent.atomic.AtomicLong();
+    private final java.util.Map<Long, String> said = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** The assistant says this, as an answer to a message; its number. */
+    long say(String to, String text) {
+      return say(to, text, false);
+    }
+
+    /** The same, by itself: no answer to anything. */
+    long news(String text) {
+      return say("", text, true);
+    }
+
+    private long say(String to, String text, boolean news) {
+      long n = items.incrementAndGet();
+      said.put(n, text);
+      session.reply(to, text, now.get(), n, news, false);
+      return n;
+    }
+
+    /** What didn't play, readable: which reply, and from where. "" when everything did. */
+    String notes(List<LinkClient.Missed> missed) {
+      StringBuilder out = new StringBuilder();
+      for (LinkClient.Missed m : missed) {
+        String text = said.get(m.n()), upTo = m.upTo();
+        assertNotNull("told of a reply that never came: " + m, text);
+        assertTrue(m.toString(), upTo == null || text.startsWith(upTo));
+        out.append(out.length() == 0 ? "\n\n" : "\n");
+        if (upTo == null) out.append("[unknown how much of: \"").append(text).append("\"]");
+        else if (upTo.isEmpty()) out.append("[not played: \"").append(text).append("\"]");
+        else out.append("[heard: \"").append(upTo).append("\"] [not played: \"").append(text.substring(upTo.length()).trim()).append("\"]");
+      }
+      return out.toString();
+    }
+
+    /** What the call's end tells of replies not heard. */
+    String endNote() {
+      return notes(session.endMissed());
+    }
+
+    /** Quiet room for a second, so the background is measured. */
+    void quiet(int ms) {
+      for (int i = 0; i < ms / 20; i++) session.frame(frame(50));
+    }
+
+    /** 1.2 s of speech close to the phone: enough to take the turn. */
+    void speak() {
+      int level = 6000 + 10 * stretches++;
+      for (int i = 0; i < 60; i++) session.frame(frame(level));
+    }
+
+    /** Speech, then the pause that ends the stretch. */
+    void talk() throws Exception {
+      speak();
+      quiet(1200);
+      Thread.sleep(150);
+    }
+  }
+
+  /** A WAV's parts: the session joins them with 0.3 s of exact silence. */
+  static List<java.nio.ByteBuffer> parts(byte[] wav) {
+    List<java.nio.ByteBuffer> out = new ArrayList<>();
+    int start = 44, zeros = 0, gap = AudioFiles.BYTES_PER_SECOND * 3 / 10 / 2;
+    for (int i = 44; i + 1 < wav.length; i += 2) {
+      zeros = wav[i] == 0 && wav[i + 1] == 0 ? zeros + 1 : 0;
+      if (zeros == gap) {
+        out.add(java.nio.ByteBuffer.wrap(java.util.Arrays.copyOfRange(wav, start, i + 2 - 2 * gap)));
+        start = i + 2;
+        zeros = 0;
+      }
+    }
+    out.add(java.nio.ByteBuffer.wrap(java.util.Arrays.copyOfRange(wav, start, wav.length)));
+    return out;
+  }
+
+  static void until(Fake f, java.util.function.BooleanSupplier c) throws Exception {
+    for (int i = 0; i < 100 && !c.getAsBoolean(); i++) Thread.sleep(20);
+    assertTrue(String.join("\n", f.log), c.getAsBoolean());
+  }
+
+  static void until(java.util.function.BooleanSupplier c) throws Exception {
+    for (int i = 0; i < 100 && !c.getAsBoolean(); i++) Thread.sleep(20);
+    assertTrue(c.getAsBoolean());
+  }
+
+  @Test
+  public void partsAddUpAndGoOnTheSendWord() throws Exception {
+    // Each check writes down only the part that's new; the turn is the parts' texts joined.
+    Fake f = new Fake("I was thinking about the trip.", "Let's book the hotel. Over.");
+    f.talk();
+    until(() -> f.session.pending().equals("I was thinking about the trip."));
+    assertEquals(HandsFreeSession.Floor.YOU, f.session.floor());
+    f.talk();
+    until(() -> f.sent.size() == 1);
+    assertEquals("I was thinking about the trip. Let's book the hotel.", f.sent.get(0));
+    assertEquals("", f.session.pending());
+    assertTrue(f.session.ours("r1"));
+    assertFalse(f.session.ours("other"));
+    until(() -> f.session.floor() == HandsFreeSession.Floor.OPEN);
+  }
+
+  @Test
+  public void theEndPhraseSendsWhatCameBeforeAndEnds() throws Exception {
+    Fake f = new Fake("Cancel the meeting. End the call.");
+    f.talk();
+    until(() -> f.session.state() == HandsFreeSession.State.ENDED);
+    until(() -> !f.sent.isEmpty()); // They go as it ends.
+    assertEquals(List.of("Cancel the meeting."), f.sent);
+  }
+
+  @Test
+  public void aReplyOnAnOpenFloorIsReadAndItsEchoIsNeverYourTurn() throws Exception {
+    Fake f = new Fake("Next question. Over.");
+    f.quiet(1000);
+    f.say("r1", "First answer from what I know.");
+    f.say("r1", "The final answer.");
+    until(() -> f.session.floor() == HandsFreeSession.Floor.ASSISTANT);
+    until(() -> !f.spoken.isEmpty());
+    assertEquals(List.of("First answer from what I know."), f.spoken);
+    // What's left of the voice in the microphone after echo cancellation: nothing is captured.
+    for (int i = 0; i < 100; i++) f.session.frame(frame(i % 5 == 0 ? 750 : 350));
+    f.quiet(1200);
+    Thread.sleep(150);
+    assertEquals(1, f.transcripts.size());
+    assertFalse(f.stopped);
+    f.done.run(); // The first finished; the floor opens and the second, held, is read.
+    until(() -> f.spoken.size() == 2);
+    assertEquals(List.of("First answer from what I know.", "The final answer."), f.spoken);
+    f.done.run();
+    assertEquals(HandsFreeSession.Floor.OPEN, f.session.floor());
+    // Its tail right after reading is dropped too.
+    f.talk();
+    assertEquals(1, f.transcripts.size());
+    // After the tail, you're heard again, and nothing of the reply is in your turn.
+    f.now.addAndGet(HandsFreeSession.TAIL_MS + 1);
+    f.talk();
+    until(() -> f.sent.size() == 1);
+    assertEquals("Next question.", f.sent.get(0));
+  }
+
+  /** The reasons on screen, newest first, as one text. */
+  static String reasons(Fake f) {
+    StringBuilder out = new StringBuilder();
+    for (HandsFreeSession.Reason r : f.session.reasons()) out.append(r.text()).append('\n');
+    return out.toString();
+  }
+
+  @Test
+  public void aReplyArrivingWhileYouTalkIsDroppedWhenYourMessageGoesNeverPlaysAndYourMessageSaysSo() throws Exception {
+    // No queue: a reply is dropped once your message goes, not by talking alone.
+    Fake f = new Fake("Also check the train", "to Lisbon. Over.");
+    f.quiet(1000);
+    f.speak(); // You take the floor.
+    assertEquals(HandsFreeSession.Floor.YOU, f.session.floor());
+    f.say("r0", "The flight leaves at nine in the morning and costs about two hundred euros, I think.");
+    assertEquals("it waits while you talk", 1, f.session.held());
+    assertTrue(reasons(f), reasons(f).contains("Reply waits: you're talking"));
+    f.quiet(1200); // A pause, with your words unsent: still your turn.
+    Thread.sleep(150);
+    f.talk();
+    until(() -> f.sent.size() == 1);
+    assertEquals("Also check the train to Lisbon.\n\n[not played: \"The flight leaves at nine in the morning and costs about two hundred euros, I think.\"]", f.sent.get(0));
+    // Your turn is over: the old reply never plays.
+    f.session.tick();
+    Thread.sleep(200);
+    assertTrue(f.spoken.toString(), f.spoken.isEmpty());
+    // The reply to your new message does.
+    f.say("r1", "The train to Lisbon leaves at ten.");
+    until(() -> f.spoken.size() == 1);
+    assertEquals("The train to Lisbon leaves at ten.", f.spoken.get(0));
+    f.done.run();
+    f.session.end();
+    assertEquals("noted once", "", f.endNote());
+  }
+
+  @Test
+  public void repliesWaitingWhenYouStartTalkingAreDroppedOnceYourMessageGoesAndOneForAnOldTurnArrivingLaterToo() throws Exception {
+    Fake f = new Fake("Book the hotel. Over.", "And the car. Over.");
+    f.quiet(1000);
+    sendTurn(f, 1);
+    // Two replies to it whose voice is still being fetched: waiting.
+    java.util.concurrent.CountDownLatch fetching = new java.util.concurrent.CountDownLatch(1);
+    f.prepare = text -> {
+      try {
+        fetching.await();
+      } catch (InterruptedException ex) {
+        Thread.currentThread().interrupt();
+      }
+      return text;
+    };
+    f.say("r1", "Let me look at hotels.");
+    f.say("r1", "The Ritz has a room.");
+    assertEquals(2, f.session.held());
+    f.speak(); // You start talking: they wait.
+    assertEquals(2, f.session.held());
+    // A third answer to the old message while you talk waits too; your message drops all three.
+    f.say("r1", "It costs two hundred a night.");
+    assertEquals(3, f.session.held());
+    fetching.countDown();
+    f.quiet(1200);
+    until(() -> f.sent.size() == 2);
+    assertEquals("And the car.\n\n[not played: \"Let me look at hotels.\"]\n[not played: \"The Ritz has a room.\"]\n[not played: \"It costs two hundred a night.\"]", f.sent.get(1));
+    // Dropped once your words were written down, or with the message itself if it went at once.
+    assertTrue(reasons(f), reasons(f).contains("3 replies weren't played: you were saying something. Your next message says so")
+        || reasons(f).contains("3 replies weren't played: your new message went. It says so"));
+    f.say("r1", "Breakfast is included.");
+    f.session.tick();
+    Thread.sleep(200);
+    assertTrue(f.spoken.toString(), f.spoken.isEmpty());
+    assertTrue(String.join("\n", f.log), String.join("\n", f.log).contains("reply to r1 dropped unplayed (22 characters): it answers an older message than your latest"));
+    until(() -> f.dropped.size() == 3); // Their voices let go once fetched.
+    f.say("r2", "Which car?");
+    until(() -> f.spoken.size() == 1);
+    assertEquals(List.of("Which car?"), f.spoken);
+  }
+
+  @Test
+  public void aReplyPlaysAtOnceInSilenceAndRightAfterYourMessageWent() throws Exception {
+    Fake f = new Fake("Is the table booked? Over.");
+    f.quiet(1000);
+    // Silence: it plays as soon as its voice is ready.
+    f.say("r0", "Good morning.");
+    until(() -> f.spoken.size() == 1);
+    assertFalse(reasons(f), reasons(f).contains("Reply waits"));
+    f.done.run();
+    f.now.addAndGet(HandsFreeSession.TAIL_MS + 1);
+    sendTurn(f, 1);
+    until(() -> f.session.yourTurn(f.now.get()) == null);
+    // Right after your message went: silence again, no pause needed.
+    f.say("r1", "Yes, for eight.");
+    until(() -> f.spoken.size() == 2);
+  }
+
+  @Test
+  public void aReplyToYourMessageOnItsWayWaitsUntilItsGoneButAnOlderOneIsDropped() throws Exception {
+    Fake f = new Fake("Hello. Over.", "Is the table booked? Over.");
+    f.quiet(1000);
+    sendTurn(f, 1);
+    f.slowLink = new java.util.concurrent.CountDownLatch(1);
+    f.talk();
+    until(() -> f.session.phase() == HandsFreeSession.Phase.SENDING);
+    f.say("r1", "Hello there."); // For your first message: you've said more since.
+    f.say("r2", "Checking the booking.");
+    until(() -> reasons(f).contains("Reply waits: your message is being sent"));
+    f.session.tick();
+    assertTrue(f.spoken.isEmpty());
+    f.slowLink.countDown();
+    until(() -> f.sent.size() == 2);
+    until(() -> f.spoken.size() == 1);
+    assertEquals(List.of("Checking the booking."), f.spoken);
+  }
+
+
+  static int count(String text, String what) {
+    return text.split(java.util.regex.Pattern.quote(what), -1).length - 1;
+  }
+
+  /** Talks, then waits for the message to go out. */
+  private static void sendTurn(Fake f, int n) throws Exception {
+    f.talk();
+    until(() -> f.sent.size() == n);
+  }
+
+  /** A reply played to the end, and the microphone open again after it. */
+  private static void hear(Fake f, int spoken) throws Exception {
+    until(() -> f.spoken.size() == spoken);
+    f.done.run();
+    f.now.addAndGet(HandsFreeSession.TAIL_MS + 1);
+  }
+
+  @Test
+  public void aReplyToAnOlderMessageIsntPlayedAndTheNextMessageSaysSo() throws Exception {
+    Fake f = new Fake("Is the table booked? Over.", "And the train? Over.", "Anything else? Over.");
+    f.quiet(1000);
+    sendTurn(f, 1);
+    sendTurn(f, 2);
+    // The answer to the first message comes after the second went: it no longer fits.
+    f.say("r1", "Yes, it's booked for eight.");
+    f.say("r2", "The train leaves at nine.");
+    hear(f, 1);
+    assertEquals(List.of("The train leaves at nine."), f.spoken);
+    String log = String.join("\n", f.log);
+    assertTrue(log, log.contains("reply to r1 dropped unplayed (27 characters): it answers an older message than your latest"));
+    sendTurn(f, 3);
+    assertEquals("Anything else?\n\n[not played: \"Yes, it's booked for eight.\"]", f.sent.get(2));
+    // Noted once.
+    f.session.end();
+    assertEquals("", f.endNote());
+  }
+
+  @Test
+  public void repliesArrivingWhileYouTalkOnArentPlayedAndTheNextMessageSaysSo() throws Exception {
+    Fake f = new Fake("Is the table booked? Over.", "And the train? Over.", "Anything else? Over.");
+    f.quiet(1000);
+    sendTurn(f, 1);
+    // You talk on; three answers to the first message (one an update without a request) come.
+    f.speak();
+    f.say("r1", "One moment, I'm checking the booking for you now.");
+    f.say("r1", "It's booked for eight.");
+    f.news("The window table is free, too.");
+    assertEquals("they wait while you talk", 3, f.session.held());
+    f.quiet(1200);
+    until(() -> f.sent.size() == 2);
+    assertEquals("And the train?\n\n[not played: \"One moment, I'm checking the booking for you now.\"]\n[not played: \"It's booked for eight.\"]\n[not played: \"The window table is free, too.\"]", f.sent.get(1));
+    Thread.sleep(200);
+    assertTrue(f.spoken.toString(), f.spoken.isEmpty());
+    String log = String.join("\n", f.log);
+    assertTrue(log, log.contains("reply to r1 dropped unplayed (22 characters): you're saying something")
+        || log.contains("reply to r1 dropped unplayed (22 characters): your new message went"));
+    f.now.addAndGet(HandsFreeSession.TAIL_MS + 1);
+    sendTurn(f, 3);
+    assertEquals("Anything else?", f.sent.get(2));
+    f.session.end();
+    assertEquals("", f.endNote());
+  }
+
+  @Test
+  public void aCallEndingWithDroppedRepliesNotYetNotedSaysSoAtItsEnd() throws Exception {
+    Fake f = new Fake("Is the table booked? Over.", "And the train? Over.");
+    f.quiet(1000);
+    sendTurn(f, 1);
+    sendTurn(f, 2);
+    f.say("r1", "Yes, it's booked for eight.");
+    f.say("r1", "The window table, as you asked.");
+    f.session.end();
+    assertEquals("\n\n[not played: \"Yes, it's booked for eight.\"]\n[not played: \"The window table, as you asked.\"]", f.endNote());
+    assertTrue(f.spoken.isEmpty());
+  }
+
+  @Test
+  public void aReplyForYourOldTurnArrivingWhileYouTalkIsNeverPlayedOnlyTheNewTurnsIs() throws Exception {
+    // A question asked again before the first answer played: the answer used to play after the
+    // second message. Now it's dropped, and that is told.
+    Fake f = new Fake("Hello, is this working? Over.", "Hello, is this working? Over.", "Book the table. Over.");
+    f.quiet(1000);
+    sendTurn(f, 1);
+    f.speak(); // You ask again; the answer to the first comes meanwhile.
+    f.say("r1", "Yes, it works. Go ahead.");
+    assertEquals("it waits while you talk", 1, f.session.held());
+    f.quiet(1200);
+    until(() -> f.sent.size() == 2);
+    assertEquals("Hello, is this working?\n\n[not played: \"Yes, it works. Go ahead.\"]", f.sent.get(1));
+    f.session.tick();
+    Thread.sleep(200);
+    assertTrue("never played after your turn", f.spoken.isEmpty());
+    f.say("r2", "Yes, I hear you.");
+    hear(f, 1);
+    assertEquals(List.of("Yes, I hear you."), f.spoken);
+    sendTurn(f, 3);
+    assertEquals("played: nothing noted", "Book the table.", f.sent.get(2));
+  }
+
+  @Test
+  public void aReplyToAnOlderMessageArrivingWhileYourNewOneIsOnItsWayIsDroppedTheNewOnesWaits() throws Exception {
+    Fake f = new Fake("Is the table booked? Over.", "And the train? Over.");
+    f.quiet(1000);
+    sendTurn(f, 1);
+    f.now.addAndGet(HandsFreeSession.TAIL_MS + 1);
+    f.slowLink = new java.util.concurrent.CountDownLatch(1);
+    f.talk();
+    until(() -> f.session.phase() == HandsFreeSession.Phase.SENDING);
+    f.say("r1", "Yes, it's booked for eight."); // Tagged: an answer to the first message.
+    // An update without a request, while your message is on its way: it answers that one.
+    f.news("Let me check the trains.");
+    assertEquals(1, f.session.held());
+    Thread.sleep(100);
+    assertTrue(f.spoken.isEmpty());
+    f.slowLink.countDown();
+    until(() -> f.sent.size() == 2);
+    until(() -> f.spoken.size() == 1);
+    assertEquals(List.of("Let me check the trains."), f.spoken);
+    assertTrue(String.join("\n", f.log).contains("reply to r1 dropped unplayed (27 characters): it answers an older message than your latest"));
+  }
+
+  @Test
+  public void aReplyToTheMessageOnItsWayIsOursAndPlaysOnceItsDelivered() throws Exception {
+    Fake f = new Fake("Is the table booked? Over.", "And the train? Over.");
+    f.quiet(1000);
+    // The first message of the call: it answers before the message counts as sent.
+    f.slowLink = new java.util.concurrent.CountDownLatch(1);
+    f.talk();
+    until(() -> f.session.phase() == HandsFreeSession.Phase.SENDING);
+    assertTrue("ours while on its way", f.session.ours("r1"));
+    assertEquals("an update without a request answers it", "r1", f.session.lastRequest());
+    f.say("r1", "Let me check.");
+    f.slowLink.countDown();
+    until(() -> f.sent.size() == 1);
+    until(() -> f.spoken.size() == 1);
+    f.done.run();
+    f.now.addAndGet(HandsFreeSession.TAIL_MS + 1);
+    // The second: a tagged answer to it before it's delivered isn't outdated either.
+    f.slowLink = new java.util.concurrent.CountDownLatch(1);
+    f.talk();
+    until(() -> f.session.phase() == HandsFreeSession.Phase.SENDING);
+    f.say("r2", "Checking the trains.");
+    f.slowLink.countDown();
+    until(() -> f.sent.size() == 2);
+    until(() -> f.spoken.size() == 2);
+    assertEquals(List.of("Let me check.", "Checking the trains."), f.spoken);
+    assertFalse(String.join("\n", f.log).contains("dropped"));
+  }
+
+  @Test
+  public void aMessageThatFailsAfterTheEndLeavesItsNotesForTheEnd() throws Exception {
+    Fake f = new Fake("Is the table booked? Over.", "And the train? Over.", "Anything else? Over.");
+    f.quiet(1000);
+    sendTurn(f, 1);
+    sendTurn(f, 2);
+    f.say("r1", "Yes, it's booked for eight.");
+    f.slowLink = new java.util.concurrent.CountDownLatch(1);
+    f.talk(); // Carries the note; on its way when the call ends.
+    until(() -> f.session.phase() == HandsFreeSession.Phase.SENDING);
+    f.session.end();
+    f.linkDown = true;
+    f.slowLink.countDown();
+    assertTrue(f.session.awaitDelivered(5000));
+    assertEquals(2, f.sent.size());
+    String note = "[not played: \"Yes, it's booked for eight.\"]";
+    assertTrue("its note is free again", f.endNote().contains(note));
+  }
+
+  @Test
+  public void aReplyAfterTheEndIsNeverPlayed() throws Exception {
+    Fake f = new Fake();
+    f.quiet(1000);
+    f.session.end();
+    f.say("r1", "The table is booked.");
+    assertTrue(String.join("\n", f.log).contains("reply to r1 after the call's end (20 characters): not played"));
+    assertTrue(f.spoken.isEmpty());
+  }
+
+  @Test
+  public void anUpdateWithoutARequestWhenNothingIsOnItsWayPlays() throws Exception {
+    Fake f = new Fake("Is the table booked? Over.");
+    f.quiet(1000);
+    sendTurn(f, 1);
+    until(() -> f.session.yourTurn(f.now.get()) == null);
+    f.news("Booked for eight.");
+    until(() -> f.spoken.size() == 1);
+  }
+
+  @Test
+  public void aReplyDroppedWhileYourMessageFailsIsNotedWhenYourWordsGo() throws Exception {
+    Fake f = new Fake("Is the table booked? Over.", "And the train? Over.");
+    f.quiet(1000);
+    sendTurn(f, 1);
+    f.speak();
+    f.say("r1", "Yes, it's booked for eight.");
+    assertEquals("waits: you're talking", 1, f.session.held());
+    f.linkDown = true;
+    f.quiet(1200);
+    for (int i = 0; i < 100 && !f.session.error().startsWith("Not sent"); i++) Thread.sleep(20);
+    assertTrue(String.join("\n", f.log), f.session.error().startsWith("Not sent"));
+    // Your words are kept; the note goes with them.
+    f.linkDown = false;
+    f.now.addAndGet(HandsFreeSession.REPRESS_MS + 1);
+    f.session.sendNow();
+    until(() -> f.sent.size() == 2);
+    assertEquals("And the train?\n\n[not played: \"Yes, it's booked for eight.\"]", f.sent.get(1));
+    assertTrue(f.spoken.isEmpty());
+  }
+
+  @Test
+  public void notesOfAMessageThatCouldntBeSentGoWithTheCallsEnd() throws Exception {
+    Fake f = new Fake("Is the table booked? Over.", "And the train? Over.", "Anything else? Over.");
+    f.quiet(1000);
+    sendTurn(f, 1);
+    sendTurn(f, 2);
+    f.say("r1", "Yes, it's booked for eight."); // Outdated: dropped, to be noted.
+    f.linkDown = true;
+    f.talk(); // Carries the note, and fails.
+    for (int i = 0; i < 100 && !f.session.error().startsWith("Not sent"); i++) Thread.sleep(20);
+    assertTrue(f.session.error().startsWith("Not sent"));
+    f.session.end(); // Your kept words go as your last words, and fail too.
+    assertTrue(f.session.awaitDelivered(5000));
+    assertTrue(f.endNote(), f.endNote().contains("[not played: \"Yes, it's booked for eight.\"]"));
+  }
+
+  @Test
+  public void aNoteGoesWithOneMessageOnlyWhenTheNextGoesBeforeItsDelivered() throws Exception {
+    Fake f = new Fake("Is the table booked? Over.", "And the train? Over.", "Anything else? Over.", "Thanks. Over.");
+    f.quiet(1000);
+    sendTurn(f, 1);
+    sendTurn(f, 2);
+    f.say("r1", "Yes, it's booked for eight.");
+    f.slowLink = new java.util.concurrent.CountDownLatch(1);
+    f.talk(); // A: carries the note, on its way.
+    until(() -> f.session.phase() == HandsFreeSession.Phase.SENDING);
+    f.talk(); // B: handed over before A is delivered.
+    Thread.sleep(300);
+    f.slowLink.countDown();
+    until(() -> f.sent.size() == 4);
+    assertEquals("Anything else?\n\n[not played: \"Yes, it's booked for eight.\"]", f.sent.get(2));
+    assertEquals("Thanks.", f.sent.get(3));
+  }
+
+  @Test
+  public void withLiveTranscriptionYourTurnStartsWithTwoWordsAndHoldsThroughPauses() throws Exception {
+    // In your turn a reply waits; outside it, it plays, and it takes 2 words of yours to make it
+    // your turn.
+    Fake f = new Fake();
+    FakeLive live = new FakeLive(f);
+    f.quiet(1000);
+    f.speak();
+    assertEquals("a sound just started: waits for live text to catch up", "speaking", f.session.yourTurn(f.now.get()));
+    f.now.addAndGet(HandsFreeSession.LIVE_LAG_MS);
+    assertNull("a sound without words: not your turn", f.session.yourTurn(f.now.get()));
+    live.say("So I");
+    assertEquals("unsent words", f.session.yourTurn(f.now.get()));
+    f.now.addAndGet(60_000); // A long thinking pause: still your turn.
+    assertEquals("unsent words", f.session.yourTurn(f.now.get()));
+  }
+
+  @Test
+  public void aReplyToAnOlderMessageIsDroppedAlsoWhenYourNewerOneCouldntBeSent() throws Exception {
+    Fake f = new Fake("Is the table booked? Over.", "And the train? Over.");
+    f.quiet(1000);
+    sendTurn(f, 1);
+    f.linkDown = true;
+    f.talk();
+    for (int i = 0; i < 100 && !f.session.error().startsWith("Not sent"); i++) Thread.sleep(20);
+    assertTrue(String.join("\n", f.log), f.session.error().startsWith("Not sent"));
+    // You've said more since it: it's for before your turn.
+    f.say("r1", "Yes, it's booked for eight.");
+    assertEquals(0, f.session.held());
+    f.session.end();
+    assertTrue(f.session.awaitDelivered(3000));
+    assertTrue(f.endNote(), f.endNote().contains("[not played: \"Yes, it's booked for eight.\"]"));
+  }
+
+  @Test
+  public void aCallEndingWithRepliesStillWaitingTellsTheChiefOnce() throws Exception {
+    Fake f = new Fake("Hold on");
+    f.quiet(1000);
+    f.speak();
+    f.say("r0", "The meeting moved to three.");
+    f.session.end();
+    // Your last words go before the end, and carry the note: the end doesn't repeat it.
+    assertTrue(f.session.awaitDelivered(3000));
+    assertEquals(List.of("Hold on\n\n[not played: \"The meeting moved to three.\"]"), f.sent);
+    assertEquals("", f.endNote());
+  }
+
+  @Test
+  public void aTurnThatComesToNothingLetsTheWaitingReplyPlay() throws Exception {
+    // Noise used to start a turn that dropped the reply, so nothing was ever heard. A reply is
+    // dropped only once your message goes.
+    Fake f = new Fake("");
+    f.quiet(1000);
+    f.speak();
+    f.say("r0", "Here's what I found.");
+    Thread.sleep(100);
+    assertTrue("not while you talk", f.spoken.isEmpty());
+    f.quiet(1200);
+    until(() -> f.transcriptions.get() == 1);
+    until(() -> f.spoken.size() == 1);
+    assertEquals(List.of("Here's what I found."), f.spoken);
+    assertTrue(f.sent.isEmpty());
+    f.done.run();
+    f.session.end();
+    assertEquals("", f.endNote());
+  }
+
+  @Test
+  public void aLoudSoundWithoutWordsOverAReplyNeverStopsIt() throws Exception {
+    // A clatter over the reply. Loud as a voice, two seconds long, but written down it has no
+    // words: the reply plays on.
+    Fake f = playingReply("", "", "", "");
+    f.heardChars = LONG_REPLY.indexOf("Lisbon");
+    assertEquals(-1, talkOverUntilStopped(f, 8000, 100));
+    f.quiet(1200);
+    // While it went on (once or twice), and once it ended: said after the last one.
+    until(() -> reasons(f).contains("A sound over the reply had no words of yours: it plays on"));
+    assertEquals(HandsFreeSession.State.READING, f.session.state());
+    assertFalse(f.stopped);
+    f.done.run();
+    assertEquals(HandsFreeSession.State.LISTENING, f.session.state());
+    f.session.end();
+    assertEquals("heard to its end: nothing to note", "", f.endNote());
+    assertTrue(f.sent.isEmpty());
+    assertEquals(HandsFreeSession.Floor.OPEN, f.session.floor());
+  }
+
+  @Test
+  public void oneWordOverAReplyDoesntStopItTwoDo() throws Exception {
+    Fake f = playingReply("Hmm, yes", "", "Wait, stop");
+    f.heardChars = LONG_REPLY.indexOf("Lisbon");
+    // "Hmm, yes": a filler and one word.
+    for (int i = 0; i < 60; i++) f.session.frame(frame(8000));
+    f.quiet(1200);
+    until(() -> f.transcriptions.get() >= 1);
+    Thread.sleep(100);
+    assertFalse(f.stopped);
+    // "Wait, stop": two words of yours.
+    assertTrue(talkOverUntilStopped(f, 8000, 200) > 0);
+    assertEquals(HandsFreeSession.State.LISTENING, f.session.state());
+    until(() -> reasons(f).contains("Reply stopped"));
+    assertTrue(String.join("\n", f.log).contains("barge-in: 2 word(s) of yours heard over the reply (\"Wait, stop\")"));
+  }
+
+  @Test
+  public void wordsOfTheReplyItselfAreItsEchoNotYours() {
+    String reply = LONG_REPLY;
+    int at = reply.indexOf("Lisbon");
+    assertEquals(0, HandsFreeSession.ownWords("The train to Lisbon", reply, at));
+    assertEquals(0, HandsFreeSession.ownWords("um, uh, hmm.", reply, at));
+    assertEquals(1, HandsFreeSession.ownWords("Okay.", reply, at));
+    assertEquals(2, HandsFreeSession.ownWords("Wait, stop.", reply, at));
+    assertEquals(2, HandsFreeSession.ownWords("Hold on, the train", reply, at));
+    String longer = "The flight is booked. " + "Nothing else is planned for that day. ".repeat(10);
+    assertEquals("far from where it plays, a word of it is yours", 1, HandsFreeSession.ownWords("flight", longer, longer.length()));
+    assertEquals(0, HandsFreeSession.ownWords("", reply, at));
+    assertEquals("short words are yours", 2, HandsFreeSession.ownWords("Stop it", reply, at));
+    assertEquals(0, HandsFreeSession.ownWords("Thanks for watching!", reply, at));
+    assertEquals(2, HandsFreeSession.ownWords("don't go", "", 0));
+  }
+
+  @Test
+  public void aReplyThatWouldPlayIntoYourWordsIsDroppedAndYourNextMessageSaysSo() throws Exception {
+    // A reply that would play in your turn is dropped, and the assistant is told, so it can say it
+    // again.
+    Fake f = new Fake("I'm still thinking about", "the hotel. Over.");
+    f.session.judge = (said, ending) -> said.endsWith("Over.") ? verdict("over", 0.95, 0) : verdict("unfinished", 0.1, 0);
+    f.quiet(1000);
+    f.speak();
+    f.say("r0", "Your table is booked.");
+    Thread.sleep(100);
+    assertTrue("not while you talk", f.spoken.isEmpty());
+    f.quiet(1200); // Jev: not done. Your words are there: the reply is dropped, not kept.
+    until(() -> f.session.held() == 0);
+    for (int i = 0; i < 5; i++) {
+      f.session.tick();
+      f.quiet(500);
+    }
+    Thread.sleep(150);
+    assertTrue("never into your pause, nor after it", f.spoken.isEmpty());
+    assertTrue(reasons(f), reasons(f).contains("A reply wasn't played: you were saying something. Your next message says so"));
+    assertTrue(String.join("\n", f.log), String.join("\n", f.log).contains("reply to r0 dropped unplayed (21 characters): you're saying something ("));
+    f.talk();
+    until(() -> f.sent.size() == 1);
+    assertEquals("I'm still thinking about the hotel.\n\n[not played: \"Your table is booked.\"]", f.sent.get(0));
+    Thread.sleep(150);
+    assertTrue(f.spoken.isEmpty());
+  }
+
+  @Test
+  public void aReplyDroppedForYourWordsIsToldWithTheCallsEndIfNoMessageGoes() throws Exception {
+    Fake f = new Fake("I'm still thinking about");
+    f.session.judge = (said, ending) -> verdict("unfinished", 0.1, 0);
+    f.quiet(1000);
+    f.speak();
+    f.quiet(1200);
+    until(() -> "unsent words".equals(f.session.yourTurn(f.now.get())));
+    f.say("r0", "Your table is booked.");
+    assertEquals(0, f.session.held());
+    f.session.end(false);
+    assertTrue(f.spoken.isEmpty());
+    assertTrue(f.endNote(), f.endNote().contains("[not played: \"Your table is booked.\"]"));
+  }
+
+  @Test
+  public void overAloneJustAfterYourMessageWentDoesntDropItsReply() throws Exception {
+    // "over" said after Jev already sent the message dropped the reply to it, and then came to
+    // nothing.
+    Fake f = new Fake("Book the table for Friday. Over.", "Over.");
+    f.quiet(1000);
+    sendTurn(f, 1);
+    f.speak(); // "Over." out of habit.
+    f.say("r1", "Booked for Friday.");
+    f.quiet(1200);
+    until(() -> f.spoken.size() == 1);
+    assertEquals(List.of("Booked for Friday."), f.spoken);
+    assertEquals(1, f.sent.size());
+  }
+
+  @Test
+  public void fillersAndNoiseTextsDontCountAsWordsThatDropAReply() throws Exception {
+    Fake f = new Fake("Thank you.", "Um, uh.");
+    f.quiet(1000);
+    f.speak();
+    f.say("r0", "Your table is booked.");
+    f.quiet(1200);
+    until(() -> "unsent words".equals(f.session.yourTurn(f.now.get())));
+    f.session.tick();
+    Thread.sleep(100);
+    // Not words of yours that drop it: it's still there (it waits for your turn to end).
+    assertEquals(String.join("\n", f.log), 1, f.session.held());
+    assertFalse(String.join("\n", f.log).contains("dropped unplayed"));
+  }
+
+  @Test
+  public void noiseBelowTheThresholdsNeverTakesTheFloor() throws Exception {
+    Fake f = new Fake("should not be transcribed");
+    f.quiet(2000);
+    // Distant voices: not much louder than the background.
+    for (int i = 0; i < 100; i++) f.session.frame(frame(120));
+    // A click-like loud sound: under the 0.1 s a loud burst needs, far under the voice to take the turn.
+    for (int i = 0; i < 4; i++) f.session.frame(frame(6000));
+    f.quiet(1000);
+    Thread.sleep(150);
+    assertEquals(1, f.transcripts.size());
+    assertEquals(HandsFreeSession.Floor.OPEN, f.session.floor());
+    // So a reply is read right away.
+    f.say("r0", "An answer.");
+    until(() -> f.spoken.size() == 1);
+    assertEquals(List.of("An answer."), f.spoken);
+    assertTrue(String.join("\n", f.log), String.join("\n", f.log).contains("noise ignored"));
+  }
+
+  @Test
+  public void onceYouHaveTheFloorAShortOverStillCounts() throws Exception {
+    Fake f = new Fake("Book the hotel", "over");
+    f.talk();
+    until(() -> f.session.pending().equals("Book the hotel"));
+    for (int i = 0; i < 20; i++) f.session.frame(frame(6000)); // 0.4 s: "Over."
+    f.quiet(1200);
+    until(() -> f.sent.size() == 1);
+    assertEquals("Book the hotel", f.sent.get(0));
+  }
+
+  @Test
+  public void aDictationSwitchedToHandsFreeStartsTheFirstTurn() throws Exception {
+    Fake f = new Fake("I was dictating about the trip", "and the budget. Over.");
+    java.io.ByteArrayOutputStream dictated = new java.io.ByteArrayOutputStream();
+    for (int i = 0; i < 50; i++) dictated.writeBytes(frame(3000)); // A second of what was dictated.
+    f.session.seed(dictated.toByteArray());
+    until(() -> f.session.pending().equals("I was dictating about the trip"));
+    f.talk();
+    until(() -> f.sent.size() == 1);
+    assertEquals("I was dictating about the trip and the budget.", f.sent.get(0));
+  }
+
+  @Test
+  public void thePhaseIsListeningWorkingOrReading() throws Exception {
+    Fake f = new Fake("Book the hotel. Over.");
+    assertEquals(HandsFreeSession.Phase.LISTENING, f.session.phase());
+    f.talk();
+    until(() -> f.sent.size() == 1);
+    until(() -> f.session.phase() == HandsFreeSession.Phase.WORKING);
+    f.say("r1", "On it, first thoughts.");
+    until(() -> f.spoken.size() == 1);
+    assertEquals(HandsFreeSession.Phase.READING, f.session.phase());
+    f.done.run();
+    assertEquals(HandsFreeSession.Phase.WORKING, f.session.phase());
+    f.say("r1", "The hotel is booked.");
+    until(() -> f.spoken.size() == 2);
+    f.done.run();
+    assertEquals("more may come", HandsFreeSession.Phase.WORKING, f.session.phase());
+    f.session.done("r1");
+    assertEquals(HandsFreeSession.Phase.LISTENING, f.session.phase());
+    assertEquals("", f.session.error());
+  }
+
+  @Test
+  public void theButtonSendsAndNoSilenceEverSendsOrEndsTheCall() throws Exception {
+    // No end after 2 minutes of silence: only you end the call.
+    Fake f = new Fake("Remind me to call Jana", "and buy milk", "and bread");
+    f.session.tick();
+    f.talk();
+    until(() -> !f.session.pending().isEmpty());
+    f.session.sendNow();
+    until(() -> f.sent.size() == 1);
+    assertEquals("Remind me to call Jana", f.sent.get(0));
+    f.talk();
+    until(() -> !f.session.pending().isEmpty());
+    // Twelve hours of quiet: the call goes on, your words are kept and not sent.
+    for (int i = 0; i < 12 * 60; i++) {
+      f.now.addAndGet(60_000);
+      f.quiet(20);
+      f.session.tick();
+    }
+    Thread.sleep(200);
+    assertEquals(HandsFreeSession.State.LISTENING, f.session.state());
+    assertEquals("", f.session.endedBy);
+    assertEquals(1, f.sent.size());
+    assertEquals("and buy milk", f.session.pending());
+    // What you say then goes on after them, and Send still sends it all.
+    f.talk();
+    until(() -> f.session.pending().contains("bread"));
+    f.session.sendNow();
+    until(() -> f.sent.size() == 2);
+    assertEquals("and buy milk and bread", f.sent.get(1));
+  }
+
+  @Test
+  public void withNothingUnsentALongSilenceKeepsTheCallOpenAndAReplyStillPlays() throws Exception {
+    Fake f = new Fake("Book the hotel. Over.");
+    f.talk();
+    until(() -> f.sent.size() == 1);
+    for (int i = 0; i < 3 * 60; i++) {
+      f.now.addAndGet(60_000);
+      f.quiet(20);
+      f.session.tick();
+    }
+    assertEquals(HandsFreeSession.State.LISTENING, f.session.state());
+    f.say("r1", "Booked.");
+    until(() -> f.spoken.size() == 1);
+    f.done.run();
+    f.now.addAndGet(3 * 3600_000L);
+    f.session.tick();
+    assertEquals(HandsFreeSession.State.LISTENING, f.session.state());
+    assertEquals(List.of("Book the hotel."), f.sent);
+  }
+
+  @Test
+  public void theButtonPressedWhileTheLastPartIsBeingWrittenDownSendsIt() throws Exception {
+    // The part ended (short pause) and the speech model is still working when the button is
+    // pressed: it must go once written down, not be dropped as an empty turn.
+    Fake f = new Fake("Book a table for four, tonight at eight");
+    f.slow = new java.util.concurrent.CountDownLatch(1);
+    f.talk();
+    assertEquals("", f.session.pending());
+    f.session.sendNow();
+    f.slow.countDown();
+    until(() -> f.sent.size() == 1);
+    assertEquals("Book a table for four, tonight at eight", f.sent.get(0));
+    assertEquals("", f.session.pending());
+  }
+
+  @Test
+  public void theButtonWaitsForEveryPartStillBeingWrittenDown() throws Exception {
+    Fake f = new Fake("First part.", "Second part.");
+    f.slow = new java.util.concurrent.CountDownLatch(1);
+    f.talk();
+    f.talk();
+    f.session.sendNow();
+    f.slow.countDown();
+    until(() -> f.sent.size() == 1);
+    Thread.sleep(200);
+    assertEquals(1, f.sent.size());
+    assertEquals("First part. Second part.", f.sent.get(0));
+  }
+
+  @Test
+  public void aPressShowsSendingAtOnceAndASecondPressDoesNothing() throws Exception {
+    Fake f = new Fake("Book the table");
+    f.slow = new java.util.concurrent.CountDownLatch(1);
+    f.talk();
+    f.session.sendNow();
+    assertEquals(HandsFreeSession.Phase.SENDING, f.session.phase());
+    f.session.sendNow();
+    f.slow.countDown();
+    until(() -> f.sent.size() == 1);
+    Thread.sleep(200);
+    assertEquals(1, f.sent.size());
+    assertTrue(f.log.stream().anyMatch(l -> l.contains("send pressed again")));
+  }
+
+  @Test
+  public void aPressRightAfterAMessageWentDoesntSendTheNextWordsOnTheirOwn() throws Exception {
+    // A second press for the same message used to send the next fragment.
+    Fake f = new Fake("That was the whole thing.", "won't need the");
+    f.talk();
+    until(() -> !f.session.pending().isEmpty());
+    f.session.sendNow();
+    until(() -> f.sent.size() == 1);
+    f.talk();
+    until(() -> f.session.pending().equals("won't need the"));
+    f.session.sendNow(); // Same instant on the fake clock: a repeated press.
+    Thread.sleep(200);
+    assertEquals(1, f.sent.size());
+    assertEquals("won't need the", f.session.pending());
+    f.now.addAndGet(HandsFreeSession.REPRESS_MS + 1);
+    f.session.sendNow();
+    until(() -> f.sent.size() == 2);
+    assertEquals("won't need the", f.sent.get(1));
+  }
+
+  @Test
+  public void whatYouSayNextIsWrittenDownWhileBbIsSlow() throws Exception {
+    // Delivering a message must not hold up writing down the next turn, and messages keep their order.
+    Fake f = new Fake("First message. Over.", "Second message. Over.");
+    f.slowLink = new java.util.concurrent.CountDownLatch(1);
+    f.talk();
+    until(() -> f.session.phase() == HandsFreeSession.Phase.SENDING);
+    f.talk();
+    until(() -> f.log.stream().anyMatch(l -> l.contains("Second message")));
+    assertEquals(0, f.sent.size());
+    f.slowLink.countDown();
+    until(() -> f.sent.size() == 2);
+    assertEquals("First message.", f.sent.get(0));
+    assertEquals("Second message.", f.sent.get(1));
+  }
+
+  @Test
+  public void theLastMessageStillGoesWhenTheCallEndsWithIt() throws Exception {
+    Fake f = new Fake("Order the parts, end the call");
+    f.slowLink = new java.util.concurrent.CountDownLatch(1);
+    f.talk();
+    until(() -> f.session.state() == HandsFreeSession.State.ENDED);
+    f.slowLink.countDown();
+    assertTrue(f.session.awaitDelivered(2000));
+    assertEquals(1, f.sent.size());
+    assertEquals("Order the parts", f.sent.get(0));
+  }
+
+  @Test
+  public void theVoiceRequestNamesModelAndVoice() throws Exception {
+    JSONObject b = Voice.body(Voice.KOKORO, "Hello");
+    assertEquals("hexgrad/kokoro-82m", b.getString("model"));
+    assertEquals("af_heart", b.getString("voice"));
+    assertEquals("mp3", b.getString("response_format"));
+    assertEquals(Voice.KOKORO, Voice.choice("nonsense"));
+    assertEquals(Voice.ELEVEN, Voice.choice("eleven"));
+  }
+
+  // ------------------------------------------------------------------ the voice never leaves you stuck
+
+  @Test
+  public void whileAReplysAudioIsFetchedTheFloorStaysOpenAndYouCanTalk() throws Exception {
+    Fake f = new Fake("Wait, one more thing. Over.");
+    java.util.concurrent.CountDownLatch fetched = new java.util.concurrent.CountDownLatch(1);
+    f.prepare =
+        text -> {
+          try {
+            fetched.await();
+          } catch (InterruptedException ignored) {
+            /* Go on. */
+          }
+          return text;
+        };
+    f.quiet(1000);
+    f.say("r0", "Here's the answer.");
+    Thread.sleep(100);
+    // Not read yet: the microphone is on and the floor open.
+    assertEquals(HandsFreeSession.State.LISTENING, f.session.state());
+    assertEquals(HandsFreeSession.Floor.OPEN, f.session.floor());
+    f.speak(); // You take it meanwhile: the reply waits.
+    fetched.countDown();
+    Thread.sleep(100);
+    assertTrue(f.spoken.isEmpty());
+    f.quiet(1200);
+    until(() -> f.sent.size() == 1); // Your message went: dropped, its voice let go.
+    until(() -> f.dropped.size() == 1);
+    assertEquals("Wait, one more thing.\n\n[not played: \"Here's the answer.\"]", f.sent.get(0));
+    f.session.tick();
+    Thread.sleep(200);
+    assertTrue(f.spoken.isEmpty());
+  }
+
+  @Test
+  public void audioThatNeverStartsIsGivenUpSoonAndNotedAsNotHeard() throws Exception {
+    Fake f = new Fake("What did you say? Over.");
+    f.audioStarts = false;
+    f.quiet(1000);
+    f.say("r0", "The meeting moved to three.");
+    until(() -> f.spoken.size() == 1);
+    assertEquals(HandsFreeSession.State.READING, f.session.state());
+    f.session.tick();
+    assertEquals(HandsFreeSession.State.READING, f.session.state()); // Not yet.
+    // Tried once more (its voice fetched afresh), then it counts as not heard.
+    for (int i = 1; i <= 1 + HandsFreeSession.RETRIES; i++) {
+      int tries = i;
+      until(() -> f.spoken.size() == tries);
+      f.now.addAndGet(HandsFreeSession.START_MS + 1);
+      f.session.tick();
+    }
+    assertEquals(HandsFreeSession.State.LISTENING, f.session.state());
+    assertEquals(1, f.session.unheard());
+    assertEquals(1 + HandsFreeSession.RETRIES, f.spoken.size());
+    f.now.addAndGet(HandsFreeSession.TAIL_MS + 1);
+    f.talk();
+    until(() -> f.sent.size() == 1);
+    assertEquals("What did you say?\n\n[not played: \"The meeting moved to three.\"]", f.sent.get(0));
+    assertEquals(0, f.session.unheard());
+  }
+
+  @Test
+  public void audioThatPlaysFarTooLongIsLetGo() throws Exception {
+    Fake f = new Fake();
+    f.quiet(1000);
+    f.say("r0", "A reply of two seconds.");
+    until(() -> f.spoken.size() == 1);
+    f.now.addAndGet(2000 + HandsFreeSession.OVERRUN_MS - 100);
+    f.session.tick();
+    assertEquals(HandsFreeSession.State.READING, f.session.state()); // Still within its length.
+    f.now.addAndGet(200);
+    f.session.tick();
+    assertEquals(HandsFreeSession.State.LISTENING, f.session.state());
+    assertTrue(String.join("\n", f.log), String.join("\n", f.log).contains("played too long"));
+  }
+
+  @Test
+  public void aVoiceThatFailsReturnsToListeningAtOnce() throws Exception {
+    Fake f = new Fake();
+    f.audioStarts = false;
+    f.quiet(1000);
+    f.say("r0", "Can't be played.");
+    for (int i = 1; i <= 1 + HandsFreeSession.RETRIES; i++) {
+      int tries = i;
+      until(() -> f.spoken.size() == tries);
+      f.fail.run(); // The player reports an error before any audio.
+    }
+    assertEquals(HandsFreeSession.State.LISTENING, f.session.state());
+    assertEquals(1, f.session.unheard());
+  }
+
+  @Test
+  public void aReplyWhoseVoiceFailsIsTriedAgainAndHeard() throws Exception {
+    Fake f = new Fake();
+    f.audioStarts = false;
+    f.quiet(1000);
+    f.say("r0", "The table is booked.");
+    until(() -> f.spoken.size() == 1);
+    f.audioStarts = true; // Played the second time.
+    f.fail.run(); // Android's voice couldn't play it.
+    until(() -> f.spoken.size() == 2); // Its voice fetched again, and played.
+    f.done.run();
+    assertEquals(0, f.session.unheard());
+    assertTrue(reasons(f), reasons(f).contains("Reply couldn't be played (the voice stopped): trying again"));
+  }
+
+  @Test
+  public void writingDownThatHangsIsGivenUpTriedOnceMoreAndShown() throws Exception {
+    long was = HandsFreeSession.writeTimeoutMs;
+    HandsFreeSession.writeTimeoutMs = 300;
+    try {
+      Fake f = new Fake("Book the table", "Book the table");
+      f.slow = new java.util.concurrent.CountDownLatch(1); // Both tries hang.
+      f.talk();
+      until(() -> f.session.checkStep().equals("writing"));
+      assertEquals(HandsFreeSession.Live.WRITING, f.session.live());
+      until(() -> reasons(f).contains("Writing down took over ") && reasons(f).contains(": trying once more"));
+      until(() -> reasons(f).contains("Couldn't write down"));
+      f.slow.countDown();
+      // Kept: Send writes it down and sends it.
+      f.session.sendNow();
+      until(() -> f.sent.size() == 1);
+    } finally {
+      HandsFreeSession.writeTimeoutMs = was;
+    }
+  }
+
+  @Test
+  public void wordsNotSentWhenTheCallEndsAreSentBeforeItsEnd() throws Exception {
+    Fake f = new Fake("And also look at the latency");
+    f.session.judge = (said, ending) -> verdict("more", 0.1, 0);
+    f.talk();
+    until(() -> f.session.pending().equals("And also look at the latency"));
+    f.session.end();
+    assertTrue(f.session.awaitDelivered(2000));
+    assertEquals(List.of("And also look at the latency"), f.sent);
+    assertTrue(String.join("\n", f.log), String.join("\n", f.log).contains("they're sent before the call's end"));
+  }
+
+  @Test
+  public void wordsNotYetWrittenDownWhenTheCallEndsAreWrittenDownAndSent() throws Exception {
+    Fake f = new Fake("Order the parts");
+    f.quiet(1000);
+    f.speak(); // Still talking when the call ends: the part ends with it.
+    f.session.end();
+    assertTrue(f.session.awaitDelivered(3000));
+    assertEquals(List.of("Order the parts"), f.sent);
+  }
+
+  @Test
+  public void aTranscriptionThatFailsKeepsYourWordsAndTheNextCheckTriesAgain() throws Exception {
+    Fake f = new Fake(); // No transcripts queued: the speech model fails.
+    f.quiet(1000);
+    f.talk();
+    until(() -> !f.session.error().isEmpty());
+    // Your turn is kept: a reply waits for it.
+    assertEquals(HandsFreeSession.Floor.YOU, f.session.floor());
+    f.say("r0", "Read now.");
+    f.quiet(400);
+    Thread.sleep(100);
+    assertTrue(f.spoken.isEmpty());
+    f.transcripts.add("Book the hotel. Over.");
+    f.talk();
+    until(() -> f.sent.size() == 1);
+    assertEquals("Book the hotel.\n\n[not played: \"Read now.\"]", f.sent.get(0));
+    f.session.tick();
+    Thread.sleep(200);
+    assertTrue("dropped: it was for before your turn", f.spoken.isEmpty());
+  }
+
+  @Test
+  public void aReplyLongerThanItsEstimateIsNeverCutWhileItsAudioPlays() throws Exception {
+    Fake f = new Fake();
+    f.quiet(1000);
+    f.say("r0", "A long reply that takes longer than the voice said.");
+    until(() -> f.spoken.size() == 1);
+    f.audioPlaying = true;
+    for (int i = 0; i < 30; i++) { // A minute past its two seconds, still playing.
+      f.now.addAndGet(2000);
+      f.session.tick();
+    }
+    assertEquals(HandsFreeSession.State.READING, f.session.state());
+    f.done.run(); // Played to the end: heard.
+    assertEquals(HandsFreeSession.State.LISTENING, f.session.state());
+    assertEquals(0, f.session.unheard());
+  }
+
+  // ------------------------------------------------------------------ talking over a reply
+
+  static final String LONG_REPLY =
+      "The flight leaves at nine in the morning from gate twelve. The train to Lisbon costs about forty euros if you book today.";
+
+  /** A reply playing, what's left of its echo after the phone's echo cancellation in the mic. */
+  static Fake playingReply(String... transcripts) throws Exception {
+    Fake f = new Fake(transcripts);
+    f.quiet(1000);
+    f.say("r1", LONG_REPLY);
+    until(() -> f.spoken.size() == 1);
+    for (int i = 0; i < 100; i++) f.session.frame(frame(i % 7 == 0 ? 700 : 300)); // Its leftover echo.
+    assertFalse("its own echo doesn't stop it", f.stopped);
+    f.heardChars = LONG_REPLY.indexOf("from gate");
+    return f;
+  }
+
+  /**
+   * Feeds your speech over the reply (a frame each 5 ms: what's heard is written down meanwhile)
+   * until it stops, at most limit frames: how many it took, -1 if it didn't.
+   */
+  static int talkOverUntilStopped(Fake f, int amplitude, int limit) throws Exception {
+    for (int i = 1; i <= limit; i++) {
+      f.session.frame(frame(amplitude));
+      Thread.sleep(5);
+      if (f.stopped) return i;
+    }
+    return -1;
+  }
+
+  @Test
+  public void talkingOverAReplyPausesItAndYourMessageDropsTheRestAndSaysHowFarYouHeard() throws Exception {
+    // Without live transcription: what you say over it is written down to check for words.
+    Fake f = playingReply("Hold on, book", "Hold on, book the train instead.", "Over.");
+    f.heardChars = LONG_REPLY.indexOf("Lisbon");
+    int frames = talkOverUntilStopped(f, 8000, 200); // You, over the reply.
+    assertTrue("stopped once your words were heard: " + frames, frames > 0);
+    assertEquals(HandsFreeSession.State.LISTENING, f.session.state());
+    assertEquals("written down to check", 1, f.transcriptions.get());
+    until(() -> reasons(f).contains("Reply stopped")); // Logged on the checking thread, after the stop.
+    String log = String.join("\n", f.log);
+    assertTrue(log, log.contains("barge-in: 2 word(s) of yours heard over the reply (\"Hold on, book\")"));
+    assertTrue(reasons(f), reasons(f).contains("Reply stopped: you talked over it. Your next message says how far you heard"));
+    assertEquals("the rest isn't played again", 0, f.session.held());
+    // You go on: all of it is your turn.
+    for (int i = 0; i < 30; i++) f.session.frame(frame(8000));
+    f.quiet(1200);
+    until(() -> f.session.pending().equals("Hold on, book the train instead."));
+    f.talk();
+    until(() -> f.sent.size() == 1);
+    assertEquals("Hold on, book the train instead.\n\n[heard: \"The flight leaves at nine in the morning from gate twelve. The train to\"] [not played: \"Lisbon costs about forty euros if you book today.\"]", f.sent.get(0));
+    // Nothing of it plays again.
+    f.quiet(3000);
+    f.now.addAndGet(30_000);
+    f.session.tick();
+    Thread.sleep(200);
+    assertEquals(List.of(LONG_REPLY), f.spoken);
+    assertEquals(0, f.session.unheard());
+  }
+
+  @Test
+  public void aReplyTalkedOverWithNoMessageAfterItIsNotedWithTheCallsEnd() throws Exception {
+    Fake f = playingReply("Hold on", "");
+    f.heardChars = LONG_REPLY.indexOf("twelve");
+    assertTrue(talkOverUntilStopped(f, 8000, 200) > 0);
+    f.quiet(1200); // Your turn's words: none in the end, nothing to send.
+    until(() -> f.transcriptions.get() == 2);
+    Thread.sleep(100);
+    f.session.end();
+    assertEquals("\n\n[heard: \"The flight leaves at nine in the morning from gate\"] [not played: \"twelve. The train to Lisbon costs about forty euros if you book today.\"]", f.endNote());
+    assertTrue(f.sent.isEmpty());
+  }
+
+  @Test
+  public void aReplyArrivingWhileYouTalkIsDroppedAlsoWhenYouSendWithTheButton() throws Exception {
+    Fake f = new Fake("I was thinking about the trip");
+    f.quiet(1000);
+    f.speak();
+    f.say("r1", "Your table is booked.");
+    Thread.sleep(150);
+    assertTrue("not while you talk", f.spoken.isEmpty());
+    f.quiet(1600); // Your pause: your words unsent, still your turn.
+    Thread.sleep(150);
+    f.session.sendNow();
+    until(() -> f.sent.size() == 1);
+    assertEquals("I was thinking about the trip\n\n[not played: \"Your table is booked.\"]", f.sent.get(0));
+    f.session.tick();
+    Thread.sleep(200);
+    assertTrue("never after your turn either", f.spoken.isEmpty());
+  }
+
+  @Test
+  public void clattersAndItsOwnEchoNeverStopAReply() throws Exception {
+    Fake f = playingReply();
+    for (int i = 0; i < 6; i++) {
+      for (int k = 0; k < 10; k++) f.session.frame(frame(9000)); // 200 ms, far louder than the room.
+      for (int k = 0; k < 80; k++) f.session.frame(frame(300)); // 1.6 s of its leftover echo.
+    }
+    assertFalse(f.stopped);
+    assertEquals(HandsFreeSession.State.READING, f.session.state());
+    assertEquals(HandsFreeSession.Live.PLAYING, f.session.live());
+    assertEquals(0, f.transcriptions.get());
+    f.done.run();
+    assertEquals(0, f.session.unheard());
+    assertEquals("", f.session.pending());
+  }
+
+  @Test
+  public void whatWasHeardOfAReplyIsItsWordsFromTheBeginning() {
+    assertEquals("The flight leaves at nine in the morning from gate", HandsFreeSession.heardWords(LONG_REPLY, LONG_REPLY.indexOf("twelve")));
+    // A word cut in the middle isn't counted as heard.
+    assertEquals("The flight", HandsFreeSession.heardWords(LONG_REPLY, LONG_REPLY.indexOf("leaves") + 3));
+    assertEquals(LONG_REPLY, HandsFreeSession.heardWords(LONG_REPLY, LONG_REPLY.length()));
+    // Hardly anything heard: as if not played at all.
+    assertEquals("", HandsFreeSession.heardWords(LONG_REPLY, 3));
+  }
+
+  // ------------------------------------------------------------------ taking the turn, and the send word
+
+  @Test
+  public void speechWithLittleGapsTakesTheTurn() throws Exception {
+    // Real dead calls: "Hi, can you hear me" in short loud bits, never a second without a gap.
+    Fake f = new Fake("Hello, is this working?");
+    for (int i = 0; i < 100; i++) f.session.frame(frame(212)); // A room: background about 150.
+    for (int b = 0; b < 3; b++) { // 0.2 s bits at about 5× the background, 0.2 s gaps.
+      for (int i = 0; i < 10; i++) f.session.frame(frame(1100));
+      for (int i = 0; i < 10; i++) f.session.frame(frame(212));
+    }
+    assertEquals(HandsFreeSession.Floor.YOU, f.session.floor());
+    for (int i = 0; i < 60; i++) f.session.frame(frame(212));
+    until(() -> f.session.pending().equals("Hello, is this working?"));
+  }
+
+  @Test
+  public void aShortClearlyLoudBurstTakesTheTurn() throws Exception {
+    Fake f = new Fake("Hello?");
+    f.quiet(1000);
+    for (int i = 0; i < 6; i++) f.session.frame(frame(6000)); // 0.12 s, far louder than the room.
+    f.quiet(1200);
+    until(() -> f.session.pending().equals("Hello?"));
+  }
+
+  @Test
+  public void theBackgroundIsLearnedFastAtTheStart() {
+    HandsFree.Segmenter s = new HandsFree.Segmenter(800, pcm -> {});
+    feed(s, 50, 600);
+    assertTrue("background " + s.background(), s.background() < 60);
+  }
+
+  @Test
+  public void sendWritesDownSoundsThatDidntCountAsSpeech() throws Exception {
+    Fake f = new Fake("Hello, is this working?");
+    for (int i = 0; i < 100; i++) f.session.frame(frame(212));
+    for (int b = 0; b < 2; b++) { // Two bits too short to take the turn.
+      for (int i = 0; i < 4; i++) f.session.frame(frame(1100));
+      for (int i = 0; i < 60; i++) f.session.frame(frame(212));
+    }
+    assertEquals(HandsFreeSession.Floor.OPEN, f.session.floor());
+    f.session.sendNow();
+    until(() -> f.sent.size() == 1);
+    assertEquals("Hello, is this working?", f.sent.get(0));
+    assertTrue(reasons(f), reasons(f).contains("Send: writing down what didn't count as speech"));
+  }
+
+  @Test
+  public void theSendWordOnItsOwnAfterSendIsntAnEmptyTurn() throws Exception {
+    // 22:37: Send pressed while the part was written down, then "over." came as a part of its own.
+    Fake f = new Fake("Two chairs are enough", "over.");
+    f.talk();
+    until(() -> !f.session.pending().isEmpty());
+    f.session.sendNow();
+    until(() -> f.sent.size() == 1);
+    f.talk();
+    until(() -> reasons(f).contains("Send word heard: your message had already gone"));
+    assertEquals(1, f.sent.size());
+    assertFalse(String.join("\n", f.log), String.join("\n", f.log).contains("your turn ended without a message"));
+  }
+
+  @Test
+  public void eachCheckWritesDownOnlyTheNewPartAndSendRightAfterWritesNothing() throws Exception {
+    Fake f = new Fake("Book the", "hotel for Friday");
+    f.talk();
+    until(() -> f.session.pending().equals("Book the"));
+    f.talk();
+    until(() -> f.session.pending().equals("Book the hotel for Friday"));
+    assertEquals(2, f.transcriptions.get());
+    f.session.sendNow();
+    until(() -> f.sent.size() == 1);
+    assertEquals("Book the hotel for Friday", f.sent.get(0));
+    assertEquals("Send after a check: nothing written down again", 2, f.transcriptions.get());
+  }
+
+  @Test
+  public void onlyTheNewPartIsWrittenDownAtAPauseButTheWholeTurnInOnePassIsWhatGoes() throws Exception {
+    // On its own, a part's first word came out wrong; in one pass with the rest it's right.
+    Fake f = new Fake("Book that", "hotel for Friday. Over.");
+    f.wholeAs = t -> t.replace("Book that", "Book the");
+    List<String> asked = new CopyOnWriteArrayList<>();
+    f.session.judge = (said, ending) -> {
+      asked.add(said);
+      return said.endsWith("Over.") ? verdict("over", 0.95, 0) : verdict("unfinished", 0.1, 0);
+    };
+    f.talk();
+    until(() -> f.session.pending().equals("Book that"));
+    f.talk();
+    until(() -> f.sent.size() == 1);
+    assertEquals("Book the hotel for Friday.", f.sent.get(0));
+    assertEquals("each part written down once, on its own", 2, f.transcriptions.get());
+    assertEquals("Jev judges the parts' text, whole, once there's a send word", List.of("Book that hotel for Friday. Over."), asked);
+    String log = String.join("\n", f.log);
+    assertTrue(log, log.contains("check (pause): 2 part(s), "));
+    assertTrue(log, log.contains("1 new (1.") && log.contains(" s) written down in "));
+    assertTrue(log, log.contains("whole turn (2 parts) written down in "));
+    assertTrue(log, log.contains("it changed 1 of 6 words of the parts' text"));
+  }
+
+  @Test
+  public void whenTheWholeTurnsPassFailsThePartsTextGoes() throws Exception {
+    Fake f = new Fake("Book the hotel", "for Friday. Over.");
+    f.wholeFails = true;
+    f.talk();
+    until(() -> f.session.pending().equals("Book the hotel"));
+    f.talk();
+    until(() -> f.sent.size() == 1);
+    assertEquals("Book the hotel for Friday.", f.sent.get(0));
+    assertTrue(String.join("\n", f.log).contains("the whole turn couldn't be written down (Fake provider error): the parts' text goes"));
+  }
+
+  @Test
+  public void endingTheCallWhileTheWholePassIsWaitedForSendsYourWordsOnce() throws Exception {
+    Fake f = new Fake("Book the hotel", "for Friday. Over.");
+    f.talk();
+    until(() -> f.session.pending().equals("Book the hotel"));
+    f.slowWhole = new java.util.concurrent.CountDownLatch(1);
+    f.talk(); // Jev (none: the send word) says done; sending waits for the whole pass.
+    until(() -> f.wholes.get() >= 1);
+    f.session.end();
+    f.slowWhole.countDown();
+    Thread.sleep(500);
+    assertEquals(String.join("\n", f.log), 1, f.sent.size());
+    assertTrue(f.sent.get(0), f.sent.get(0).startsWith("Book the hotel for Friday"));
+  }
+
+  @Test
+  public void talkingOnWhileTheWholePassIsWaitedForMeansNoSendYet() throws Exception {
+    Fake f = new Fake("Book the hotel", "for Friday. Over.", "and the car. Over.");
+    f.talk();
+    until(() -> f.session.pending().equals("Book the hotel"));
+    f.slowWhole = new java.util.concurrent.CountDownLatch(1);
+    f.talk();
+    until(() -> f.wholes.get() >= 1);
+    f.speak(); // On you go, mid-sentence.
+    f.slowWhole.countDown();
+    Thread.sleep(300);
+    assertEquals(0, f.sent.size());
+    f.slowWhole = null;
+    f.quiet(1200);
+    until(() -> f.sent.size() == 1);
+    assertEquals("Book the hotel for Friday. Over. and the car.", f.sent.get(0));
+  }
+
+  @Test
+  public void whenThePartsHaveNoWordsButTheWholePassHasThemTheyGo() throws Exception {
+    // Each part alone came out empty (the first kept: you talked on while it was checked); in one
+    // pass the words are there.
+    Fake f = new Fake("", "");
+    f.wholeAs = t -> "Book the table. Over.";
+    f.session.judge = (said, ending) -> verdict("over", 0.95, 0);
+    f.slow = new java.util.concurrent.CountDownLatch(1);
+    f.talk();
+    until(() -> f.session.checkStep().equals("writing"));
+    f.speak(); // On you go while it's written down.
+    f.slow.countDown();
+    f.quiet(1200);
+    until(() -> f.sent.size() == 1);
+    assertEquals("Book the table.", f.sent.get(0));
+  }
+
+  /** A part that comes while the one before turns out to have no words is your turn's: only that one goes. */
+  @Test
+  public void aPartAddedWhileTheTurnIsGivenUpStays() throws Exception {
+    Fake f = new Fake("", "Book the table.");
+    f.slow = new java.util.concurrent.CountDownLatch(1);
+    f.speak();
+    f.session.sendNow();
+    until(() -> f.session.checkStep().equals("writing"));
+    f.talk();
+    f.slow.countDown();
+    until(f, () -> f.sent.size() == 1); // It ended while Send was still at work: it goes with it.
+    assertEquals("Book the table.", f.sent.get(0));
+  }
+
+  @Test
+  public void yourLastWordsGoAsFarAsTheyWereWrittenDownWhenThRestFails() throws Exception {
+    Fake f = new Fake("Book the hotel"); // The next part's transcription fails.
+    f.session.judge = (said, ending) -> verdict("more", 0.1, 0);
+    f.talk();
+    until(() -> f.session.pending().equals("Book the hotel"));
+    f.speak();
+    f.session.end();
+    for (int i = 0; i < 250 && f.sent.isEmpty(); i++) Thread.sleep(20); // The fake waits 2 s for the part's text.
+    assertEquals(String.join("\n", f.log), List.of("Book the hotel"), f.sent);
+    assertTrue(String.join("\n", f.log).contains("some of your last words couldn't be written down"));
+  }
+
+  @Test
+  public void aReplyThatStopsPartWayIsNotPlayedAgainAndYourNextMessageSaysHowFar() throws Exception {
+    Fake f = new Fake("Thanks. Over.");
+    f.quiet(1000);
+    f.say("r1", LONG_REPLY);
+    until(() -> f.spoken.size() == 1);
+    f.heardChars = LONG_REPLY.indexOf("Lisbon");
+    f.fail.run(); // Its audio stopped coming part-way.
+    Thread.sleep(300);
+    assertEquals("not played again", 1, f.spoken.size());
+    assertTrue(reasons(f), reasons(f).contains("Reply stopped part-way"));
+    f.now.addAndGet(HandsFreeSession.TAIL_MS + 1);
+    f.talk();
+    until(() -> f.sent.size() == 1);
+    assertEquals("Thanks.\n\n[heard: \"The flight leaves at nine in the morning from gate twelve. The train to\"] [not played: \"Lisbon costs about forty euros if you book today.\"]", f.sent.get(0));
+  }
+
+  @Test
+  public void wordsChangedCountsWordsAddedDroppedOrChanged() {
+    assertEquals(0, HandsFreeSession.wordsChanged("Book the hotel.", "book the  hotel"));
+    assertEquals(1, HandsFreeSession.wordsChanged("Book that hotel", "Book the hotel"));
+    assertEquals(2, HandsFreeSession.wordsChanged("Book the hotel", "Book the hotel for Friday"));
+    assertEquals(3, HandsFreeSession.wordsChanged("", "one two three"));
+  }
+
+  // ------------------------------------------------------------------ live transcription
+
+  /** Live transcription that says what the test tells it to, and counts what it heard. */
+  static final class FakeLive implements HandsFreeSession.LiveText {
+    final HandsFreeSession session;
+    volatile String text = "";
+    /** What the model's final text of it will be (null: the live text as it is). */
+    volatile String finalText;
+    volatile boolean failed;
+    final List<String> taken = new CopyOnWriteArrayList<>();
+    /** The silence before the last word, as the provider's word times would say (null: unknown). */
+    volatile Double gap;
+    final java.util.concurrent.atomic.AtomicInteger frames = new java.util.concurrent.atomic.AtomicInteger(),
+        loud = new java.util.concurrent.atomic.AtomicInteger(), discards = new java.util.concurrent.atomic.AtomicInteger();
+
+    FakeLive(Fake f) {
+      session = f.session;
+      session.live = this;
+    }
+
+    /** The model's live text is now this. */
+    void say(String t) {
+      text = t;
+      session.liveText(t);
+    }
+
+    void fail(String why) {
+      failed = true;
+      session.liveFailed(why);
+    }
+
+    public void audio(byte[] frame) {
+      frames.incrementAndGet();
+      if (HandsFree.Segmenter.level(frame, frame.length) > 250) loud.incrementAndGet();
+    }
+
+    public void speech() {}
+
+    public Double gapBeforeLastWord() {
+      return gap;
+    }
+
+    public String text() {
+      return text;
+    }
+
+    public String take(long waitMs) throws Exception {
+      if (failed) throw new java.io.IOException("connection lost");
+      String t = finalText != null ? finalText : text;
+      finalText = null;
+      text = "";
+      taken.add(t);
+      return t;
+    }
+
+    public void discard() {
+      text = "";
+      discards.incrementAndGet();
+    }
+
+    /** What the session asked of the next connection (cleanStart), in order. */
+    final List<Boolean> cleans = new CopyOnWriteArrayList<>();
+
+    public void cleanStart(boolean on) {
+      cleans.add(on);
+    }
+
+    /** A clean connection is open: nothing of before in its text, the session is told. */
+    void opened() {
+      text = "";
+      session.liveOpened();
+    }
+
+    public boolean working() {
+      return !failed;
+    }
+
+    public String failure() {
+      return failed ? "connection lost" : "";
+    }
+
+    public void close() {}
+  }
+
+  @Test
+  public void aSendWordAtTheEndOfTheLiveTextSendsAtOnceWithoutAPauseOnceJevAgrees() throws Exception {
+    Fake f = new Fake();
+    FakeLive live = new FakeLive(f);
+    List<String> asked = new CopyOnWriteArrayList<>();
+    f.session.judge = (said, ending) -> {
+      asked.add(said);
+      return verdict("over", 0.95, 0);
+    };
+    f.quiet(1000);
+    f.speak(); // Still talking: no pause yet.
+    live.say("Book the table for Friday");
+    assertEquals("Book the table for Friday", f.session.pending());
+    live.finalText = "Book the table for Friday. Over.";
+    live.say("Book the table for Friday over");
+    Thread.sleep(100);
+    assertEquals("not before you're quiet a moment after it", 0, f.sent.size());
+    f.quiet(400);
+    until(() -> f.sent.size() == 1);
+    assertEquals("Book the table for Friday.", f.sent.get(0));
+    assertEquals("nothing written down from audio", 0, f.transcriptions.get());
+    assertEquals("Jev asked once, about the live text", List.of("Book the table for Friday over"), asked);
+    String log = String.join("\n", f.log);
+    assertTrue(log, log.contains("live text ends with the send phrase: \"Book the table for Friday over\""));
+    assertTrue(log, log.contains("Jev on the send phrase in "));
+    assertTrue(log, log.contains("send phrase: quiet "));
+    assertTrue(log, log.contains("ms after the phrase was heard)"));
+    // The stretch it was said in ends at the pause: it went with the message, nothing more is checked.
+    f.quiet(1200);
+    Thread.sleep(150);
+    assertTrue(String.join("\n", f.log).contains("the rest of the stretch with the phrase"));
+    assertEquals(1, f.sent.size());
+    assertFalse(reasons(f), reasons(f).contains("heard no words"));
+    assertEquals(HandsFreeSession.Floor.OPEN, f.session.floor());
+  }
+
+  @Test
+  public void withoutJevTheSendWordSendsAndEndTheCallEndsIt() throws Exception {
+    Fake f = new Fake();
+    FakeLive live = new FakeLive(f);
+    f.quiet(1000);
+    f.speak();
+    live.say("Remind me to call Jana. Over.");
+    f.quiet(400);
+    until(() -> f.sent.size() == 1);
+    assertEquals("Remind me to call Jana.", f.sent.get(0));
+    f.quiet(1200);
+    Thread.sleep(150);
+    f.speak();
+    live.say("Thanks, that was everything. End the call.");
+    f.quiet(800);
+    Thread.sleep(200);
+    // No Jev to confirm the goodbye: not at once; at the pause the end words still end it.
+    assertEquals(HandsFreeSession.State.LISTENING, f.session.state());
+    assertTrue(String.join("\n", f.log).contains("Jev couldn't confirm the goodbye (no judge): not ended"));
+    f.quiet(600);
+    until(() -> f.session.state() == HandsFreeSession.State.ENDED);
+    until(() -> f.sent.size() == 2); // The last words go after the end.
+    assertEquals("Thanks, that was everything.", f.sent.get(1));
+  }
+
+  @Test
+  public void aSendWordWhoseFinalTextGoesOnSendsNothing() throws Exception {
+    Fake f = new Fake();
+    FakeLive live = new FakeLive(f);
+    f.session.judge = (said, ending) -> verdict("over", 0.9, 0); // Jev took it for the end: the final text says otherwise.
+    f.quiet(1000);
+    f.speak();
+    // The live text ended with "over" for a moment; the final text goes on.
+    live.finalText = "The game is over and then we left";
+    live.say("The game is over");
+    f.quiet(400);
+    until(() -> String.join("\n", f.log).contains("doesn't end with the phrase"));
+    assertEquals(0, f.sent.size());
+    live.say("and the train was late. Over.");
+    f.quiet(400);
+    until(() -> f.sent.size() == 1);
+    assertEquals("The game is over and then we left and the train was late.", f.sent.get(0));
+  }
+
+  @Test
+  public void endTheCallWithoutAPauseAfterItIsAHesitationNotAGoodbye() throws Exception {
+    // "Should we end the call … tomorrow": a hesitation after "call" doesn't hang up.
+    Fake f = new Fake();
+    FakeLive live = new FakeLive(f);
+    f.quiet(1000);
+    f.speak();
+    live.say("Should we end the call");
+    f.quiet(300); // A hesitation, shorter than hanging up waits for.
+    f.speak();
+    live.say("Should we end the call tomorrow");
+    f.quiet(800);
+    Thread.sleep(200);
+    String log = String.join("\n", f.log);
+    assertEquals(log, HandsFreeSession.State.LISTENING, f.session.state());
+    assertTrue(log, log.contains("you went on after the phrase: not an ending"));
+    assertEquals(log, 0, f.sent.size());
+  }
+
+  @Test
+  public void jevConfirmsAGoodbyeBeforeTheCallEnds() throws Exception {
+    Fake f = new Fake();
+    FakeLive live = new FakeLive(f);
+    List<String> asked = new CopyOnWriteArrayList<>();
+    f.session.judge = (said, ending) -> {
+      asked.add(said);
+      return said.contains("Thanks") ? verdict("end", 0.9, 0.95) : verdict("request", 0.2, 0.1);
+    };
+    f.quiet(1000);
+    f.speak();
+    live.say("Ask Jana how to end the call"); // Then quiet: but it's not a goodbye.
+    f.quiet(800);
+    until(() -> String.join("\n", f.log).contains("Jev: not a goodbye"));
+    assertEquals(HandsFreeSession.State.LISTENING, f.session.state());
+    f.speak();
+    live.say("Ask Jana how to end the call and tell her. Thanks, end the call.");
+    f.quiet(800);
+    until(() -> f.session.state() == HandsFreeSession.State.ENDED);
+    until(() -> f.sent.size() == 1); // Handed over on its own thread, just after.
+    assertEquals("Ask Jana how to end the call and tell her. Thanks", f.sent.get(0));
+  }
+
+  @Test
+  public void theWaitForACallMessageStartsWhenTheTurnIsOver() throws Exception {
+    Fake f = new Fake();
+    FakeLive live = new FakeLive(f);
+    long over = f.now.get();
+    f.session.judge = (said, ending) -> {
+      f.now.addAndGet(5000); // A slow check: you wait already.
+      return overIsDone(said);
+    };
+    f.quiet(1000);
+    f.speak();
+    live.say("Book the table. Over.");
+    f.quiet(400);
+    until(() -> f.sent.size() == 1);
+    assertTrue(f.now.get() >= over + 5000);
+    assertEquals(over, f.session.overAt("r1"));
+  }
+
+  @Test
+  public void aMessageCarryingFailedWordsWaitsSinceTheFirstTry() throws Exception {
+    Fake f = new Fake("First.", "Second.", "Third.");
+    f.linkDown = true;
+    f.quiet(1000);
+    f.talk();
+    f.session.sendNow();
+    until(() -> String.join("\n", f.log).contains("not sent ("));
+    long over = f.session.overAt("r1");
+    assertEquals(1, f.session.tries("r1"));
+    f.linkDown = false;
+    f.now.addAndGet(60_000);
+    f.talk();
+    f.now.addAndGet(HandsFreeSession.REPRESS_MS + 1);
+    f.session.sendNow();
+    until(() -> f.sent.size() == 1);
+    assertEquals("First. Second.", f.sent.get(0));
+    assertEquals(over, f.session.overAt("r2"));
+    assertEquals(2, f.session.tries("r2"));
+    f.now.addAndGet(60_000);
+    f.talk();
+    f.now.addAndGet(HandsFreeSession.REPRESS_MS + 1);
+    f.session.sendNow();
+    until(() -> f.sent.size() == 2);
+    assertTrue(f.session.overAt("r3") > over + 60_000); // Nothing failed before it.
+    assertEquals(1, f.session.tries("r3"));
+  }
+
+  @Test
+  public void aReplyAfterASendPhraseDoesntCostTheNextStretch() throws Exception {
+    Fake f = new Fake("Second.");
+    FakeLive live = new FakeLive(f);
+    f.session.judge = (said, ending) -> overIsDone(said);
+    f.quiet(1000);
+    f.speak();
+    live.say("Book the table. Over.");
+    f.quiet(400); // Sent while the stretch goes on: its rest went with the message.
+    until(() -> f.sent.size() == 1);
+    f.say("r1", "Done.");
+    f.quiet(1200);
+    until(() -> f.spoken.size() == 1);
+    f.done.run();
+    f.now.addAndGet(HandsFreeSession.TAIL_MS + 1);
+    live.fail("connection lost");
+    f.talk(); // The next stretch is yours, written down.
+    f.now.addAndGet(HandsFreeSession.REPRESS_MS + 1);
+    f.session.sendNow();
+    for (int i = 0; i < 100 && f.sent.size() < 2; i++) Thread.sleep(20);
+    assertEquals(String.join("\n", f.log), List.of("Book the table.", "Second."), f.sent);
+  }
+
+  @Test
+  public void theCallBarSaysConnectingUntilTheAssistantIsReachedAndACancelledCallSendsNothing() throws Exception {
+    Fake f = new Fake("Book the table.");
+    assertFalse(f.session.sentAny());
+    f.session.reaching(true);
+    assertEquals("Connecting…", HandsFreeService.shortLabel(f.session));
+    assertEquals("Connecting to your assistant…", HandsFreeService.liveLabel(f.session));
+    f.session.reaching(false);
+    assertEquals("Listening", HandsFreeService.shortLabel(f.session));
+    // Words said, then the call cancelled (unreachable, or ended right away): none of them go.
+    f.quiet(1000);
+    f.talk();
+    f.session.end(false);
+    Thread.sleep(300);
+    assertEquals(List.of(), f.sent);
+    assertFalse(f.session.sentAny());
+  }
+
+  @Test
+  public void anEndedCallHasSentWhatWasHandedOver() throws Exception {
+    Fake f = new Fake("Book the table.");
+    f.quiet(1000);
+    f.talk();
+    f.session.sendNow();
+    until(() -> f.sent.size() == 1);
+    assertTrue(f.session.sentAny());
+  }
+
+  @Test
+  public void audioWithoutLiveTextIsWrittenDownNotDropped() throws Exception {
+    // Send pressed before the first live words came (or a short turn they never came for).
+    Fake f = new Fake("Book the table.");
+    new FakeLive(f);
+    List<HandsFreeSession.Cue> cues = new CopyOnWriteArrayList<>();
+    f.session.cues = cues::add;
+    f.quiet(1000);
+    f.talk();
+    until(() -> f.session.pending().equals("Book the table."));
+    assertTrue(String.join("\n", f.log).contains("no live text for 1."));
+    // Not silent: no preview this turn, so it's on screen and heard.
+    assertTrue(reasons(f), reasons(f).contains("Live transcription brought no words for 1."));
+    assertTrue(cues.toString(), cues.contains(HandsFreeSession.Cue.FAILED));
+    f.session.sendNow();
+    until(() -> f.sent.size() == 1);
+    assertEquals("Book the table.", f.sent.get(0));
+  }
+
+  @Test
+  public void wordsTakenForAPhraseMidSentenceAreNotWrittenDownAgainAfterAFailure() throws Exception {
+    Fake f = new Fake("and the train was late. Over.");
+    FakeLive live = new FakeLive(f);
+    f.quiet(1000);
+    f.speak();
+    live.finalText = "The game is over and then we left";
+    live.say("The game is over");
+    f.quiet(400);
+    until(() -> String.join("\n", f.log).contains("doesn't end with the phrase"));
+    f.quiet(1200); // That stretch ends: its words are in the turn already.
+    live.fail("connection lost");
+    f.talk();
+    until(() -> f.sent.size() == 1);
+    assertEquals("The game is over and then we left and the train was late.", f.sent.get(0));
+    assertEquals("only the new part written down", 1, f.transcriptions.get());
+  }
+
+  @Test
+  public void aClickAfterASendPhraseDoesntCostTheNextStretch() throws Exception {
+    Fake f = new Fake("Book the table.", "Second.");
+    FakeLive live = new FakeLive(f);
+    f.session.judge = (said, ending) -> overIsDone(said);
+    f.quiet(1000);
+    f.talk(); // No live words came: written down from its audio, not done yet.
+    until(() -> f.session.pending().equals("Book the table."));
+    // A click going on (too short to count) as "Over." comes and is acted on. (Live words of the
+    // part written down still coming late are dropped: they'd be there twice.)
+    for (int i = 0; i < 3; i++) f.session.frame(frame(7000));
+    live.say("Over.");
+    f.quiet(400);
+    until(() -> f.sent.size() == 1);
+    assertEquals("Book the table.", f.sent.get(0));
+    f.quiet(1200); // The click ends as noise: the next stretch is yours again.
+    live.fail("connection lost");
+    f.talk();
+    f.now.addAndGet(HandsFreeSession.REPRESS_MS + 1);
+    f.session.sendNow();
+    for (int i = 0; i < 100 && f.sent.size() < 2; i++) Thread.sleep(20);
+    assertEquals(String.join("\n", f.log), 2, f.sent.size());
+    assertEquals("Second.", f.sent.get(1));
+  }
+
+  @Test
+  public void aPauseWithoutASendWordDoesntAskJevOrSendTheSendWordDoes() throws Exception {
+    // Only "over", or a likely mishearing of it, sends; a pause never does.
+    Fake f = new Fake();
+    FakeLive live = new FakeLive(f);
+    List<String> asked = new CopyOnWriteArrayList<>();
+    f.session.judge = (said, ending) -> {
+      asked.add(said);
+      return verdict("over", 0.95, 0);
+    };
+    f.quiet(1000);
+    f.speak();
+    live.say("can you check when the next train leaves");
+    f.quiet(1200);
+    until(() -> String.join("\n", f.log).contains("pause without a send word: your turn goes on"));
+    assertEquals(List.of(), asked);
+    assertEquals(0, f.sent.size());
+    f.speak();
+    live.say("can you check when the next train leaves over");
+    live.finalText = "Can you check when the next train leaves? Over.";
+    f.quiet(400);
+    until(() -> f.sent.size() == 1);
+    assertEquals("the model's final text goes", "Can you check when the next train leaves?", f.sent.get(0));
+    assertEquals(0, f.transcriptions.get());
+  }
+
+  @Test
+  public void whenLiveTranscriptionFailsItSaysSoAndYourWordsAreWrittenDownFromTheirAudio() throws Exception {
+    Fake f = new Fake("Book the table. Over.");
+    FakeLive live = new FakeLive(f);
+    f.quiet(1000);
+    f.speak();
+    live.say("Book the");
+    live.fail("connection lost");
+    until(() -> reasons(f).contains("Live transcription failed (connection lost): your words are written down instead"));
+    f.quiet(1200);
+    until(() -> f.sent.size() == 1);
+    assertEquals("Book the table.", f.sent.get(0));
+    assertEquals(1, f.transcriptions.get());
+  }
+
+  @Test
+  public void aTurnWhoseLiveTextLooksStuckIsWrittenDownFromItsAudio() throws Exception {
+    // ElevenLabs once stayed on "Mm." for 30 s of speech.
+    Fake f = new Fake("Book the table for four tonight at eight. Over.");
+    FakeLive live = new FakeLive(f);
+    f.quiet(1000);
+    for (int i = 0; i < 4; i++) f.speak(); // 4.8 s of speech.
+    live.say("Mm.");
+    f.quiet(1200);
+    until(() -> f.sent.size() == 1);
+    assertEquals("Book the table for four tonight at eight.", f.sent.get(0));
+    assertTrue(String.join("\n", f.log).contains("live text looks stuck (1 words for 5."));
+    assertTrue(reasons(f), reasons(f).contains("Live transcription looks stuck"));
+  }
+
+  @Test
+  public void aPauseTakenForStuckLiveTextGoesBackToItWhenTheAudioSaysNoMore() throws Exception {
+    // "Well. Um." and a thinking pause made the live text look stuck; "over", said again and again,
+    // then did nothing.
+    Fake f = new Fake("Well. Um.");
+    FakeLive live = new FakeLive(f);
+    f.session.judge = (said, ending) -> said.endsWith("Over.") ? verdict("over", 0.95, 0) : verdict("unfinished", 0.06, 0);
+    f.quiet(1000);
+    for (int i = 0; i < 8; i++) f.speak(); // 9.6 s, 2 words: looks stuck.
+    live.say("Well. Um.");
+    f.quiet(1200);
+    for (int i = 0; i < 40 && !reasons(f).contains("Not sent"); i++) Thread.sleep(50);
+    String log = String.join("\n", f.log);
+    assertTrue(log, log.contains("live text looks stuck"));
+    assertTrue(log, log.contains("the audio has 2 word(s), the live text 2: live transcription wasn't stuck, back to it"));
+    Thread.sleep(100);
+    f.speak(); // Still talking, no long pause.
+    live.say("Well. Um. Take three. Over.");
+    f.quiet(500); // The short quiet after "over".
+    for (int i = 0; i < 40 && f.sent.isEmpty(); i++) Thread.sleep(50);
+    assertEquals(String.join("\n", f.log), 1, f.sent.size());
+    assertEquals("Well. Um. Take three.", f.sent.get(0));
+  }
+
+  @Test
+  public void aHesitantTurnIsntTakenForStuckAgainAtItsNextPause() throws Exception {
+    Fake f = new Fake("Well. Um.");
+    FakeLive live = new FakeLive(f);
+    f.session.judge = (said, ending) -> verdict("unfinished", 0.06, 0);
+    f.quiet(1000);
+    for (int i = 0; i < 8; i++) f.speak();
+    live.say("Well. Um.");
+    f.quiet(1200);
+    for (int i = 0; i < 40 && !reasons(f).contains("Not sent"); i++) Thread.sleep(50);
+    for (int i = 0; i < 8; i++) f.speak(); // Another slow stretch: "So."
+    live.say("Yes. Um. So.");
+    f.quiet(1200);
+    Thread.sleep(400);
+    String log = String.join("\n", f.log);
+    assertEquals(log, 1, log.split("live text looks stuck", -1).length - 1);
+  }
+
+  @Test
+  public void liveTextThatReallyIsStuckStaysWrittenDownFromItsAudio() throws Exception {
+    Fake f = new Fake("Book the table for four tonight at eight.");
+    FakeLive live = new FakeLive(f);
+    f.session.judge = (said, ending) -> verdict("unfinished", 0.06, 0);
+    f.quiet(1000);
+    for (int i = 0; i < 4; i++) f.speak();
+    live.say("Mm.");
+    f.quiet(1200);
+    for (int i = 0; i < 40 && !reasons(f).contains("Not sent"); i++) Thread.sleep(50);
+    String log = String.join("\n", f.log);
+    assertTrue(log, log.contains("live text looks stuck"));
+    assertFalse(log, log.contains("wasn't stuck"));
+  }
+
+  @Test
+  public void wordsLiveTranscriptionHearsWhileNobodyHasTheFloorAreDropped() throws Exception {
+    Fake f = new Fake();
+    FakeLive live = new FakeLive(f);
+    f.quiet(1000);
+    live.say("and now the weather"); // A radio: nobody took the floor.
+    assertEquals("", f.session.pending());
+    f.quiet(3200);
+    f.session.tick();
+    assertEquals(1, live.discards.get());
+    assertTrue(String.join("\n", f.log).contains("live text heard words while nobody had the floor: dropped (\"and now the weather\")"));
+  }
+
+  @Test
+  public void aSendPhraseThatDoesntActAlwaysSaysWhyInTheLog() throws Exception {
+    Fake f = new Fake();
+    FakeLive live = new FakeLive(f);
+    f.quiet(1000);
+    // Nobody took the floor: the phrase is only noise's words.
+    live.say("game over");
+    String log = String.join("\n", f.log);
+    assertTrue(log, log.contains("live text ends with the send phrase, not acted on: nobody had the floor (no speech heard) (\"game over\")"));
+    live.say("game over"); // Repeats aren't logged again.
+    assertEquals(1, count(String.join("\n", f.log), "not acted on: nobody had the floor"));
+    // A reply playing.
+    f.say("r0", "Here's what I found.");
+    until(() -> f.spoken.size() == 1);
+    live.say("thanks over");
+    assertTrue(String.join("\n", f.log).contains("not acted on: a reply is playing (\"thanks over\")"));
+    f.done.run();
+    // Live transcription failed: written down from audio, and the log says so.
+    live.fail("connection lost");
+    f.now.addAndGet(HandsFreeSession.TAIL_MS + 1);
+    f.speak();
+    live.say("book it over");
+    assertTrue(String.join("\n", f.log).contains("not acted on: live transcription isn't working (\"book it over\")"));
+  }
+
+  @Test
+  public void tenSecondsIntoACallTheLogSaysWhetherLiveTranscriptionWorks() throws Exception {
+    Fake f = new Fake();
+    new FakeLive(f);
+    f.session.tick();
+    f.now.addAndGet(HandsFreeSession.LIVE_CHECK_MS);
+    f.session.tick();
+    f.session.tick();
+    assertEquals(1, count(String.join("\n", f.log), "live transcription 10 s into the call: working"));
+    Fake off = new Fake();
+    off.session.tick();
+    off.now.addAndGet(HandsFreeSession.LIVE_CHECK_MS);
+    off.session.tick();
+    assertTrue(String.join("\n", off.log).contains("live transcription 10 s into the call: not used (off, or no key)"));
+  }
+
+  @Test
+  public void wordsLiveTranscriptionHearsWhileNobodyHasTheFloorDontHoldAReply() throws Exception {
+    Fake f = new Fake();
+    FakeLive live = new FakeLive(f);
+    f.quiet(1000);
+    live.say("and now the weather"); // A radio.
+    f.say("r1", "Your table is booked.");
+    until(() -> f.spoken.size() == 1);
+    assertEquals("", f.session.pending());
+  }
+
+  @Test
+  public void withLiveTranscriptionYourTurnIsYourUnsentWordsNotLoudness() throws Exception {
+    Fake f = new Fake();
+    FakeLive live = new FakeLive(f);
+    f.quiet(1000);
+    // In your turn a reply waits; outside it, it plays, and it takes 2 words of yours to make it
+    // your turn. A sound without words, or one word, isn't your turn: a reply plays.
+    f.speak();
+    assertEquals("a sound just started: its words may not be in the live text yet", "speaking", f.session.yourTurn(f.now.get()));
+    live.say("Hmm. Okay.");
+    f.now.addAndGet(HandsFreeSession.LIVE_LAG_MS);
+    assertNull("one word of yours, and the live text had time: not your turn", f.session.yourTurn(f.now.get()));
+    f.say("r1", "Your table is booked.");
+    until(() -> f.spoken.size() == 1);
+    f.done.run();
+    f.now.addAndGet(HandsFreeSession.TAIL_MS + 1);
+    f.quiet(1200);
+    Thread.sleep(150);
+    // Words: your turn, however quiet you are.
+    f.speak();
+    live.say("Book the hotel"); // Your words: a new turn, a reply for before it won't play.
+    f.quiet(1500);
+    until(() -> "unsent words".equals(f.session.yourTurn(f.now.get()))); // Once its check is done.
+    f.say("r1", "Anything else?");
+    f.quiet(5000);
+    f.session.tick();
+    Thread.sleep(100);
+    assertEquals(1, f.spoken.size());
+    assertEquals("dropped, not kept for after your words", 0, f.session.held());
+    // Dropped on arrival, its voice never fetched (as on the Mac).
+    assertTrue(reasons(f), reasons(f).contains("A reply wasn't played: you've said more since. Your next message says so"));
+    assertTrue(String.join("\n", f.log), String.join("\n", f.log).contains("dropped unplayed (14 characters): it came during your turn"));
+    assertTrue(String.join("\n", f.log).contains("new turn (you went on talking)"));
+  }
+
+  @Test
+  public void aReplyArrivingAsYouStartTalkingWaitsForYourLiveWordsAndYourMessageGoesOnceWhole() throws Exception {
+    // Review of the 2-word rule: a reply that came just as you started talking played (live text
+    // hadn't your words yet) and cut your speech into a part of its own: two messages, or half.
+    Fake f = new Fake("Book the table for Friday over");
+    FakeLive live = new FakeLive(f);
+    f.session.judge = (said, ending) -> said.toLowerCase().endsWith("over") ? verdict("over", 0.95, 0) : verdict("unfinished", 0.2, 0);
+    f.quiet(1000);
+    f.speak();
+    f.say("r1", "Your reservation is confirmed, see you there.");
+    f.session.tick();
+    Thread.sleep(300);
+    assertEquals("it waits while live text catches up with your voice", 0, f.spoken.size());
+    live.say("Book the table");
+    f.now.addAndGet(HandsFreeSession.LIVE_LAG_MS + 1);
+    f.session.tick();
+    Thread.sleep(200);
+    assertEquals("your words: your turn, it waits", 0, f.spoken.size());
+    f.speak();
+    live.say("Book the table for Friday over");
+    f.quiet(1200);
+    until(() -> f.sent.size() == 1);
+    f.now.addAndGet(HandsFreeSession.TAIL_MS + 1);
+    f.quiet(1500);
+    f.session.tick();
+    Thread.sleep(500);
+    assertEquals(String.join("\n", f.log), 1, f.sent.size());
+    assertTrue(f.sent.get(0), f.sent.get(0).contains("Book the table for Friday"));
+    assertTrue("not played into your words", f.spoken.isEmpty());
+  }
+
+  @Test
+  public void aSoundWithoutWordsHoldsAReplyOnlyWhileLiveTextMayLagAndIsntSent() throws Exception {
+    Fake f = new Fake("");
+    FakeLive live = new FakeLive(f);
+    f.quiet(1000);
+    f.speak(); // A TV: loud, no words.
+    f.say("r1", "Your table is booked.");
+    f.session.tick();
+    Thread.sleep(200);
+    assertEquals(0, f.spoken.size());
+    f.now.addAndGet(HandsFreeSession.LIVE_LAG_MS + 1);
+    f.session.tick();
+    until(() -> f.spoken.size() == 1);
+    f.speak(); // The TV goes on over it: no words, it plays on.
+    f.done.run();
+    f.now.addAndGet(HandsFreeSession.TAIL_MS + 1);
+    f.quiet(1500);
+    Thread.sleep(300);
+    assertTrue("the sound isn't sent as a message: " + f.sent, f.sent.isEmpty());
+  }
+
+  @Test
+  public void liveTextSlowerThanTheGraceLetsAReplyStartButYourSpeechIsntCutIntoAMessage() throws Exception {
+    // Failure review of 3.8.9: the reply started and its flush made your speech a message of its
+    // own; your live words then went again (a double send, or half of it).
+    Fake f = new Fake("Book the table for Friday over", "x", "y");
+    FakeLive live = new FakeLive(f);
+    f.session.judge = (said, ending) -> said.toLowerCase().endsWith("over") ? verdict("over", 0.95, 0) : verdict("unfinished", 0.2, 0);
+    f.quiet(1000);
+    f.speak();
+    f.say("r1", "Your reservation is confirmed, see you there.");
+    f.session.tick();
+    Thread.sleep(200);
+    f.now.addAndGet(HandsFreeSession.LIVE_LAG_MS + 200);
+    f.session.tick();
+    Thread.sleep(300);
+    assertEquals("nothing of yours written down to send", 0, f.transcriptions.get());
+    f.speak();
+    live.say("Book the table");
+    Thread.sleep(200);
+    f.speak();
+    live.say("Book the table for Friday over");
+    f.quiet(1200);
+    Thread.sleep(1500);
+    f.now.addAndGet(HandsFreeSession.TAIL_MS + 1);
+    f.quiet(1500);
+    f.session.tick();
+    Thread.sleep(800);
+    assertEquals(String.join("\n", f.log), 1, f.sent.size());
+    assertTrue(f.sent.get(0), f.sent.get(0).contains("Book the table for Friday"));
+  }
+
+  @Test
+  public void oneWordInTheFirstSecondsHoldsAReplyAndNeverGoesAloneWhenItPlays() throws Exception {
+    Fake f = new Fake("Book the table for Friday over", "the table for Friday over", "y");
+    FakeLive live = new FakeLive(f);
+    f.session.judge = (said, ending) -> said.toLowerCase().endsWith("over") ? verdict("over", 0.95, 0) : verdict("unfinished", 0.2, 0);
+    f.quiet(1000);
+    f.speak();
+    live.say("Book");
+    f.say("r1", "Your reservation is confirmed, see you there.");
+    f.session.tick();
+    Thread.sleep(200);
+    assertEquals("one word: held, not dropped", 1, f.session.held());
+    assertTrue(f.spoken.isEmpty());
+    f.now.addAndGet(HandsFreeSession.LIVE_LAG_MS + 100);
+    f.session.tick();
+    until(() -> f.spoken.size() == 1); // One word isn't your turn: it plays.
+    f.speak();
+    live.say("Book the table for Friday over");
+    f.quiet(1200);
+    Thread.sleep(1500);
+    f.now.addAndGet(HandsFreeSession.TAIL_MS + 1);
+    f.quiet(1500);
+    f.session.tick();
+    Thread.sleep(800);
+    assertTrue("your words stopped the reply", f.stopped);
+    assertEquals(String.join("\n", f.log), 1, f.sent.size());
+    assertTrue(f.sent.get(0), f.sent.get(0).contains("the table for Friday"));
+  }
+
+  @Test
+  public void aReplyPlayingOverASoundWithoutYourWordsOpensTheFloorSoTvWordsArentSent() throws Exception {
+    // Re-review of 3.8.9: the sound kept the floor as yours after the reply started into it; a
+    // TV's "… is over" was then sent as your message.
+    Fake f = new Fake("x", "y");
+    FakeLive live = new FakeLive(f);
+    f.session.judge = (said, ending) -> said.toLowerCase().endsWith("over") ? verdict("over", 0.95, 0) : verdict("unfinished", 0.2, 0);
+    f.quiet(1000);
+    f.speak();
+    f.say("r1", "Your reservation is confirmed.");
+    f.session.tick();
+    Thread.sleep(100);
+    f.now.addAndGet(HandsFreeSession.LIVE_LAG_MS + 100);
+    f.speak();
+    f.session.tick();
+    until(() -> f.spoken.size() == 1);
+    assertTrue(String.join("\n", f.log).contains("floor: open (that sound brought fewer than 2 words of yours)"));
+    f.quiet(1500);
+    f.done.run();
+    Thread.sleep(200);
+    f.now.addAndGet(3_000);
+    f.quiet(3000);
+    f.session.tick();
+    Thread.sleep(200);
+    live.say("and the game is over");
+    f.quiet(1500);
+    f.now.addAndGet(2000);
+    f.session.tick();
+    Thread.sleep(1000);
+    f.session.tick();
+    Thread.sleep(300);
+    assertTrue("TV words sent: " + f.sent + "\n" + String.join("\n", f.log), f.sent.isEmpty());
+  }
+
+  @Test
+  public void overAReplyLiveTranscriptionHearsOnlySoundsAndTwoWordsOfYoursStopIt() throws Exception {
+    Fake f = new Fake();
+    FakeLive live = new FakeLive(f);
+    f.quiet(1000);
+    f.say("r1", LONG_REPLY);
+    until(() -> f.spoken.size() == 1);
+    f.heardChars = LONG_REPLY.indexOf("Lisbon");
+    int before = live.loud.get();
+    for (int i = 0; i < 100; i++) f.session.frame(frame(i % 7 == 0 ? 700 : 300)); // Its leftover echo.
+    assertEquals("its echo isn't sent", before, live.loud.get());
+    // A sound over it: all of it goes to live transcription, from its start.
+    int loud = 0;
+    for (int i = 0; i < 80; i++) {
+      boolean voiced = i % 4 < 2;
+      if (voiced) loud++;
+      f.session.frame(frame(voiced ? 8000 : 50));
+    }
+    assertTrue(loud + " loud frames, " + (live.loud.get() - before) + " sent", live.loud.get() - before >= loud);
+    assertEquals("a sound alone doesn't stop it", HandsFreeSession.State.READING, f.session.state());
+    live.say("Okay"); // One word.
+    assertEquals(HandsFreeSession.State.READING, f.session.state());
+    live.say("Lisbon costs"); // Its own echo.
+    assertEquals(HandsFreeSession.State.READING, f.session.state());
+    live.say("Okay, wait");
+    assertEquals(HandsFreeSession.State.LISTENING, f.session.state());
+    assertTrue(f.stopped);
+    assertEquals("Okay, wait", f.session.pending());
+    assertEquals(HandsFreeSession.Floor.YOU, f.session.floor());
+  }
+
+  @Test
+  public void wordlessSoundsOverAReplyAreForgottenByLiveTranscriptionWhenItEnds() throws Exception {
+    Fake f = new Fake();
+    FakeLive live = new FakeLive(f);
+    f.quiet(1000);
+    f.say("r1", LONG_REPLY);
+    until(() -> f.spoken.size() == 1);
+    for (int i = 0; i < 60; i++) f.session.frame(frame(8000)); // A clatter.
+    f.quiet(1200);
+    live.say("uh");
+    assertEquals(HandsFreeSession.State.READING, f.session.state());
+    f.done.run();
+    assertEquals(HandsFreeSession.State.LISTENING, f.session.state());
+    assertEquals(1, live.discards.get());
+    assertEquals("", live.text());
+    assertEquals(HandsFreeSession.Floor.OPEN, f.session.floor());
+    assertTrue(reasons(f), reasons(f).contains("A sound over the reply had no words of yours: it plays on"));
+  }
+
+  // ------------------------------------------------------------------ the send word, checked by Jev
+
+  /** Jev as it should answer: done once "over" is a sentence of its own at the end, else more to come. */
+  static HandsFreeSession.Verdict overIsDone(String said) {
+    return said.matches("(?is)(.*[.!?,]\\s*)?over[.!?]?") ? verdict("over", 0.95, 0) : verdict("more", 0.1, 0);
+  }
+
+  @Test
+  public void overThatsAWordOfTheSentenceIsHeldBackByJevAndTheTurnGoesOn() throws Exception {
+    // A sentence that "over" alone used to send in the middle of.
+    String sentence = "The hall stays closed for 3 days until the fair is over.";
+    Fake f = new Fake();
+    FakeLive live = new FakeLive(f);
+    List<String> asked = new CopyOnWriteArrayList<>();
+    f.session.judge = (said, ending) -> {
+      asked.add(said);
+      return said.equals(sentence) ? verdict("unfinished", 0.2, 0) : overIsDone(said);
+    };
+    f.quiet(1000);
+    f.speak();
+    live.say(sentence);
+    f.quiet(400);
+    until(() -> reasons(f).contains("Not sent: you seem mid-sentence (20% done)"));
+    Thread.sleep(100);
+    assertEquals(0, f.sent.size());
+    assertEquals(HandsFreeSession.Floor.YOU, f.session.floor());
+    assertEquals("the live text wasn't taken: it goes on", sentence, live.text());
+    assertTrue(String.join("\n", f.log).contains("send phrase: Jev says you're not done (done 0.20): not sent, the turn goes on"));
+    // The live text repeats it (its final): not asked again.
+    live.say(sentence);
+    Thread.sleep(100);
+    assertEquals(List.of(sentence), asked);
+    // You go on, and end with "over" as the send word.
+    f.speak();
+    live.say(sentence + " Then it opens again. Over.");
+    f.quiet(400);
+    until(() -> f.sent.size() == 1);
+    assertEquals(sentence + " Then it opens again.", f.sent.get(0));
+    assertEquals(List.of(sentence, sentence + " Then it opens again. Over."), asked);
+  }
+
+  @Test
+  public void jevIsAskedAtOnceOnTheSendWordWhileTheQuietAfterItIsWaitedFor() throws Exception {
+    Fake f = new Fake();
+    FakeLive live = new FakeLive(f);
+    List<String> asked = new CopyOnWriteArrayList<>();
+    java.util.concurrent.CountDownLatch answer = new java.util.concurrent.CountDownLatch(1);
+    f.session.judge = (said, ending) -> {
+      asked.add(said);
+      answer.await();
+      return verdict("over", 0.95, 0);
+    };
+    f.quiet(1000);
+    f.speak();
+    live.say("Book the table for Friday. Over.");
+    until(() -> asked.size() == 1); // Before you were quiet after it.
+    f.quiet(400);
+    Thread.sleep(100);
+    assertEquals("it waits for Jev", 0, f.sent.size());
+    answer.countDown();
+    until(() -> f.sent.size() == 1);
+    assertEquals("Book the table for Friday.", f.sent.get(0));
+    assertTrue(reasons(f), reasons(f).contains("Heard \"over\": sending"));
+  }
+
+  @Test
+  public void overSaidAgainWhileJevIsAskedAboutTheFirstIsCheckedAfterIt() throws Exception {
+    // "… Over. Over.": the second "over" came while Jev was still asked about the first and was
+    // never checked: only the next 5 s pause could send.
+    String first = "Count the chairs first and the tables after that. Over.";
+    Fake f = new Fake();
+    FakeLive live = new FakeLive(f);
+    List<String> asked = new CopyOnWriteArrayList<>();
+    java.util.concurrent.CountDownLatch answer = new java.util.concurrent.CountDownLatch(1);
+    f.session.judge = (said, ending) -> {
+      asked.add(said);
+      if (said.equals(first)) {
+        answer.await();
+        return verdict("more", 0.1, 0);
+      }
+      return verdict("over", 0.95, 0);
+    };
+    f.quiet(1000);
+    f.speak();
+    live.say(first);
+    until(() -> asked.size() == 1);
+    f.speak();
+    live.say(first + " Over.");
+    f.quiet(400);
+    // Said again: the first check stops (you went on), and the second goes without Jev's answer.
+    until(() -> f.sent.size() == 1);
+    answer.countDown();
+    assertEquals(first, f.sent.get(0));
+    assertEquals("said twice, Jev isn't asked again", List.of(first), asked);
+    String log = String.join("\n", f.log);
+    // The first check still runs when it comes, or has just stopped by itself.
+    assertTrue(log, log.contains("a phrase is being checked already; checked again after it") || log.contains("you went on after the phrase"));
+    assertTrue(log, log.contains("the send word said again and again: sent without asking Jev"));
+  }
+
+  @Test
+  public void overSaidAgainWhileJevFailsIsAskedAgain() throws Exception {
+    String first = "Book the table. Over.";
+    Fake f = new Fake();
+    FakeLive live = new FakeLive(f);
+    List<String> asked = new CopyOnWriteArrayList<>();
+    java.util.concurrent.CountDownLatch answer = new java.util.concurrent.CountDownLatch(1);
+    f.session.judge = (said, ending) -> {
+      asked.add(said);
+      if (said.equals(first)) {
+        answer.await();
+        throw new java.io.IOException("HTTP 502");
+      }
+      return verdict("over", 0.95, 0);
+    };
+    f.quiet(1000);
+    f.speak();
+    live.say(first);
+    until(() -> asked.size() == 1);
+    f.speak();
+    live.say(first + " Over.");
+    f.quiet(400);
+    answer.countDown();
+    until(() -> f.sent.size() == 1);
+    assertEquals("Book the table. Over.", f.sent.get(0));
+  }
+
+  // A long, rambling turn, with probabilities as Jev has given them on the send word.
+  static final String OPTIONS =
+      "The picnic starts at noon by the lake. Everyone brings something to eat, and the drinks come from the shop at the station."
+          + " If it rains, we meet in the hall next to the library instead. The key is with the caretaker."
+          + " The blankets are in the blue bag by the door. Then the oven. Overcoats. There are 2 baskets on the shelf, with 2 lids."
+          + " Jana bakes the bread on Friday evening. The children want to play football, so a flat piece of grass"
+          + " matters more than shade. The last bus home leaves at half past nine, and the one before it is the"
+          + " faster of the two buses.";
+
+  /** Says text as the live text, ending a turn with Jev answering v; what was sent ("" none). */
+  static String phraseSends(String text, HandsFreeSession.Verdict v, List<String> asked) throws Exception {
+    Fake f = new Fake();
+    FakeLive live = new FakeLive(f);
+    f.session.judge = (said, ending) -> {
+      asked.add(said);
+      return v;
+    };
+    f.quiet(1000);
+    f.speak();
+    live.say(text);
+    f.quiet(400);
+    until(() -> f.sent.size() == 1 || reasons(f).contains("Not sent"));
+    Thread.sleep(100);
+    return f.sent.isEmpty() ? "" : f.sent.get(0);
+  }
+
+  @Test
+  public void overSendsWhenJevIsSureEnoughItWasMeantToSend() throws Exception {
+    List<String> asked = new CopyOnWriteArrayList<>();
+    // "over" (done 0.68) is sent (PHRASE_SEND_AT 0.6).
+    assertEquals(OPTIONS, phraseSends(OPTIONS + " Over.", verdict("over", 0.68, 0), asked));
+    // Under 0.6 it waits: Jev, told about the word and its pauses, decides.
+    assertEquals("", phraseSends("The key goes, uh, to Jana over.", verdict("unfinished", 0.48, 0), asked));
+    assertEquals("", phraseSends("The key goes, uh, to Jana over. So, over.", verdict("unfinished", 0.37, 0), asked));
+    assertEquals(3, asked.size());
+    // "…in the blue bag. Then the over." is mid-sentence, Jev says unfinished (done 0.26): held
+    // back.
+    assertEquals("", phraseSends("The blankets are in the blue bag. Then the over.", verdict("unfinished", 0.26, 0), asked));
+  }
+
+  @Test
+  public void overSaidTwiceOrMoreSendsWithoutAskingJev() throws Exception {
+    // Jev alone isn't reliable here: it has given "Over. Over." 0.66 and "Over. Over. Over." 0.50.
+    for (String repeats : List.of(" Over. Over.", " Over. Over. Over.")) {
+      List<String> asked = new CopyOnWriteArrayList<>();
+      String sent = phraseSends(OPTIONS + repeats, verdict("over", 0.1, 0), asked);
+      assertEquals(repeats, (OPTIONS + repeats).substring(0, (OPTIONS + repeats).length() - " Over.".length()), sent);
+      assertEquals(repeats, List.of(), asked);
+    }
+  }
+
+  @Test
+  public void overSaidAgainAfterJevHeldItBackSendsWithoutAskingAgain() throws Exception {
+    // "Then the over." held back; you say "over" once more: it goes.
+    String first = "The blankets are in the blue bag. Then the over.";
+    Fake f = new Fake();
+    FakeLive live = new FakeLive(f);
+    List<String> asked = new CopyOnWriteArrayList<>();
+    f.session.judge = (said, ending) -> {
+      asked.add(said);
+      return verdict("unfinished", 0.26, 0);
+    };
+    f.quiet(1000);
+    f.speak();
+    live.say(first);
+    f.quiet(400);
+    until(() -> reasons(f).contains("Not sent: you seem mid-sentence (26% done)"));
+    f.speak();
+    live.say(first + " Over.");
+    f.quiet(400);
+    until(() -> f.sent.size() == 1);
+    assertEquals(first, f.sent.get(0));
+    assertEquals(List.of(first), asked);
+    assertTrue(reasons(f), reasons(f).contains("Heard \"over\": sending"));
+  }
+
+  @Test
+  public void atAPauseOnlyATurnEndingWithOverIsJudgedOneWithoutItNeverSends() throws Exception {
+    // "Over. Over. Over." and a pause: Jev alone has said 0.59, too little to send. It goes without
+    // asking.
+    Fake f = new Fake(OPTIONS + " Over. Over. Over.");
+    List<String> asked = new CopyOnWriteArrayList<>();
+    f.session.judge = (said, ending) -> {
+      asked.add(said);
+      return verdict("over", 0.59, 0);
+    };
+    f.talk();
+    until(() -> f.sent.size() == 1);
+    assertEquals(OPTIONS + " Over. Over.", f.sent.get(0));
+    assertEquals(List.of(), asked);
+    // Once: Jev's 0.65 is enough (PHRASE_SEND_AT 0.6).
+    Fake g = new Fake(OPTIONS + " Over.");
+    g.session.judge = (said, ending) -> verdict("over", 0.65, 0);
+    g.talk();
+    until(() -> g.sent.size() == 1);
+    assertEquals(OPTIONS, g.sent.get(0));
+    // Jev sure you're mid-sentence: not sent.
+    Fake m = new Fake("The blankets are in the blue bag. Then the over.");
+    m.session.judge = (said, ending) -> verdict("unfinished", 0.26, 0);
+    m.talk();
+    until(() -> reasons(m).contains("Not sent: you seem mid-sentence (26% done)"));
+    assertEquals(0, m.sent.size());
+    // Without the send word a pause never sends, however done it sounds.
+    Fake p = new Fake("The bus stops across the street.");
+    p.session.judge = (said, ending) -> verdict("request", 0.99, 0);
+    p.talk();
+    until(() -> reasons(p).contains("Not sent: no \"over\" yet"));
+    assertEquals(0, p.sent.size());
+  }
+
+  @Test
+  public void aSendWordYouTalkOnAfterWithinTheQuietIsntSentHoweverSureJevIs() throws Exception {
+    // A sentence with "over" in it used to go cut off, its rest as the next message: Jev has been
+    // as sure as 0.96 on send words the speaker went on after.
+    String first = "Ask the courier to ring twice and then hand over";
+    long sendWas = HandsFreeSession.sendQuietMs, endWas = HandsFreeSession.endQuietMs;
+    HandsFreeSession.sendQuietMs = APP_SEND_QUIET_MS;
+    HandsFreeSession.endQuietMs = APP_END_QUIET_MS;
+    try {
+      for (double sure : new double[] {0.65, 0.96}) {
+        Fake f = new Fake();
+        FakeLive live = new FakeLive(f);
+        List<String> asked = new CopyOnWriteArrayList<>();
+        f.session.judge = (said, ending) -> {
+          asked.add(said);
+          return said.equals(first) ? verdict("over", sure, 0) : verdict("over", 0.95, 0);
+        };
+        f.quiet(1000);
+        f.speak();
+        live.say(first);
+        f.quiet(800); // Under a second, as mid-sentence.
+        until(() -> asked.size() == 1);
+        Thread.sleep(100);
+        assertEquals("not sent before the quiet after it", 0, f.sent.size());
+        f.speak();
+        live.say(first + " the parcel at the front desk. Over.");
+        f.quiet(1200);
+        until(() -> f.sent.size() == 1);
+        assertEquals(String.valueOf(sure), first + " the parcel at the front desk.", f.sent.get(0));
+        assertTrue(String.join("\n", f.log), String.join("\n", f.log).contains("you went on after the phrase: not an ending, the turn goes on"));
+      }
+    } finally {
+      HandsFreeSession.sendQuietMs = sendWas;
+      HandsFreeSession.endQuietMs = endWas;
+    }
+  }
+
+  @Test
+  public void overHeardAsOrAtTheEndAsksJevWithWhatsKnownAboutItAndGoesWhenItSaysSo() throws Exception {
+    // "…more salt, it seems, or." was "over" (Jev needs the hint).
+    Fake f = new Fake();
+    FakeLive live = new FakeLive(f);
+    live.gap = 640.0; // From AssemblyAI's word times: a pause before the last word.
+    List<HandsFreeSession.Ending> asked = new CopyOnWriteArrayList<>();
+    f.session.judge = (said, ending) -> {
+      asked.add(ending);
+      return verdict("over", 0.8, 0);
+    };
+    f.quiet(1000);
+    f.speak();
+    live.say("The soup needs more salt, it seems, or.");
+    f.quiet(400);
+    until(() -> f.sent.size() == 1);
+    assertEquals("The soup needs more salt, it seems", f.sent.get(0));
+    assertEquals("or", asked.get(0).candidate());
+    assertEquals(640.0, asked.get(0).pauseBeforeMs(), 0.01);
+    assertTrue(String.join("\n", f.log), String.join("\n", f.log).contains("asking Jev about \"or\" at the end (640 ms silence before it)"));
+    // An "or" Jev doesn't take for the send word: not sent.
+    assertEquals("", phraseSends("We could do it today or", verdict("unfinished", 0.1, 0), new CopyOnWriteArrayList<>()));
+  }
+
+  @Test
+  public void nothingButSendWordsIsNeverAMessage() throws Exception {
+    // "Over, over, over, over." once went on its own.
+    Fake e = new Fake();
+    FakeLive live = new FakeLive(e);
+    e.session.judge = (said, ending) -> verdict("over", 1, 0);
+    e.quiet(1000);
+    e.speak();
+    live.say("Over, over, over.");
+    e.quiet(400);
+    until(() -> reasons(e).contains("Only the send word was heard: nothing to send"));
+    assertEquals(0, e.sent.size());
+    Fake f = new Fake("Over, or, over.");
+    f.session.judge = (said, ending) -> verdict("over", 1, 0);
+    f.talk();
+    until(() -> reasons(f).contains("Only the send word was heard: nothing to send"));
+    assertEquals(0, f.sent.size());
+  }
+
+  @Test
+  public void aLostConnectionStaysOnTheCallScreenWithItsReasonUntilItsBack() throws Exception {
+    Fake f = new Fake("");
+    f.session.connectionGone("no answer", true);
+    f.session.connectionGone("no answer", true); // Each look says it again.
+    assertTrue(f.session.trouble(), f.session.trouble().contains("no answer"));
+    assertFalse(f.session.troubleShort().isEmpty());
+    int said = count(reasons(f), "no answer");
+    assertEquals(1, said);
+    f.session.connectionGone("", true);
+    assertEquals("", f.session.trouble());
+    assertEquals("", f.session.troubleShort());
+  }
+
+  @Test
+  public void aMicrophoneThatIsntTheChosenOneIsSaidOnceAndStaysOnTheCallScreen() throws Exception {
+    Fake f = new Fake("");
+    List<String> said = new CopyOnWriteArrayList<>();
+    f.session.say = said::add;
+    f.session.microphoneNotAsAsked(true);
+    f.session.microphoneNotAsAsked(true);
+    assertEquals(List.of("The Bluetooth microphone is on."), said);
+    assertTrue(f.session.trouble(), f.session.trouble().startsWith("Your phone doesn't use its own microphone"));
+    f.session.microphoneNotAsAsked(false);
+    assertEquals("", f.session.trouble());
+  }
+
+  @Test
+  public void withoutInternetItSaysSoKeepsWhatYouSayAndSendsItOnceItsBack() throws Exception {
+    // Offline, all there was to see used to be "No live text".
+    Fake f = new Fake("Book the table for four tonight. Over.");
+    new FakeLive(f);
+    List<String> said = new CopyOnWriteArrayList<>();
+    f.session.say = said::add;
+    f.quiet(1000);
+    f.session.connection(false);
+    assertEquals(List.of("No internet connection."), said);
+    assertEquals("No internet connection", f.session.troubleShort());
+    assertTrue(reasons(f), reasons(f).contains("No internet connection"));
+    f.now.addAndGet(HandsFreeSession.NOTICE_MS);
+    for (int i = 0; i < 4; i++) f.speak(); // 4.8 s without live words: there's no connection.
+    f.quiet(1200);
+    until(() -> String.join("\n", f.log).contains("kept, not written down: no internet connection"));
+    assertEquals("not tried offline", 0, f.transcriptions.get());
+    f.session.connection(true);
+    // Words of yours wait to be sent: not said aloud, it mustn't talk into your turn (P1); on screen.
+    assertEquals(List.of("No internet connection."), said);
+    assertTrue(String.join("\n", f.log), String.join("\n", f.log).contains("not said aloud, you're talking: Connection is back."));
+    assertTrue(reasons(f), reasons(f).contains("Internet connection back"));
+    // Written down once live transcription is connected again (a clean connection).
+    Thread.sleep(100);
+    assertEquals(0, f.sent.size());
+    ((FakeLive) f.session.live).opened();
+    f.quiet(100);
+    until(() -> f.sent.size() == 1);
+    assertEquals("Book the table for four tonight.", f.sent.get(0));
+    assertEquals("", f.session.troubleShort());
+    until(() -> f.session.floor() != HandsFreeSession.Floor.YOU); // The message has gone out fully.
+    f.quiet(1000);
+    f.session.connection(false); // Nothing of yours waits now: said aloud.
+    f.now.addAndGet(HandsFreeSession.NOTICE_MS);
+    f.session.connection(true);
+    assertEquals(List.of("No internet connection.", "No internet connection.", "Connection is back."), said);
+  }
+
+  @Test
+  public void aLostConnectionKeepsTheTurnDecidesNothingAndWritesItDownOnceLiveTranscriptionIsBack() throws Exception {
+    // The missing part is written down by a non-streaming model and joined to what is heard after
+    // it; nothing is decided, at a pause either, before the connection is back.
+    Fake f = new Fake("Book the table for four tonight. Over.");
+    FakeLive live = new FakeLive(f);
+    List<String> asked = new CopyOnWriteArrayList<>();
+    f.session.judge = (said, ending) -> {
+      asked.add(said);
+      return verdict("over", 0.95, 0);
+    };
+    f.quiet(1000);
+    f.speak();
+    live.say("Book the table");
+    f.session.liveDropped("connection lost");
+    until(() -> live.cleans.equals(List.of(true)));
+    f.speak(); // Said while it's away: live transcription hears nothing of it.
+    f.quiet(1200);
+    Thread.sleep(150);
+    until(() -> String.join("\n", f.log).contains("kept, not written down yet: live transcription is connecting again"));
+    assertEquals("a pause decides nothing", 0, f.sent.size());
+    assertEquals("nothing written down before it's back", 0, f.transcriptions.get());
+    assertEquals("Live text away · words kept", f.session.troubleShort());
+    // No end while the turn is kept for it.
+    f.now.addAndGet(60_000);
+    f.session.tick();
+    assertEquals(HandsFreeSession.State.LISTENING, f.session.state());
+    live.opened();
+    f.quiet(100); // The next frame cuts the turn; what came before is written down.
+    until(() -> f.sent.size() == 1);
+    assertEquals("Book the table for four tonight.", f.sent.get(0));
+    assertEquals("written down once, from its audio", 1, f.transcriptions.get());
+    assertEquals("the send word said while it was away is judged once it's written down", 1, asked.size());
+    assertEquals(List.of(true, false), live.cleans);
+    String log = String.join("\n", f.log);
+    assertTrue(log, log.contains("catch-up: "));
+    assertTrue(reasons(f), reasons(f).contains("Live transcription is back: "));
+    assertEquals("", f.session.troubleShort());
+  }
+
+  @Test
+  public void afterTheCatchUpLiveTextGoesOnAndItsSendWordSendsBoth() throws Exception {
+    Fake f = new Fake("Book the table for four");
+    FakeLive live = new FakeLive(f);
+    f.session.judge = (said, ending) -> verdict("over", 0.95, 0);
+    f.quiet(1000);
+    f.speak();
+    live.say("Book the");
+    f.session.liveDropped("connection lost");
+    until(f, () -> live.cleans.equals(List.of(true))); // A clean connection was asked for first.
+    f.speak();
+    live.opened(); // Open while you're talking: the stretch is cut at the next gap between words.
+    f.speak();
+    assertEquals("no cut inside a word", 0, f.transcriptions.get());
+    f.session.frame(new byte[640]);
+    f.session.frame(new byte[640]); // 40 ms: a dip inside a word, no cut yet.
+    f.speak();
+    assertEquals("no cut at a dip inside a word", 0, f.transcriptions.get());
+    f.quiet(80); // A gap between two words.
+    f.speak();
+    until(f, () -> f.session.pending().equals("Book the table for four"));
+    assertEquals(0, f.sent.size());
+    live.finalText = "and a window seat. Over.";
+    live.say("and a window seat over");
+    f.quiet(400);
+    until(f, () -> f.sent.size() == 1);
+    assertEquals("Book the table for four and a window seat.", f.sent.get(0));
+    assertEquals(1, f.transcriptions.get());
+  }
+
+  @Test
+  public void withoutAGapBetweenYourWordsTheCutComesAfterTwoSecondsAllTheSame() throws Exception {
+    Fake f = new Fake("Book the table for four");
+    FakeLive live = new FakeLive(f);
+    f.quiet(1000);
+    f.speak();
+    f.session.liveDropped("connection lost");
+    until(f, () -> live.cleans.equals(List.of(true)));
+    f.speak();
+    live.opened();
+    f.speak();
+    Thread.sleep(100);
+    assertEquals(0, f.transcriptions.get());
+    f.now.addAndGet(HandsFreeSession.CUT_WAIT_MS);
+    f.speak();
+    until(f, () -> f.session.pending().equals("Book the table for four"));
+    assertTrue(String.join("\n", f.log).contains("cut in mid-word"));
+  }
+
+  @Test
+  public void aSendWordInTheLiveTextWhileItsCatchingUpWaitsForIt() throws Exception {
+    // Its live text lacks what was said while it was away: acting on it would lose that part.
+    Fake f = new Fake("Book the table for four");
+    FakeLive live = new FakeLive(f);
+    f.session.judge = (said, ending) -> verdict("over", 0.95, 0);
+    f.quiet(1000);
+    f.speak();
+    f.session.liveDropped("connection lost");
+    f.speak();
+    live.say("tonight over"); // A connection that isn't the clean one yet.
+    f.quiet(400);
+    Thread.sleep(100);
+    assertEquals(0, f.sent.size());
+    assertTrue(String.join("\n", f.log), String.join("\n", f.log).contains("live transcription missed part of this turn"));
+  }
+
+  @Test
+  public void lostAgainWhileTheCatchUpIsWrittenDownKeepsCatchingUp() throws Exception {
+    // Found porting it to the Mac: the catch-up ended while live transcription was away again.
+    Fake f = new Fake("Book the table", "for four. Over.");
+    FakeLive live = new FakeLive(f);
+    f.quiet(1000);
+    f.speak();
+    f.session.liveDropped("connection lost");
+    until(f, () -> live.cleans.equals(List.of(true)));
+    f.quiet(1200);
+    Thread.sleep(150);
+    f.slow = new java.util.concurrent.CountDownLatch(1);
+    live.opened();
+    f.quiet(100);
+    until(f, () -> String.join("\n", f.log).contains("your turn is cut here"));
+    Thread.sleep(200); // The cut's part is being written down (held by the slow model).
+    f.session.liveDropped("connection lost"); // Again, while the first part is written down.
+    f.slow.countDown();
+    f.slow = null;
+    // However it lands (during the write-down or queued after it), the turn is kept for the next
+    // connection.
+    until(f, () -> f.session.catchingUp() && String.join("\n", f.log).contains("again during the catch-up"));
+    Thread.sleep(100);
+    assertFalse("never said it's back while it isn't", String.join("\n", f.log).contains("→ Live transcription is back"));
+    assertEquals(0, f.sent.size());
+    f.speak(); // Said while it's away again.
+    f.quiet(1200);
+    Thread.sleep(150);
+    live.opened();
+    f.quiet(100);
+    for (int i = 0; i < 100 && f.sent.size() != 1; i++) Thread.sleep(20);
+    assertEquals(String.join("\n", f.log), 1, f.sent.size());
+    assertEquals("Book the table for four.", f.sent.get(0));
+  }
+
+  @Test
+  public void aCheckStuckBeyondItsLimitsIsSaidWithWhereItWaits() throws Exception {
+    // Send once sat in "writing down" for 3 minutes with nothing logged.
+    Fake f = new Fake("Book the hotel for Friday. Over.");
+    java.util.concurrent.CountDownLatch stuck = new java.util.concurrent.CountDownLatch(1);
+    f.session.judge = (said, ending) -> {
+      stuck.await();
+      return verdict("over", 0.95, 0);
+    };
+    f.talk();
+    until(f, () -> String.join("\n", f.log).contains("check (pause)"));
+    Thread.sleep(100);
+    f.session.tick();
+    assertFalse(String.join("\n", f.log).contains("is stuck"));
+    f.now.addAndGet(10 * 60_000);
+    f.session.tick();
+    String log = String.join("\n", f.log);
+    assertTrue(log, log.contains("the check (pause) is stuck") && log.contains("HandsFreeSession.decide"));
+    assertTrue(log, log.contains("Writing down is stuck"));
+    f.session.tick();
+    assertEquals("said once", log.split("is stuck:").length, String.join("\n", f.log).split("is stuck:").length);
+    stuck.countDown();
+    until(f, () -> String.join("\n", f.log).contains("that was stuck went on"));
+  }
+
+  @Test
+  public void aLongOutageKeepsWhatWasJustWrittenDown() throws Exception {
+    Fake f = new Fake("Book the table for four");
+    FakeLive live = new FakeLive(f);
+    f.quiet(1000);
+    f.speak();
+    f.session.liveDropped("connection lost");
+    until(() -> live.cleans.equals(List.of(true)));
+    f.quiet(1200);
+    Thread.sleep(150);
+    f.now.addAndGet(5 * 60_000); // Five minutes in a tunnel.
+    f.session.tick();
+    live.opened();
+    f.quiet(100);
+    until(() -> f.session.pending().equals("Book the table for four"));
+    f.session.tick();
+    assertEquals(HandsFreeSession.State.LISTENING, f.session.state());
+    assertEquals(0, f.sent.size());
+  }
+
+  @Test
+  public void refusedForGoodWhileKeptItsWrittenDownAndJudgedAtOnce() throws Exception {
+    // Review finding: after the refusal nothing looked at the kept turn again.
+    Fake f = new Fake("Book the table. Over.");
+    FakeLive live = new FakeLive(f);
+    f.quiet(1000);
+    f.speak();
+    f.session.liveDropped("connection lost");
+    until(() -> live.cleans.equals(List.of(true)));
+    f.quiet(1200);
+    Thread.sleep(150);
+    until(() -> String.join("\n", f.log).contains("kept, not written down yet"));
+    live.fail("HTTP 401: invalid key");
+    until(() -> f.sent.size() == 1); // Without any further sound of yours.
+    assertEquals("Book the table.", f.sent.get(0));
+  }
+
+  @Test
+  public void aCatchUpThatCouldntBeWrittenDownKeepsItAndTriesAgainWhileYoureQuiet() throws Exception {
+    Fake f = new Fake(); // The speech model fails at first (nothing to give).
+    FakeLive live = new FakeLive(f);
+    f.quiet(1000);
+    f.speak();
+    f.session.liveDropped("connection lost");
+    until(() -> live.cleans.equals(List.of(true)));
+    f.quiet(1200);
+    Thread.sleep(150);
+    live.opened();
+    f.quiet(100);
+    until(() -> String.join("\n", f.log).contains("couldn't be written down"));
+    assertTrue(reasons(f), reasons(f).contains("Couldn't write down what you said while live transcription was away"));
+    assertEquals(0, f.sent.size());
+    f.transcripts.add("Book the table. Over.");
+    f.now.addAndGet(HandsFreeSession.CATCH_UP_RETRY_MS);
+    f.session.tick();
+    until(() -> f.sent.size() == 1);
+    assertEquals("Book the table.", f.sent.get(0));
+  }
+
+  @Test
+  public void sendWhileItsCatchingUpSendsAllOfItFromItsAudio() throws Exception {
+    Fake f = new Fake("Book the table for four.");
+    FakeLive live = new FakeLive(f);
+    f.quiet(1000);
+    f.speak();
+    f.session.liveDropped("connection lost");
+    f.quiet(1200);
+    Thread.sleep(150);
+    f.session.sendNow();
+    until(() -> f.sent.size() == 1);
+    assertEquals("Book the table for four.", f.sent.get(0));
+    assertEquals(String.join("\n", f.log), List.of(true, false), live.cleans);
+  }
+
+  @Test
+  public void talkingOnWhileSendWritesItDownWhileItsAwayKeepsThoseWordsToo() throws Exception {
+    // Review finding: the next stretch, begun while Send was written down, lost its first words.
+    Fake f = new Fake("Book the table for four.", "And a window seat. Over.");
+    FakeLive live = new FakeLive(f);
+    f.quiet(1000);
+    f.speak();
+    f.session.liveDropped("connection lost");
+    until(f, () -> live.cleans.equals(List.of(true)));
+    f.quiet(1200);
+    Thread.sleep(150);
+    f.slow = new java.util.concurrent.CountDownLatch(1);
+    f.session.sendNow();
+    Thread.sleep(100);
+    f.speak(); // On you go while it's written down.
+    f.slow.countDown();
+    f.slow = null;
+    until(f, () -> f.sent.size() == 1);
+    assertEquals("Book the table for four.", f.sent.get(0));
+    until(f, () -> f.session.catchingUp());
+    live.opened();
+    f.quiet(1200);
+    until(f, () -> f.sent.size() == 2);
+    assertEquals("And a window seat.", f.sent.get(1));
+  }
+
+  @Test
+  public void connectedAgainWhileSendIsWrittenDownWritesDownWhatYouSaidAfterIt() throws Exception {
+    // Re-review finding A: the cut came during the Send; the words before it were in no live text.
+    Fake f = new Fake("Book the table for four.", "And a");
+    FakeLive live = new FakeLive(f);
+    f.session.judge = (said, ending) -> verdict("over", 0.95, 0);
+    f.quiet(1000);
+    f.speak();
+    f.session.liveDropped("connection lost");
+    until(f, () -> live.cleans.equals(List.of(true)));
+    f.quiet(1200);
+    Thread.sleep(150);
+    f.slow = new java.util.concurrent.CountDownLatch(1);
+    f.session.sendNow();
+    Thread.sleep(100);
+    f.speak(); // On you go while it's written down...
+    live.opened(); // ...and live transcription is back meanwhile.
+    f.quiet(80);
+    f.speak();
+    live.say("window seat"); // Live text after the cut, before the Send's write-down is done.
+    int discards = live.discards.get();
+    f.slow.countDown();
+    f.slow = null;
+    until(f, () -> f.sent.size() == 1);
+    assertEquals("Book the table for four.", f.sent.get(0));
+    assertEquals("the live text after the cut is kept", discards, live.discards.get());
+    until(f, () -> f.session.pending().startsWith("And a"));
+    f.speak();
+    live.finalText = "window seat for two. Over.";
+    live.say("window seat for two over");
+    f.quiet(400);
+    until(f, () -> f.sent.size() == 2);
+    assertEquals("And a window seat for two.", f.sent.get(1));
+  }
+
+  @Test
+  public void anOverFromTheOutageIsJudgedWhenTheStretchAtTheCatchUpsEndWasNoise() throws Exception {
+    // Re-review finding D: the judgement put off for a stretch that turned out noise never came.
+    Fake f = new Fake("Book the table. Over.");
+    FakeLive live = new FakeLive(f);
+    f.session.judge = (said, ending) -> verdict("over", 0.95, 0);
+    f.quiet(1000);
+    f.speak();
+    f.session.liveDropped("connection lost");
+    until(f, () -> live.cleans.equals(List.of(true)));
+    f.quiet(1200);
+    Thread.sleep(150);
+    f.slow = new java.util.concurrent.CountDownLatch(1);
+    live.opened();
+    f.quiet(80); // Cut; written down (held).
+    byte[] loud = new byte[640];
+    for (int i = 0; i < loud.length; i += 2) loud[i + 1] = (byte) (i % 4 == 0 ? 0x30 : 0xD0);
+    for (int i = 0; i < 4; i++) f.session.frame(loud); // A click as it ends.
+    f.slow.countDown();
+    f.slow = null;
+    until(f, () -> String.join("\n", f.log).contains("judged at your next pause"));
+    f.quiet(1200);
+    until(f, () -> f.sent.size() == 1);
+    assertEquals("Book the table.", f.sent.get(0));
+  }
+
+  @Test
+  public void liveTranscriptionRefusedForGoodWritesTheKeptTurnDownFromItsAudio() throws Exception {
+    Fake f = new Fake("Book the table. Over.");
+    FakeLive live = new FakeLive(f);
+    f.quiet(1000);
+    f.speak();
+    f.session.liveDropped("connection lost");
+    live.fail("HTTP 401: invalid key");
+    f.quiet(1200);
+    until(() -> f.sent.size() == 1);
+    assertEquals("Book the table.", f.sent.get(0));
+  }
+
+  @Test
+  public void sendPressedWithoutInternetGoesOnceItsBack() throws Exception {
+    Fake f = new Fake("Book the table.");
+    new FakeLive(f);
+    f.quiet(1000);
+    f.session.connection(false);
+    f.now.addAndGet(HandsFreeSession.NOTICE_MS);
+    f.speak();
+    f.session.sendNow();
+    until(() -> String.join("\n", f.log).contains("check (button)") && String.join("\n", f.log).contains("kept, not written down"));
+    assertEquals(0, f.sent.size());
+    f.session.connection(true);
+    until(() -> f.sent.size() == 1);
+    assertEquals("Book the table.", f.sent.get(0));
+  }
+
+  @Test
+  public void whenJevCantTellOnASendWordNothingIsSent() throws Exception {
+    // Only a clear "done" from Jev ends your turn: the send word only asks.
+    Fake f = new Fake();
+    FakeLive live = new FakeLive(f);
+    f.session.judge = (said, ending) -> {
+      throw new java.io.IOException("HTTP 502");
+    };
+    f.quiet(1000);
+    f.speak();
+    live.say("Book the table. Over.");
+    f.quiet(400);
+    until(() -> String.join("\n", f.log).contains("Jev couldn't tell whether you're done (HTTP 502): not sent, your pause asks again"));
+    assertTrue(reasons(f), reasons(f).contains("Couldn't ask whether you're done (HTTP 502): not sent; say \"over\" again or press Send"));
+    Thread.sleep(200);
+    assertEquals(0, f.sent.size());
+    // Too slow: given up after phraseJudgeMs, and not sent either.
+    long was = HandsFreeSession.phraseJudgeMs;
+    HandsFreeSession.phraseJudgeMs = 200;
+    try {
+      Fake g = new Fake();
+      FakeLive l = new FakeLive(g);
+      g.session.judge = (said, ending) -> {
+        Thread.sleep(5000);
+        return verdict("over", 0.99, 0);
+      };
+      g.quiet(1000);
+      g.speak();
+      l.say("Book the train. Over.");
+      g.quiet(400);
+      until(() -> String.join("\n", g.log).contains("Jev couldn't tell whether you're done (no answer in 200 ms)"));
+      assertEquals(0, g.sent.size());
+    } finally {
+      HandsFreeSession.phraseJudgeMs = was;
+    }
+  }
+
+  @Test
+  public void aSendWordAfterAPauseSendsTheWordsBeforeItWhenLiveTranscriptionReconnected() throws Exception {
+    // With AssemblyAI as it answers: the connection closed after a minute without speech and opened
+    // again. "Okay.", a pause (Jev: more), then "Over." alone, and "Print it." in the same breath.
+    // It used to send nothing ("Only the send word was heard"), and "Print it." was dropped as
+    // heard "while nobody had the floor".
+    String was = StreamingSpeech.assemblyAiUrl;
+    try (StreamingSpeechTest.Provider p = new StreamingSpeechTest.Provider()) {
+      StreamingSpeech.assemblyAiUrl = p.url();
+      Fake f = new Fake();
+      StreamingSpeech s = StreamingSpeech.create(StreamingSpeech.AAI_PRO, "k", List.of("over"));
+      long t0 = System.currentTimeMillis();
+      s.clock = () -> f.now.get() + System.currentTimeMillis() - t0; // The session's time, running (take waits by it).
+      s.events = f.log::add;
+      List<String> asked = new CopyOnWriteArrayList<>();
+      f.session.judge = (said, ending) -> {
+        asked.add(said);
+        return said.equals("Okay. Over.") ? verdict("over", 0.9, 0) : verdict("more", 0.1, 0);
+      };
+      // The call so far: a first connection with turns 0 to 3, then it closes and opens again.
+      s.speech();
+      StreamingSpeechTest.until(() -> p.connections.get() == 1);
+      for (int i = 0; i <= 3; i++) {
+        p.send(StreamingSpeechTest.turn(i, true, "Earlier " + i + "."));
+        int n = i;
+        StreamingSpeechTest.until(() -> s.text().equals("Earlier " + n + "."));
+        s.take(100);
+      }
+      StreamingSpeechTest.reconnect(s, f.now, p);
+      s.changed = f.session::liveText;
+      f.session.live = s;
+      f.quiet(1000);
+      f.speak();
+      p.send(StreamingSpeechTest.turn(0, false, "Okay"));
+      p.send(StreamingSpeechTest.turn(0, true, "Okay."));
+      until(() -> f.session.pending().equals("Okay."));
+      f.quiet(1200); // The pause: no send word, nothing sent.
+      until(() -> reasons(f).contains("Not sent: no \"over\" yet"));
+      f.speak();
+      p.send(StreamingSpeechTest.turn(1, false, "Over."));
+      until(() -> f.session.pending().equals("Okay. Over."));
+      f.quiet(400);
+      // Its final doesn't come (as in the log): after 1.5 s its live text is taken.
+      for (int i = 0; i < 200 && f.sent.isEmpty(); i++) Thread.sleep(20);
+      assertEquals(String.join("\n", f.log), List.of("Okay."), f.sent);
+      // "Print it.", in the same stretch: the next turn's, not dropped.
+      f.speak();
+      p.send(StreamingSpeechTest.turn(2, false, "Print it."));
+      until(() -> f.session.pending().equals("Print it."));
+      f.quiet(3200);
+      f.session.tick();
+      until(() -> String.join("\n", f.log).contains("words after the phrase, in the same stretch"));
+      Thread.sleep(200);
+      String log = String.join("\n", f.log);
+      assertEquals(log, List.of("Okay."), f.sent);
+      assertEquals("kept as your turn, waiting for its send word", "Print it.", f.session.pending());
+      assertFalse(log, log.contains("Only the send word"));
+      assertFalse(log, log.contains("nobody had the floor"));
+      assertTrue(log, log.contains("words after the phrase, in the same stretch: they're your turn's (\"Print it.\")"));
+      assertEquals(List.of("Okay. Over."), asked);
+      s.close();
+    } finally {
+      StreamingSpeech.assemblyAiUrl = was;
+    }
+  }
+
+  @Test
+  public void aSendWordAfterAPauseSendsWordsWrittenDownFromAudioThatLiveTranscriptionMissed() throws Exception {
+    // Live transcription took a few seconds to open, so it missed the turn's first words; they were
+    // written down from their audio (Jev: unfinished), then "Over." alone came as the live text. It
+    // used to send nothing.
+    Fake f = new Fake("The picnic basket is by the door right over");
+    FakeLive live = new FakeLive(f);
+    List<String> asked = new CopyOnWriteArrayList<>();
+    f.session.judge = (said, ending) -> {
+      asked.add(said);
+      return said.equals("The picnic basket is by the door right over") ? verdict("unfinished", 0.07, 0) : verdict("over", 0.9, 0);
+    };
+    f.quiet(1000);
+    f.talk(); // No live text for it.
+    until(() -> reasons(f).contains("Not sent: you seem mid-sentence (7% done)"));
+    String log = String.join("\n", f.log);
+    assertTrue(log, log.contains("no live text for 1."));
+    assertTrue(log, log.contains("these words start your turn: live transcription didn't hear them"));
+    assertEquals("nothing came of it late: nothing dropped (a drop would guess at your next words)", 0, live.discards.get());
+    f.speak();
+    live.say("Over.");
+    f.quiet(400);
+    until(() -> f.sent.size() == 1);
+    assertEquals("The picnic basket is by the door right over", f.sent.get(0));
+    assertEquals("\"…right over Over.\" is the send word twice: Jev isn't asked", List.of("The picnic basket is by the door right over"), asked);
+    assertEquals("written down once", 1, f.transcriptions.get());
+    assertFalse(reasons(f), reasons(f).contains("Only the send word"));
+  }
+
+  @Test
+  public void liveWordsOfAPartWrittenDownFromAudioThatComeLateAreDroppedNotSentTwice() throws Exception {
+    Fake f = new Fake("The picnic basket is by the door right over");
+    FakeLive live = new FakeLive(f);
+    f.session.judge = (said, ending) -> said.equals("The picnic basket is by the door right over") ? verdict("unfinished", 0.07, 0) : verdict("over", 0.9, 0);
+    java.util.concurrent.CountDownLatch slow = new java.util.concurrent.CountDownLatch(1);
+    f.slow = slow;
+    f.quiet(1000);
+    f.talk(); // No live text yet: written down from its audio (slowly).
+    until(() -> String.join("\n", f.log).contains("no live text for 1."));
+    live.say("by the door right over"); // Its words, late, while it's written down.
+    slow.countDown();
+    until(() -> reasons(f).contains("Not sent: you seem mid-sentence (7% done)"));
+    assertEquals(1, live.discards.get());
+    f.speak();
+    live.say("Over.");
+    f.quiet(400);
+    until(() -> f.sent.size() == 1);
+    assertEquals("The picnic basket is by the door right over", f.sent.get(0));
+  }
+
+  @Test
+  public void wordsSaidWhileAPartIsWrittenDownFromAudioAreJudgedWithItAndSentOnce() throws Exception {
+    // You went on while live transcription's missing part was written down: the next check, with
+    // your new words, decides, not the one about the part alone.
+    Fake f = new Fake("The picnic basket is by the door");
+    FakeLive live = new FakeLive(f);
+    List<String> asked = new CopyOnWriteArrayList<>();
+    f.session.judge = (said, ending) -> {
+      asked.add(said);
+      return verdict("request", 0.9, 0);
+    };
+    java.util.concurrent.CountDownLatch slow = new java.util.concurrent.CountDownLatch(1);
+    f.slow = slow;
+    f.quiet(1000);
+    f.talk();
+    until(() -> String.join("\n", f.log).contains("no live text for 1."));
+    f.speak();
+    live.say("Okay.");
+    f.quiet(1200); // That stretch ends too: its check waits behind the first.
+    Thread.sleep(100);
+    slow.countDown();
+    until(() -> String.join("\n", f.log).contains("\"The picnic basket is by the door Okay.\""));
+    assertEquals("no send word: nothing to judge", List.of(), asked);
+    f.now.addAndGet(HandsFreeSession.REPRESS_MS + 1);
+    f.session.sendNow();
+    until(() -> f.sent.size() == 1);
+    assertEquals("The picnic basket is by the door Okay.", f.sent.get(0));
+    f.quiet(1200);
+    f.now.addAndGet(9000);
+    f.session.tick();
+    Thread.sleep(200);
+    assertEquals(String.join("\n", f.log), 1, f.sent.size());
+  }
+
+  @Test
+  public void aSendWordJevHeldBackDoesntSendWhenJevFailsAtThePause() throws Exception {
+    String sentence = "The hall stays closed for 3 days until the fair is over.";
+    Fake f = new Fake();
+    FakeLive live = new FakeLive(f);
+    java.util.concurrent.atomic.AtomicInteger calls = new java.util.concurrent.atomic.AtomicInteger();
+    f.session.judge = (said, ending) -> {
+      if (calls.incrementAndGet() == 1) return verdict("unfinished", 0.2, 0);
+      throw new java.io.IOException("HTTP 502");
+    };
+    f.quiet(1000);
+    f.speak();
+    live.say(sentence);
+    f.quiet(400);
+    until(() -> reasons(f).contains("Not sent: you seem mid-sentence (20% done)"));
+    f.quiet(1200); // The pause: Jev fails.
+    until(() -> calls.get() == 2);
+    Thread.sleep(200);
+    assertEquals(String.join("\n", f.log), 0, f.sent.size());
+  }
+
+  @Test
+  public void sendPressedRightAfterASendWordWhileYouGoOnSendsWhatYouSaidSince() throws Exception {
+    Fake f = new Fake();
+    FakeLive live = new FakeLive(f);
+    f.session.judge = (said, ending) -> said.endsWith("Over.") ? verdict("over", 0.95, 0) : verdict("more", 0.1, 0);
+    f.quiet(1000);
+    f.speak();
+    live.say("Book the table. Over.");
+    f.quiet(400);
+    until(() -> f.sent.size() == 1);
+    f.speak(); // The same stretch goes on.
+    live.say("And the car");
+    f.now.addAndGet(HandsFreeSession.REPRESS_MS + 1);
+    f.session.sendNow(); // Send goes, without asking Jev.
+    until(() -> f.sent.size() == 2);
+    assertEquals("And the car", f.sent.get(1));
+    until(() -> f.session.live() != HandsFreeSession.Live.SENDING);
+  }
+
+  @Test
+  public void wordsWrittenDownFromAudioComeBeforeTheLiveTextAfterThem() throws Exception {
+    Fake f = new Fake("The picnic basket is by the door");
+    FakeLive live = new FakeLive(f);
+    f.session.judge = (said, ending) -> said.endsWith("Over.") ? verdict("over", 0.95, 0) : verdict("unfinished", 0.1, 0);
+    f.quiet(1000);
+    f.talk();
+    until(() -> reasons(f).contains("Not sent: no \"over\" yet"));
+    f.speak();
+    live.say("right after the reply.");
+    f.quiet(1200); // A pause: all of it is your turn.
+    until(() -> String.join("\n", f.log).contains("\"The picnic basket is by the door right after the reply.\""));
+    f.speak();
+    live.say("right after the reply. Over.");
+    f.quiet(400);
+    until(() -> f.sent.size() == 1);
+    assertEquals("The picnic basket is by the door right after the reply.", f.sent.get(0));
+  }
+
+  @Test
+  public void onlyTheSendWordThenMoreWordsInTheSameBreathAreTheTurn() throws Exception {
+    // "Over." on its own gives the turn up; what you say right after it isn't lost.
+    Fake f = new Fake();
+    FakeLive live = new FakeLive(f);
+    f.session.judge = (said, ending) -> said.equals("Print it.") ? verdict("request", 0.9, 0) : overIsDone(said);
+    f.quiet(1000);
+    f.speak();
+    live.say("Over.");
+    f.quiet(400);
+    until(() -> reasons(f).contains("Only the send word was heard: nothing to send"));
+    assertEquals("the live text was taken: nothing of it is dropped (what comes next would be)", 0, live.discards.get());
+    f.speak();
+    live.say("Print it.");
+    f.quiet(1200);
+    until(() -> f.session.pending().equals("Print it.") && String.join("\n", f.log).contains("pause without a send word"));
+    f.speak();
+    live.say("Over."); // Its words were taken into your turn: the live text has only what's new.
+    f.quiet(400);
+    until(() -> f.sent.size() == 1);
+    assertEquals("Print it.", f.sent.get(0));
+  }
+
+  @Test
+  public void aSendWordThatWasntTheEndThenMoreInTheSameStretchIsCheckedAtItsPause() throws Exception {
+    // "Blue, over." came out as "Blue, oh, the vase." and the stretch went on for 30 s; its pause
+    // asked nothing, so only a later pause could send it.
+    Fake f = new Fake();
+    FakeLive live = new FakeLive(f);
+    List<String> asked = new CopyOnWriteArrayList<>();
+    f.session.judge = (said, ending) -> {
+      asked.add(said);
+      return said.endsWith("?") ? verdict("question", 0.95, 0) : overIsDone(said);
+    };
+    f.quiet(1000);
+    f.speak();
+    live.finalText = "Blue, oh, the vase.";
+    live.say("Blue, over.");
+    f.quiet(400);
+    until(() -> String.join("\n", f.log).contains("doesn't end with the phrase"));
+    f.speak();
+    live.say("Does the shop have it in stock? Over.");
+    f.quiet(400);
+    until(() -> f.sent.size() == 1);
+    assertEquals("Blue, oh, the vase. Does the shop have it in stock?", f.sent.get(0));
+    assertEquals(List.of("Blue, over.", "Blue, oh, the vase. Does the shop have it in stock? Over."), asked);
+  }
+
+  // ------------------------------------------------------------------ Jev: is the turn done?
+
+  static HandsFreeSession.Verdict verdict(String choice, double send, double end) {
+    return new HandsFreeSession.Verdict(choice, send, end, new java.math.BigDecimal("0.00002"));
+  }
+
+  @Test
+  public void atAPauseJevIsAskedOnlyAboutASendWordAndDecides() throws Exception {
+    Fake f = new Fake("Can you check", "when the next train to Lisbon leaves? Over.");
+    List<String> asked = new CopyOnWriteArrayList<>();
+    f.session.judge = (said, ending) -> {
+      asked.add(said);
+      return verdict("over", 0.98, 0.0);
+    };
+    f.talk();
+    until(() -> reasons(f).contains("Not sent: no \"over\" yet"));
+    assertEquals(0, f.sent.size());
+    assertEquals(HandsFreeSession.Live.WAITING_SEND, f.session.live());
+    f.talk(); // On: the next pause has the send word, about the whole turn.
+    until(() -> f.sent.size() == 1);
+    assertEquals("Can you check when the next train to Lisbon leaves?", f.sent.get(0));
+    assertEquals(List.of("Can you check when the next train to Lisbon leaves? Over."), asked);
+    assertTrue(reasons(f), reasons(f).contains("Heard \"over\": sending"));
+    assertTrue(String.join("\n", f.log), String.join("\n", f.log).contains("Jev in "));
+  }
+
+
+  @Test
+  public void jevHearingYouWantToEndTheCallSendsWhatCameBeforeAndEnds() throws Exception {
+    Fake f = new Fake("Thanks, that's all. End the call.");
+    f.session.judge = (said, ending) -> verdict("end", 0.5, 0.99);
+    f.talk();
+    until(() -> f.session.state() == HandsFreeSession.State.ENDED && !f.sent.isEmpty()); // It goes on a thread of its own.
+    assertEquals(List.of("Thanks, that's all."), f.sent);
+    assertTrue(reasons(f), reasons(f).contains("Ending the call: you said goodbye"));
+  }
+
+  @Test
+  public void sendAlwaysSendsAtOnceWithoutAskingJev() throws Exception {
+    Fake f = new Fake("I was thinking about the trip and");
+    java.util.concurrent.atomic.AtomicInteger asked = new java.util.concurrent.atomic.AtomicInteger();
+    f.session.judge = (said, ending) -> {
+      asked.incrementAndGet();
+      return verdict("unfinished", 0.01, 0);
+    };
+    f.speak(); // Still talking: Send ends the part and sends it.
+    f.session.sendNow();
+    until(() -> f.sent.size() == 1);
+    assertEquals("I was thinking about the trip and", f.sent.get(0));
+    assertEquals(0, asked.get());
+  }
+
+  @Test
+  public void talkingOnWhileJevIsAskedMeansNoDecision() throws Exception {
+    Fake f = new Fake("Book the hotel. Over.", "and the car. Over.");
+    java.util.concurrent.CountDownLatch asking = new java.util.concurrent.CountDownLatch(1), answer = new java.util.concurrent.CountDownLatch(1);
+    java.util.concurrent.atomic.AtomicInteger asked = new java.util.concurrent.atomic.AtomicInteger();
+    f.session.judge = (said, ending) -> {
+      if (asked.incrementAndGet() == 1) {
+        asking.countDown();
+        answer.await();
+      }
+      return verdict("over", 0.95, 0);
+    };
+    f.talk();
+    asking.await();
+    f.speak(); // You go on while Jev thinks.
+    answer.countDown();
+    Thread.sleep(150);
+    assertEquals(0, f.sent.size());
+    f.quiet(1200);
+    until(() -> f.sent.size() == 1);
+    assertEquals("Book the hotel. Over. and the car.", f.sent.get(0));
+  }
+
+
+  @Test
+  public void whenJevCantBeAskedAtThePauseNothingIsSentButSendStillWorks() throws Exception {
+    Fake f = new Fake("Book the table.", "Over.");
+    f.session.judge = (said, ending) -> {
+      throw new java.io.IOException("timeout");
+    };
+    f.talk();
+    until(() -> reasons(f).contains("Not sent: no \"over\" yet"));
+    assertEquals(0, f.sent.size());
+    f.talk();
+    until(() -> reasons(f).contains("Couldn't ask whether you're done (timeout): not sent; say \"over\" or press Send"));
+    assertEquals(1, count(String.join("\n", f.log), "Jev failed after"));
+    Thread.sleep(100);
+    assertEquals("the send word only asks Jev", 0, f.sent.size());
+    f.session.sendNow();
+    until(() -> f.sent.size() == 1);
+    assertEquals("Book the table. Over.", f.sent.get(0));
+  }
+
+
+  @Test
+  public void jevsAnswerIsReadAsDoneAndEnd() throws Exception {
+    JSONObject r =
+        new JSONObject(
+            "{\"answers\":{\"turn\":{\"type\":\"choice\",\"choice\":\"question\",\"probabilities\":{\"over\":0.02,\"question\":0.9,\"request\":0.05,\"end\":0.01,\"unfinished\":0.01,\"more\":0.01}}},\"usage\":{\"cost\":0.00002}}");
+    HandsFreeSession.Verdict v = Jev.turnVerdict(r);
+    assertEquals("question", v.choice());
+    assertEquals(0.97, v.send(), 1e-9);
+    assertEquals(0.01, v.end(), 1e-9);
+    JSONObject body = Jev.turnBody("Hi", List.of("over"), List.of("end the call"));
+    JSONObject criteria = body.getJSONObject("questions").getJSONObject("turn").getJSONObject("criteria");
+    assertEquals("over", criteria.keys().next()); // First: a fake without a script says done.
+    assertTrue(criteria.getString("over").contains("\"over\""));
+    assertTrue(criteria.getString("end").contains("\"end the call\""));
+    // A final "over" is a wish to send, also after a loose sentence; said again it's emphasis.
+    assertTrue(criteria.getString("over").contains("on purpose to send"));
+    assertTrue(criteria.getString("over").contains("Said twice or more (\"Over. Over.\") it's emphasis"));
+  }
+
+  @Test
+  public void aSendWordAtTheEndComesWithWhatsKnownAboutItAndOnlyThen() throws Exception {
+    // Without a candidate Jev gets what it always got: given empty, the fields made it say "over".
+    JSONObject plain = Jev.turnBody("The shop opens at ten.", List.of("over"), List.of("end the call"));
+    assertEquals("{\"said\":\"The shop opens at ten.\"}", plain.getJSONObject("state").toString());
+    assertEquals(Jev.TURN, plain.getJSONObject("questions").getJSONObject("turn").getString("instructions"));
+    JSONObject b = Jev.turnBody("The tea is cold by now, or.", List.of("over"), List.of("end the call"), new HandsFreeSession.Ending("or", 640.4, null));
+    JSONObject st = b.getJSONObject("state");
+    assertEquals("The tea is cold by now, or.", st.getString("said"));
+    assertEquals("[\"over\"]", st.getJSONArray("send_words").toString());
+    assertEquals("or", st.getString("send_word_at_end"));
+    assertEquals(640, st.getLong("pause_before_ms"));
+    assertTrue(st.isNull("quiet_after_ms"));
+    assertEquals(Jev.TURN_WITH_WORD, b.getJSONObject("questions").getJSONObject("turn").getString("instructions"));
+    // A long turn: its end is enough.
+    JSONObject longer = Jev.turnBody("x".repeat(3000) + " over", List.of("over"), List.of(), new HandsFreeSession.Ending("over", null, null));
+    assertEquals(1501, longer.getJSONObject("state").getString("said").length());
+    assertTrue(longer.getJSONObject("state").getString("said").endsWith(" over"));
+  }
+
+  @Test
+  public void twoMishearingsOfOverArentARepeatedSendWordJevJudgesThem() throws Exception {
+    // "…the tickets by post or", counted as "over" twice, used to go without Jev.
+    List<String> asked = new java.util.ArrayList<>();
+    assertEquals("", phraseSends("Send the tickets by post or", verdict("unfinished", 0.2, 0), asked));
+    assertEquals(1, asked.size());
+  }
+
+  @Test
+  public void overMisheardIsACandidateAndOnlySendWordsAreNoMessage() {
+    assertEquals(List.of("Over", "or", "ova", "ober", "offer"), HandsFree.sendCandidates(List.of("Over")));
+    assertEquals(List.of("send it"), HandsFree.sendCandidates(List.of("send it")));
+    assertTrue(HandsFree.onlySendWords("Over, or, over.", List.of("over")));
+    assertTrue(HandsFree.onlySendWords("", List.of("over")));
+    assertFalse(HandsFree.onlySendWords("Book it. Over.", List.of("over")));
+    // Mishearings alone are words of yours ("offer or"), not send words.
+    assertFalse(HandsFree.onlySendWords("Offer or.", List.of("over")));
+  }
+
+  @Test
+  public void theBackgroundComesDownOnceTheStartsNoiseHasPassed() {
+    HandsFree.Segmenter s = new HandsFree.Segmenter(800, pcm -> {});
+    feed(s, 900, 2000); // Handling noise at the start: about 640.
+    feed(s, 50, 1000); // Then the quiet car.
+    assertTrue("background " + s.background(), s.background() < 100); // Was about 600 a second later.
+  }
+
+  // ------------------------------------------------------------------ every decision has a visible reason
+
+  @Test
+  public void everyEarlyReturnOfSendShowsItsReason() throws Exception {
+    Fake f = new Fake("Book the table", "Next words");
+    f.session.sendNow();
+    assertEquals("Send ignored: nothing heard yet", f.session.reasons().get(0).text());
+    // Already sending: the first press waits for the speech model.
+    f.slow = new java.util.concurrent.CountDownLatch(1);
+    f.talk();
+    f.session.sendNow();
+    f.session.sendNow();
+    assertEquals("Send ignored: already sending", f.session.reasons().get(0).text());
+    f.slow.countDown();
+    until(() -> f.sent.size() == 1);
+    // Right after the message went: the same press.
+    f.slow = null;
+    f.talk();
+    until(() -> f.session.pending().equals("Next words"));
+    f.session.sendNow();
+    assertTrue(f.session.reasons().get(0).text(), f.session.reasons().get(0).text().startsWith("Send ignored: just sent ("));
+    assertEquals("Next words", f.session.pending());
+    // A reply playing and nothing of yours to send.
+    f.now.addAndGet(HandsFreeSession.REPRESS_MS + 1);
+    f.session.sendNow();
+    until(() -> f.sent.size() == 2);
+    f.say("r2", "An answer.");
+    until(() -> f.spoken.size() == 1);
+    f.now.addAndGet(HandsFreeSession.REPRESS_MS + 1);
+    f.session.sendNow();
+    assertEquals("Send ignored: a reply is playing and you have nothing unsent", f.session.reasons().get(0).text());
+    // The same reason again counts up instead of filling the list.
+    f.session.sendNow();
+    assertEquals(2, f.session.reasons().get(0).times());
+    assertTrue(String.join("\n", f.log), String.join("\n", f.log).contains("→ Send ignored: nothing heard yet"));
+  }
+
+  @Test
+  public void soundsMarkTheMomentsAndNeverStartYourSpeech() throws Exception {
+    Fake f = new Fake("Book the table. Over.");
+    List<HandsFreeSession.Cue> cues = new CopyOnWriteArrayList<>();
+    f.session.cues = cues::add; // Each plays.
+    f.quiet(1000);
+    f.talk();
+    until(() -> f.sent.size() == 1);
+    until(() -> cues.size() == 2);
+    assertEquals(List.of(HandsFreeSession.Cue.HEARD, HandsFreeSession.Cue.SENT), cues);
+    // The sent sound coming back through the microphone: no speech.
+    for (int i = 0; i < 15; i++) f.session.frame(frame(8000));
+    assertFalse(f.session.speaking());
+    assertEquals(HandsFreeSession.Live.SENT, f.session.live());
+    f.audioStarts = false; // Its voice fails before any audio.
+    f.say("r1", "Done.");
+    until(() -> cues.size() == 3);
+    assertEquals(HandsFreeSession.Cue.REPLY, cues.get(2));
+    for (int i = 1; i <= 1 + HandsFreeSession.RETRIES; i++) { // Tried again, then given up.
+      int tries = i;
+      until(() -> f.spoken.size() == tries);
+      f.fail.run();
+    }
+    assertTrue(cues.toString(), cues.contains(HandsFreeSession.Cue.FAILED));
+  }
+
+  @Test
+  public void soundTooQuietToCountIsShownWithItsLevels() throws Exception {
+    Fake f = new Fake();
+    for (int i = 0; i < 400; i++) f.session.frame(frame(560)); // A loud room: background about 400.
+    for (int i = 0; i < 50; i++) f.session.frame(frame(1270)); // A voice not 3× louder.
+    for (int i = 0; i < 40; i++) f.session.frame(frame(560));
+    String r = reasons(f);
+    assertTrue(r, r.contains("Didn't count as speech: too quiet (level 9"));
+    assertTrue(r, r.contains(" < 3.0× background 4"));
+    assertEquals(HandsFreeSession.Floor.OPEN, f.session.floor());
+  }
+
+  @Test
+  public void aTranscriptionThatFailsShowsWhy() throws Exception {
+    Fake f = new Fake();
+    f.quiet(1000);
+    f.talk();
+    until(() -> !f.session.error().isEmpty() && !reasons(f).isEmpty()); // The reason comes right after.
+    assertTrue(reasons(f), reasons(f).startsWith("Couldn't write down 1."));
+  }
+
+  // ------------------------------------------------------------------ 3.2.9: replies reach you
+
+  /** A household sound: n frames at the given amplitude. */
+  static void clatter(HandsFreeSession session, int amplitude, int frames) {
+    for (int i = 0; i < frames; i++) session.frame(frame(amplitude));
+  }
+
+  @Test
+  public void householdBurstsInAQuietRoomNeverOpenATurnButYourVoiceDoes() {
+    List<String> started = new ArrayList<>();
+    List<byte[]> out = new ArrayList<>();
+    HandsFree.Segmenter s =
+        new HandsFree.Segmenter(
+            HandsFree.DEFAULT_PAUSE_MS,
+            () -> HandsFree.DEFAULT_TAKE_MS,
+            HandsFree.DEFAULT_GATE,
+            HandsFree.LEVEL,
+            new HandsFree.Segmenter.Listener() {
+              public void segment(byte[] pcm) {
+                out.add(pcm);
+              }
+
+              public void started(double level, double background) {
+                started.add(String.format(java.util.Locale.ROOT, "level %.0f, background %.0f", level, background));
+              }
+            });
+    java.util.Random random = new java.util.Random(7);
+    feed(s, 140, 3000); // A quiet room: background about 100.
+    for (int i = 0; i < 40; i++) { // A minute and a half: a cup, a door, a drawer every few seconds.
+      int amplitude = 1400 + random.nextInt(2000); // Levels 1000 to 2400: ten to twenty-four times the room.
+      feed(s, amplitude, 60 + random.nextInt(5) * 20); // 60 to 140 ms.
+      feed(s, 140, 1800 + random.nextInt(1500));
+    }
+    assertEquals("noise took the turn", List.of(), started);
+    assertTrue(out.isEmpty());
+    assertTrue("background " + s.background(), s.background() < 150);
+    feed(s, 6000, 600); // You, close to the phone.
+    assertEquals(1, started.size());
+    feed(s, 6000, 120);
+    feed(s, 140, HandsFree.DEFAULT_PAUSE_MS + 200);
+    assertEquals(1, out.size());
+  }
+
+  @Test
+  public void aSoundThatNeverCountsAsSpeechDoesntHoldAReply() throws Exception {
+    Fake f = new Fake();
+    f.quiet(1000);
+    clatter(f.session, 2100, 3); // A sound that never counts as speech.
+    f.say("r1", "Your table is booked.");
+    for (int i = 0; i < 5 && f.spoken.isEmpty(); i++) {
+      clatter(f.session, 50, 22);
+      clatter(f.session, 2100, 3);
+      f.session.tick();
+      Thread.sleep(50);
+    }
+    assertEquals(List.of("Your table is booked."), f.spoken);
+    assertFalse(reasons(f), reasons(f).contains("Reply waits"));
+    assertEquals("the noise never took the turn", "", f.session.pending());
+    assertEquals(0, f.transcriptions.get());
+  }
+
+  @Test
+  public void waitingForTheVoiceIsShownAndCountsUp() throws Exception {
+    Fake f = new Fake();
+    java.util.concurrent.CountDownLatch fetched = new java.util.concurrent.CountDownLatch(1);
+    f.prepare =
+        text -> {
+          try {
+            fetched.await();
+          } catch (InterruptedException ignored) {
+            /* Go on. */
+          }
+          return text;
+        };
+    f.quiet(1000);
+    f.say("r1", "Your table is booked.");
+    f.session.tick();
+    assertFalse("not in the first second", reasons(f).contains("its voice"));
+    f.now.addAndGet(1000);
+    f.session.tick();
+    assertTrue(reasons(f), reasons(f).startsWith("Reply waits: its voice is being fetched (1 s)"));
+    f.now.addAndGet(2000);
+    f.session.tick();
+    String r = reasons(f);
+    assertTrue(r, r.startsWith("Reply waits: its voice is being fetched (3 s)"));
+    assertFalse("counted up in place", r.contains("(1 s)"));
+    assertEquals(1, f.log.stream().filter(l -> l.contains("its voice is being fetched")).count());
+    fetched.countDown();
+    until(() -> f.spoken.size() == 1);
+  }
+
+  @Test
+  public void wordsYouStartAsAReplyEndsAreKept() throws Exception {
+    Fake f = playingReply("Wait, one more thing");
+    for (int i = 0; i < 8; i++) f.session.frame(frame(8000)); // You, over its last words.
+    f.done.run(); // It ends before that's enough to stop it.
+    assertEquals(HandsFreeSession.State.LISTENING, f.session.state());
+    for (int i = 0; i < 30; i++) f.session.frame(frame(8000)); // The microphone stayed on.
+    f.quiet(1200);
+    until(() -> f.session.pending().equals("Wait, one more thing"));
+    assertEquals(HandsFreeSession.Floor.YOU, f.session.floor());
+  }
+
+  // ------------------------------------------------------------------ 3.2.10: voices
+
+  @Test
+  public void rawSamplesBecomeAWavWithTheirRate() throws Exception {
+    assertArrayEquals(new int[] {44100, 1}, Voice.pcmFormat("audio/pcm;rate=44100;channels=1"));
+    assertArrayEquals(new int[] {24000, 1}, Voice.pcmFormat("audio/pcm; rate=24000"));
+    assertNull(Voice.pcmFormat("audio/mpeg"));
+    assertNull(Voice.pcmFormat("audio/pcm"));
+    assertNull(Voice.pcmFormat(null));
+    byte[] h = Voice.wavHeader(24000, 1, 48000);
+    java.nio.ByteBuffer b = java.nio.ByteBuffer.wrap(h).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+    assertEquals(44, h.length);
+    assertEquals("RIFF", new String(h, 0, 4, java.nio.charset.StandardCharsets.US_ASCII));
+    assertEquals(36 + 48000, b.getInt(4));
+    assertEquals("WAVEfmt ", new String(h, 8, 8, java.nio.charset.StandardCharsets.US_ASCII));
+    assertEquals(1, b.getShort(20)); // PCM
+    assertEquals(1, b.getShort(22)); // mono
+    assertEquals(24000, b.getInt(24));
+    assertEquals(48000, b.getInt(28)); // bytes a second
+    assertEquals(2, b.getShort(32));
+    assertEquals(16, b.getShort(34));
+    assertEquals("data", new String(h, 36, 4, java.nio.charset.StandardCharsets.US_ASCII));
+    assertEquals(48000, b.getInt(40));
+    // The same header as the app's own WAV files for 16 kHz mono.
+    byte[] own = AudioFiles.wav(new byte[320]);
+    assertArrayEquals(java.util.Arrays.copyOf(own, 44), Voice.wavHeader(AudioFiles.RATE, 1, 320));
+  }
+
+  @Test
+  public void theNewVoicesAskForWhatTheySend() throws Exception {
+    Voice.Choice gemini = Voice.choice("gemini-kore"), fish = Voice.choice("fish-drama"), mai = Voice.choice("mai-harper");
+    JSONObject g = Voice.body(gemini, "Hi");
+    assertEquals("google/gemini-3.8-flash-lite-tts", g.getString("model"));
+    assertEquals("Kore", g.getString("voice"));
+    assertEquals("pcm", g.getString("response_format"));
+    assertEquals("pcm", Voice.body(Voice.choice("heygen-bram"), "Hi").getString("response_format"));
+    JSONObject d = Voice.body(fish, "Hi");
+    // Without a voice Fish picked another speaker for each reply: always one of its voice IDs.
+    assertEquals("933563129e564b19a115bedd57b7406a", d.getString("voice"));
+    assertEquals("mp3", d.getString("response_format"));
+    for (Voice.Choice c : Voice.CHOICES) assertTrue("a fixed voice: " + c.id(), c.model().isEmpty() || !c.voice().isEmpty());
+    assertEquals("fish-audio/drama-3 (933563129e564b19a115bedd57b7406a)", fish.tag());
+    assertEquals("Android's voice", Voice.ANDROID.tag());
+    assertEquals("en-US-Harper:MAI-Voice-2.1-Flash", Voice.body(mai, "Hi").getString("voice"));
+    java.util.Set<String> ids = new java.util.HashSet<>();
+    for (Voice.Choice c : Voice.CHOICES) assertTrue("twice: " + c.id(), ids.add(c.id()));
+    assertTrue(ids.containsAll(List.of("kokoro", "eleven", "android"))); // Chosen before: still there.
+  }
+
+  @Test
+  public void aVoiceThatFailsSaysWhy() throws Exception {
+    assertEquals("HTTP 503: No provider available", Voice.httpError(503, "{\"error\":{\"message\":\"No provider available\",\"code\":503}}"));
+    assertEquals("HTTP 502: Bad gateway", Voice.httpError(502, "Bad\n  gateway"));
+    assertEquals("HTTP 500", Voice.httpError(500, ""));
+    assertTrue(Voice.httpError(400, "x".repeat(500)).endsWith("…"));
+    Fake f = new Fake();
+    f.session.voiceFailed("Kokoro: no answer in 30.0 s", false);
+    assertTrue(reasons(f), reasons(f).startsWith("Voice failed (Kokoro: no answer in 30.0 s): this phone has no other voice"));
+    assertEquals("Kokoro: no answer in 30.0 s", f.session.voiceError());
+    assertTrue(String.join("\n", f.log).contains("Voice failed (Kokoro: no answer in 30.0 s)"));
+    f.now.addAndGet(HandsFreeSession.VOICE_ERROR_MS);
+    assertEquals("shown a while, then gone", "", f.session.voiceError());
+    f.session.voiceFailed("Kokoro: HTTP 503: No provider available", true);
+    assertTrue(reasons(f), reasons(f).startsWith("Voice failed (Kokoro: HTTP 503: No provider available): Android's voice reads the reply"));
+  }
+
+  @Test
+  public void liveTranscriptionWithoutItsKeySaysSoAllCallOnTheCallBarWithASound() throws Exception {
+    Fake f = new Fake();
+    List<HandsFreeSession.Cue> cues = new CopyOnWriteArrayList<>();
+    f.session.cues = cues::add;
+    assertEquals("", f.session.liveKeyMissing());
+    assertFalse(HandsFreeService.liveOffShown(f.session));
+    f.session.liveKeyMissing("AssemblyAI");
+    assertEquals("heard, not only shown", List.of(HandsFreeSession.Cue.FAILED), cues);
+    String off = "Live transcription is off: no AssemblyAI key (Settings → Hands-free)";
+    assertTrue(reasons(f), reasons(f).startsWith(off));
+    assertTrue(String.join("\n", f.log), String.join("\n", f.log).contains("→ " + off));
+    assertEquals(off, HandsFreeService.liveOffText(f.session));
+    assertEquals("Live off · no AssemblyAI key", HandsFreeService.shortLabel(f.session));
+    // A voice failure goes first.
+    f.session.voiceFailed("Kokoro: HTTP 503: No provider available", true);
+    assertEquals("Voice failed · Kokoro: HTTP 503", HandsFreeService.shortLabel(f.session));
+    f.now.addAndGet(HandsFreeSession.VOICE_ERROR_MS);
+    assertEquals("Live off · no AssemblyAI key", HandsFreeService.shortLabel(f.session));
+    // On the call bar the whole call (not only its first minute), and on the screen.
+    f.now.addAndGet(HandsFreeSession.LIVE_OFF_MS - HandsFreeSession.VOICE_ERROR_MS);
+    assertEquals("Live off · no AssemblyAI key", HandsFreeService.shortLabel(f.session));
+    assertEquals("AssemblyAI", f.session.liveKeyMissing());
+  }
+
+  @Test
+  public void aHangingVoiceNeverHoldsUpTheNextReply() throws Exception {
+    Fake f = new Fake();
+    java.util.concurrent.CountDownLatch hang = new java.util.concurrent.CountDownLatch(1);
+    f.prepare =
+        text -> {
+          if (text.startsWith("First")) {
+            try {
+              hang.await();
+            } catch (InterruptedException ignored) {
+              /* Go on. */
+            }
+          }
+          return text;
+        };
+    f.quiet(1000);
+    f.say("r1", "First reply.");
+    f.say("r2", "Second reply.");
+    until(() -> f.log.stream().anyMatch(l -> l.startsWith("voice ready for r2")));
+    hang.countDown();
+    until(() -> f.spoken.size() == 1);
+    assertEquals("First reply.", f.spoken.get(0));
+    f.done.run();
+    f.now.addAndGet(HandsFreeSession.TAIL_MS);
+    f.session.tick();
+    until(() -> f.spoken.size() == 2);
+  }
+
+  @Test
+  public void callAudioUsesAHeadsetElseTheSpeakerNeverTheEarpiece() {
+    int earpiece = android.media.AudioDeviceInfo.TYPE_BUILTIN_EARPIECE, speaker = android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER,
+        sco = android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO, wired = android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET;
+    assertEquals(speaker, CallAudio.pick(List.of(earpiece, speaker), CallAudio.BOTH));
+    assertEquals(sco, CallAudio.pick(List.of(earpiece, speaker, wired, sco), CallAudio.BOTH));
+    assertEquals(wired, CallAudio.pick(List.of(speaker, wired), CallAudio.BOTH));
+    assertEquals(-1, CallAudio.pick(List.of(earpiece), CallAudio.BOTH));
+  }
+
+  @Test
+  public void bluetoothInACallIsTheUsersChoice() {
+    int speaker = android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, sco = android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+        ble = android.media.AudioDeviceInfo.TYPE_BLE_HEADSET, wired = android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET;
+    // Its sound only: still played there, heard by the phone. A wired headset keeps its own microphone.
+    for (int bluetooth : new int[] {sco, ble}) {
+      assertEquals(bluetooth, CallAudio.pick(List.of(speaker, bluetooth), CallAudio.SOUND));
+      assertTrue(CallAudio.phoneMicrophone(bluetooth, CallAudio.SOUND));
+      assertFalse(CallAudio.phoneMicrophone(bluetooth, CallAudio.BOTH));
+      assertEquals(speaker, CallAudio.pick(List.of(speaker, bluetooth), CallAudio.NONE));
+    }
+    assertFalse(CallAudio.phoneMicrophone(wired, CallAudio.SOUND));
+    // Not used: a wired headset still is.
+    assertEquals(wired, CallAudio.pick(List.of(speaker, sco, wired), CallAudio.NONE));
+    assertEquals(-1, CallAudio.pick(List.of(sco), CallAudio.NONE));
+  }
+
+  // ------------------------------------------------------------------ the log
+
+  @Test
+  public void theLogLosesNoLineFromManyThreadsAndKeepsTheLastThousand() throws Exception {
+    java.io.File file = java.io.File.createTempFile("handsfree", ".log");
+    try {
+      StringBuilder old = new StringBuilder();
+      for (int i = 0; i < 1000; i++) old.append("old ").append(i).append('\n');
+      java.nio.file.Files.write(file.toPath(), old.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+      HandsFreeLog.append(file, HandsFreeLog.callStarted("14:05"));
+      List<Thread> threads = new ArrayList<>();
+      for (int t = 0; t < 8; t++) {
+        int n = t;
+        threads.add(new Thread(() -> {
+          for (int i = 0; i < 100; i++) HandsFreeLog.append(file, "thread " + n + " event " + i);
+        }));
+      }
+      for (Thread t : threads) t.start();
+      HandsFreeLog.append(file, "call ended"); // While the others write.
+      for (Thread t : threads) t.join();
+      HandsFreeLog.append(file, "told your assistant: the call ended");
+      List<String> lines = java.nio.file.Files.readAllLines(file.toPath());
+      for (int t = 0; t < 8; t++) for (int i = 0; i < 100; i++) assertTrue("lost: thread " + t + " event " + i, lines.contains("thread " + t + " event " + i));
+      assertTrue(lines.contains("call ended"));
+      assertTrue(lines.contains("── call started 14:05 ──"));
+      assertEquals("told your assistant: the call ended", lines.get(lines.size() - 1));
+      assertTrue("old lines dropped: " + lines.size(), lines.size() <= HandsFreeLog.KEEP + 100);
+      assertFalse("the oldest go first", lines.contains("old 0"));
+      assertEquals(lines.size(), new java.util.HashSet<>(lines).size());
+    } finally {
+      file.delete();
+    }
+  }
+
+  @Test
+  public void copyingTakesWholeCallsNewestIncluded() {
+    String log =
+        "old line\n"
+            + HandsFreeLog.callStarted("22:10") + "\nfirst a\n"
+            + HandsFreeLog.callStarted("23:29") + "\nsecond a\nsecond b\n"
+            + HandsFreeLog.callStarted("23:41") + "\nthird a\nthird b\n";
+    assertEquals("── call started 23:41 ──\nthird a\nthird b\n", HandsFreeLog.lastCalls(log, 1));
+    assertEquals(
+        "── call started 23:29 ──\nsecond a\nsecond b\n── call started 23:41 ──\nthird a\nthird b\n",
+        HandsFreeLog.lastCalls(log, 2));
+    assertEquals(log.substring(log.indexOf("── call started 22:10")), HandsFreeLog.lastCalls(log, 3));
+    assertEquals("fewer calls than asked: all of it", log, HandsFreeLog.lastCalls(log, 4));
+    assertEquals("no call yet: all of it", "a\nb\n", HandsFreeLog.lastCalls("a\nb\n", 1));
+    assertEquals("", HandsFreeLog.lastCalls("", 1));
+  }
+
+  // ------------------------------------------------------------------ the live state on screen
+
+  @Test
+  public void theMeterSaysQuietASoundOrYourVoice() throws Exception {
+    Fake f = new Fake();
+    f.quiet(1000);
+    assertEquals(HandsFreeSession.Hearing.QUIET, f.session.hearing());
+    assertEquals(0, f.session.meter(), 0.01);
+    // Clearly there, but not loud enough against the background to count as speech.
+    for (int i = 0; i < 10; i++) f.session.frame(frame(900));
+    assertEquals(HandsFreeSession.Hearing.SOUND, f.session.hearing());
+    f.quiet(1000);
+    f.speak();
+    assertEquals(HandsFreeSession.Hearing.VOICE, f.session.hearing());
+    assertTrue(f.session.meter() > 0.5);
+  }
+
+  @Test
+  public void theLastWordsHeardShowAndWordsThatDontCountAreMarked() throws Exception {
+    Fake f = new Fake();
+    FakeLive live = new FakeLive(f);
+    f.quiet(1000);
+    // Live text while nobody has the floor (the radio): shown, as not counted.
+    live.say("traffic news for the A3");
+    HandsFreeSession.Heard h = f.session.heard();
+    assertNotNull(h);
+    assertFalse(h.counted());
+    assertEquals("traffic news for the A3", h.words());
+    live.discard();
+    f.speak();
+    live.say("one two three four five six seven eight nine ten");
+    h = f.session.heard();
+    assertTrue(h.counted());
+    assertEquals("…three four five six seven eight nine ten", h.words());
+    assertEquals(HandsFreeSession.Live.HEARING, f.session.live());
+  }
+
+  @Test
+  public void speechWithoutLiveWordsSaysSoUntilWordsCome() throws Exception {
+    Fake f = new Fake("");
+    FakeLive live = new FakeLive(f);
+    List<HandsFreeSession.Cue> cues = new CopyOnWriteArrayList<>();
+    f.session.cues = cues::add;
+    f.quiet(1000);
+    // Speech counts from when it took the turn (0.4 s in): 0.8 s, then 1.2 s each.
+    for (int i = 0; i < 4; i++) f.speak();
+    assertEquals("", f.session.trouble());
+    assertFalse(cues.contains(HandsFreeSession.Cue.FAILED));
+    f.speak();
+    assertEquals("heard once, not only shown", 1, java.util.Collections.frequency(cues, HandsFreeSession.Cue.FAILED));
+    assertTrue(f.session.trouble(), f.session.trouble().startsWith("No words for 5 s of sound"));
+    assertEquals("No words for 5 s", f.session.troubleShort());
+    assertTrue(reasons(f), reasons(f).contains("No words came for 5 s of sound"));
+    live.say("Can you hear me");
+    assertEquals("", f.session.trouble());
+    assertTrue(String.join("\n", f.log).contains("live transcription: words again, after 5 s of speech without"));
+  }
+
+  @Test
+  public void failedLiveTranscriptionIsShownForTheWholeCall() throws Exception {
+    Fake f = new Fake();
+    FakeLive live = new FakeLive(f);
+    f.quiet(1000);
+    live.fail("connection lost");
+    assertEquals("Live transcription failed: connection lost", f.session.trouble());
+    assertEquals("No live text · words at pauses", f.session.troubleShort());
+    assertFalse(f.session.liveWords());
+  }
+
+  @Test
+  public void aSendWordWithoutAPauseAfterItSaysWhyNothingWent() throws Exception {
+    // In the car: "over", but sound goes on (noise counted as speech) and the live text stays.
+    Fake f = new Fake();
+    FakeLive live = new FakeLive(f);
+    f.session.judge = (said, ending) -> verdict("over", 0.95, 0);
+    f.quiet(1000);
+    f.speak();
+    live.say("Read me the message, over");
+    until(() -> "pause".equals(f.session.checkStep()));
+    assertEquals(HandsFreeSession.Live.WRITING, f.session.live());
+    assertEquals("over", f.session.phraseWaiting());
+    long until = System.currentTimeMillis() + HandsFreeSession.PHRASE_WAIT_MS + 1000;
+    while (System.currentTimeMillis() < until && !reasons(f).contains("sound went on after it")) {
+      f.speak();
+      Thread.sleep(50);
+    }
+    assertTrue(reasons(f), reasons(f).contains("Heard \"over\", but sound went on after it (noise?): not sent"));
+    assertTrue(String.join("\n", f.log).contains("no pause after the phrase in 3000 ms (sound went on: level"));
+    assertEquals(0, f.sent.size());
+  }
+
+  @Test
+  public void aSendWordWhileYourVoiceDoesntCountIsOnScreen() throws Exception {
+    Fake f = new Fake();
+    FakeLive live = new FakeLive(f);
+    f.quiet(1000);
+    live.say("Read me the message. Over.");
+    assertTrue(reasons(f), reasons(f).contains("Heard \"over\", but your voice didn't count as speech"));
+    assertEquals(0, f.sent.size());
+  }
+
+  @Test
+  public void thePauseThatEndsAStretchIsntYourVoiceNorSoundWithoutWords() throws Exception {
+    // A stretch goes on through the pause that ends it (here 1 s; 5 s by default): that silence
+    // mustn't show as your voice or count as sound without words.
+    Fake f = new Fake();
+    FakeLive live = new FakeLive(f);
+    f.quiet(1000);
+    f.speak();
+    live.say("Hello there");
+    f.quiet(900); // Still the same stretch.
+    assertTrue(f.session.speaking());
+    assertNotEquals(HandsFreeSession.Hearing.VOICE, f.session.hearing());
+    assertNotEquals(HandsFreeSession.Live.HEARING, f.session.live());
+    // More stretches, each with a pause just short of ending it, and the same words: only the
+    // voice counts, 1.2 s each.
+    for (int i = 0; i < 4; i++) {
+      f.speak();
+      live.say("Hello there"); // A repeat isn't new words.
+      f.quiet(900);
+    }
+    assertEquals("", f.session.trouble());
+    f.speak();
+    assertTrue(f.session.trouble(), f.session.trouble().startsWith("No words for 6 s of sound"));
+  }
+}

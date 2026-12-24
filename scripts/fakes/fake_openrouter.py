@@ -5,9 +5,16 @@ Serves the OpenRouter endpoints Dictate & Delegate uses, under /api/v1 and /api/
 
   GET  /api/v1/key                    the key check in setup ("bad" keys get 401)
   GET  /api/v1/models                 a small catalog (CATALOG) for the Refine model picker
-  POST /api/v1/audio/transcriptions   a queued transcript, or "Fake transcript."
+  POST /api/v1/audio/transcriptions   a queued transcript, or "Fake transcript."; audio of several parts (the app
+                                      joins them with 0.3 s of exact silence) that were each written down
+                                      before gets their texts joined, not the next queued one: the app's
+                                      pass over a whole turn (logged with "whole": true)
   POST /api/v1/chat/completions       Refine: a queued reply, or the dictation echoed
-  POST /api/v1/audio/speech           hands-free replies: a short MP3 (scripts/fakes/reply.mp3); a voice is required
+  POST /api/v1/audio/speech           hands-free replies: a short MP3 (scripts/fakes/reply.mp3), or PCM when asked
+                                      for; a voice is required. Streamed like the real one: no length, sent in
+                                      4 parts 0.1 s apart (queued {"parts": n, "every": seconds} to change that,
+                                      {"stall": seconds} to stop that long after the first part, {"first": bytes}
+                                      to send only that many bytes first)
   GET  /api/v1/generation?id=…        its cost: $0.0001
   POST /api/alpha/decisions           Jev: queued answers, or refine 0, chief 0, template none;
                                       only the questions asked are answered
@@ -30,6 +37,8 @@ Test control (not part of OpenRouter):
 Usage: python3 scripts/fakes/fake_openrouter.py [--port 8797]
 """
 import argparse
+import base64
+import hashlib
 import json
 import os
 import threading
@@ -55,7 +64,7 @@ ERRORS = {"provider": (502, "Fake provider error"),
           "invalid": (400, "Fake invalid request")}
 
 lock = threading.Lock()
-queues = {"transcribe": [], "text": [], "decide": [], "anthropic": []}
+queues = {"transcribe": [], "text": [], "decide": [], "anthropic": [], "speech": []}
 ANTHROPIC_ERRORS = {"key": (401, "authentication_error", "invalid x-api-key"),
                     "credits": (400, "invalid_request_error",
                                 "Your credit balance is too low to access the Anthropic API."),
@@ -63,6 +72,38 @@ ANTHROPIC_ERRORS = {"key": (401, "authentication_error", "invalid x-api-key"),
                     "overloaded": (529, "overloaded_error", "Overloaded"),
                     "provider": (500, "api_error", "Internal server error")}
 requests = []
+# What each part's audio was written down as (by its samples' hash): a whole turn is its parts.
+heard = {}
+GAP = 16000 * 3 // 10  # Samples of exact silence between a turn's parts.
+
+
+def wav_parts(body):
+    """A transcription request's audio, cut at the app's gaps: the parts' hashes, in order."""
+    try:
+        pcm = base64.b64decode(((body.get("input_audio") or {}).get("data")) or "")[44:]
+    except (ValueError, TypeError):
+        return []
+    parts, start, zeros = [], 0, 0
+    for i in range(0, len(pcm) - 1, 2):
+        zeros = zeros + 1 if pcm[i] == 0 and pcm[i + 1] == 0 else 0
+        if zeros == GAP:
+            parts.append(pcm[start:i + 2 - 2 * GAP])
+            start, zeros = i + 2, 0
+    parts.append(pcm[start:])
+    return [hashlib.sha1(p).hexdigest() for p in parts]
+
+
+def whole_turn(parts):
+    """The joined texts of a whole turn's parts, once each was written down (waits a moment for the
+    newest, written down at the same time); None if it isn't one."""
+    if len(parts) < 2 or parts[0] not in heard:
+        return None
+    for _ in range(150):
+        with lock:
+            if all(p in heard for p in parts):
+                return " ".join(t for t in (heard[p] for p in parts) if t)
+        time.sleep(0.02)
+    return None
 
 
 def next_item(kind, default_text):
@@ -137,6 +178,7 @@ class Handler(BaseHTTPRequestHandler):
                 for q in queues.values():
                     q.clear()
                 requests.clear()
+                heard.clear()
             return self.reply(200, {})
         if self.path == "/test/script":
             with lock:
@@ -159,8 +201,19 @@ class Handler(BaseHTTPRequestHandler):
         if not self.authorized():
             return
         if self.path == "/api/v1/audio/transcriptions":
+            parts = wav_parts(body)
+            whole = whole_turn(parts)
+            if whole is not None:
+                self.log("transcribe", dict(body, whole=True))
+                return self.answer("transcribe", {"text": whole}, chat=False)
             self.log("transcribe", body)
-            return self.answer("transcribe", next_item("transcribe", "Fake transcript."), chat=False)
+            item = next_item("transcribe", "Fake transcript.")
+            if parts and "error" not in item:
+                with lock:
+                    for p in parts:
+                        heard[p] = ""
+                    heard[parts[-1]] = item.get("text", "")
+            return self.answer("transcribe", item, chat=False)
         if self.path == "/api/alpha/decisions":
             self.log("decide", body)
             return self.decide(body, next_item("decide", {}))
@@ -169,18 +222,51 @@ class Handler(BaseHTTPRequestHandler):
             self.log("speech", body)
             if not body.get("voice"):
                 return self.reply(400, {"error": {"code": 400, "message": "An explicit voice is required for this TTS provider."}})
+            # Queued {"delay": seconds}: a slow voice provider, for the second request and the fallback.
+            item = next_item("speech", {})
+            if item.get("delay"):
+                time.sleep(float(item["delay"]))
+            # Queued {"status": 503, "message": "..."}: the voice model fails with that.
+            if item.get("status"):
+                return self.reply(int(item["status"]), {"error": {"code": int(item["status"]), "message": item.get("message", "Failed")}})
+            if body.get("response_format") == "pcm":
+                # Raw 16-bit samples, as Gemini and HeyGen send them: 1.5 s of a quiet tone at 24 kHz.
+                import math
+                rate = 24000
+                data = b"".join(int(3000 * math.sin(2 * math.pi * 330 * i / rate)).to_bytes(2, "little", signed=True) for i in range(rate * 3 // 2))
+                return self.stream("audio/pcm;rate=%d;channels=1" % rate, data, item)
             data = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "reply.mp3"), "rb").read()
-            self.send_response(200)
-            self.send_header("Content-Type", "audio/mpeg")
-            self.send_header("X-Generation-Id", "gen-tts-fake")
-            self.send_header("Content-Length", str(len(data)))
-            self.end_headers()
-            self.wfile.write(data)
-            return
+            return self.stream("audio/mpeg", data, item)
         if self.path == "/api/v1/chat/completions":
             self.log("text", body)
             return self.answer("text", next_item("text", user_text(body)), chat=True)
         self.reply(404, {"error": {"code": 404, "message": "Not found"}})
+
+    def stream(self, content_type, data, item):
+        """Audio as the real speech endpoint sends it: as it's made, without a length (the
+        connection closes at its end), in parts with a pause between them."""
+        parts = max(1, int(item.get("parts", 4)))
+        every = float(item.get("every", 0.1))
+        self.send_response(200)
+        self.send_header("Content-Type", content_type)
+        self.send_header("X-Generation-Id", "gen-tts-fake")
+        self.send_header("Connection", "close")
+        self.end_headers()
+        self.close_connection = True
+        size = -(-len(data) // parts)
+        cuts = list(range(0, len(data), size))
+        if item.get("first"):  # A first piece smaller than an MP3 frame, say.
+            cuts = [0] + [c for c in cuts if c > int(item["first"])]
+            cuts.insert(1, int(item["first"]))
+        try:
+            for n, i in enumerate(cuts):
+                if n:
+                    time.sleep(float(item["stall"]) if item.get("stall") and n == 1 else every)
+                end = cuts[n + 1] if n + 1 < len(cuts) else len(data)
+                self.wfile.write(data[i:end])
+                self.wfile.flush()
+        except (BrokenPipeError, ConnectionResetError):
+            pass  # The app gave it up (a second request won, or you talked over it).
 
     def anthropic_error(self, name):
         status, kind, message = ANTHROPIC_ERRORS[name]

@@ -18,11 +18,11 @@
   .tr .save { margin-top: 14px; height: 44px; border-radius: 22px; background: #0B7A5E; color: #fff; font-weight: 700; font-size: 15px; display: flex; align-items: center; justify-content: center; }
   .toast { position: absolute; left: 50%; bottom: 30px; margin-left: -66px; background: #2F3833; color: #fff; font-size: 13px; padding: 9px 16px; border-radius: 18px; white-space: nowrap; }
 
-  /* The listing */
+  /* The order */
   .urlbar { height: 48px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-bottom: 1px solid var(--line); background: #fff; position: relative; z-index: 3; }
   .url { flex: 1; height: 32px; border-radius: 16px; background: #F1F2F5; font-size: 12.5px; color: #4A4F5C; display: flex; align-items: center; padding: 0 12px; }
   .page { position: absolute; left: 0; right: 0; top: 48px; }
-  .photo { position: relative; height: 170px; overflow: hidden; background: #CDE8F7; }
+  .photo { position: relative; height: 170px; overflow: hidden; background: #F3E9DA; }
   .info { padding: 12px 14px 0; }
   h1 { font-size: 18px; line-height: 1.25; }
   .addr { font-size: 13px; color: var(--muted); margin-top: 3px; }
@@ -56,32 +56,28 @@
       </div>
 
       <div class="view" id="webview">
-        <div class="urlbar"><div class="url">🔒 homes.example/flat-2214</div><span style="font-size:18px;color:var(--muted)">⋮</span></div>
+        <div class="urlbar"><div class="url">🔒 lamps.example/orders/2214</div><span style="font-size:18px;color:var(--muted)">⋮</span></div>
         <div class="page" id="page">
           <div class="photo">
-            <div class="abs" style="left:200px;top:18px;width:40px;height:40px;background:#FFD66B;border-radius:50%"></div>
-            <div class="abs" style="left:0;bottom:60px;width:60px;height:50px;background:#A9C4D6"></div>
-            <div class="abs" style="left:60px;bottom:60px;width:44px;height:74px;background:#94B3C8"></div>
-            <div class="abs" style="left:104px;bottom:60px;width:70px;height:40px;background:#A9C4D6"></div>
-            <div class="abs" style="left:174px;bottom:60px;width:50px;height:64px;background:#94B3C8"></div>
-            <div class="abs" style="left:224px;bottom:60px;width:72px;height:46px;background:#A9C4D6"></div>
-            <div class="abs" style="left:0;right:0;bottom:0;height:60px;background:#D9CBB4"></div>
-            <div class="abs" style="left:0;right:0;bottom:60px;height:5px;background:#3D4250"></div>
-            <div class="abs" style="left:0;right:0;bottom:38px;height:3px;background:#3D4250"></div>
-            <div class="abs" style="left:28px;bottom:18px;width:24px;height:30px;background:#B5653E;border-radius:0 0 6px 6px"></div>
-            <div class="abs" style="left:18px;bottom:42px;width:44px;height:44px;background:#4C9A6A;border-radius:50%"></div>
-            <div class="abs" style="left:150px;bottom:16px;width:46px;height:8px;background:#7A5638;border-radius:4px"></div>
-            <div class="abs" style="left:168px;bottom:0;width:8px;height:18px;background:#7A5638"></div>
-            <div class="abs" style="left:216px;bottom:10px;width:30px;height:38px;background:#E07A5F;border-radius:6px"></div>
+            <div class="abs" style="left:0;right:0;bottom:0;height:44px;background:#D9B88F"></div>
+            <div class="abs" style="left:0;right:0;bottom:44px;height:4px;background:#C39F74"></div>
+            <div class="abs" style="left:34px;bottom:34px;width:46px;height:62px;background:#E07A5F;border-radius:4px"></div>
+            <div class="abs" style="left:82px;bottom:34px;width:14px;height:76px;background:#5B8DEF;border-radius:3px"></div>
+            <div class="abs" style="left:98px;bottom:34px;width:12px;height:66px;background:#F6C453;border-radius:3px"></div>
+            <div class="abs" style="left:176px;bottom:26px;width:68px;height:10px;background:#2F6B4B;border-radius:5px"></div>
+            <div class="abs" style="left:206px;bottom:36px;width:8px;height:24px;background:#2F6B4B"></div>
+            <div class="abs" style="left:160px;bottom:56px;width:100px;height:42px;background:#4C9A6A;border-radius:50px 50px 6px 6px"></div>
+            <div class="abs" style="left:226px;bottom:68px;width:3px;height:28px;background:#1D2029;transform:rotate(24deg)"></div>
+            <div class="abs" style="left:232px;bottom:57px;width:3px;height:17px;background:#1D2029;transform:rotate(-28deg)"></div>
           </div>
           <div class="info">
-            <h1>Bright 2-room flat with balcony</h1>
-            <div class="addr">Linden Street 12 · 3rd floor</div>
-            <div class="price">€1,150 / month</div>
-            <div class="tags"><span>2 rooms</span><span>68 m²</span><span id="g1">Balcony</span><span id="g2">No pets</span><span>From Dec 1</span></div>
+            <h1>Table lamp “Dome”, green</h1>
+            <div class="addr">Order 2214 · delivered on Tuesday</div>
+            <div class="price">€39.90</div>
+            <div class="tags"><span>1 item</span><span>Paid</span><span id="g1">Order 2214</span><span id="g2">Exchange possible</span></div>
           </div>
           <div class="form">
-            <b>Contact the landlord</b>
+            <b>Message the shop</b>
             <div class="ta" id="ta"></div>
             <div class="btn" id="btn">Send</div>
           </div>
@@ -100,10 +96,10 @@
 </div>
 <script src="common.js"></script>
 <script>
-  const NAME = 'Apartment application';
-  const TEMPLATE = "Hello,\n\nI'm interested in your apartment.\nAbout me: Alex Example, 34, graphic designer, net income €3,900 a month.\nMove-in: from [date]\n\nI'd be glad to come to a viewing.\nBest regards,\nAlex Example";
-  const RESULT = "Hello,\n\nI'm interested in your 2-room flat, and I love the balcony. I have no pets.\nAbout me: Alex Example, 34, graphic designer, net income €3,900 a month.\nMove-in: from 1 December\n\nI'd be glad to come to a viewing.\nBest regards,\nAlex Example";
-  const SAID = 'Nice flat. Use my application template, mention that I have no pets and that I love the balcony.';
+  const NAME = 'Return request';
+  const TEMPLATE = "Hello,\n\nI'd like to return an item from my order.\nOrder: [number]\nItem: [item]\nReason: [reason]\n\nPlease send me a return label and refund the price.\nBest regards,\nAlex Example";
+  const RESULT = "Hello,\n\nI'd like to exchange an item from my order.\nOrder: 2214\nItem: table lamp, green\nReason: the shade arrived cracked\n\nPlease send me a return label and the same lamp again instead of a refund.\nBest regards,\nAlex Example";
+  const SAID = 'Use my return request for order 2214, the green lamp. The shade is cracked, and I want the same one again, no refund.';
   setupWords('#words', SAID);
   window.DURATION = 18.6;
   const SX = 30, SY = 24;  // screen origin on the stage
@@ -119,7 +115,7 @@
 
     // 1. Write the template in Dictate & Delegate and save it.
     if (t < 0.7) tap('#tap', t, 0.35, SX + 140, SY + 30 + 128);
-    field('#tname', NAME, ramp(t, 0.5, 1.2), 'For example: Apartment application');
+    field('#tname', NAME, ramp(t, 0.5, 1.2), 'For example: Return request');
     if (t > 1.0 && t < 1.8) tap('#tap', t, 1.45, SX + 140, SY + 30 + 260);
     field('#ttext', TEMPLATE, ramp(t, 1.6, 3.8), 'Your template');
     $('#tname').classList.toggle('focus', t > 0.35 && t < 1.45);
@@ -127,7 +123,7 @@
     if (t > 3.6 && t < 4.5) tap('#tap', t, 4.0, SX + 148, SY + 30 + 506);
     appear('#toast', t, 4.1, 4.3, { c: 5.0, d: 5.2 });
 
-    // 2. Over to the listing; stop at "Balcony · No pets".
+    // 2. Over to the order; stop at its number and "Exchange possible".
     const web = eio(ramp(t, 5.0, 5.4));
     css('#tplview', { transform: `translateX(${-90 * web}px)` });
     css('#webview', { transform: `translateX(${296 * (1 - web)}px)`, visibility: web > 0 ? 'visible' : 'hidden' });
@@ -136,21 +132,23 @@
     $('#g1').classList.toggle('hl', t > 6.6);
     $('#g2').classList.toggle('hl', t > 6.8);
 
-    // 3. Press, talk, press. The template is named, so ✨ starts by itself.
+    // 3. Press, talk, tap ✨ while still talking, press. The template is the one you named.
     volumeKey(t, 7.0, 7.5) || volumeKey(t, 12.0, 12.5);
-    const REC = 7.5, STOP = 12.5, TEXT = 13.1, REFINED = 14.5, INSERT = 15.1, CLOSE = 16.1, SEND = 17.0;
+    const REC = 7.5, REFINE = 11.7, STOP = 12.5, TEXT = 13.1, REFINED = 14.5, INSERT = 15.1, CLOSE = 16.1, SEND = 17.0;
     appear('#pw', t, REC, REC + 0.25, { dy: 12, c: CLOSE + 0.1, d: CLOSE + 0.4 });
     let p;
-    if (t < STOP) p = { rec: true, elapsed: t - REC + 2, status: 'Recording until you tap Stop. Switch apps freely.' };
-    else if (t < TEXT) p = { insert: 'wait', status: 'Transcribing… You can keep using other apps.' };
+    if (t < STOP) p = { rec: true, elapsed: t - REC + 2, refine: t >= REFINE ? 'queued' : 'idle', status: 'Recording until you tap Stop. Switch apps freely.' };
+    else if (t < TEXT) p = { insert: 'wait', refine: 'queued', status: 'Transcribing… You can keep using other apps.' };
     else if (t < REFINED) p = { insert: 'ready', refine: 'running', status: 'Your text is ready to insert' };
     else if (t < INSERT) p = { insert: 'ready', refine: 'done', status: 'Refined' };
     else p = { insert: 'ready', refine: 'done', status: 'Inserted' };
-    if (Math.abs(t - INSERT) < 0.2) p.press = 'refine';
+    if (Math.abs(t - REFINE) < 0.2 || Math.abs(t - INSERT) < 0.2) p.press = 'refine';
     if (Math.abs(t - CLOSE) < 0.2) p.press = 'close';
     panel('#panel', p);
     appear('#balloon', t, REC + 0.1, REC + 0.35, { dy: 8, c: STOP + 0.3, d: STOP + 0.6 });
     revealWords('#words', t, REC + 0.3, STOP - 0.4);
+
+    if (t > REFINE - 0.4 && t < REFINE + 0.4) tap('#tap', t, REFINE, ...pillAt('#panel', 'refine'));
 
     // 4. Put the cursor in the contact form, tap ✨ 📥, close, send.
     if (t > 13.5 && t < 14.4) tap('#tap', t, 13.95, SX + 148, SY + 30 + 48 + 330 - 150 + 60);

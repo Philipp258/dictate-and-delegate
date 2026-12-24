@@ -36,18 +36,16 @@ final class Profile {
 
   /**
    * Removes settings from earlier versions: spoken languages, words collected from fixes, the
-   * Simple/Advanced mode, the text model choices, the account at Drift's former server, and "Act on
-   * requests" (off becomes both Refine switches off).
+   * Simple/Advanced mode, the text model choices, the account at Drift's former server, "Act on
+   * requests", and what Jev did by itself (Refine, sending to the assistant by its name; 3.7.0).
    */
   void forgetRetired() {
-    if (prefs.contains("processing")) {
-      boolean on = prefs.getBoolean("processing", true);
-      SharedPreferences.Editor e = prefs.edit().remove("processing");
-      if (!on) e.putBoolean(AUTO_REFINE, false).putBoolean(AUTO_CHIEF, false);
-      e.apply();
-    }
     prefs
         .edit()
+        .remove("processing")
+        .remove("autoRefine")
+        .remove("autoChief")
+        .remove("chiefName")
         .remove("profileLanguages")
         .remove("profileSuggestions")
         .remove("profileDismissed")
@@ -61,7 +59,7 @@ final class Profile {
         .apply();
   }
 
-  static final String DEFAULT_MODEL = "microsoft/mai-transcribe-2";
+  static final String DEFAULT_MODEL = "microsoft/mai-transcribe-2.5";
 
   /**
    * Speech models whose host demonstrably applies word hints through OpenRouter (tested October
@@ -75,8 +73,20 @@ final class Profile {
           "openai/gpt-4o-mini-transcribe",
           "openai/whisper-1",
           "assemblyai/universal-3-5-pro",
+          "microsoft/mai-transcribe-2.5",
           "microsoft/mai-transcribe-2",
           "microsoft/mai-transcribe-1.5");
+
+  /** When the chosen speech model is busy (429, 5xx): another host's model, on the same OpenRouter key. */
+  static final String FALLBACK_DEFAULT = "openai/gpt-transcribe";
+
+  /** The fallback for this model; "" for none (turned off, or the same model). */
+  String fallbackModel(String model) {
+    String id = prefs.getString("fallbackModel", "");
+    if (id.equals("none")) return "";
+    if (id.isEmpty() || !OFFERED.contains(id)) id = FALLBACK_DEFAULT.equals(model) ? DEFAULT_MODEL : FALLBACK_DEFAULT;
+    return id.equals(model) ? "" : id;
+  }
 
   String fixedModel() {
     String id = prefs.getString("model", DEFAULT_MODEL);
@@ -85,30 +95,6 @@ final class Profile {
 
   List<String> hintWords() {
     return words();
-  }
-
-  /** Settings → Refine: the two switches. */
-  static final String AUTO_REFINE = "autoRefine", AUTO_CHIEF = "autoChief";
-
-  /** Refine starts by itself when Jev says the dictation asks for it or names a template. */
-  boolean autoRefine() {
-    return prefs.getBoolean(AUTO_REFINE, true);
-  }
-
-  /** The dictation goes to the chief by itself when Jev is sure it was addressed. */
-  boolean autoChief() {
-    return prefs.getBoolean(AUTO_CHIEF, true);
-  }
-
-  static final String CHIEF_NAME = "chiefName";
-
-  /** The chief's name, the word that sends a dictation to it ("Henry, …"); empty: only 🧑‍💼. */
-  String chiefName() {
-    return prefs.getString(CHIEF_NAME, "").trim();
-  }
-
-  void setChiefName(String name) {
-    prefs.edit().putString(CHIEF_NAME, name.trim()).apply();
   }
 
   /** Refine's instructions: the user's own, or the default. */

@@ -78,7 +78,7 @@ final class HistoryEntry {
     return new BigDecimal(json.optString("routeCost", "0"));
   }
 
-  /** The part of cost the voice charged for reading the chief's replies (hands-free). */
+  /** The part of cost the voice charged for reading the assistant's replies (hands-free). */
   BigDecimal voiceCost() {
     return new BigDecimal(json.optString("voiceCost", "0"));
   }
@@ -103,7 +103,7 @@ final class HistoryEntry {
   }
 
   /**
-   * One step of the activity log: "speech", "jev", "refine" or "bb" (older notes: "check",
+   * One step of the activity log: "speech", "jev", "refine" or "link" (older notes: "bb", "check",
    * "text", "simple", "smart", agent steps), the model, how long it took and what it cost (null
    * when unknown); detail is an error (in older notes, also the check's answer). The speech chunks
    * of one recording add up to one step. Returns the step, e.g. to add Jev's "answer".

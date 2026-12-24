@@ -19,14 +19,14 @@
   .home .grid i, .home .dock i { display: block; width: 100%; aspect-ratio: 1; border-radius: 12px; }
   .home .dock { position: absolute; bottom: 14px; left: 14px; right: 14px; padding: 9px 12px; border-radius: 20px; background: rgba(255,255,255,.45); display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
 
-  /* ntfy notification */
+  /* The agent's own notification (however it reaches you) */
   .notif { position: absolute; left: 8px; right: 8px; top: 30px; background: #fff; border-radius: 16px; padding: 10px 12px; z-index: 30; box-shadow: 0 6px 0 rgba(29,32,41,.12); border: 1.5px solid #E2E5EA; }
   .notif .h { display: flex; align-items: center; gap: 6px; font-size: 10.5px; color: var(--muted); }
   .notif .h i { width: 16px; height: 16px; border-radius: 4px; background: #338574; display: block; }
   .notif .t { font-size: 14px; font-weight: 800; margin-top: 5px; }
   .notif .b { font-size: 12px; margin-top: 2px; line-height: 1.3; color: #3D4250; }
 
-  /* The agent's answer (illustrated, not bb's real UI) */
+  /* The agent's answer (illustrated) */
   .answer { background: #F6F8F7; }
   .answer .hd { position: absolute; top: 26px; left: 0; right: 0; height: 44px; background: #fff; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 8px; padding: 0 12px; font-weight: 700; font-size: 14px; }
   .av { border-radius: 50%; background: var(--teal); color: #fff; font-weight: 800; display: flex; align-items: center; justify-content: center; flex: none; width: 26px; height: 26px; font-size: 13px; }
@@ -56,7 +56,6 @@
   .lscreen { position: absolute; inset: 9px; background: #fff; border-radius: 5px; overflow: hidden; }
   .titlebar { height: 24px; background: #EEF0F3; display: flex; align-items: center; gap: 5px; padding: 0 8px; font-size: 11px; color: var(--muted); font-weight: 600; }
   .titlebar i { width: 8px; height: 8px; border-radius: 50%; background: #D3D6DD; display: block; }
-  .titlebar .cc { margin-left: auto; background: #F3E6DD; color: #A8542F; border-radius: 6px; padding: 1px 6px; font-size: 10px; font-weight: 800; }
   .idle { position: absolute; inset: 24px 0 0 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--muted); font-size: 12px; }
   .idle .av { width: 44px; height: 44px; font-size: 20px; }
   .work { position: absolute; inset: 24px 0 0 0; padding: 8px 10px; }
@@ -107,7 +106,7 @@
 
       <div class="statusbar" id="sbar"><span>9:41</span><span class="icons"><i></i><i></i></span></div>
       <div class="notif" id="notif">
-        <div class="h"><i></i>ntfy · now</div>
+        <div class="h"><i></i>Ada · now</div>
         <div class="t" id="ntitle"></div>
         <div class="b" id="nbody"></div>
       </div>
@@ -127,7 +126,7 @@
 
   <div class="bezel" style="left:390px;top:92px;width:346px;height:262px">
     <div class="lscreen">
-      <div class="titlebar"><i></i><i></i><i></i><span style="margin-left:6px">Ada, your chief of staff</span><span class="cc">Claude Code</span></div>
+      <div class="titlebar"><i></i><i></i><i></i><span style="margin-left:6px">Ada, your agent</span></div>
       <div class="idle" id="idle"><span class="av">A</span>Ada is waiting for tasks</div>
       <div class="work" id="work">
         <div class="task"><b>From your phone</b><span id="tasktext"></span></div>
@@ -137,7 +136,7 @@
     </div>
   </div>
   <div class="base" style="left:368px;top:354px;width:390px;height:12px"></div>
-  <div class="label" style="left:390px;width:346px;top:376px">Your computer: bb + Claude Code</div>
+  <div class="label" style="left:390px;width:346px;top:376px">Your computer, with your agent on it</div>
   <div class="skip" id="skip"></div>
 
   <div class="tap" id="tap"></div>
@@ -156,7 +155,7 @@
       said: 'Ada, build me a little snake game I can play on my phone.',
       task: 'Build me a little snake game I can play on my phone.',
       key: [0.5, 0.9, 3.6, 4.0],       // press to start, press to stop
-      chiefTap: null,                   // Ada was named: 🧑‍💼 starts by itself
+      chiefTap: 3.3,                    // you tap 🧑‍💼 while still talking: it goes there once it's written down
       steps: [['🧠', 'Planning the game'], ['⌨️', 'Writing the code'], ['🧪', 'Testing it'], ['🔗', 'Sharing a link to your phone']],
       code: ['function step() {', '  snake.unshift(next(head));', '  if (eats(apple)) score++;', '  else snake.pop();', '}', 'onSwipe(dir => turn(dir));'],
       skip: [6.4, 7.4, '⏩ 10 minutes later'],
@@ -166,7 +165,7 @@
       said: 'Ada, make it faster each level and add a high score.',
       task: 'Make it faster each level and add a high score.',
       key: [12.0, 12.4, 15.2, 15.6],
-      chiefTap: null,
+      chiefTap: 14.9,
       steps: [['🐍', 'Faster each level'], ['🏆', 'Added a high score'], ['🧪', 'Testing it'], ['🔗', 'Updated the link']],
       code: ['+ level = 1 + Math.floor(score / 2);', '+ speed = 7 + 2 * level;', '+ best = Math.max(best, score);', '+ localStorage.best = best;'],
       skip: [18.0, 19.0, '⏩ 5 minutes later'],
@@ -257,7 +256,7 @@
     const isR2 = ri === 1;
     if (t < SENDING + 0.2) caption(1, isR2 ? 'Keep talking while you play' : 'Say it, from any app', 'var(--red)');
     else if (t < BACK + 0.2) caption(2, 'Ada, your agent, works on your computer', 'var(--teal)');
-    else caption(3, isR2 ? '“Updated”: reload and play' : 'A notification when it’s done', 'var(--green)');
+    else caption(3, isR2 ? '“Updated”: reload and play' : 'Ada tells you when it’s done', 'var(--green)');
 
     // Phone screens
     const OPEN_ANSWER = 9.8, OPEN_GAME = 10.8, RELOAD = 21.9;
@@ -287,7 +286,7 @@
     else if (t < TEXT) p = { insert: 'wait', chief: chosen ? 'queued' : 'idle', status: 'Transcribing… You can keep using other apps.' };
     else if (t < SENDING) p = { insert: 'ready', chief: 'queued', status: 'Your text is ready to insert' };
     else if (t < SENT) p = { insert: 'ready', chief: 'running', status: 'Your text is ready to insert' };
-    else p = { insert: 'ready', chief: 'done', status: 'Sent to your chief of staff' };
+    else p = { insert: 'ready', chief: 'done', status: 'Sent to Ada' };
     if (r.chiefTap !== null && Math.abs(t - r.chiefTap) < 0.2) p.press = 'chief';
     if (Math.abs(t - CLOSE) < 0.2) p.press = 'close';
     panel('#panel', p);

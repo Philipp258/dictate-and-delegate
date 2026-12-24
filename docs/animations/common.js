@@ -62,10 +62,10 @@ function revealWords(el, t, a, b) {
 
 // The floating panel, as FloatingPanel.java draws it (sizes in dp; scale it
 // with a wrapper). While recording: [● 0:04 ■] [✨] [🧑‍💼] [✕] [📎].
-// Afterwards: [✕] [📥] [✨] [🧑‍💼], plus [🧑‍💼 📥] when the chief sent text back,
+// Afterwards: [✕] [📥] [✨] [🧑‍💼], plus [🧑‍💼 📥] when the assistant sent text back,
 // and the status line.
 //   p = { rec: true, elapsed, insert: 'wait'|'ready', refine, chief, reply, status, press }
-//   refine/chief: 'idle'|'queued'|'running'|'done'
+//   refine/chief (the assistant's button): 'idle'|'queued'|'running'|'done'
 function panel(sel, p) {
   const pill = (text, cls = '', id = '') => `<div class="tp-pill ${cls}" data-id="${id}">${text}</div>`;
   const refine = { idle: '✨', queued: '✨ ✓', running: '✨ …', done: '✨ 📥' }[p.refine || 'idle'];

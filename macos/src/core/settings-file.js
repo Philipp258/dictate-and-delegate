@@ -1,0 +1,285 @@
+'use strict';
+// The settings file: one format for both apps (Android's SettingsFile), so a phone's settings fit
+// the Mac and the other way round.
+//
+//   { "app": "dictate-and-delegate", "format": 1, "from": "mac" | "android", "version", "exported", "prefs": { … } }
+//
+// prefs has the settings under the names and in the form both apps keep them, with the value in
+// effect, also when it was never changed: otherwise the other device would keep its own. What only
+// one app has is in the file too, for a second device of that kind; the other app passes over it.
+// Never in it: keys, links and assistants' names, notes, recordings, positions, running state, and
+// what belongs to the one device (onboarded, the microphone).
+//
+// Mac 1.0.0 and before wrote the same without format and from, and with the keys: still read, but
+// not the keys.
+
+const { tr } = require('./util');
+const anthropic = require('./anthropic');
+const textModel = require('./text-model');
+const { Profile, OFFERED } = require('./profile');
+const templatesLib = require('./templates');
+const voiceLib = require('./voice');
+const streaming = require('./streaming-speech');
+const HandsFree = require('./handsfree');
+const telemetry = require('./telemetry');
+
+const APP_ID = 'dictate-and-delegate';
+const FORMAT = 1;
+/** The longest file read, in characters. */
+const MAX_LENGTH = 2_000_000;
+/** The longest single text (templates aside). */
+const MAX_TEXT = 100_000;
+
+/** Mac settings (main.js reads the same keys). */
+const HOTKEY_DEFAULT = 'Control+Shift+Space';
+const CALL_HOTKEY_DEFAULT = 'Control+Alt+Shift+Space';
+/** Mac: which of the Mac's voices reads replies when "The Mac's voice" is chosen ("" = the default English one). */
+const MAC_VOICE = 'macVoice';
+
+/** Names only Android has: passed over. */
+const ANDROID_ONLY = new Set(['volumeStart', 'holdMs', 'assistant2Key', 'hfBluetooth', 'bubbleMode', 'transcriptPhoneSound']);
+/** In files of Mac 1.0.0 and before, and each device's own: passed over. */
+const DEVICE_ONLY = new Set(['onboarded', 'micDevice']);
+/** Texts the user wrote: an empty one in the file doesn't take away the one here. */
+const KEEP_WHEN_EMPTY = new Set(['profileAbout', 'processingPrompt']);
+const LISTS = new Set(['profileTopics', 'profileWords', 'templates']);
+
+/** The settings the window may set, each with what it takes (the file too); throws for a bad value. */
+function validators() {
+  const bool = (v) => {
+    if (typeof v !== 'boolean') throw new Error('expected true or false');
+    return v;
+  };
+  const text = (max) => (v) => String(v == null ? '' : v).substring(0, max);
+  const int = (lo, hi) => (v) => {
+    const n = Math.round(Number(v));
+    if (!Number.isFinite(n) || n < lo || n > hi) throw new Error(tr('Enter a number between %1$s and %2$s.', lo, hi));
+    return n;
+  };
+  const num = (lo, hi) => (v) => {
+    const n = Number(v);
+    if (!Number.isFinite(n) || n < lo || n > hi) throw new Error(tr('Enter a number between %1$s and %2$s.', lo, hi));
+    return n;
+  };
+  const oneOf = (values) => (v) => {
+    if (!values.includes(v)) throw new Error('not one of the choices');
+    return v;
+  };
+  return {
+    onboarded: bool,
+    retainAudio: bool,
+    [telemetry.ON]: bool,
+    windowLog: bool,
+    model: oneOf([...OFFERED]),
+    fallbackModel: oneOf(['', 'none', ...OFFERED]),
+    [textModel.PREF_CLAUDE]: oneOf(anthropic.MODELS.map((c) => c.id)),
+    [HandsFree.VOICE]: oneOf(voiceLib.CHOICES.map((c) => c.id)),
+    [HandsFree.SEND_WORDS]: text(400),
+    [HandsFree.END_WORDS]: text(400),
+    // Stored as typed (in range); the getters clamp, as on Android.
+    [HandsFree.PAUSE_MS]: int(0, 600_000),
+    [HandsFree.GATE]: num(0, 100),
+    [HandsFree.TAKE_MS]: int(0, 60_000),
+    [HandsFree.SOUNDS]: bool,
+    [HandsFree.VOICE_WAIT_MS]: int(0, 600_000),
+    [HandsFree.OPEN_AUDIO]: bool,
+    [HandsFree.LIVE]: bool,
+    [HandsFree.LIVE_MODEL]: oneOf(streaming.CHOICES.map((c) => c.id)),
+    insertMethod: oneOf(['paste', 'direct']),
+    autoInsert: bool,
+    micDevice: text(300),
+    bubbleOpacity: int(20, 100),
+    [MAC_VOICE]: text(200),
+  };
+}
+
+/** Every setting the file carries, with the value in effect. */
+function inEffect(prefs) {
+  const profile = new Profile(prefs);
+  const text = (name) => String(prefs.get(name, '') || '');
+  const fallback = text('fallbackModel');
+  const opacity = Math.round(Number(prefs.get('bubbleOpacity', 65)));
+  return {
+    model: profile.fixedModel(),
+    fallbackModel: fallback === 'none' || OFFERED.has(fallback) ? fallback : '',
+    [textModel.PREF_CLAUDE]: textModel.claude(prefs).id,
+    [textModel.PREF_MODEL]: textModel.model(prefs),
+    [textModel.PREF_NAME]: textModel.modelName(prefs),
+    processingPrompt: text('processingPrompt'), // "" is the default, whatever it says in each version.
+    profileTopics: JSON.stringify(profile.topics()),
+    profileWords: JSON.stringify(profile.words()),
+    profileAbout: text('profileAbout'),
+    templates: JSON.stringify(new templatesLib.Templates({ prefs }).all()),
+    [HandsFree.VOICE]: voiceLib.choice(prefs.get(HandsFree.VOICE, '')).id,
+    [HandsFree.SEND_WORDS]: String(prefs.get(HandsFree.SEND_WORDS, HandsFree.DEFAULT_SEND)),
+    [HandsFree.END_WORDS]: String(HandsFree.endSetting(prefs)),
+    [HandsFree.PAUSE_MS]: HandsFree.pauseMs(prefs),
+    [HandsFree.GATE]: HandsFree.gate(prefs),
+    [HandsFree.TAKE_MS]: HandsFree.takeMs(prefs),
+    [HandsFree.SOUNDS]: prefs.get(HandsFree.SOUNDS, true) !== false,
+    [HandsFree.VOICE_WAIT_MS]: HandsFree.voiceWaitMs(prefs),
+    [HandsFree.OPEN_AUDIO]: prefs.get(HandsFree.OPEN_AUDIO, true) !== false,
+    [HandsFree.LIVE]: prefs.get(HandsFree.LIVE, true) !== false,
+    [HandsFree.LIVE_MODEL]: streaming.choice(prefs.get(HandsFree.LIVE_MODEL, '')).id,
+    retainAudio: prefs.get('retainAudio', true) !== false,
+    [telemetry.ON]: prefs.get(telemetry.ON, true) !== false,
+    bubbleOpacity: opacity >= 20 && opacity <= 100 ? opacity : 65,
+    // Only the Mac has these.
+    hotkey: String(prefs.get('hotkey', HOTKEY_DEFAULT)),
+    callHotkey: String(prefs.get('callHotkey', CALL_HOTKEY_DEFAULT)),
+    insertMethod: prefs.get('insertMethod', 'paste') === 'direct' ? 'direct' : 'paste',
+    autoInsert: prefs.get('autoInsert', false) === true,
+    windowLog: prefs.get('windowLog', false) === true,
+    [MAC_VOICE]: text(MAC_VOICE),
+  };
+}
+
+/** What goes into the file. */
+function build(prefs, version = '', now = new Date()) {
+  return { app: APP_ID, format: FORMAT, from: 'mac', version, exported: now.toISOString(), prefs: inEffect(prefs) };
+}
+
+const plain = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
+const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** The list in this JSON text; throws for anything else. */
+function listOf(value) {
+  const array = JSON.parse(value);
+  if (!Array.isArray(array)) throw new Error('not a list');
+  return array;
+}
+
+/** The words here, then the file's that aren't there yet, whatever their case. */
+function mergeWords(mine, theirs) {
+  const out = [...mine];
+  for (const w of theirs) if (w.trim() !== '' && !out.some((x) => same(x, w))) out.push(w.trim());
+  return out;
+}
+
+/**
+ * The templates here with the file's added: the same id is replaced, the same name and text isn't
+ * added twice, and a text under a name that another one has gets "Name (2)", as asking for a
+ * template by its name finds only one. The ones the file doesn't have keep their names. Reading
+ * the same file again changes nothing.
+ */
+function mergeTemplates(mine, theirs) {
+  const ids = new Set(theirs.map((t) => t.id));
+  const kept = mine.filter((t) => !ids.has(t.id));
+  const named = [...kept];
+  const byId = new Map();
+  for (const t of theirs) {
+    if (byId.has(t.id)) continue;
+    if (!mine.some((x) => x.id === t.id) && kept.some((x) => same(x.name, t.name) && x.text === t.text)) continue;
+    let name = t.name;
+    for (let n = 2; name !== '' && named.some((x) => same(x.name, name)); n++) name = `${t.name} (${n})`;
+    const out = { id: t.id, name, text: t.text };
+    byId.set(t.id, out);
+    named.push(out);
+  }
+  const here = new Set(mine.map((t) => t.id));
+  return [...mine.map((t) => byId.get(t.id) || t), ...[...byId.values()].filter((t) => !here.has(t.id))];
+}
+
+/**
+ * Reads a settings file (its text) for these settings: { prefs: what to set, count: the settings
+ * taken from the file, skipped: names with a value that can't be used, unknown: names no app has
+ * now, hadKeys, from }; throws with a readable message for a file that can't be used. Sets nothing.
+ */
+function read(text, current) {
+  const notOurs = () => new Error(tr("This file isn't a Dictate & Delegate settings file."));
+  if (typeof text !== 'string' || text.length > MAX_LENGTH) throw notOurs();
+  let root;
+  try {
+    root = JSON.parse(text.replace(/^\uFEFF/, ''));
+  } catch {
+    throw notOurs();
+  }
+  if (!plain(root) || root.app !== APP_ID) throw notOurs();
+  const damaged = () => new Error(tr('The settings file is damaged.'));
+  if (root.format !== undefined && (!Number.isInteger(root.format) || root.format < 1)) throw damaged();
+  if (root.format > FORMAT) throw new Error(tr('This file is from a newer version of the app. Update this one first.'));
+  if (!plain(root.prefs)) throw damaged();
+
+  const here = inEffect(current);
+  const check = validators();
+  const prefs = {};
+  const skipped = [];
+  const unknown = [];
+  let count = 0;
+  for (const [k, v] of Object.entries(root.prefs)) {
+    if (ANDROID_ONLY.has(k) || DEVICE_ONLY.has(k)) continue;
+    if (!Object.hasOwn(here, k)) {
+      unknown.push(k.substring(0, 60));
+      continue;
+    }
+    try {
+      // The same kind of value as here: "yes" is no switch, 7 no text.
+      if (typeof v !== typeof here[k]) throw new Error('another kind of value');
+      if (LISTS.has(k)) {
+        const list = listOf(v);
+        const good = list.filter((x) => (k === 'templates' ? plain(x) && typeof x.id === 'string' && x.id !== '' && typeof x.name === 'string' && typeof x.text === 'string' : typeof x === 'string'));
+        if (good.length < list.length) skipped.push(k); // Said, and the good ones are still taken.
+        if (list.length && !good.length) continue;
+        if (k === 'profileTopics') prefs[k] = JSON.stringify(good);
+        else if (k === 'profileWords') prefs[k] = JSON.stringify(mergeWords(listOf(here[k]), good));
+        else
+          prefs[k] = JSON.stringify(
+            mergeTemplates(
+              listOf(here[k]),
+              good.map((t) => ({ id: t.id, name: t.name.trim(), text: t.text.trim().substring(0, templatesLib.MAX_TEXT) })),
+            ),
+          );
+      } else {
+        const value = Object.hasOwn(check, k) ? check[k](v) : v;
+        if (typeof value === 'string' && value.length > MAX_TEXT) throw new Error('too long');
+        if ((k === textModel.PREF_MODEL || k === textModel.PREF_NAME) && value.trim() === '') throw new Error('no model');
+        if (!(KEEP_WHEN_EMPTY.has(k) && value.trim() === '')) prefs[k] = value;
+      }
+      count++;
+    } catch {
+      skipped.push(k);
+    }
+  }
+  // One shortcut can't do both.
+  const after = { ...here, ...prefs };
+  if (sameAccelerator(after.hotkey, after.callHotkey)) {
+    for (const k of ['hotkey', 'callHotkey'])
+      if (Object.hasOwn(prefs, k)) {
+        delete prefs[k];
+        skipped.push(k);
+        count--;
+      }
+  }
+  const hadKeys = plain(root.keys) && Object.keys(root.keys).length > 0;
+  return { prefs, count, skipped, unknown, hadKeys, from: root.from === 'android' || root.from === 'mac' ? root.from : '' };
+}
+
+/** The same key combination, whatever the order of its modifiers ("Shift+Alt+A" = "Alt+Shift+A"). */
+function sameAccelerator(a, b) {
+  const norm = (x) => {
+    const alias = { Option: 'Alt', Cmd: 'Command', CommandOrControl: 'Command', CmdOrCtrl: 'Command', Ctrl: 'Control', Return: 'Enter' };
+    return String(x || '')
+      .split('+')
+      .map((k) => alias[k] || k)
+      .map((k) => k.toLowerCase())
+      .sort()
+      .join('+');
+  };
+  return !!a && !!b && norm(a) === norm(b);
+}
+
+module.exports = {
+  build,
+  read,
+  inEffect,
+  validators,
+  mergeTemplates,
+  mergeWords,
+  sameAccelerator,
+  APP_ID,
+  FORMAT,
+  MAX_LENGTH,
+  HOTKEY_DEFAULT,
+  CALL_HOTKEY_DEFAULT,
+  MAC_VOICE,
+};

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- HTTPS only, except to this phone itself: bb's local MCP address forwarded with adb reverse
-     (http://127.0.0.1:38886/…). Debug builds allow plain HTTP everywhere (src/debug). -->
+<!-- HTTPS only, except to this phone itself: a service on it, or one on a
+     computer forwarded with adb reverse (http://127.0.0.1:…). Debug builds allow plain HTTP everywhere (src/debug). -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="false" />
     <domain-config cleartextTrafficPermitted="true">

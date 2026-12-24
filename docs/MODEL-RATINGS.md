@@ -21,14 +21,14 @@ Recommendations are computed from the filtered catalog, selecting a different mo
 
 Missing components earn zero points in general ranking. Unknown models cannot silently become recommendations. Small or partially unassessed catalogs can yield fewer than five picks. Ties are deterministic by name and ID. Recommendation labels describe why a model was selected, not a measured victory over every other provider.
 
-The bundled German+English mix is MAI-Transcribe 2 (all-rounder), Universal-3.5 Pro (accuracy), Qwen3 ASR 0.6B (budget), Parakeet TDT 0.6B v3 (speed), and Nova-3 (mixed languages). It can change after price/catalog refresh or language filtering. The selected transcription model is never changed automatically.
+The bundled German+English mix is MAI-Transcribe 2.5 (all-rounder), Universal-3.5 Pro (accuracy), Qwen3 ASR 0.6B (budget), Parakeet TDT 0.6B v3 (speed), and Nova-3 (mixed languages). It can change after price/catalog refresh or language filtering. The selected transcription model is never changed automatically.
 
 ## Evidence and limits
 
 Every model retains source and language-source links in `app/src/main/assets/models.json`, plus its rating rationale. Examples:
 
-- [Microsoft MAI-Transcribe 2](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/mai-transcribe): multilingual recognition and provider benchmark claims.
-- [OpenRouter MAI-Transcribe 2](https://openrouter.ai/microsoft/mai-transcribe-2): hourly pricing and model capabilities.
+- [Microsoft MAI-Transcribe 2.5](https://microsoft.ai/news/mai-transcribe-2-5/): multilingual recognition and provider benchmark claims.
+- [OpenRouter MAI-Transcribe 2.5](https://openrouter.ai/microsoft/mai-transcribe-2.5): hourly pricing and model capabilities.
 - [AssemblyAI Universal-3.5 Pro](https://www.assemblyai.com/blog/universal-3-5-pro-code-switching-contextual-prompting): German/English, native code-switching and accuracy positioning.
 - [Qwen ASR model card](https://huggingface.co/Qwen/Qwen3-ASR-1.7B): German/English coverage, model sizes, benchmark and efficiency discussion.
 - [Parakeet model page](https://openrouter.ai/nvidia/parakeet-tdt-0.6b-v3): European-language coverage, architecture and reported ASR results.

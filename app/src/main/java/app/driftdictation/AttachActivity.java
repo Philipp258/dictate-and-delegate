@@ -49,11 +49,11 @@ public final class AttachActivity extends Activity {
     paste.setMinHeight(ui.dp(52));
     ui.add(root, ui.button(tr("Attach a file"), Ui.Kind.OUTLINE, v -> pick()), 10);
     ui.add(root, ui.text(tr("Images, PDFs or text files, up to 10 MB."), 12, Ui.MUTED), 4);
-    if (BbBridge.ready(this))
+    if (!Assistants.ready(this).isEmpty())
       ui.add(
           root,
           ui.text(
-              tr("Your chief of staff gets all of it: pasted text in the message, images and PDFs as attachments."),
+              tr("Your assistant gets all of it: pasted text in the message, images and PDFs as files."),
               12,
               Ui.MUTED),
           4);
@@ -92,10 +92,25 @@ public final class AttachActivity extends Activity {
             .setType("*/*")
             .putExtra(Intent.EXTRA_MIME_TYPES, new String[] {"image/*", "application/pdf", "text/*"});
     try {
+      // The floating panels go while the picker is open: some pickers take no taps under them.
+      DictationService.picking(true);
       startActivityForResult(intent, PICK);
     } catch (Exception ex) {
+      DictationService.picking(false);
       Toast.makeText(this, tr("No app to pick files with."), Toast.LENGTH_LONG).show();
     }
+  }
+
+  @Override
+  protected void onResume() {
+    super.onResume();
+    if (DictationService.picking) DictationService.picking(false); // Back from the picker.
+  }
+
+  @Override
+  protected void onDestroy() {
+    if (DictationService.picking) DictationService.picking(false);
+    super.onDestroy();
   }
 
   @Override
