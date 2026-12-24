@@ -38,7 +38,10 @@ ask the maintainer; new principles are the maintainer's to add.
    Live text shows your words only after a moment (about 2.2 s measured), so the app waits up to 3 s
    at the start of a sound (`LIVE_LAG_MS`) before it plays a reply. Slower live text, or one word and
    a pause, can still let a reply start.
-   Check: the wait at the start of a sound stays 3 s.
+   An answer comes in pieces: a sound still going on as one ends doesn't hold the next, only words stop
+   the answer. If the next piece comes late, a sound that has just begun still gets its 3 s.
+   Check: the wait at the start of a sound stays 3 s; drums played through a whole answer hold none of
+   its pieces after the first.
 
 5. **Your turn ends only when you clearly say so, and then fast.**
    Why: a pause isn't an end, however long, and a send word can also be an ordinary word in a

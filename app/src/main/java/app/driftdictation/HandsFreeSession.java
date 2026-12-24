@@ -23,8 +23,9 @@ import java.util.concurrent.atomic.AtomicInteger;
  *       end send it: a pause never does, however long, since you may only be thinking. A silence
  *       doesn't end the call either: only your end words or hanging up do.
  *   <li>A reply arriving on an open floor is read aloud, as call audio the phone's echo
- *       cancellation removes from the microphone; a sound over it stops it for good only once
- *       BARGE_WORDS words of yours are heard in it, and the microphone is off a moment after it.
+ *       cancellation removes from the microphone; a sound over it stops it only once
+ *       BARGE_WORDS words of yours are heard in it (between the pieces of one answer too: a sound
+ *       doesn't hold the next one), and the microphone is off a moment after it.
  *   <li>Never over you, no queue: your turn starts with BARGE_WORDS words of yours; a sound before
  *       that holds a reply LIVE_LAG_MS at most. Once your turn has words, every reply not played
  *       yet is dropped (also one arriving meanwhile), never played later, and noted in your next
@@ -531,9 +532,25 @@ final class HandsFreeSession {
   private volatile int overProbes;
   private volatile int overProbed;
   private final List<byte[]> overParts = new ArrayList<>();
+  /** Those of overParts whose words are still being written down (under its lock; arrays are equal by identity). */
+  private final java.util.Set<byte[]> overChecking = new java.util.HashSet<>();
   /** How many of overParts, at their end, are pieces of the sound still going on. */
   private int overGoing;
   private volatile String overLogged = "";
+  /**
+   * A sound goes on into the next piece of an answer (playOn): the piece before, as its echo comes
+   * late, and the words live text had long before, which aren't an interruption of this one.
+   */
+  private volatile String overBefore = "", overOld = "", overText = "";
+  private volatile long overTextAt;
+  /** Was the reading before overLive: then what live text has came over it. */
+  private volatile boolean overWas;
+  /** The first reading the sound going on was over: what is written down of it counts for all since. */
+  private volatile int overFrom;
+  /** The piece read last. */
+  private volatile String readText = "";
+  /** When the sound going on began to count as speech, also over a reply. */
+  private volatile long soundAt;
   /** You talked over a reply and no stretch of yours has been checked since: the next one ending is. */
   private volatile boolean bargeUnchecked;
   private static final byte[] SILENCE = new byte[640];
@@ -818,6 +835,7 @@ final class HandsFreeSession {
                   if (streaming()) check("rest");
                   return;
                 }
+                overWas = false; // Your turn has it now, and its words in live text.
                 addPart(pcm, follows, true);
                 // A longer pause: is the turn done? With Send pressed: it goes, no question.
                 check(sendAfterFlush ? "button" : "pause");
@@ -858,6 +876,7 @@ final class HandsFreeSession {
               }
 
               public void started(double level, double background) {
+                soundAt = clock.getAsLong();
                 if (state == State.READING) { // Loud as speech; only words stop a reply.
                   log(String.format(java.util.Locale.ROOT, "a sound over the reply (level %.0f, background %.0f): it plays on unless %d words of yours are heard in it", level, background, BARGE_WORDS));
                   return;
@@ -1347,8 +1366,8 @@ final class HandsFreeSession {
           // Words of an earlier sound over it (too few of yours) are forgotten: each sound is
           // judged on its own, and only the one that stops the reply becomes your turn.
           if (!l.text().isEmpty()) {
-            l.discard();
-            overLogged = "";
+            forget(l);
+            overLogged = overOld = "";
           }
           byte[] s = segmenter.stretchAudio();
           for (int i = 0; i + 640 <= s.length; i += 640) l.audio(java.util.Arrays.copyOfRange(s, i, i + 640));
@@ -1361,6 +1380,15 @@ final class HandsFreeSession {
     } else if (segmenter.speaking() && !overProbing && segmenter.stretchBytes() - overProbed >= PROBE_MS * AudioFiles.BYTES_PER_SECOND / 1000) {
       overProbed = segmenter.stretchBytes();
       probe(token, segmenter.stretchTail(PROBE_TAIL_BYTES), false);
+    }
+  }
+
+  /** For tests: how much sound over the reply is kept until its words decide. */
+  int overBytes() {
+    synchronized (overParts) {
+      int n = 0;
+      for (byte[] p : overParts) n += p.length;
+      return n;
     }
   }
 
@@ -1394,25 +1422,31 @@ final class HandsFreeSession {
     // The last PROBE_TAIL_MS of it: a long sound isn't written down again and again from its start.
     byte[] last = pcm.length <= PROBE_TAIL_BYTES ? pcm : java.util.Arrays.copyOfRange(pcm, pcm.length - PROBE_TAIL_BYTES, pcm.length);
     overProbing = true;
-    String r = reply;
+    if (ended) synchronized (overParts) {
+      overChecking.add(pcm);
+    }
     int at = speaker.heardChars();
     try {
       speech.execute(
           () -> {
             try {
               String t = transcriber.transcribe(AudioFiles.wav(last)).trim();
-              int own = ownWords(t, r, at);
-              if (token != reading || state != State.READING) return;
+              int now = reading;
+              if (token < overFrom || state != State.READING) return;
+              int own = ownOver(t, token == now ? at : speaker.heardChars());
               log(String.format(java.util.Locale.ROOT, "a sound over the reply written down: \"%s\" (%d word(s) of yours, %d needed)", tail(t), own, BARGE_WORDS));
-              if (own >= BARGE_WORDS) bargeIn(token, t, own);
+              if (own >= BARGE_WORDS) bargeIn(now, t, own);
               else if (ended) overNoWords();
             } catch (Exception ex) {
               log("a sound over the reply couldn't be written down (" + ex.getMessage() + "): the reply plays on");
-              if (token != reading || state != State.READING || overFailTold) return;
+              if (token < overFrom || state != State.READING || overFailTold) return;
               overFailTold = true;
               reason("Couldn't check if you talked over the reply (%1$s): it plays on", String.valueOf(ex.getMessage()));
             } finally {
               overProbing = false;
+              synchronized (overParts) {
+                overChecking.remove(pcm);
+              }
             }
           });
     } catch (java.util.concurrent.RejectedExecutionException ended2) {
@@ -1425,6 +1459,15 @@ final class HandsFreeSession {
     if (overTold) return;
     overTold = true;
     reason("A sound over the reply had no words of yours: it plays on");
+  }
+
+  /** How many words of yours are in what was heard over the reply being read, which is at this character. */
+  private int ownOver(String heard, int at) {
+    String[] w = wordsOf(heard), old = wordsOf(overOld);
+    boolean goesOn = old.length > 0 && old.length <= w.length && java.util.Arrays.equals(old, java.util.Arrays.copyOf(w, old.length));
+    String news = goesOn ? String.join(" ", java.util.Arrays.copyOfRange(w, old.length, w.length)) : heard;
+    String before = overBefore.isEmpty() ? "" : overBefore + " ";
+    return ownWords(news, before + reply, before.length() + at);
   }
 
   /**
@@ -1480,7 +1523,10 @@ final class HandsFreeSession {
     int at = speaker.heardChars();
     Held was;
     synchronized (this) {
-      if (token != reading || state != State.READING || current == null) return;
+      // Heard over an earlier piece of the answer: the sound goes on over this one (playOn).
+      if (token < overFrom || state != State.READING || current == null) return;
+      if (token != reading) at = 0; // The next piece began just now: nothing of it was heard.
+      token = reading;
       was = current;
     }
     String text = was.text;
@@ -1647,7 +1693,7 @@ final class HandsFreeSession {
     if (l != null && l.working() && state == State.LISTENING && floor() == Floor.OPEN && !segmenter.candidate()
         && segmenter.quietMs() >= STRAY_MS && !l.text().isEmpty()) {
       log("live text heard words while nobody had the floor: dropped (\"" + tail(l.text()) + "\")");
-      l.discard();
+      forget(l);
     }
     if (state == State.LISTENING && floor() == Floor.OPEN && !segmenter.candidate() && segmenter.quietMs() >= STRAY_MS && !pending.isEmpty()) {
       log("words heard while nobody had the floor: let go (\"" + tail(pending) + "\")");
@@ -1671,17 +1717,33 @@ final class HandsFreeSession {
     return l != null && l.working() && !batchTurn && !catchUp;
   }
 
+  /** Live transcription forgets the words it has. */
+  private void forget(LiveText l) {
+    l.discard();
+    textGone();
+  }
+
+  /** The live text was taken or forgotten: the same word heard again is a new one (oldWords). */
+  private void textGone() {
+    overText = "";
+    overTextAt = clock.getAsLong();
+  }
+
   /**
    * The live text changed (on the transcription's thread): shown as your words, and a send or end
    * phrase at its end acts at once (checked on the work queue: the model's final text decides).
    */
   void liveText(String text) {
+    if (!text.equals(overText)) {
+      overText = text;
+      overTextAt = clock.getAsLong();
+    }
     if (!text.isEmpty() && !text.equals(wordsSeen)) words(text);
     if (!text.isEmpty()) lateWords();
     if (state == State.READING && overLive && !text.isEmpty()) {
       // Heard over the reply: BARGE_WORDS words of yours stop it; else it plays on.
       int token = reading;
-      int own = ownWords(text, reply, speaker.heardChars());
+      int own = ownOver(text, speaker.heardChars());
       if (own >= BARGE_WORDS) bargeIn(token, text, own);
       else if (!text.equals(overLogged)) {
         overLogged = text;
@@ -2462,9 +2524,15 @@ final class HandsFreeSession {
         takenByYou = false;
         speechSinceWords.set(0);
       }
-      // The microphone stays on: what it hears over the reply goes to the segmenter, afresh.
-      segmenter.reset();
-      sounds.dropGoing();
+      boolean goesOn = goesOn(next, clock.getAsLong());
+      // The microphone stays on: what it hears over the reply goes to the segmenter, afresh. Only a
+      // sound going on between two pieces of an answer goes on over the next (its first word may be
+      // there already, the second not yet). Not when live text had words of your turn before it.
+      boolean over = goesOn && overWas && streaming() && segmenter.candidate() && !dropStretch && !restDue;
+      if (!over) {
+        segmenter.reset();
+        sounds.dropGoing();
+      }
       synchronized (turnAudio) {
         stretchParts.clear();
       }
@@ -2474,9 +2542,10 @@ final class HandsFreeSession {
       LiveText l = live;
       // Sounds over it go to live transcription only while its text is empty (a turn of yours
       // isn't mixed with them); else they're written down to check.
-      overLive = streaming() && l.text().isEmpty();
+      overLive = over || streaming() && l.text().isEmpty();
       if (overLive) restDue = false; // No words are waiting: what it hears from here is over the reply.
-      overFed = overHeard = overProbing = overTold = overFailTold = false;
+      overFed = overHeard = over;
+      overProbing = overTold = overFailTold = false;
       overProbes = 0;
       overProbed = 0;
       overLogged = "";
@@ -2484,19 +2553,80 @@ final class HandsFreeSession {
         overParts.clear();
         overGoing = 0;
       }
-      token = ++reading;
-      readingSince = clock.getAsLong();
-      readingDeadline = readingSince + START_MS;
+      overBefore = goesOn ? readText : "";
+      overOld = over ? oldWords() : "";
+      overFrom = reading + 1;
+      token = nextReading();
     }}
+    startReading(next, token);
+  }
+
+  /** Under the session's lock: another reading begins; its number. */
+  private int nextReading() {
+    readingSince = clock.getAsLong();
+    readingDeadline = readingSince + START_MS;
+    return ++reading;
+  }
+
+  /** The next piece of the answer read last, a moment after it. */
+  private boolean goesOn(Held next, long now) {
+    return !next.news && next.answers > 0 && next.answers == readAnswer && now - readUntil < GOES_ON_MS;
+  }
+
+  /** What live text has had for so long that it isn't you cutting in now; what came just now may be your first word. */
+  private String oldWords() {
+    LiveText l = live;
+    String t = l == null ? "" : l.text();
+    return !t.isEmpty() && clock.getAsLong() - overTextAt >= LIVE_LAG_MS ? t : "";
+  }
+
+  /**
+   * A piece of an answer was read to its end while a sound goes on (drums, a pan, or your first
+   * words): the next piece follows at once, as if it were one text. The microphone keeps what it
+   * has of the sound, so words begun over the last piece still stop the answer. Not when the next
+   * isn't there yet, or something other than a sound holds it: then false, and the reading ends.
+   */
+  private boolean playOn(int token) {
+    Held next;
+    int then;
+    synchronized (segmenter) { synchronized (this) { // In that order, as readNext.
+      if (token != reading || state != State.READING || !segmenter.candidate()) return false;
+      long now = clock.getAsLong();
+      next = held.peekFirst();
+      if (next == null || !next.ready || !goesOn(next, now) || outdated(next) || yourTurn(now, false) != null) return false;
+      held.removeFirst();
+      String before = (overBefore + " " + reply).trim();
+      overBefore = before.substring(Math.max(0, before.length() - 300));
+      String old = oldWords();
+      if (!old.isEmpty()) overOld = old;
+      reply = next.text;
+      current = next;
+      playing = false;
+      synchronized (overParts) { // Only the sound going on can still be yours, and what is being written down.
+        overParts.subList(0, overParts.size() - overGoing).removeIf(p -> !overChecking.contains(p));
+      }
+      overProbes = 0;
+      then = nextReading();
+    }}
+    log("a sound goes on as this piece ended: the answer plays on, " + BARGE_WORDS + " words of yours stop it");
+    startReading(next, then);
+    return true;
+  }
+
+  /** Reads this one aloud: it has the floor already. */
+  private void startReading(Held next, int token) {
     status = "reading";
     log("floor: the assistant, reading " + next.request);
     noteTurn();
     // The next sentence of an answer goes on where the last one stopped: no sound between them.
-    boolean goesOn = !next.news && next.answers > 0 && next.answers == readAnswer && clock.getAsLong() - readUntil < GOES_ON_MS;
+    boolean goesOn = goesOn(next, clock.getAsLong());
     readAnswer = next.news ? 0 : next.answers;
     if (!goesOn) cue(Cue.REPLY);
     sender.reading(next.n);
     listener.changed();
+    synchronized (this) {
+      if (token != reading || state != State.READING) return; // You stopped it just now.
+    }
     try {
       speaker.play(
           next.request,
@@ -2565,7 +2695,9 @@ final class HandsFreeSession {
    * audio isn't ready); null when it can.
    */
   private String holds(Held first, long now, boolean speaking) {
-    String yours = yourTurn(now, speaking);
+    // The answer goes on: a sound that began over it long ago has shown it's no words of yours.
+    boolean known = streaming() && goesOn(first, now) && now - soundAt >= LIVE_LAG_MS;
+    String yours = yourTurn(now, speaking && !known);
     if (yours != null) return yours;
     return first.ready ? null : "voice";
   }
@@ -2660,6 +2792,8 @@ final class HandsFreeSession {
     Note note = null;
     Held again = null;
     readUntil = clock.getAsLong();
+    if (whole != null) readText = whole.text;
+    else if (started && failed != null) readText = failed.text; // Its echo comes late too.
     if (heard) {
       log("reply played to the end");
       Held was = whole;
@@ -2685,6 +2819,7 @@ final class HandsFreeSession {
       cue(Cue.FAILED);
       reason("Reply couldn't be played: %1$s. Your next message says so", why);
     }
+    if (heard && playOn(token)) return;
     if (!endReading(token, note, true, false)) return;
     if (again != null) {
       synchronized (this) {
@@ -2711,6 +2846,7 @@ final class HandsFreeSession {
       // You started talking over its last words: they're kept, the microphone stays on.
       if (tail && segmenter.candidate()) tail = false;
       wasLive = overLive && overHeard;
+      overWas = overLive;
       overLive = overFed = false;
       current = null;
       mutedUntil = tail ? clock.getAsLong() + TAIL_MS : 0;
@@ -2740,7 +2876,7 @@ final class HandsFreeSession {
         // Sounds over it that had words, too few of yours: live transcription forgets them. Not
         // when none came: a discard then guesses the next stretch is theirs, and would swallow
         // what you say right after the reply.
-        if (wasLive && l != null && !l.text().isEmpty()) l.discard();
+        if (wasLive && l != null && !l.text().isEmpty()) forget(l);
         if (wasLive || overs > 0) log("sounds over the reply had too few words of yours: dropped");
         if (!overLogged.isEmpty()) overNoWords();
       } else if (segmenter.speaking()) takeFloor("you were talking as the reply ended");
@@ -2786,7 +2922,10 @@ final class HandsFreeSession {
           try {
             mine = takes.tryLock(4 * TAKE_MS, java.util.concurrent.TimeUnit.MILLISECONDS);
             if (!mine) log("a check still waits for the final text: your last words are written down from their audio");
-            else if (fromLive && streaming()) now = live.take(TAKE_MS);
+            else if (fromLive && streaming()) {
+              now = live.take(TAKE_MS);
+              textGone();
+            }
           } catch (Exception ex) {
             liveFailed(ex.getMessage());
           } finally {
@@ -3690,6 +3829,7 @@ final class HandsFreeSession {
       }
       try {
         text = l.take(TAKE_MS);
+        textGone();
       } catch (Exception ex) {
         liveFailed(ex.getMessage());
         return null;
@@ -4006,7 +4146,7 @@ final class HandsFreeSession {
   /** A turn sent from its audio: what live transcription has of it is dropped. */
   private void forgetLive() {
     LiveText l = live;
-    if (l != null && l.working()) l.discard();
+    if (l != null && l.working()) forget(l);
   }
 
   private volatile boolean liveFailedSaid;

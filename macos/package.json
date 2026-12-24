@@ -1,7 +1,7 @@
 {
   "name": "dictate-and-delegate-mac",
   "productName": "Dictate & Delegate",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Dictate & Delegate for macOS: dictate, refine, or hand to your own assistant.",
   "main": "src/main/main.js",
   "license": "MIT",

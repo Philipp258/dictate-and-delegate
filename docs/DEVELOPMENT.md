@@ -68,4 +68,5 @@ Hands-free mode (`HandsFreeService`, `HandsFreeSession`, `HandsFree`, `Voice`): 
 - Send, talking on, and hanging up before the live text shows those words: they're lost without a word about it. If live transcription misses them and you talk on, only the later ones go. Parts that end while the final text is coming (`takeLive`) are taken as in it without checking.
 - Faint words after "over" and before any reply (a TV) that live transcription hears but that never count as speech are sent at hang-up (`restDue`).
 - Live words for a part that couldn't be written down go twice if they come after you started speaking again (`lateWords`).
+- Without live transcription: words over the last piece of an answer that are still being written down as it ends (a check slower than about 5 s) are dropped with it (`endReading`).
 - A noise long enough to count as speech is written down at hang-up, and the model may invent words for it.

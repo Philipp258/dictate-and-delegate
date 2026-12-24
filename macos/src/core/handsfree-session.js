@@ -14,8 +14,8 @@
 //  - Never over you: a reply plays only on an open floor. Your turn starts with BARGE_WORDS words
 //    of yours; a sound before that holds a reply LIVE_LAG_MS at most. Once your turn has words,
 //    every reply not played yet is dropped (also one arriving meanwhile); it doesn't wait to play
-//    later. A sound over a reply stops it for good only once BARGE_WORDS words of yours are heard
-//    in it. Only replies to your newest message play. Your next message (or the call's end) carries
+//    later. A sound over a reply stops it only once BARGE_WORDS words of yours are heard in it,
+//    and the same between the pieces of one answer: a sound doesn't hold the next one. Only replies to your newest message play. Your next message (or the call's end) carries
 //    how far you heard and what didn't play, so what still matters is said again.
 //  - Every decision it makes is a reason on screen (reasons()), in plain words, and in the log;
 //    a few moments get a quiet sound (Cue).
@@ -498,9 +498,25 @@ class HandsFreeSession {
     this.overProbes = 0;
     this.overProbed = 0;
     this.overParts = [];
+    /** Those of overParts whose words are still being written down. */
+    this.overChecking = new Set();
     /** How many of overParts, at their end, are pieces of the sound still going on. */
     this.overGoing = 0;
     this.overLogged = '';
+    /**
+     * A sound goes on into the next piece of an answer (playOn): the piece before, as its echo comes
+     * late, and the words live text had long before, which aren't an interruption of this one.
+     */
+    this.overBefore = '';
+    /** Was the reading before overLive: then what live text has came over it. */
+    this.overWas = false;
+    this.overOld = '';
+    this.overText = '';
+    this.overTextAt = 0;
+    /** The first reading the sound going on was over: what is written down of it counts for all since. */
+    this.overFrom = 0;
+    /** When the sound going on began to count as speech, also over a reply. */
+    this.soundAt = 0;
     /** You talked over a reply and no stretch of yours has been checked since: the next one ending is. */
     this.bargeUnchecked = false;
     this._sent = 0;
@@ -596,6 +612,7 @@ class HandsFreeSession {
             if (session.streaming()) session.check('rest');
             return;
           }
+          session.overWas = false; // Your turn has it now, and its words in live text.
           session.addPart(pcm, follows, true);
           // A longer pause: is the turn done? With Send pressed: it goes, no question.
           session.check(session.sendAfterFlush ? 'button' : 'pause');
@@ -628,6 +645,7 @@ class HandsFreeSession {
         },
         started(level, background) {
           session.activeAt = session.clock();
+          session.soundAt = session.activeAt;
           if (session._state === State.READING) {
             // Loud as speech; only words stop a reply.
             session.log(
@@ -1136,8 +1154,8 @@ class HandsFreeSession {
           // Words of an earlier sound over it (too few of yours) are forgotten: each sound is
           // judged on its own, and only the one that stops the reply becomes your turn.
           if (l.text() !== '') {
-            l.discard();
-            this.overLogged = '';
+            this.forget(l);
+            this.overLogged = this.overOld = '';
           }
           const st = this.segmenter.stretchAudio();
           for (let i = 0; i + 640 <= st.length; i += 640) l.audio(st.subarray(i, i + 640));
@@ -1190,26 +1208,27 @@ class HandsFreeSession {
     // The last PROBE_TAIL_MS of it: a long sound isn't written down again and again from its start.
     const tailBytes = HandsFreeSession.probeTailBytes();
     this.overProbing = true;
-    const r = this._reply;
     const at = this.heardChars();
+    if (ended) this.overChecking.add(pcm);
     const audio = Buffer.from(pcm.length <= tailBytes ? pcm : pcm.subarray(pcm.length - tailBytes));
     (async () => {
       try {
         const t = String(await this.transcriber(HandsFree.wav(audio), null)).trim();
-        const own = HandsFreeSession.ownWords(t, r, at);
-        if (token !== this.reading || this._state !== State.READING) return;
+        if (token < this.overFrom || this._state !== State.READING) return;
+        const own = this.ownOver(t, token === this.reading ? at : this.heardChars());
         this.log(
           format('a sound over the reply written down: "%s" (%d word(s) of yours, %d needed)', tail(t), own, HandsFreeSession.BARGE_WORDS),
         );
-        if (own >= HandsFreeSession.BARGE_WORDS) this.bargeIn(token, t, own);
+        if (own >= HandsFreeSession.BARGE_WORDS) this.bargeIn(this.reading, t, own);
         else if (ended) this.overNoWords();
       } catch (ex) {
         this.log('a sound over the reply couldn\'t be written down (' + message(ex) + '): the reply plays on');
-        if (token !== this.reading || this._state !== State.READING || this.overFailTold) return;
+        if (token < this.overFrom || this._state !== State.READING || this.overFailTold) return;
         this.overFailTold = true;
         this.reason('Couldn\'t check if you talked over the reply (%1$s): it plays on', message(ex));
       } finally {
         this.overProbing = false;
+        this.overChecking.delete(pcm);
       }
     })();
   }
@@ -1223,6 +1242,15 @@ class HandsFreeSession {
     if (this.overTold) return;
     this.overTold = true;
     this.reason('A sound over the reply had no words of yours: it plays on');
+  }
+
+  /** How many words of yours are in what was heard over the reply being read, which is at this character. */
+  ownOver(heard, at) {
+    const w = HandsFreeSession.wordsOf(heard);
+    const old = HandsFreeSession.wordsOf(this.overOld);
+    const news = old.length > 0 && old.every((x, i) => x === w[i]) ? w.slice(old.length).join(' ') : heard;
+    const before = this.overBefore === '' ? '' : this.overBefore + ' ';
+    return HandsFreeSession.ownWords(news, before + this._reply, before.length + at);
   }
 
   /**
@@ -1450,7 +1478,7 @@ class HandsFreeSession {
       l.text() !== ''
     ) {
       this.log('live text heard words while nobody had the floor: dropped ("' + tail(l.text()) + '")');
-      l.discard();
+      this.forget(l);
     }
     if (
       this._state === State.LISTENING &&
@@ -1500,17 +1528,33 @@ class HandsFreeSession {
     return l != null && l.working() && !this.batchTurn && !this.catchUp;
   }
 
+  /** Live transcription forgets the words it has. */
+  forget(l) {
+    l.discard();
+    this.textGone();
+  }
+
+  /** The live text was taken or forgotten: the same word heard again is a new one (oldWords). */
+  textGone() {
+    this.overText = '';
+    this.overTextAt = this.clock();
+  }
+
   /**
    * The live text changed (from the transcription): shown as your words, and a send or end
    * phrase at its end acts at once (checked on the work queue: the model's final text decides).
    */
   liveText(text) {
+    if (text !== this.overText) {
+      this.overText = text;
+      this.overTextAt = this.clock();
+    }
     if (text !== '' && text !== this.wordsSeen) this.words(text);
     if (text !== '') this.lateWords();
     if (this._state === State.READING && this.overLive && text !== '') {
       // Heard over the reply: BARGE_WORDS words of yours stop it; else it plays on.
       const token = this.reading;
-      const own = HandsFreeSession.ownWords(text, this._reply, this.heardChars());
+      const own = this.ownOver(text, this.heardChars());
       if (own >= HandsFreeSession.BARGE_WORDS) this.bargeIn(token, text, own);
       else if (text !== this.overLogged) {
         this.overLogged = text;
@@ -1948,23 +1992,76 @@ class HandsFreeSession {
       this.takenByYou = false;
       this.speechSinceWords = 0;
     }
-    // The microphone stays on: what it hears over the reply goes to the segmenter, afresh.
-    this.segmenter.reset();
-    this.sounds.dropGoing();
+    const goesOn = this.goesOn(next, this.clock());
+    // The microphone stays on: what it hears over the reply goes to the segmenter, afresh. Only a
+    // sound going on between two pieces of an answer goes on over the next (its first word may be
+    // there already, the second not yet). Not when live text had words of your turn before it.
+    const over = goesOn && this.overWas && this.streaming() && this.segmenter.candidate() && !this.dropStretch && !this.restDue;
+    if (!over) {
+      this.segmenter.reset();
+      this.sounds.dropGoing();
+    }
     this.stretchParts = [];
     if (freed) this.log(`floor: open (that sound brought fewer than ${HandsFreeSession.BARGE_WORDS} words of yours)`);
     this.dropStretch = false; // Whatever stretch was going on is gone.
     this.segmenter.bursts = false;
     // Sounds over it go to live transcription only while its text is empty (a turn of yours isn't
     // mixed with them); else they're written down to check.
-    this.overLive = this.streaming() && this.live.text() === '';
+    this.overLive = over || (this.streaming() && this.live.text() === '');
     if (this.overLive) this.restDue = false; // No words are waiting: what it hears from here is over the reply.
-    this.overFed = this.overHeard = this.overProbing = this.overTold = this.overFailTold = false;
+    this.overFed = this.overHeard = over;
+    this.overProbing = this.overTold = this.overFailTold = false;
     this.overProbes = 0;
     this.overProbed = 0;
     this.overLogged = '';
     this.overParts = [];
     this.overGoing = 0;
+    this.overBefore = goesOn ? this.lastRead.text : '';
+    this.overOld = over ? this.oldWords() : '';
+    this.overFrom = this.reading + 1;
+    this.startReading(next);
+  }
+
+  /** Is this the next piece of the answer read last, a moment after it? */
+  goesOn(next, now) {
+    return this.lastRead != null && this.lastRead.request === next.request && now - this.lastRead.at <= HandsFreeSession.PIECE_MS;
+  }
+
+  /** What live text has had for so long that it isn't you cutting in now; what came just now may be your first word. */
+  oldWords() {
+    const t = this.live == null ? '' : this.live.text();
+    return t !== '' && this.clock() - this.overTextAt >= HandsFreeSession.LIVE_LAG_MS ? t : '';
+  }
+
+  /**
+   * A piece of an answer was read to its end while a sound goes on (drums, a pan, or your first
+   * words): the next piece follows at once, as if it were one text. The microphone keeps what it
+   * has of the sound, so words begun over the last piece still stop the answer. Not when the next
+   * isn't there yet, or something other than a sound holds it: then false, and the reading ends.
+   */
+  playOn(token) {
+    if (token !== this.reading || this._state !== State.READING || !this.segmenter.candidate()) return false;
+    const next = this._held[0];
+    const read = this.current;
+    if (next == null || !next.ready || next.request !== read.request || this.outdated(next)) return false;
+    if (this.yourTurn(this.clock(), false) != null) return false;
+    this._held.shift();
+    this.overBefore = (this.overBefore + ' ' + read.text).slice(-300).trim();
+    this.overOld = this.oldWords() || this.overOld;
+    this._reply = next.text;
+    this.current = next;
+    this.playing = false;
+    // Only the sound going on can still be yours, and what is being written down.
+    const ended = this.overParts.length - this.overGoing;
+    this.overParts = this.overParts.filter((p, i) => i >= ended || this.overChecking.has(p));
+    this.overProbes = 0;
+    this.log('a sound goes on as this piece ended: the answer plays on, ' + HandsFreeSession.BARGE_WORDS + ' words of yours stop it');
+    this.startReading(next);
+    return true;
+  }
+
+  /** Reads this one aloud: it has the floor already. */
+  startReading(next) {
     const token = ++this.reading;
     this.readingSince = this.clock();
     this.readingDeadline = this.readingSince + HandsFreeSession.START_MS;
@@ -1972,7 +2069,7 @@ class HandsFreeSession {
     this.log('floor: a reply, reading ' + next.request);
     this.noteTurn();
     // One answer comes in pieces: only its first has the sound.
-    if (this.lastRead == null || this.lastRead.request !== next.request || this.readingSince - this.lastRead.at > HandsFreeSession.PIECE_MS) this.cue(Cue.REPLY);
+    if (!this.goesOn(next, this.readingSince)) this.cue(Cue.REPLY);
     this.changed();
     const session = this;
     try {
@@ -2010,7 +2107,9 @@ class HandsFreeSession {
    * audio isn't ready); null when it can.
    */
   holds(first, now) {
-    const yours = this.yourTurn(now);
+    // The answer goes on: a sound that began over it long ago has shown it's no words of yours.
+    const known = this.streaming() && this.goesOn(first, now) && now - this.soundAt >= HandsFreeSession.LIVE_LAG_MS;
+    const yours = this.yourTurn(now, !known && this.segmenter.speaking());
     if (yours != null) return yours;
     return first.ready ? null : 'voice';
   }
@@ -2029,7 +2128,7 @@ class HandsFreeSession {
    * saying. It waits until your message goes (then it's dropped and noted in it) or your turn comes
    * to nothing.
    */
-  yourTurn(now) {
+  yourTurn(now, speaking = this.segmenter.speaking()) {
     if (this.streaming()) {
       // Your turn: 2 words of yours. Before that a sound (or one word) holds a reply only while
       // live text may still lag (below); if it plays, 2 words of yours over it stop it (barge-in).
@@ -2040,9 +2139,9 @@ class HandsFreeSession {
       // Live text comes a second or two after the voice: a sound that just started may be your
       // first words (2.2 s measured in a call), so a reply waits up to 3 s rather than start into them. After that, still
       // fewer than 2 words: it isn't your turn (a TV, noise), and the reply plays.
-      if (this.segmenter.speaking() && now - this.stretchAt < HandsFreeSession.LIVE_LAG_MS) return 'speaking';
+      if (speaking && now - this.stretchAt < HandsFreeSession.LIVE_LAG_MS) return 'speaking';
     } else {
-      if (this.segmenter.speaking()) return 'speaking';
+      if (speaking) return 'speaking';
       if (this.transcribing > 0) return 'writing down';
       if (this.hasTurn() || this._pending !== '') return 'unsent words';
     }
@@ -2117,9 +2216,11 @@ class HandsFreeSession {
       this.reason('Reply couldn\'t be played: %1$s. Your next message says so', why);
     }
     const read = this.current;
-    this.lastRead = { request: read.request, at: this.clock() };
+    this.lastRead = { request: read.request, at: this.clock(), text: read.text };
+    if (heard) this.heardOf(read, upTo);
+    if (heard && this.playOn(token)) return;
     if (!this.endReading(token, true, false)) return;
-    if (again == null) this.heardOf(read, upTo);
+    if (again == null && !heard) this.heardOf(read, upTo);
     if (again != null) {
       this._held.unshift(again);
       this.prepare(again);
@@ -2137,6 +2238,7 @@ class HandsFreeSession {
     // You started talking over its last words: they're kept, the microphone stays on.
     if (tailMute && this.segmenter.candidate()) tailMute = false;
     const wasLive = this.overLive && this.overHeard;
+    this.overWas = this.overLive;
     this.overLive = this.overFed = false;
     this.current = null;
     this.mutedUntil = tailMute ? this.clock() + HandsFreeSession.TAIL_MS : 0;
@@ -2161,7 +2263,7 @@ class HandsFreeSession {
         // Sounds over it that never had words of yours: live transcription forgets them. Only
         // when words came: a discard with nothing come guesses the next stretch is the dropped
         // one and would swallow what you say right after the reply.
-        if (wasLive && l != null && l.text() !== '') l.discard();
+        if (wasLive && l != null && l.text() !== '') this.forget(l);
         if (wasLive || sounds > 0) this.log('sounds over the reply had too few words of yours: dropped');
         if (this.overLogged !== '') this.overNoWords();
       } else if (this.segmenter.speaking()) this.takeFloor('you were talking as the reply ended');
@@ -2203,6 +2305,7 @@ class HandsFreeSession {
       else if (fromLive && this.streaming())
         try {
           now = await this.live.take(HandsFreeSession.TAKE_MS);
+          this.textGone();
         } catch (ex) {
           this.liveFailed(message(ex));
         }
@@ -3055,6 +3158,7 @@ class HandsFreeSession {
       const before = this.turnAudio.slice();
       try {
         text = await l.take(HandsFreeSession.TAKE_MS);
+        this.textGone();
       } catch (ex) {
         this.liveFailed(message(ex));
         return null;
@@ -3340,7 +3444,7 @@ class HandsFreeSession {
   /** A turn sent from its audio: what live transcription has of it is dropped. */
   forgetLive() {
     const l = this.live;
-    if (l != null && l.working()) l.discard();
+    if (l != null && l.working()) this.forget(l);
   }
 
   /** This turn is written down from its audio (live transcription may miss words of it). */
