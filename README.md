@@ -108,7 +108,7 @@ Without an agent, Dictate & Delegate is a dictation app, and everything above ex
 
 With one, it sends what you say to that agent, on your computer or a server. The app knows nothing about it but one link: an address and a key you paste once. Calls, dictations with their attachments, answers read aloud and text to insert all go over that one connection. On Android you can connect two, say one for personal things and one for work; the panel then has a button for each.
 
-The link comes from a service that runs next to your agent and speaks the app's protocol. One is being prepared for publication under the working name dd-link; it isn't public yet, so today you would have to write that side yourself.
+The link comes from a service that runs next to your agent and speaks the app's protocol. [dd-link](https://github.com/Philipp258/dd-link) is one: it connects Claude Code, a chat in [bb](https://getbb.app) or any program of yours. How it all fits together, with an inbox and tasks for your agents: [agent-system](https://github.com/Philipp258/agent-system).
 
 ### Models and cost
 
