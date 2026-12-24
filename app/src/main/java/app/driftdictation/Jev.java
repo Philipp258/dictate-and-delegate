@@ -73,7 +73,7 @@ final class Jev {
    * (macos/scripts/qa/turn-eval.js) measures how this generalizes.
    */
   static final String TURN =
-      "The speaker talks to their AI chief of staff on a hands-free phone call. This is everything"
+      "The speaker talks to their AI assistant on a hands-free phone call. This is everything"
           + " they've said in this turn so far, and they just paused. Which describes where they are?";
 
   /** The same, when the last word may be a send word: what's known about it. */

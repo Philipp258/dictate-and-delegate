@@ -186,7 +186,6 @@
     <string name="t_289c316d" formatted="false">Transcrita. No va sola a %1$s (%2$s): léela en la nota y luego toca Enviar.</string>
     <string name="t_289e6c64" formatted="false">Micrófono en pausa tras la respuesta</string>
     <string name="t_28b3b2a4" formatted="false">La transcripción tardó %1$.1f s (el modelo de voz fue lento)</string>
-    <string name="t_296815ae" formatted="false">• Tus notas, audios, palabras y plantillas se quedan en este teléfono.\n• Para transcribir lo que dijiste, tu grabación va directa a OpenRouter con tu clave y de ahí al proveedor del modelo de voz. El texto sigue el mismo camino hacia Jev, un modelo rápido que decide si mejorarlo, junto con los nombres de tus plantillas. Al mejorarse, va al modelo de texto con lo que le contaste a Dictate &amp; Delegate sobre ti, tus palabras, la plantilla indicada y lo adjuntado.\n• Si conectas un asistente, lo que le dices va a la dirección de su enlace: llamadas, los dictados que envías, con lo adjuntado, e informes de fallos.\n• Dictate &amp; Delegate no tiene servidor ni recopila nada. OpenRouter y los proveedores gestionan los datos bajo sus propias políticas.</string>
     <string name="t_296a5e55" formatted="false">Opcional · Mejorar con tus créditos de Anthropic</string>
     <string name="t_296a6921" formatted="false">El modelo tardó demasiado. La grabación se ha guardado; vuelve a intentarlo.</string>
     <string name="t_2994b473" formatted="false">‹ Anteriores</string>
@@ -477,6 +476,7 @@
     <string name="t_6842091b" formatted="false">Nadie sigue esta transcripción: %1$s no acepta reuniones.</string>
     <string name="t_68c32a80" formatted="false">Insertar texto</string>
     <string name="t_693a913d" formatted="false">Buscar en las transcripciones</string>
+    <string name="t_69416a43" formatted="false">• Tus notas, audios, palabras y plantillas se quedan en este teléfono.\n• Para transcribir lo que dijiste, tu grabación va directa a OpenRouter con tu clave y de ahí al proveedor del modelo de voz. Si tienes plantillas, el texto sigue el mismo camino hacia Jev, un modelo rápido que elige la plantilla que nombraste, junto con los nombres de tus plantillas. Cuando lo refinas, va al modelo de texto con lo que le contaste a Dictate &amp; Delegate sobre ti, tus palabras, la plantilla indicada y lo adjuntado.\n• Si conectas un asistente, lo que le dices va a la dirección de su enlace: llamadas, los dictados que envías, con lo adjuntado, e informes de fallos.\n• Dictate &amp; Delegate no tiene servidor ni recopila nada. OpenRouter y los proveedores gestionan los datos bajo sus propias políticas.</string>
     <string name="t_69b90bc7" formatted="false">No se pudo eliminar el audio</string>
     <string name="t_69bdf2df" formatted="false">📝 Transcripción en vivo</string>
     <string name="t_69d3f1cd" formatted="false">Envío: terminando lo que dices, luego se envía</string>

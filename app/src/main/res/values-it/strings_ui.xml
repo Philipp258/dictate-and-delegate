@@ -186,7 +186,6 @@
     <string name="t_289c316d" formatted="false">Trascritta. Non parte da sola per %1$s (%2$s): leggila nella nota, poi Invia.</string>
     <string name="t_289e6c64" formatted="false">Microfono in pausa dopo la risposta</string>
     <string name="t_28b3b2a4" formatted="false">La trascrizione ha richiesto %1$.1f s (il modello vocale era lento)</string>
-    <string name="t_296815ae" formatted="false">• Le tue note, l\'audio, le parole e i modelli restano su questo telefono.\n• Per trascrivere ciò che hai detto, la registrazione va direttamente a OpenRouter con la tua chiave, e poi al fornitore del modello vocale. Il testo segue lo stesso percorso verso Jev, un modello veloce che decide se perfezionarlo, insieme ai nomi dei tuoi modelli. Quando viene perfezionato, passa al modello di testo insieme a ciò che hai detto di te a Dictate &amp; Delegate, alle tue parole, al modello indicato e agli allegati.\n• Se colleghi un assistente, quello che gli dici va all\'indirizzo del suo link: chiamate, dettature che invii, con gli allegati, e rapporti di errore.\n• Dictate &amp; Delegate non ha server e non raccoglie nulla. OpenRouter e i fornitori dei modelli gestiscono i dati in base alle loro regole.</string>
     <string name="t_296a5e55" formatted="false">Facoltativo · Perfeziona con i tuoi crediti Anthropic</string>
     <string name="t_296a6921" formatted="false">Il modello ha impiegato troppo tempo. Registrazione salvata; riprova.</string>
     <string name="t_2994b473" formatted="false">‹ Precedenti</string>
@@ -477,6 +476,7 @@
     <string name="t_6842091b" formatted="false">Nessuno segue questa trascrizione: %1$s non accetta riunioni.</string>
     <string name="t_68c32a80" formatted="false">Inserisci testo</string>
     <string name="t_693a913d" formatted="false">Cerca nelle trascrizioni</string>
+    <string name="t_69416a43" formatted="false">• Le tue note, l\'audio, le parole e i modelli restano su questo telefono.\n• Per trascrivere ciò che hai detto, la registrazione va direttamente a OpenRouter con la tua chiave, e poi al fornitore del modello vocale. Se hai dei modelli, il testo segue lo stesso percorso verso Jev, un modello veloce che sceglie il modello che hai nominato, insieme ai nomi dei tuoi modelli. Quando lo perfezioni, passa al modello di testo insieme a ciò che hai detto di te a Dictate &amp; Delegate, alle tue parole, al modello indicato e agli allegati.\n• Se colleghi un assistente, quello che gli dici va all\'indirizzo del suo link: chiamate, dettature che invii, con gli allegati, e rapporti di errore.\n• Dictate &amp; Delegate non ha server e non raccoglie nulla. OpenRouter e i fornitori dei modelli gestiscono i dati in base alle loro regole.</string>
     <string name="t_69b90bc7" formatted="false">Impossibile eliminare l\'audio</string>
     <string name="t_69bdf2df" formatted="false">📝 Trascrizione live</string>
     <string name="t_69d3f1cd" formatted="false">Invio: completo ciò che stai dicendo, poi invio</string>

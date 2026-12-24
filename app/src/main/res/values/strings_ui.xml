@@ -186,7 +186,6 @@
     <string name="t_289c316d" formatted="false">Written down. It doesn\'t go to %1$s by itself (%2$s): read it in the note, then Send.</string>
     <string name="t_289e6c64" formatted="false">Mic paused after the reply</string>
     <string name="t_28b3b2a4" formatted="false">Writing down took %1$.1f s (the speech model was slow)</string>
-    <string name="t_296815ae" formatted="false">• Your notes, audio, words and templates stay on this phone.\n• To write down what you said, your recording goes straight to OpenRouter with your key, and on to the speech model\'s provider. The text goes the same way to Jev, a fast model that decides whether to refine it, with your template names. When it\'s refined, it goes to the text model, with what you told Dictate &amp; Delegate about you, your words, the template you named and what you attached.\n• If you connect an assistant, what you say to it goes to the address of its link: calls, dictations you send, with what you attached, and failure reports.\n• Dictate &amp; Delegate has no server and collects nothing. OpenRouter and the model providers handle the data under their own policies.</string>
     <string name="t_296a5e55" formatted="false">Optional · Refine on your Anthropic credits</string>
     <string name="t_296a6921" formatted="false">The model took too long. The recording is kept; try again.</string>
     <string name="t_2994b473" formatted="false">‹ Earlier</string>
@@ -481,6 +480,7 @@
     <string name="t_6842091b" formatted="false">Nobody follows this transcript: %1$s doesn\'t take meetings.</string>
     <string name="t_68c32a80" formatted="false">Insert text</string>
     <string name="t_693a913d" formatted="false">Search transcripts</string>
+    <string name="t_69416a43" formatted="false">• Your notes, audio, words and templates stay on this phone.\n• To write down what you said, your recording goes straight to OpenRouter with your key, and on to the speech model\'s provider. If you have templates, the text goes the same way to Jev, a fast model that picks the template you named, with your template names. When you refine it, it goes to the text model, with what you told Dictate &amp; Delegate about you, your words, the template you named and what you attached.\n• If you connect an assistant, what you say to it goes to the address of its link: calls, dictations you send, with what you attached, and failure reports.\n• Dictate &amp; Delegate has no server and collects nothing. OpenRouter and the model providers handle the data under their own policies.</string>
     <string name="t_69b90bc7" formatted="false">Could not delete audio</string>
     <string name="t_69bdf2df" formatted="false">📝 Live transcript</string>
     <string name="t_69d3f1cd" formatted="false">Send: ending what you\'re saying, then it goes</string>

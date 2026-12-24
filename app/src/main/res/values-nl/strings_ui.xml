@@ -186,7 +186,6 @@
     <string name="t_289c316d" formatted="false">Uitgeschreven. Hij gaat niet vanzelf naar %1$s (%2$s): lees hem in de notitie en tik dan op Verzenden.</string>
     <string name="t_289e6c64" formatted="false">Microfoon gepauzeerd na antwoord</string>
     <string name="t_28b3b2a4" formatted="false">Uitschrijven duurde %1$.1f s (spraakmodel was traag)</string>
-    <string name="t_296815ae" formatted="false">• Je notities, audio, woorden en sjablonen blijven op deze telefoon.\n• Om uit te schrijven wat je zei, gaat je opname direct met je sleutel naar OpenRouter en door naar de provider van het spraakmodel. De tekst gaat op dezelfde manier naar Jev, een snel model dat beslist of het verfijnd moet worden, met je sjabloonnamen. Bij verfijning gaat het naar het tekstmodel, met wat je Dictate &amp; Delegate over jezelf hebt verteld, je woorden, het genoemde sjabloon en wat je hebt bijgevoegd.\n• Als je een assistent koppelt, gaat wat je tegen hem zegt naar het adres van zijn link: gesprekken, dictaten die je verstuurt, met bijlagen, en foutrapporten.\n• Dictate &amp; Delegate heeft geen server en verzamelt niets. OpenRouter en de modelproviders verwerken de gegevens volgens hun eigen beleid.</string>
     <string name="t_296a5e55" formatted="false">Optioneel · Verfijnen via je Anthropic-tegoed</string>
     <string name="t_296a6921" formatted="false">Het model deed er te lang over. De opname is bewaard; probeer het opnieuw.</string>
     <string name="t_2994b473" formatted="false">‹ Eerder</string>
@@ -473,6 +472,7 @@
     <string name="t_6842091b" formatted="false">Niemand volgt deze transcriptie: %1$s neemt geen vergaderingen aan.</string>
     <string name="t_68c32a80" formatted="false">Tekst invoegen</string>
     <string name="t_693a913d" formatted="false">Transcripties doorzoeken</string>
+    <string name="t_69416a43" formatted="false">• Je notities, audio, woorden en sjablonen blijven op deze telefoon.\n• Om uit te schrijven wat je zei, gaat je opname direct met je sleutel naar OpenRouter en door naar de provider van het spraakmodel. Als je sjablonen hebt, gaat de tekst op dezelfde manier naar Jev, een snel model dat het sjabloon kiest dat je noemde, met je sjabloonnamen. Als je de tekst verfijnt, gaat die naar het tekstmodel, met wat je Dictate &amp; Delegate over jezelf hebt verteld, je woorden, het genoemde sjabloon en wat je hebt bijgevoegd.\n• Als je een assistent koppelt, gaat wat je tegen hem zegt naar het adres van zijn link: gesprekken, dictaten die je verstuurt, met bijlagen, en foutrapporten.\n• Dictate &amp; Delegate heeft geen server en verzamelt niets. OpenRouter en de modelproviders verwerken de gegevens volgens hun eigen beleid.</string>
     <string name="t_69b90bc7" formatted="false">Kon audio niet verwijderen</string>
     <string name="t_69bdf2df" formatted="false">📝 Live transcriptie</string>
     <string name="t_69d3f1cd" formatted="false">Verzenden: afronden wat je zegt, daarna verzonden</string>

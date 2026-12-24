@@ -186,7 +186,6 @@
     <string name="t_289c316d" formatted="false">Aufgeschrieben. Sie geht nicht von selbst an %1$s (%2$s): Lies sie in der Notiz und tippe dann auf Senden.</string>
     <string name="t_289e6c64" formatted="false">Mikrofon nach Antwort pausiert</string>
     <string name="t_28b3b2a4" formatted="false">Aufschreiben dauerte %1$.1f s (Sprachmodell war langsam)</string>
-    <string name="t_296815ae" formatted="false">• Deine Notizen, Audioaufnahmen, Wörter und Vorlagen bleiben auf diesem Telefon.\n• Zum Aufschreiben geht deine Aufnahme mit deinem Schlüssel direkt an OpenRouter und weiter an den Anbieter des Sprachmodells. Der Text geht ebenso an Jev, ein schnelles Modell, das über das Verfeinern entscheidet, mit den Namen deiner Vorlagen. Beim Verfeinern geht er an das Textmodell, mit dem, was du Dictate &amp; Delegate über dich gesagt hast, deinen Wörtern, der genannten Vorlage und deinen Anhängen.\n• Wenn du einen Assistenten verbindest, geht das, was du ihm sagst, an die Adresse seines Links: Anrufe, Diktate, die du sendest, mit Anhängen, und Fehlerberichte.\n• Dictate &amp; Delegate hat keinen Server und sammelt nichts. OpenRouter und die Modellanbieter verarbeiten die Daten nach ihren eigenen Richtlinien.</string>
     <string name="t_296a5e55" formatted="false">Optional · Verfeinern über dein Anthropic-Guthaben</string>
     <string name="t_296a6921" formatted="false">Das Modell hat zu lange gebraucht. Die Aufnahme bleibt erhalten; versuche es erneut.</string>
     <string name="t_2994b473" formatted="false">‹ Früher</string>
@@ -473,6 +472,7 @@
     <string name="t_6842091b" formatted="false">Niemand liest dieses Transkript mit: %1$s nimmt keine Meetings an.</string>
     <string name="t_68c32a80" formatted="false">Text einfügen</string>
     <string name="t_693a913d" formatted="false">Transkripte durchsuchen</string>
+    <string name="t_69416a43" formatted="false">• Deine Notizen, Audioaufnahmen, Wörter und Vorlagen bleiben auf diesem Telefon.\n• Zum Aufschreiben geht deine Aufnahme mit deinem Schlüssel direkt an OpenRouter und weiter an den Anbieter des Sprachmodells. Wenn du Vorlagen hast, geht der Text ebenso an Jev, ein schnelles Modell, das die Vorlage auswählt, die du genannt hast, mit den Namen deiner Vorlagen. Wenn du ihn verfeinerst, geht er an das Textmodell, mit dem, was du Dictate &amp; Delegate über dich gesagt hast, deinen Wörtern, der genannten Vorlage und deinen Anhängen.\n• Wenn du einen Assistenten verbindest, geht das, was du ihm sagst, an die Adresse seines Links: Anrufe, Diktate, die du sendest, mit Anhängen, und Fehlerberichte.\n• Dictate &amp; Delegate hat keinen Server und sammelt nichts. OpenRouter und die Modellanbieter verarbeiten die Daten nach ihren eigenen Richtlinien.</string>
     <string name="t_69b90bc7" formatted="false">Audio konnte nicht gelöscht werden</string>
     <string name="t_69bdf2df" formatted="false">📝 Live-Transkript</string>
     <string name="t_69d3f1cd" formatted="false">Senden: Spracheingabe wird beendet, dann gesendet</string>

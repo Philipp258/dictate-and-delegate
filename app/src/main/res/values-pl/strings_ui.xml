@@ -186,7 +186,6 @@
     <string name="t_289c316d" formatted="false">Przetranskrybowano. Nie wyśle się samo do: %1$s (%2$s). Przeczytaj je w notatce i dotknij Wyślij.</string>
     <string name="t_289e6c64" formatted="false">Mikrofon wstrzymany po odpowiedzi</string>
     <string name="t_28b3b2a4" formatted="false">Zapisywanie zajęło %1$.1f s (model mowy działał wolno)</string>
-    <string name="t_296815ae" formatted="false">• Twoje notatki, nagrania, słowa i szablony zostają na tym telefonie.\n• Aby spisać twoje słowa, nagranie trafia bezpośrednio do OpenRouter z twoim kluczem, a stamtąd do dostawcy modelu mowy. Tekst trafia tą samą drogą do Jev, szybkiego modelu, który decyduje, czy go udoskonalić, z nazwami twoich szablonów. Podczas udoskonalania trafia do modelu tekstu wraz z tym, co powiedziałeś Dictate &amp; Delegate o sobie, twoimi słowami, wskazanym szablonem i załącznikami.\n• Jeśli połączysz asystenta, to, co do niego mówisz, trafia pod adres jego linku: rozmowy, wysyłane dyktowania z załącznikami i raporty o błędach.\n• Dictate &amp; Delegate nie ma serwera i niczego nie gromadzi. OpenRouter i dostawcy modeli przetwarzają dane zgodnie z własnymi zasadami.</string>
     <string name="t_296a5e55" formatted="false">Opcjonalnie · Dopracuj z Twoich środków w Anthropic</string>
     <string name="t_296a6921" formatted="false">Model odpowiadał zbyt długo. Nagranie zostało zachowane; spróbuj ponownie.</string>
     <string name="t_2994b473" formatted="false">‹ Wcześniej</string>
@@ -481,6 +480,7 @@
     <string name="t_6842091b" formatted="false">Nikt nie śledzi tej transkrypcji: %1$s nie przyjmuje spotkań.</string>
     <string name="t_68c32a80" formatted="false">Wstaw tekst</string>
     <string name="t_693a913d" formatted="false">Szukaj w transkrypcjach</string>
+    <string name="t_69416a43" formatted="false">• Twoje notatki, nagrania, słowa i szablony zostają na tym telefonie.\n• Aby spisać twoje słowa, nagranie trafia bezpośrednio do OpenRouter z twoim kluczem, a stamtąd do dostawcy modelu mowy. Jeśli masz szablony, tekst trafia tą samą drogą do Jev, szybkiego modelu, który wybiera wymieniony przez ciebie szablon, z nazwami twoich szablonów. Gdy go dopracowujesz, trafia do modelu tekstu wraz z tym, co powiedziałeś Dictate &amp; Delegate o sobie, twoimi słowami, wskazanym szablonem i załącznikami.\n• Jeśli połączysz asystenta, to, co do niego mówisz, trafia pod adres jego linku: rozmowy, wysyłane dyktowania z załącznikami i raporty o błędach.\n• Dictate &amp; Delegate nie ma serwera i niczego nie gromadzi. OpenRouter i dostawcy modeli przetwarzają dane zgodnie z własnymi zasadami.</string>
     <string name="t_69b90bc7" formatted="false">Nie udało się usunąć dźwięku</string>
     <string name="t_69bdf2df" formatted="false">📝 Transkrypcja na żywo</string>
     <string name="t_69d3f1cd" formatted="false">Wyślij: kończę Twoją wypowiedź i wysyłam</string>
