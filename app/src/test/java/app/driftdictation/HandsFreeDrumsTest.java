@@ -393,4 +393,136 @@ public class HandsFreeDrumsTest {
     assertEquals(String.join("\n", f.log), "Tomorrow", live.text());
     assertEquals(before, live.discards.get());
   }
+
+  /** News of many pieces, with this in the room: how often a reply's sound came, and that no piece waited. */
+  private static void newsHasOneSound(Supplier<byte[]> room) throws Exception {
+    HandsFreeTest.Fake f = answering(PIECES.subList(0, 1));
+    HandsFreeTest.FakeLive live = new HandsFreeTest.FakeLive(f);
+    f.quiet(500);
+    f.done.run();
+    f.now.addAndGet(HandsFreeSession.GOES_ON_MS + 1000);
+    f.quiet(1500);
+    List<HandsFreeSession.Cue> cues = new java.util.concurrent.CopyOnWriteArrayList<>();
+    f.session.cues = cues::add;
+    int pieces = 8;
+    for (int i = 0; i < pieces; i++) f.news("Piece " + i + " of what the assistant tells you.");
+    until(() -> f.log.stream().filter(l -> l.contains("voice ready")).count() == pieces + 1, f);
+    for (int n = 2; n <= pieces + 1; n++) {
+      int now = n;
+      until(() -> f.spoken.size() == now, f);
+      hears(f, room, 2000);
+      if (n > pieces) break; // As the last one ends, a sound still going on is yours, and says so.
+      f.done.run();
+      assertEquals(String.join("\n", f.log), n + 1, f.spoken.size());
+    }
+    assertEquals(List.of(HandsFreeSession.Cue.REPLY), cues);
+    assertFalse(f.stopped);
+    assertEquals(0, live.taken.size());
+  }
+
+  @Test
+  public void newsOfManyPiecesHasOneSoundInAQuietRoom() throws Exception {
+    newsHasOneSound(() -> new byte[640]);
+  }
+
+  @Test
+  public void newsOfManyPiecesHasOneSoundAndPlaysOnOverDrums() throws Exception {
+    newsHasOneSound(drums(400));
+  }
+
+  @Test
+  public void anAnswerHasOneSoundAndNewsAfterItItsOwn() throws Exception {
+    for (Supplier<byte[]> room : List.<Supplier<byte[]>>of(() -> new byte[640], drums(400))) {
+      HandsFreeTest.Fake f = new HandsFreeTest.Fake("Tell me about the sheds over");
+      List<HandsFreeSession.Cue> cues = new java.util.concurrent.CopyOnWriteArrayList<>();
+      f.session.cues = cues::add;
+      f.quiet(1000);
+      f.talk();
+      until(() -> f.sent.size() == 1, f);
+      new HandsFreeTest.FakeLive(f);
+      f.now.addAndGet(HandsFreeSession.TAIL_MS + 1);
+      f.quiet(1500);
+      for (String p : PIECES) f.say("r1", p);
+      until(() -> f.log.stream().filter(l -> l.contains("voice ready")).count() == PIECES.size(), f);
+      for (int n = 1; n <= PIECES.size(); n++) {
+        int now = n;
+        until(() -> f.spoken.size() == now, f);
+        hears(f, room, 2000);
+        if (n == PIECES.size()) f.quiet(3000); // Else the sound still going on is yours, and says so.
+        f.done.run();
+      }
+      assertEquals(List.of(HandsFreeSession.Cue.HEARD, HandsFreeSession.Cue.SENT, HandsFreeSession.Cue.REPLY), cues);
+      f.quiet(3000);
+      f.news("The gravel is there.");
+      f.news("It lies beside the door.");
+      until(() -> {
+        f.session.tick();
+        return f.spoken.size() == PIECES.size() + 1;
+      }, f);
+      until(() -> f.log.stream().filter(l -> l.contains("voice ready")).count() == PIECES.size() + 2, f);
+      f.done.run();
+      until(() -> f.spoken.size() == PIECES.size() + 2, f);
+      assertEquals(List.of(HandsFreeSession.Cue.HEARD, HandsFreeSession.Cue.SENT, HandsFreeSession.Cue.REPLY, HandsFreeSession.Cue.REPLY), cues);
+    }
+  }
+
+  @Test
+  public void twoWordsStopNewsToo() throws Exception {
+    HandsFreeTest.Fake f = answering(PIECES.subList(0, 1));
+    HandsFreeTest.FakeLive live = new HandsFreeTest.FakeLive(f);
+    f.done.run();
+    f.news("The gravel is there.");
+    f.news("It lies beside the door.");
+    f.quiet(2000);
+    until(() -> {
+      f.session.tick();
+      return f.spoken.size() == 2;
+    }, f);
+    until(() -> f.log.stream().filter(l -> l.contains("voice ready")).count() == 3, f);
+    Supplier<byte[]> d = drums(400);
+    hears(f, d, 2000);
+    f.done.run();
+    assertEquals(3, f.spoken.size());
+    hears(f, d, 200);
+    live.say("Wait, stop");
+    assertTrue(String.join("\n", f.log), f.stopped);
+  }
+
+  @Test
+  public void newsRightAfterAMessageOfYoursHasItsOwnSound() throws Exception {
+    HandsFreeTest.Fake f = answering(PIECES.subList(0, 1));
+    HandsFreeTest.FakeLive live = new HandsFreeTest.FakeLive(f);
+    f.quiet(500);
+    f.done.run();
+    f.now.addAndGet(7000);
+    f.quiet(1500);
+    f.news("The gravel is there.");
+    until(() -> {
+      f.session.tick();
+      return f.spoken.size() == 2;
+    }, f);
+    f.quiet(500);
+    f.done.run();
+    long end = f.now.get();
+    f.now.addAndGet(HandsFreeSession.TAIL_MS + 1);
+    List<HandsFreeSession.Cue> cues = new java.util.concurrent.CopyOnWriteArrayList<>();
+    f.session.cues = cues::add;
+    hears(f, drums(150), 500);
+    live.say("Thank you over");
+    for (int i = 0; i < 60 && f.sent.size() < 2; i++) {
+      f.now.addAndGet(20);
+      f.quiet(20);
+      f.session.tick();
+      Thread.sleep(20);
+    }
+    assertEquals(String.join("\n", f.log), 2, f.sent.size());
+    f.quiet(1500);
+    f.news("The post has come.");
+    until(() -> {
+      f.session.tick();
+      return f.spoken.size() == 3;
+    }, f);
+    assertTrue("so soon that it could be taken for a piece of the last", f.now.get() - end < HandsFreeSession.GOES_ON_MS);
+    assertEquals(String.join("\n", f.log), HandsFreeSession.Cue.REPLY, cues.get(cues.size() - 1));
+  }
 }

@@ -2568,9 +2568,11 @@ final class HandsFreeSession {
     return ++reading;
   }
 
-  /** The next piece of the answer read last, a moment after it. */
+  /** The next piece of the answer (or of news) read last, a moment after it. */
   private boolean goesOn(Held next, long now) {
-    return !next.news && next.answers > 0 && next.answers == readAnswer && now - readUntil < GOES_ON_MS;
+    // News goes on only under the same message of yours: said since, it's news again.
+    boolean same = next.news == readNews && next.answers == readAnswer && (next.news || next.answers > 0);
+    return same && now - readUntil < GOES_ON_MS;
   }
 
   /** What live text has had for so long that it isn't you cutting in now; what came just now may be your first word. */
@@ -2620,7 +2622,8 @@ final class HandsFreeSession {
     noteTurn();
     // The next sentence of an answer goes on where the last one stopped: no sound between them.
     boolean goesOn = goesOn(next, clock.getAsLong());
-    readAnswer = next.news ? 0 : next.answers;
+    readAnswer = next.answers;
+    readNews = next.news;
     if (!goesOn) cue(Cue.REPLY);
     sender.reading(next.n);
     listener.changed();
@@ -2742,8 +2745,10 @@ final class HandsFreeSession {
     return null;
   }
 
-  /** The message whose answer was read last (its number), and when that reading ended. */
+  /** The message whose answer (or under which news) was read last (its number), and when that reading ended. */
   private volatile int readAnswer;
+  /** Was it news (it answers no message)? It comes in pieces too. */
+  private volatile boolean readNews;
   private volatile long readUntil = Long.MIN_VALUE / 2;
   static final long GOES_ON_MS = 5_000;
 

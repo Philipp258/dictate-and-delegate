@@ -343,3 +343,24 @@ test('a word near the end of a piece that became your turn stays in it, though a
   await sleep(50);
   assert.equal(live.text(), 'Tomorrow', f.logText());
 });
+
+test('news of many pieces has one sound, in a quiet room and over drums', async () => {
+  for (const room of [() => Buffer.alloc(640), drums(400)]) {
+    const f = new Fake();
+    new FakeLive(f);
+    const cues = [];
+    f.session.cues = (c) => {
+      cues.push(c);
+      return true;
+    };
+    f.quiet(1000);
+    // As the call does with news: it goes under the last message.
+    for (let i = 0; i < 8; i++) f.session.reply(f.session.lastRequest(), `Piece ${i} of what the assistant tells you.`);
+    for (let n = 1; n <= 8; n++) {
+      await until(() => f.spoken.length === n);
+      hears(f, room, 2000);
+      if (n < 8) f.done(); // As the last one ends, a sound still going on is yours, and says so.
+    }
+    assert.equal(cues.length, 1, String(cues));
+  }
+});
