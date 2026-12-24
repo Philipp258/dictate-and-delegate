@@ -74,7 +74,7 @@ The app passes on what you say; your agent works on your computer or a server. Y
 
 A hands-free call is for when you can't use your hands: you talk, pause as long as you like, and say "over" to send. The answers are read aloud, and you can talk over them; the assistant never talks over you. "End the call" ends it.
 
-- **In English only** for now.
+- **Made for English, and German works too.** The words that send and end are English at first; you can change them in the settings. Other languages aren't tried. Live words from ElevenLabs and the phone's own backup voice expect English.
 - **Live words need a key of your own** at [AssemblyAI](https://www.assemblyai.com) or [ElevenLabs](https://elevenlabs.io): with it, what you say appears while you say it, and "over" is noticed at once. Without one, calls work too, but what you said is written down only at your longer pauses.
 - It needs a connected agent, like the example above.
 
