@@ -1402,7 +1402,7 @@ async function pageModels(root) {
 }
 
 async function pageVoices(root) {
-  heading(root, 'Text-to-speech', "Reads your assistant's replies aloud in hands-free mode, which is English only for now.");
+  heading(root, 'Text-to-speech', "Reads your assistant's replies aloud in hands-free calls. Made for English; German works too, other languages aren't tried. The Mac's own voice is an English one until you pick another.");
   const v = await api('voices');
   add(root, card('list gap-12', v.choices.map((c) => row({
     title: (c.id === v.current ? '✓  ' : '') + c.name,

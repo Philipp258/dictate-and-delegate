@@ -380,7 +380,7 @@ function createMethods(ctx, shell = {}, push = () => {}) {
     return c.name + ' · ' + voiceNote(c);
   };
   const liveNote = (c) =>
-    c.note === 'most accurate' ? tr('most accurate') : c.note === 'second best' ? tr('second best') : tr('fastest, cheapest, less accurate');
+    c.note === 'most accurate' ? tr('most accurate') : c.note === 'second best, expects English' ? tr('second best, expects English') : tr('fastest, cheapest, less accurate');
   const liveLabel = () => {
     const c = streaming.choice(prefs.get(HandsFree.LIVE_MODEL, streaming.DEFAULT.id));
     return c.name + ' · ' + (hasKey(streaming.keyName(c)) ? tr('key saved') : tr('no key yet'));

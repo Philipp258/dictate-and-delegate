@@ -369,14 +369,12 @@
     <string name="t_5290cf5a" formatted="false">• Tus notas, audios, palabras y plantillas se quedan en este teléfono.\n• Para transcribir lo que dijiste, tu grabación va directa a OpenRouter con tu clave y de ahí al proveedor del modelo de voz. Si tienes plantillas, el texto sigue el mismo camino hacia Jev, un modelo rápido que elige la plantilla que nombraste, junto con los nombres de tus plantillas. Cuando lo refinas, va al modelo de texto con lo que le contaste a Dictate &amp; Delegate sobre ti, tus palabras, la plantilla indicada y lo adjuntado.\n• En las llamadas, el texto de lo que dices también va a Jev por el mismo camino, para saber si has terminado.\n• Con tu propia clave de AssemblyAI, ElevenLabs o Anthropic, la transcripción en vivo o Pulir van directamente a ese proveedor.\n• Si conectas un asistente, lo que le dices va a la dirección de su enlace: llamadas, los dictados que envías, con lo adjuntado, e informes de fallos.\n• Dictate &amp; Delegate no tiene servidor ni recopila nada. OpenRouter y los proveedores gestionan los datos bajo sus propias políticas.</string>
     <string name="t_5292360c" formatted="false">Versión anterior · modelo desconocido</string>
     <string name="t_52c0cbfa" formatted="false">AssemblyAI rechazó la conexión (%1$s). Revisa tu clave en Ajustes → Manos libres → Modelo de transcripción en vivo y pulsa Reanudar.</string>
-    <string name="t_52c8b9ff" formatted="false">segundo mejor</string>
     <string name="t_52ee42ed" formatted="false">¿Eliminar esta nota?</string>
     <string name="t_5300e89a" formatted="false">Guardar audio durante 7 días</string>
     <string name="t_5305888b" formatted="false">Inserta donde escribes</string>
     <string name="t_53862dd4" formatted="false">Se ha copiado. Pégalo con una pulsación larga. Para insertar se necesita el permiso de accesibilidad (Ajustes → Iniciar).</string>
     <string name="t_53b19702" formatted="false">No se pudo adjuntar: %1$s</string>
     <string name="t_53e69361" formatted="false">Bluetooth</string>
-    <string name="t_540bf4ef" formatted="false">Lee en voz alta las respuestas en el modo manos libres, que por ahora solo está disponible en inglés.</string>
     <string name="t_54609bf9" formatted="false">Tus transcripciones aparecen aquí.</string>
     <string name="t_55026b0c" formatted="false">Actividad</string>
     <string name="t_551d8c4b" formatted="false">No hay ninguna app para seleccionar archivos.</string>
@@ -412,6 +410,7 @@
     <string name="t_5a40cbf3" formatted="false">Una respuesta no se reprodujo: estabas diciendo algo. Tu próximo mensaje lo dice</string>
     <string name="t_5a6e8ec5" formatted="false">Aún no hay eventos. Aparecerán aquí en cuanto hagas una llamada manos libres.</string>
     <string name="t_5a92ba6f" formatted="false">No se pudo comprobar si hablaste durante la respuesta (%1$s): sigue sonando</string>
+    <string name="t_5acb9565" formatted="false">segundo mejor, espera inglés</string>
     <string name="t_5afff0dd" formatted="false">Desliza hacia abajo, edita los Ajustes rápidos y añade Dictate &amp; Delegate.</string>
     <string name="t_5b0039ad" formatted="false">La página de la reunión aparece aquí en cuanto exista, a los pocos minutos de empezar.</string>
     <string name="t_5b08232c" formatted="false">Voz a texto</string>
@@ -517,6 +516,7 @@
     <string name="t_76010d0f" formatted="false">Nada aún.</string>
     <string name="t_761ec5f5" formatted="false">descartaste el audio; no se transcribió ni envió nada.</string>
     <string name="t_76692d71" formatted="false">🎧 Manos libres activado</string>
+    <string name="t_76cfb239" formatted="false">Lee en voz alta las respuestas en las llamadas manos libres. Hecho para inglés; el alemán también funciona, otros idiomas no se han probado. La voz propia de Android espera inglés.</string>
     <string name="t_77083f49" formatted="false">Qué datos salen de tu teléfono</string>
     <string name="t_772ae93b" formatted="false">también está en el portapapeles</string>
     <string name="t_777bc8c5" formatted="false">El micrófono solo recibe silencio: otra app lo está usando, o el acceso al micrófono de Android está desactivado. Mientras tanto no se transcribe nada.</string>

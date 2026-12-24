@@ -39,7 +39,7 @@ abstract class StreamingSpeech implements HandsFreeSession.LiveText {
    * it.
    */
   static final Choice AAI_PRO = new Choice("aai-pro", "AssemblyAI STT-3.7 Realtime Agent", "most accurate", ASSEMBLYAI, "assemblyai-stt-3-7-realtime-agent", 0.45),
-      ELEVEN = new Choice("eleven", "ElevenLabs Scribe v2 Realtime", "second best", ELEVENLABS, "scribe_v2_realtime", 0.39),
+      ELEVEN = new Choice("eleven", "ElevenLabs Scribe v2 Realtime", "second best, expects English", ELEVENLABS, "scribe_v2_realtime", 0.39),
       AAI_EN = new Choice("aai-en", "AssemblyAI Universal Streaming (English)", "fastest, cheapest, less accurate", ASSEMBLYAI, "universal-streaming-english", 0.15);
 
   static final Choice[] CHOICES = {AAI_PRO, ELEVEN, AAI_EN};

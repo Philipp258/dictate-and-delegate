@@ -372,14 +372,12 @@
     <string name="t_5290cf5a" formatted="false">• Twoje notatki, nagrania, słowa i szablony zostają na tym telefonie.\n• Aby spisać twoje słowa, nagranie trafia bezpośrednio do OpenRouter z twoim kluczem, a stamtąd do dostawcy modelu mowy. Jeśli masz szablony, tekst trafia tą samą drogą do Jev, szybkiego modelu, który wybiera wymieniony przez ciebie szablon, z nazwami twoich szablonów. Gdy go dopracowujesz, trafia do modelu tekstu wraz z tym, co powiedziałeś Dictate &amp; Delegate o sobie, twoimi słowami, wskazanym szablonem i załącznikami.\n• W rozmowach tekst tego, co mówisz, trafia tą samą drogą także do Jev, aby rozpoznać, czy to już koniec wypowiedzi.\n• Z własnym kluczem AssemblyAI, ElevenLabs lub Anthropic transkrypcja na żywo lub Dopracuj trafia zamiast tego bezpośrednio do tego dostawcy.\n• Jeśli połączysz asystenta, to, co do niego mówisz, trafia pod adres jego linku: rozmowy, wysyłane dyktowania z załącznikami i raporty o błędach.\n• Dictate &amp; Delegate nie ma serwera i niczego nie gromadzi. OpenRouter i dostawcy modeli przetwarzają dane zgodnie z własnymi zasadami.</string>
     <string name="t_5292360c" formatted="false">Poprzednia wersja · nieznany model</string>
     <string name="t_52c0cbfa" formatted="false">AssemblyAI odrzuciło połączenie (%1$s). Sprawdź klucz w Ustawienia → Głośnomówiący → Model transkrypcji na żywo, a potem dotknij Wznów.</string>
-    <string name="t_52c8b9ff" formatted="false">drugi najlepszy</string>
     <string name="t_52ee42ed" formatted="false">Usunąć tę notatkę?</string>
     <string name="t_5300e89a" formatted="false">Przechowuj dźwięk przez 7 dni</string>
     <string name="t_5305888b" formatted="false">Wstawiaj tam, gdzie piszesz</string>
     <string name="t_53862dd4" formatted="false">Zamiast tego skopiowano, wklej długim naciśnięciem. Wstawianie wymaga uprawnień ułatwień dostępu (Ustawienia → Start).</string>
     <string name="t_53b19702" formatted="false">Nie udało się dołączyć: %1$s</string>
     <string name="t_53e69361" formatted="false">Bluetooth</string>
-    <string name="t_540bf4ef" formatted="false">Odczytuje na głos odpowiedzi w trybie głośnomówiącym (na razie tylko po angielsku).</string>
     <string name="t_54609bf9" formatted="false">Tutaj pojawiają się twoje transkrypcje.</string>
     <string name="t_55026b0c" formatted="false">Aktywność</string>
     <string name="t_551d8c4b" formatted="false">Brak aplikacji do wyboru plików.</string>
@@ -415,6 +413,7 @@
     <string name="t_5a40cbf3" formatted="false">Nie odtworzono odpowiedzi: mówiłeś coś. Twoja następna wiadomość o tym powie</string>
     <string name="t_5a6e8ec5" formatted="false">Brak zdarzeń. Pojawią się tutaj po wykonaniu połączenia w trybie głośnomówiącym.</string>
     <string name="t_5a92ba6f" formatted="false">Nie udało się sprawdzić, czy mówiłeś w trakcie odpowiedzi (%1$s): odtwarzanie trwa dalej</string>
+    <string name="t_5acb9565" formatted="false">drugi najlepszy, oczekuje angielskiego</string>
     <string name="t_5afff0dd" formatted="false">Przesuń w dół, edytuj Szybkie ustawienia i dodaj Dictate &amp; Delegate.</string>
     <string name="t_5b0039ad" formatted="false">Strona spotkania pojawi się tutaj, gdy powstanie, kilka minut po rozpoczęciu.</string>
     <string name="t_5b08232c" formatted="false">Mowa na tekst</string>
@@ -521,6 +520,7 @@
     <string name="t_76010d0f" formatted="false">Jeszcze nic.</string>
     <string name="t_761ec5f5" formatted="false">odrzuciłeś dźwięk; nic nie zostało przetranskrybowane ani wysłane.</string>
     <string name="t_76692d71" formatted="false">🎧 Tryb głośnomówiący włączony</string>
+    <string name="t_76cfb239" formatted="false">Odczytuje na głos odpowiedzi w rozmowach głośnomówiących. Stworzone dla angielskiego; niemiecki też działa, innych języków nie sprawdzano. Własny głos Androida oczekuje angielskiego.</string>
     <string name="t_77083f49" formatted="false">Co opuszcza Twój telefon</string>
     <string name="t_772ae93b" formatted="false">tekst jest też w schowku</string>
     <string name="t_777bc8c5" formatted="false">Mikrofon dostaje tylko ciszę: używa go inna aplikacja albo dostęp do mikrofonu w Androidzie jest wyłączony. W tym czasie nic nie jest zapisywane.</string>

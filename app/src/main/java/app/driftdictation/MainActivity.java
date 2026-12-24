@@ -3666,7 +3666,7 @@ public final class MainActivity extends Activity {
       String note =
           switch (c.note()) {
             case "most accurate" -> tr("most accurate");
-            case "second best" -> tr("second best");
+            case "second best, expects English" -> tr("second best, expects English");
             default -> tr("fastest, cheapest, less accurate");
           };
       card.addView(
@@ -3808,7 +3808,7 @@ public final class MainActivity extends Activity {
 
   /** Settings → Models & providers → Text-to-speech: the voice that reads the replies. */
   private void voicesPage() {
-    heading(tr("Back"), tr("Text-to-speech"), tr("Reads the replies aloud in hands-free mode, which is English only for now."));
+    heading(tr("Back"), tr("Text-to-speech"), tr("Reads the replies aloud in hands-free calls. Made for English; German works too, other languages aren't tried. Android's own voice expects English."));
     String current = Voice.choice(prefs.getString(HandsFree.VOICE, Voice.DEFAULT.id())).id();
     LinearLayout card = ui.add(content, ui.card(Ui.BG, 0), 12);
     card.setPadding(0, 0, 0, 0);

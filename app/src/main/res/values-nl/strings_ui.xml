@@ -366,14 +366,12 @@
     <string name="t_5290cf5a" formatted="false">• Je notities, audio, woorden en sjablonen blijven op deze telefoon.\n• Om uit te schrijven wat je zei, gaat je opname direct met je sleutel naar OpenRouter en door naar de provider van het spraakmodel. Als je sjablonen hebt, gaat de tekst op dezelfde manier naar Jev, een snel model dat het sjabloon kiest dat je noemde, met je sjabloonnamen. Als je de tekst verfijnt, gaat die naar het tekstmodel, met wat je Dictate &amp; Delegate over jezelf hebt verteld, je woorden, het genoemde sjabloon en wat je hebt bijgevoegd.\n• In gesprekken gaat de tekst van wat je zegt ook op dezelfde manier naar Jev, om te bepalen of je klaar bent.\n• Met je eigen sleutel voor AssemblyAI, ElevenLabs of Anthropic gaat live transcriptie of Verfijnen in plaats daarvan rechtstreeks naar die provider.\n• Als je een assistent koppelt, gaat wat je tegen hem zegt naar het adres van zijn link: gesprekken, dictaten die je verstuurt, met bijlagen, en foutrapporten.\n• Dictate &amp; Delegate heeft geen server en verzamelt niets. OpenRouter en de modelproviders verwerken de gegevens volgens hun eigen beleid.</string>
     <string name="t_5292360c" formatted="false">Vorige versie · model onbekend</string>
     <string name="t_52c0cbfa" formatted="false">AssemblyAI weigerde de verbinding (%1$s). Controleer de sleutel in Instellingen → Handsfree → Model voor live transcriptie en tik dan op Hervatten.</string>
-    <string name="t_52c8b9ff" formatted="false">op één na beste</string>
     <string name="t_52ee42ed" formatted="false">Deze notitie verwijderen?</string>
     <string name="t_5300e89a" formatted="false">Audio 7 dagen bewaren</string>
     <string name="t_5305888b" formatted="false">Invoegen waar je typt</string>
     <string name="t_53862dd4" formatted="false">Gekopieerd; plak met lang drukken. Invoegen vereist Toegankelijkheidstoestemming (Instellingen → Start).</string>
     <string name="t_53b19702" formatted="false">Kon niet mee: %1$s</string>
     <string name="t_53e69361" formatted="false">Bluetooth</string>
-    <string name="t_540bf4ef" formatted="false">Leest de antwoorden voor in de handsfree-modus (voorlopig alleen in het Engels).</string>
     <string name="t_54609bf9" formatted="false">Je transcripties verschijnen hier.</string>
     <string name="t_55026b0c" formatted="false">Activiteit</string>
     <string name="t_551d8c4b" formatted="false">Geen app om bestanden mee te kiezen.</string>
@@ -409,6 +407,7 @@
     <string name="t_5a40cbf3" formatted="false">Een antwoord is niet afgespeeld: je was iets aan het zeggen. Je volgende bericht meldt het</string>
     <string name="t_5a6e8ec5" formatted="false">Nog geen gebeurtenissen. Ze verschijnen hier zodra je handsfree hebt gebeld.</string>
     <string name="t_5a92ba6f" formatted="false">Kon niet controleren of je door het antwoord heen sprak (%1$s): het speelt door</string>
+    <string name="t_5acb9565" formatted="false">op één na beste, verwacht Engels</string>
     <string name="t_5afff0dd" formatted="false">Veeg omlaag, bewerk Snelle instellingen en voeg Dictate &amp; Delegate toe.</string>
     <string name="t_5b0039ad" formatted="false">De vergaderpagina verschijnt hier zodra die er is, een paar minuten na het begin.</string>
     <string name="t_5b08232c" formatted="false">Spraak-naar-tekst</string>
@@ -513,6 +512,7 @@
     <string name="t_76010d0f" formatted="false">Nog niets.</string>
     <string name="t_761ec5f5" formatted="false">je hebt de audio verwijderd; er is niets uitgeschreven of verzonden.</string>
     <string name="t_76692d71" formatted="false">🎧 Handsfree staat aan</string>
+    <string name="t_76cfb239" formatted="false">Leest de antwoorden voor in handsfree gesprekken. Gemaakt voor Engels; Duits werkt ook, andere talen zijn niet geprobeerd. De eigen stem van Android verwacht Engels.</string>
     <string name="t_77083f49" formatted="false">Wat je telefoon verlaat</string>
     <string name="t_772ae93b" formatted="false">het staat ook op het klembord</string>
     <string name="t_777bc8c5" formatted="false">De microfoon krijgt alleen stilte: een andere app gebruikt hem, of de microfoontoegang van Android staat uit. Intussen wordt niets opgeschreven.</string>

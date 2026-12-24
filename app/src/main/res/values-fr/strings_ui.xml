@@ -369,14 +369,12 @@
     <string name="t_5290cf5a" formatted="false">• Tes notes, fichiers audio, mots et modèles restent sur ce téléphone.\n• Pour transcrire ce que tu as dit, ton enregistrement va directement à OpenRouter avec ta clé, puis au fournisseur du modèle vocal. Si tu as des modèles, le texte suit le même chemin vers Jev, un modèle rapide qui choisit le modèle que tu as nommé, avec le nom de tes modèles. Quand tu l\'affines, il part vers le modèle textuel, avec ce que tu as dit de toi à Dictate &amp; Delegate, tes mots, le modèle choisi et tes pièces jointes.\n• Pendant les appels, le texte de ce que tu dis va aussi à Jev par le même chemin, pour savoir si tu as fini.\n• Avec ta propre clé AssemblyAI, ElevenLabs ou Anthropic, la transcription en direct ou Peaufiner passent directement par ce fournisseur.\n• Si tu connectes un assistant, ce que tu lui dis va à l\'adresse de son lien : les appels, les dictées que tu envoies, avec leurs pièces jointes, et les rapports d\'erreur.\n• Dictate &amp; Delegate n\'a aucun serveur et ne collecte rien. OpenRouter et les fournisseurs de modèles gèrent les données selon leurs propres règles.</string>
     <string name="t_5292360c" formatted="false">Version précédente · modèle inconnu</string>
     <string name="t_52c0cbfa" formatted="false">AssemblyAI a refusé la connexion (%1$s). Vérifie ta clé dans Paramètres → Mains libres → Modèle de transcription en direct, puis appuie sur Reprendre.</string>
-    <string name="t_52c8b9ff" formatted="false">deuxième meilleur</string>
     <string name="t_52ee42ed" formatted="false">Supprimer cette note ?</string>
     <string name="t_5300e89a" formatted="false">Garder l\'audio 7 jours</string>
     <string name="t_5305888b" formatted="false">Insérer là où tu écris</string>
     <string name="t_53862dd4" formatted="false">Copié à la place, colle avec un appui long. L\'insertion nécessite l\'autorisation d\'accessibilité (Paramètres → Démarrer).</string>
     <string name="t_53b19702" formatted="false">N\'a pas pu être joint : %1$s</string>
     <string name="t_53e69361" formatted="false">Bluetooth</string>
-    <string name="t_540bf4ef" formatted="false">Lit les réponses à voix haute en mode mains libres (en anglais uniquement pour l\'instant).</string>
     <string name="t_54609bf9" formatted="false">Tes transcriptions apparaissent ici.</string>
     <string name="t_55026b0c" formatted="false">Activité</string>
     <string name="t_551d8c4b" formatted="false">Aucune appli pour choisir des fichiers.</string>
@@ -412,6 +410,7 @@
     <string name="t_5a40cbf3" formatted="false">Une réponse n\'a pas été lue : tu étais en train de parler. Ton prochain message le dit</string>
     <string name="t_5a6e8ec5" formatted="false">Aucun événement pour l\'instant. Ils apparaîtront ici après un appel mains libres.</string>
     <string name="t_5a92ba6f" formatted="false">Impossible de vérifier si tu as parlé pendant la réponse (%1$s) : elle continue</string>
+    <string name="t_5acb9565" formatted="false">deuxième meilleur, attend de l\'anglais</string>
     <string name="t_5afff0dd" formatted="false">Glisse vers le bas, modifie les Réglages rapides, puis ajoute Dictate &amp; Delegate.</string>
     <string name="t_5b0039ad" formatted="false">La page de la réunion apparaît ici dès qu\'elle existe, quelques minutes après le début.</string>
     <string name="t_5b08232c" formatted="false">Voix-vers-texte</string>
@@ -517,6 +516,7 @@
     <string name="t_76010d0f" formatted="false">Rien pour l\'instant.</string>
     <string name="t_761ec5f5" formatted="false">tu as supprimé l\'audio ; rien n\'a été transcrit ni envoyé.</string>
     <string name="t_76692d71" formatted="false">🎧 Mains libres activé</string>
+    <string name="t_76cfb239" formatted="false">Lit les réponses à voix haute dans les appels mains libres. Conçu pour l\'anglais ; l\'allemand fonctionne aussi, les autres langues n\'ont pas été essayées. La voix d\'Android attend de l\'anglais.</string>
     <string name="t_77083f49" formatted="false">Ce qui quitte ton appareil</string>
     <string name="t_772ae93b" formatted="false">c\'est aussi dans le presse-papiers</string>
     <string name="t_777bc8c5" formatted="false">Le micro ne reçoit que du silence : une autre appli l\'utilise, ou l\'accès au micro d\'Android est désactivé. Rien n\'est transcrit pendant ce temps.</string>

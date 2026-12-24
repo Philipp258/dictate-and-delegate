@@ -369,14 +369,12 @@
     <string name="t_5290cf5a" formatted="false">• Le tue note, l\'audio, le parole e i modelli restano su questo telefono.\n• Per trascrivere ciò che hai detto, la registrazione va direttamente a OpenRouter con la tua chiave, e poi al fornitore del modello vocale. Se hai dei modelli, il testo segue lo stesso percorso verso Jev, un modello veloce che sceglie il modello che hai nominato, insieme ai nomi dei tuoi modelli. Quando lo perfezioni, passa al modello di testo insieme a ciò che hai detto di te a Dictate &amp; Delegate, alle tue parole, al modello indicato e agli allegati.\n• Nelle chiamate, anche il testo di ciò che dici va a Jev per lo stesso percorso, per capire se hai finito.\n• Con la tua chiave AssemblyAI, ElevenLabs o Anthropic, la trascrizione live o Perfeziona vanno invece direttamente a quel fornitore.\n• Se colleghi un assistente, quello che gli dici va all\'indirizzo del suo link: chiamate, dettature che invii, con gli allegati, e rapporti di errore.\n• Dictate &amp; Delegate non ha server e non raccoglie nulla. OpenRouter e i fornitori dei modelli gestiscono i dati in base alle loro regole.</string>
     <string name="t_5292360c" formatted="false">Versione precedente · modello sconosciuto</string>
     <string name="t_52c0cbfa" formatted="false">AssemblyAI ha rifiutato la connessione (%1$s). Controlla la chiave in Impostazioni → Vivavoce → Modello di trascrizione live, poi tocca Riprendi.</string>
-    <string name="t_52c8b9ff" formatted="false">secondo migliore</string>
     <string name="t_52ee42ed" formatted="false">Eliminare questa nota?</string>
     <string name="t_5300e89a" formatted="false">Conserva audio per 7 giorni</string>
     <string name="t_5305888b" formatted="false">Inserisci dove digiti</string>
     <string name="t_53862dd4" formatted="false">Copiato negli appunti, incolla tenendo premuto. L\'inserimento richiede il permesso di Accessibilità (Impostazioni → Avvia).</string>
     <string name="t_53b19702" formatted="false">Non è stato possibile allegare: %1$s</string>
     <string name="t_53e69361" formatted="false">Bluetooth</string>
-    <string name="t_540bf4ef" formatted="false">Legge le risposte ad alta voce in modalità vivavoce, al momento solo in inglese.</string>
     <string name="t_54609bf9" formatted="false">Le tue trascrizioni appaiono qui.</string>
     <string name="t_55026b0c" formatted="false">Attività</string>
     <string name="t_551d8c4b" formatted="false">Nessuna app per selezionare i file.</string>
@@ -412,6 +410,7 @@
     <string name="t_5a40cbf3" formatted="false">Una risposta non è stata riprodotta: stavi dicendo qualcosa. Il tuo prossimo messaggio lo dice</string>
     <string name="t_5a6e8ec5" formatted="false">Nessun evento per ora. Appariranno qui dopo aver effettuato una chiamata in vivavoce.</string>
     <string name="t_5a92ba6f" formatted="false">Impossibile verificare se hai parlato sopra la risposta (%1$s): continua</string>
+    <string name="t_5acb9565" formatted="false">secondo migliore, si aspetta l\'inglese</string>
     <string name="t_5afff0dd" formatted="false">Scorri verso il basso, modifica le Impostazioni rapide e aggiungi Dictate &amp; Delegate.</string>
     <string name="t_5b0039ad" formatted="false">La pagina della riunione appare qui appena c\'è, qualche minuto dopo l\'inizio.</string>
     <string name="t_5b08232c" formatted="false">Da voce a testo</string>
@@ -517,6 +516,7 @@
     <string name="t_76010d0f" formatted="false">Ancora nulla.</string>
     <string name="t_761ec5f5" formatted="false">hai eliminato l\'audio; niente è stato trascritto né inviato.</string>
     <string name="t_76692d71" formatted="false">🎧 Vivavoce attivo</string>
+    <string name="t_76cfb239" formatted="false">Legge le risposte ad alta voce nelle chiamate in vivavoce. Pensato per l\'inglese; funziona anche il tedesco, le altre lingue non sono state provate. La voce di Android si aspetta l\'inglese.</string>
     <string name="t_77083f49" formatted="false">Cosa lascia il tuo telefono</string>
     <string name="t_772ae93b" formatted="false">è anche negli appunti</string>
     <string name="t_777bc8c5" formatted="false">Il microfono riceve solo silenzio: un\'altra app lo sta usando, oppure l\'accesso al microfono di Android è disattivato. Nel frattempo non viene trascritto nulla.</string>

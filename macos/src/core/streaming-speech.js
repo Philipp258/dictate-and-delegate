@@ -42,7 +42,7 @@ function choiceOf(id, name, note, provider, model, perHour) {
  * same and speaks the same protocol. The choice keeps its id, so a saved "aai-pro" moves to it.
  */
 const AAI_PRO = choiceOf('aai-pro', 'AssemblyAI STT-3.7 Realtime Agent', 'most accurate', ASSEMBLYAI, 'assemblyai-stt-3-7-realtime-agent', 0.45),
-  ELEVEN = choiceOf('eleven', 'ElevenLabs Scribe v2 Realtime', 'second best', ELEVENLABS, 'scribe_v2_realtime', 0.39),
+  ELEVEN = choiceOf('eleven', 'ElevenLabs Scribe v2 Realtime', 'second best, expects English', ELEVENLABS, 'scribe_v2_realtime', 0.39),
   AAI_EN = choiceOf('aai-en', 'AssemblyAI Universal Streaming (English)', 'fastest, cheapest, less accurate', ASSEMBLYAI, 'universal-streaming-english', 0.15);
 
 const CHOICES = [AAI_PRO, ELEVEN, AAI_EN];

@@ -372,14 +372,12 @@
     <string name="t_5290cf5a" formatted="false">• Your notes, audio, words and templates stay on this phone.\n• To write down what you said, your recording goes straight to OpenRouter with your key, and on to the speech model\'s provider. If you have templates, the text goes the same way to Jev, a fast model that picks the template you named, with your template names. When you refine it, it goes to the text model, with what you told Dictate &amp; Delegate about you, your words, the template you named and what you attached.\n• In calls, the text of what you say also goes to Jev the same way, to tell whether you\'re done.\n• With your own key for AssemblyAI, ElevenLabs or Anthropic, live transcription or Refine goes straight to that provider instead.\n• If you connect an assistant, what you say to it goes to the address of its link: calls, dictations you send, with what you attached, and failure reports.\n• Dictate &amp; Delegate has no server and collects nothing. OpenRouter and the model providers handle the data under their own policies.</string>
     <string name="t_5292360c" formatted="false">Previous version · model unknown</string>
     <string name="t_52c0cbfa" formatted="false">AssemblyAI refused the connection (%1$s). Check your key in Settings → Hands-free → Live transcription model, then press Resume.</string>
-    <string name="t_52c8b9ff" formatted="false">second best</string>
     <string name="t_52ee42ed" formatted="false">Delete this note?</string>
     <string name="t_5300e89a" formatted="false">Keep audio for 7 days</string>
     <string name="t_5305888b" formatted="false">Insert where you type</string>
     <string name="t_53862dd4" formatted="false">Copied instead, paste with a long press. Insert needs the Accessibility permission (Settings → Start).</string>
     <string name="t_53b19702" formatted="false">Couldn\'t go along: %1$s</string>
     <string name="t_53e69361" formatted="false">Bluetooth</string>
-    <string name="t_540bf4ef" formatted="false">Reads the replies aloud in hands-free mode, which is English only for now.</string>
     <string name="t_54609bf9" formatted="false">Your transcripts appear here.</string>
     <string name="t_55026b0c" formatted="false">Activity</string>
     <string name="t_551d8c4b" formatted="false">No app to pick files with.</string>
@@ -415,6 +413,7 @@
     <string name="t_5a40cbf3" formatted="false">A reply wasn\'t played: you were saying something. Your next message says so</string>
     <string name="t_5a6e8ec5" formatted="false">No events yet. They appear here once you\'ve made a hands-free call.</string>
     <string name="t_5a92ba6f" formatted="false">Couldn\'t check if you talked over the reply (%1$s): it plays on</string>
+    <string name="t_5acb9565" formatted="false">second best, expects English</string>
     <string name="t_5afff0dd" formatted="false">Swipe down, edit Quick Settings, then add Dictate &amp; Delegate.</string>
     <string name="t_5b0039ad" formatted="false">The meeting page appears here once there is one, a few minutes into the meeting.</string>
     <string name="t_5b08232c" formatted="false">Voice-to-text</string>
@@ -521,6 +520,7 @@
     <string name="t_76010d0f" formatted="false">Nothing yet.</string>
     <string name="t_761ec5f5" formatted="false">you discarded the audio; nothing was written down or sent.</string>
     <string name="t_76692d71" formatted="false">🎧 Hands-free is on</string>
+    <string name="t_76cfb239" formatted="false">Reads the replies aloud in hands-free calls. Made for English; German works too, other languages aren\'t tried. Android\'s own voice expects English.</string>
     <string name="t_77083f49" formatted="false">What leaves your phone</string>
     <string name="t_772ae93b" formatted="false">it\'s on the clipboard too</string>
     <string name="t_777bc8c5" formatted="false">The microphone gets only silence: another app is using it, or Android\'s microphone access is off. Nothing is written down meanwhile.</string>
