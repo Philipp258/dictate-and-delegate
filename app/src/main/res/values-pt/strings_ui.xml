@@ -366,6 +366,7 @@
     <string name="t_5265d3ae" formatted="false">Mais preciso</string>
     <string name="t_5279dc80" formatted="false">A última parte não pôde ser guardada neste telemóvel: %1$s</string>
     <string name="t_527a9664" formatted="false">Predefinido (%1$s)</string>
+    <string name="t_5290cf5a" formatted="false">• As tuas notas, áudio, palavras e modelos ficam neste telemóvel.\n• Para transcrever, a gravação vai diretamente para o OpenRouter com a tua chave e daí para o fornecedor do modelo de voz. Se tiveres modelos, o texto segue pelo mesmo caminho até ao Jev, um modelo rápido que escolhe o modelo que indicaste, com os nomes dos teus modelos. Quando o refinas, segue para o modelo de texto com o que disseste de ti ao Dictate &amp; Delegate, as tuas palavras, o modelo indicado e os anexos.\n• Nas chamadas, o texto do que dizes também vai para o Jev pelo mesmo caminho, para saber se já terminaste.\n• Com a tua própria chave da AssemblyAI, ElevenLabs ou Anthropic, a transcrição ao vivo ou Refinar vão diretamente para esse fornecedor.\n• Se ligares um assistente, o que lhe dizes vai para o endereço do link dele: chamadas, ditados que envias, com os anexos, e relatórios de falhas.\n• O Dictate &amp; Delegate não tem servidores nem recolhe dados. O OpenRouter e os fornecedores tratam os dados segundo as suas próprias políticas.</string>
     <string name="t_5292360c" formatted="false">Versão anterior · modelo desconhecido</string>
     <string name="t_52c0cbfa" formatted="false">A AssemblyAI recusou a ligação (%1$s). Verifica a chave em Definições → Mãos livres → Modelo de transcrição ao vivo e depois toca em Retomar.</string>
     <string name="t_52c8b9ff" formatted="false">segundo melhor</string>
@@ -476,7 +477,6 @@
     <string name="t_6842091b" formatted="false">Ninguém segue esta transcrição: %1$s não aceita reuniões.</string>
     <string name="t_68c32a80" formatted="false">Inserir texto</string>
     <string name="t_693a913d" formatted="false">Pesquisar nas transcrições</string>
-    <string name="t_69416a43" formatted="false">• As tuas notas, áudio, palavras e modelos ficam neste telemóvel.\n• Para transcrever, a gravação vai diretamente para o OpenRouter com a tua chave e daí para o fornecedor do modelo de voz. Se tiveres modelos, o texto segue pelo mesmo caminho até ao Jev, um modelo rápido que escolhe o modelo que indicaste, com os nomes dos teus modelos. Quando o refinas, segue para o modelo de texto com o que disseste de ti ao Dictate &amp; Delegate, as tuas palavras, o modelo indicado e os anexos.\n• Se ligares um assistente, o que lhe dizes vai para o endereço do link dele: chamadas, ditados que envias, com os anexos, e relatórios de falhas.\n• O Dictate &amp; Delegate não tem servidores nem recolhe dados. O OpenRouter e os fornecedores tratam os dados segundo as suas próprias políticas.</string>
     <string name="t_69b90bc7" formatted="false">Não foi possível apagar o áudio</string>
     <string name="t_69bdf2df" formatted="false">📝 Transcrição ao vivo</string>
     <string name="t_69d3f1cd" formatted="false">Enviar: a concluir o que estás a dizer, depois segue</string>

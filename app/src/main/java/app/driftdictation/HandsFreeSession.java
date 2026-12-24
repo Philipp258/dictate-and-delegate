@@ -3315,10 +3315,13 @@ final class HandsFreeSession {
         else batchTurn("had no internet connection");
         log(String.format(java.util.Locale.ROOT, "check (%s): %.1f s kept, not written down: no internet connection", why, seconds));
         reason("No internet connection: %1$.0f s of what you said is kept", seconds);
-        if (button) sendWhenOnline = true;
         sendAfterFlush = false;
         sendPressed = false;
+        if (button) sendWhenOnline = true;
         listener.changed();
+        // Back since this check found no connection: connection() may have looked before Send was
+        // put off, and then nobody would send it.
+        if (!offline && takeSendWhenOnline()) check("button");
         return;
       }
       int stalledWords = -1; // The live text's words when it was just taken for stuck.
@@ -4063,6 +4066,13 @@ final class HandsFreeSession {
     return true;
   }
 
+  /** Send, put off without internet: true for the one who sends it now. */
+  private synchronized boolean takeSendWhenOnline() {
+    boolean was = sendWhenOnline;
+    sendWhenOnline = false;
+    return was;
+  }
+
   /**
    * The internet connection went or came back. Said plainly, on screen and aloud, not just as "No
    * live text". Offline, what you say is kept, not written down; once it's back your kept words are
@@ -4086,8 +4096,7 @@ final class HandsFreeSession {
       if (takenByYou || hasTurn() || segmenter.candidate() || !pending.isEmpty()) execute(() -> startCatchUp("had no internet connection"), null);
       return;
     }
-    if (sendWhenOnline) {
-      sendWhenOnline = false;
+    if (takeSendWhenOnline()) {
       check("button");
     } else if (catchUp) {
       // Written down once live transcription is connected again (liveOpened); asked to try now.

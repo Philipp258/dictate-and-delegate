@@ -3224,6 +3224,28 @@ public class HandsFreeTest {
   }
 
   @Test
+  public void sendPressedWithoutInternetGoesAlsoWhenItComesBackThatVeryMoment() throws Exception {
+    // The connection returned after the check had found none, before Send was put off: nobody sent it.
+    Fake f = new Fake("Book the table.");
+    new FakeLive(f);
+    java.util.concurrent.atomic.AtomicBoolean back = new java.util.concurrent.atomic.AtomicBoolean();
+    f.session.onEvent(
+        line -> {
+          f.log.add(line);
+          if (line.contains("kept, not written down: no internet") && back.compareAndSet(false, true)) f.session.connection(true);
+        });
+    f.quiet(1000);
+    f.session.connection(false);
+    f.now.addAndGet(HandsFreeSession.NOTICE_MS);
+    f.speak();
+    f.session.sendNow();
+    until(f, () -> f.sent.size() == 1);
+    assertEquals("Book the table.", f.sent.get(0));
+    Thread.sleep(200);
+    assertEquals("once", 1, f.sent.size());
+  }
+
+  @Test
   public void whenJevCantTellOnASendWordNothingIsSent() throws Exception {
     // Only a clear "done" from Jev ends your turn: the send word only asks.
     Fake f = new Fake();

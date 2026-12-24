@@ -369,6 +369,7 @@
     <string name="t_5265d3ae" formatted="false">Najdokładniejszy</string>
     <string name="t_5279dc80" formatted="false">Nie udało się zapisać ostatniej części na tym telefonie: %1$s</string>
     <string name="t_527a9664" formatted="false">Domyślny (%1$s)</string>
+    <string name="t_5290cf5a" formatted="false">• Twoje notatki, nagrania, słowa i szablony zostają na tym telefonie.\n• Aby spisać twoje słowa, nagranie trafia bezpośrednio do OpenRouter z twoim kluczem, a stamtąd do dostawcy modelu mowy. Jeśli masz szablony, tekst trafia tą samą drogą do Jev, szybkiego modelu, który wybiera wymieniony przez ciebie szablon, z nazwami twoich szablonów. Gdy go dopracowujesz, trafia do modelu tekstu wraz z tym, co powiedziałeś Dictate &amp; Delegate o sobie, twoimi słowami, wskazanym szablonem i załącznikami.\n• W rozmowach tekst tego, co mówisz, trafia tą samą drogą także do Jev, aby rozpoznać, czy to już koniec wypowiedzi.\n• Z własnym kluczem AssemblyAI, ElevenLabs lub Anthropic transkrypcja na żywo lub Dopracuj trafia zamiast tego bezpośrednio do tego dostawcy.\n• Jeśli połączysz asystenta, to, co do niego mówisz, trafia pod adres jego linku: rozmowy, wysyłane dyktowania z załącznikami i raporty o błędach.\n• Dictate &amp; Delegate nie ma serwera i niczego nie gromadzi. OpenRouter i dostawcy modeli przetwarzają dane zgodnie z własnymi zasadami.</string>
     <string name="t_5292360c" formatted="false">Poprzednia wersja · nieznany model</string>
     <string name="t_52c0cbfa" formatted="false">AssemblyAI odrzuciło połączenie (%1$s). Sprawdź klucz w Ustawienia → Głośnomówiący → Model transkrypcji na żywo, a potem dotknij Wznów.</string>
     <string name="t_52c8b9ff" formatted="false">drugi najlepszy</string>
@@ -480,7 +481,6 @@
     <string name="t_6842091b" formatted="false">Nikt nie śledzi tej transkrypcji: %1$s nie przyjmuje spotkań.</string>
     <string name="t_68c32a80" formatted="false">Wstaw tekst</string>
     <string name="t_693a913d" formatted="false">Szukaj w transkrypcjach</string>
-    <string name="t_69416a43" formatted="false">• Twoje notatki, nagrania, słowa i szablony zostają na tym telefonie.\n• Aby spisać twoje słowa, nagranie trafia bezpośrednio do OpenRouter z twoim kluczem, a stamtąd do dostawcy modelu mowy. Jeśli masz szablony, tekst trafia tą samą drogą do Jev, szybkiego modelu, który wybiera wymieniony przez ciebie szablon, z nazwami twoich szablonów. Gdy go dopracowujesz, trafia do modelu tekstu wraz z tym, co powiedziałeś Dictate &amp; Delegate o sobie, twoimi słowami, wskazanym szablonem i załącznikami.\n• Jeśli połączysz asystenta, to, co do niego mówisz, trafia pod adres jego linku: rozmowy, wysyłane dyktowania z załącznikami i raporty o błędach.\n• Dictate &amp; Delegate nie ma serwera i niczego nie gromadzi. OpenRouter i dostawcy modeli przetwarzają dane zgodnie z własnymi zasadami.</string>
     <string name="t_69b90bc7" formatted="false">Nie udało się usunąć dźwięku</string>
     <string name="t_69bdf2df" formatted="false">📝 Transkrypcja na żywo</string>
     <string name="t_69d3f1cd" formatted="false">Wyślij: kończę Twoją wypowiedź i wysyłam</string>
