@@ -65,7 +65,7 @@ The app passes on what you say; your agent works on your computer or a server. Y
 <tr>
 <td valign="top">① Tap 🧑‍💼 and say: <i>"Ada, build me a little snake game."</i></td>
 <td valign="top">② Ada builds it on your computer.</td>
-<td valign="top">③ Ada tells you when it's ready, in whatever way you set up for your agent. The app itself doesn't notify you of answers.</td>
+<td valign="top">③ Ada tells you when it's ready, in your conversation with her. The app doesn't notify you of answers.</td>
 <td valign="top">④ Give feedback while you play: <i>"Ada, make it faster each level and add a high score."</i></td>
 </tr>
 </table>

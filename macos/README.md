@@ -23,7 +23,8 @@ The app is signed with its own certificate, not Apple's, so macOS asks once befo
      Dictate & Delegate): lets Insert type into the app you're in with ⌘V. Without it, Insert
      copies and the panel says "Copied instead, paste with ⌘V".
    - **Notifications**: allow them when macOS asks: they say what wasn't written down or sent, and
-     when there's an update. Answers don't notify you; your assistant's own app does that.
+     when there's an update. Answers don't notify you: they stand in your
+     conversation with your assistant.
    - **Your assistant** (optional): paste the link its service gave you for this Mac (it works once), or open that
      link here. See below.
 

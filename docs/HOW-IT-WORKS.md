@@ -64,7 +64,7 @@ flowchart TB
 - **OpenRouter** runs speech, Jev and Refine. You pay OpenRouter directly for what you use; a one-minute note usually costs well under a cent. With your own **Anthropic** key, Refine goes to Anthropic directly on your Anthropic credits, with OpenRouter as the fallback.
 - **AssemblyAI or ElevenLabs** (optional, your own key) write down what you say in a hands-free call while you say it; the live transcript uses AssemblyAI. You pay them directly.
 - **Your assistant** is whatever is behind the link: the app knows its address, its key and the name it gives itself, nothing else, and installs nothing there. How it works, which conversation a message goes to and what the agent has to know is settled on that side.
-- **Notifications** of answers aren't the app's job: your agent tells you when something is done while you aren't with the app.
+- **Notifications** of answers don't come from the app: in a call they are read aloud, otherwise they stand in your conversation with your agent.
 - **A second assistant** is a second link. A hands-free call hears only the assistant it's with.
 
 ## Handing off a task
