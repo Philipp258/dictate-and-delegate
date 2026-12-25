@@ -6,6 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const { app, nativeImage } = require('electron');
 
+const { useCredits } = require('../core/money');
 const { tr } = require('../core/util');
 const { FilePrefs } = require('../core/store');
 const { FileVault } = require('./secrets');
@@ -19,6 +20,8 @@ const { HistoryStore } = require('../core/history-store');
 const { Attachments, IMAGE_MAX_WIDTH, IMAGE_MAX_HEIGHT, JPEG_QUALITY } = require('../core/attachments');
 const { AudioArchive } = require('../core/audio-archive');
 const linkLib = require('../core/link');
+const { Cloud } = require('../core/cloud');
+const flavor = require('./flavor');
 const handsFreeLog = require('../core/handsfree-log');
 const netLog = require('../core/net-log');
 const telemetryLib = require('../core/telemetry');
@@ -111,6 +114,10 @@ async function createContext({ log: baseLog } = {}) {
   const prefs = new FilePrefs(files.prefs);
   const vault = new FileVault(data, { log });
   await vault.load();
+  /** The account of cloud mode; requests go through it while that is on. */
+  const cloud = new Cloud({ prefs, vault, host: flavor.cloudHost, device: require('os').hostname().replace(/\.local$/, ''), log });
+  openrouter.useAccess(() => cloud.access());
+  useCredits(() => cloud.on());
   const openRouter = new openrouter.OpenRouter({ vault, prefs, version: app.getVersion() });
   const anthropicClient = new anthropic.Anthropic({ vault });
   const profile = new Profile(prefs);
@@ -163,6 +170,8 @@ async function createContext({ log: baseLog } = {}) {
     prefs,
     vault,
     openRouter,
+    cloud,
+    flavor,
     anthropic: anthropicClient,
     profile,
     templates,
@@ -252,6 +261,7 @@ async function createContext({ log: baseLog } = {}) {
       }
     },
   };
+  cloud.onChange(() => ctx.emit('settings', 'cloud'));
   prefs.onChange((key) => ctx.emit('settings', key));
   return ctx;
 }

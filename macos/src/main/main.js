@@ -41,6 +41,8 @@ const { ActivationGate, giveFocusBack } = require('../core/activation');
 const { caller } = require('../core/window-log');
 const { sleep, tr } = require('../core/util');
 const nativeMac = require('./macos-native');
+const flavor = require('./flavor');
+const cloudLib = require('../core/cloud');
 const { Updater, appPathOf } = require('./updater');
 
 const RENDERER = path.join(__dirname, '..', 'renderer');
@@ -49,7 +51,7 @@ const PRELOAD = path.join(RENDERER, 'preload.js');
 /** Settings of the Mac app (Android keeps these keys for its own start options). */
 const HOTKEY = 'hotkey', CALL_HOTKEY = 'callHotkey', INSERT_METHOD = 'insertMethod', MIC = 'micDevice';
 // Not ⌥ or ⌥⇧ alone: macOS 15 refuses global shortcuts with only those modifiers.
-const DEFAULT_HOTKEY = 'Control+Shift+Space', DEFAULT_CALL_HOTKEY = 'Control+Alt+Shift+Space';
+const { hotkey: DEFAULT_HOTKEY, callHotkey: DEFAULT_CALL_HOTKEY } = flavor;
 
 // End-to-end tests on Linux (scripts/e2e.js): their own data folder, a WAV file as the microphone.
 if (process.env.DD_E2E) {
@@ -65,12 +67,12 @@ if (process.env.DD_E2E) {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.setAsDefaultProtocolClient('dictate-delegate');
+  app.setAsDefaultProtocolClient(flavor.scheme);
   start();
 }
 
 function start() {
-  let ctx, audio, dictation, panel, mainWindow, call, updater, transcripts;
+  let ctx, audio, dictation, panel, mainWindow, call, updater, transcripts, translator;
   let pendingUrls = [];
   const callListeners = new Set();
 
@@ -127,11 +129,11 @@ function start() {
   app.on('before-quit', (event) => {
     // A call's end (your last words, then the end) is told first, as
     // Android's service stays up until it's delivered: at most END_BUDGET_MS. So is a meeting's end.
-    if (!readyToQuit && call) {
+    if (!readyToQuit && (call || (translator && translator.running()))) {
       event.preventDefault();
       readyToQuit = true;
-      const ending = call.active() ? call.end() : call.settled();
-      Promise.race([Promise.all([Promise.resolve(ending).catch(() => {}), transcripts && transcripts.quit().catch(() => {})]), new Promise((r) => setTimeout(r, 30_000))]).then(() => app.quit());
+      const ending = !call ? null : call.active() ? call.end() : call.settled();
+      Promise.race([Promise.all([Promise.resolve(ending).catch(() => {}), transcripts && transcripts.quit().catch(() => {}), translator && translator.quit().catch(() => {})]), new Promise((r) => setTimeout(r, 30_000))]).then(() => app.quit());
       return;
     }
     ctx.link.stop();
@@ -153,7 +155,7 @@ function start() {
   });
 
   app.whenReady().then(() => ready().catch((e) => {
-    dialog.showErrorBox('Dictate & Delegate could not start', String((e && e.stack) || e));
+    dialog.showErrorBox(flavor.name + ' could not start', String((e && e.stack) || e));
     app.exit(1);
   }));
 
@@ -163,7 +165,7 @@ function start() {
     const notice = await keychainNotice.showIfNeeded({ BrowserWindow, screen, dataDir: app.getPath('userData'), version: app.getVersion(), skip: !!process.env.DD_E2E });
     ctx = await createContext({ log: (line) => process.env.DD_TRACE && fs.appendFileSync(process.env.DD_TRACE, line + '\n') });
     notice.done();
-    ctx.log(`app: Dictate & Delegate ${app.getVersion()} started (Electron ${process.versions.electron}, macOS ${process.getSystemVersion ? process.getSystemVersion() : ''})`);
+    ctx.log(`app: ${flavor.name} ${app.getVersion()} started (Electron ${process.versions.electron}, macOS ${process.getSystemVersion ? process.getSystemVersion() : ''})`);
     const vault = ctx.vault || {};
     // What you'd enter again; the rest (the last transcript) comes back by itself.
     const what = { openrouterKey: 'your OpenRouter key', anthropicKey: 'your Anthropic key', assemblyaiKey: 'your live transcription key (AssemblyAI)', elevenlabsKey: 'your ElevenLabs key', linkKey: "your assistant's link" };
@@ -171,17 +173,17 @@ function start() {
     const problems = [];
     if (vault.broken) problems.push(`Its key file (secrets.json) couldn't be read (${vault.broken}); it's kept aside in the app's data folder.${vault.moved ? ' The keys from the Keychain were moved again.' : " Your keys and your assistant's link are gone from this Mac: enter them again in Settings."}`);
     if (vault.moveFailed) problems.push(`The keys moved out of the Keychain couldn't be saved (${vault.moveFailed}). They work until you quit; the next start tries again.`);
-    if (lost.length) problems.push(`Dictate & Delegate no longer uses the Keychain, and macOS didn't let it read these one last time: ${lost.join(', ')}. Enter them again in Settings. macOS won't ask again.`);
+    if (lost.length) problems.push(`${flavor.name} no longer uses the Keychain, and macOS didn't let it read these one last time: ${lost.join(', ')}. Enter them again in Settings. macOS won't ask again.`);
     if (problems.length) {
       ctx.log(`vault: ${problems.join(' ')}`);
-      dialog.showMessageBox({ type: 'warning', message: "Dictate & Delegate's saved keys", detail: problems.join('\n\n') }).catch(() => {});
+      dialog.showMessageBox({ type: 'warning', message: flavor.name + "'s saved keys", detail: problems.join('\n\n') }).catch(() => {});
     }
     // Fail loudly, never by quitting: a JavaScript error is logged with its stack (Settings → App log)
     // and shown as a notification; the app, your notes and a saved recording stay.
     process.on('uncaughtException', (e) => {
       telemetry.crash(e);
       ctx.log('app: error: ' + ((e && e.stack) || e));
-      problemNotice({ id: '', title: 'Something went wrong in Dictate & Delegate', text: String((e && e.message) || e) + ' (details in Settings → App log)' });
+      problemNotice({ id: '', title: 'Something went wrong in ' + flavor.name, text: String((e && e.message) || e) + ' (details in Settings → App log)' });
     });
     process.on('unhandledRejection', (e) => {
       if (netLog.classify(e) !== 'cancelled') telemetry.crash(e);
@@ -214,7 +216,8 @@ function start() {
     };
     ctx.telemetry.callWait = callWait;
     ctx.telemetry.counts = async () => ({ waiting: (dictation.hasSavedRecording() ? 1 : 0) + ctx.callNotes.kept().length, queued: (await ctx.outbox.queued()).length });
-    transcripts = require('./transcript').createTranscripts({ ctx, audio, preload: PRELOAD, problem: (p) => problemNotice({ id: '', ...p }) });
+    transcripts = require('./transcript').createTranscripts({ ctx, audio, preload: PRELOAD, problem: (p) => problemNotice({ id: '', ...p }), talking: () => (translator && translator.talk() ? translator.talk().record.id : '') });
+    translator = require('./translator').createTranslator({ ctx, audio, preload: PRELOAD, showConversation: (id) => transcripts.open(id), openSettings: (page) => openMain(page) });
     panel = createPanel();
     try {
       call = require('./call').createCall({ ctx, audio, shell: callShell() });
@@ -238,17 +241,18 @@ function start() {
       log: ctx.log,
       version: app.getVersion(),
       appPath: appPathOf(app.getPath('exe')),
+      ...(flavor.beta ? { feed: 'https://' + flavor.cloudHost + '/beta/latest.json', bundleId: flavor.bundleId } : {}),
       notify: (version) => {
         const { Notification } = require('electron');
         if (!Notification.isSupported()) return;
-        const n = new Notification({ title: `Update to Dictate & Delegate ${version} available`, body: 'Open the app and click Update.' });
+        const n = new Notification({ title: `Update to ${flavor.name} ${version} available`, body: 'Open the app and click Update.' });
         n.on('click', () => openMain('home'));
         n.show();
       },
       quit: () => app.quit(),
     });
     // Packaged apps check on their own; a run from the repo (and the e2e runs) only when asked.
-    if (app.isPackaged && !process.env.DD_E2E) updater.start();
+    if (app.isPackaged && !process.env.DD_E2E && (!flavor.beta || flavor.cloudHost)) updater.start();
     try {
       require('./api').registerApi(ctx, appShell());
     } catch (e) {
@@ -267,7 +271,7 @@ function start() {
     transcripts.finishLeft();
     for (const url of pendingUrls.splice(0)) handleUrl(url);
     if (process.env.DD_E2E) {
-      global.__dd = { ctx, audio, dictation: () => dictation, panel: () => panel, call: () => call, openMain, panelAction, startCall, toggleDictation, mainWindow: () => mainWindow, activation, updater: () => updater, transcripts: () => transcripts };
+      global.__dd = { ctx, audio, dictation: () => dictation, panel: () => panel, call: () => call, openMain, panelAction, startCall, toggleDictation, mainWindow: () => mainWindow, activation, updater: () => updater, transcripts: () => transcripts, translator: () => translator, handleUrl };
       const done = (code, message) => {
         const line = message + '\n';
         if (process.env.DD_TRACE) fs.appendFileSync(process.env.DD_TRACE, line);
@@ -298,7 +302,7 @@ function start() {
     await ctx.callNotes.adopt(); // What a call left that the app quit in.
     // A recording left from before (the app quit while recording or writing it down): say so.
     if (dictation.hasSavedRecording())
-      problemNotice({ id: ctx.prefs.get('sessionId', ''), title: 'Recording not written down', text: 'A saved recording is waiting. Open Dictate & Delegate to retry or discard it.' });
+      problemNotice({ id: ctx.prefs.get('sessionId', ''), title: 'Recording not written down', text: 'A saved recording is waiting. Open ' + flavor.name + ' to retry or discard it.' });
     // An update that didn't install is over once another version runs.
     if (ctx.telemetry.state.get('version', '') !== app.getVersion()) {
       telemetry.settled('update', 'update');
@@ -345,7 +349,7 @@ function start() {
       inCall: () => !!(call && call.active()),
       callWait,
       readLog: () => netLog.read(),
-      app: 'Dictate & Delegate ' + app.getVersion() + ' (macOS ' + (process.getSystemVersion ? process.getSystemVersion() : '') + ')',
+      app: flavor.name + ' ' + app.getVersion() + ' (macOS ' + (process.getSystemVersion ? process.getSystemVersion() : '') + ')',
       requestId: () => newId(),
       log: ctx.log,
     });
@@ -354,7 +358,7 @@ function start() {
   // ---------------------------------------------------------------- send everything
 
   function createEverything() {
-    const name = () => 'Dictate & Delegate ' + app.getVersion() + ' (macOS ' + (process.getSystemVersion ? process.getSystemVersion() : '') + ')';
+    const name = () => flavor.name + ' ' + app.getVersion() + ' (macOS ' + (process.getSystemVersion ? process.getSystemVersion() : '') + ')';
     return new Everything({
       dir: ctx.files.everything,
       state: new FilePrefs(ctx.files.everything + '.json'),
@@ -550,7 +554,7 @@ function start() {
     };
     nonActivating('created');
     win.on('show', () => nonActivating('shown'));
-    win.loadFile(path.join(RENDERER, 'panel.html'));
+    win.loadFile(path.join(RENDERER, 'panel.html'), { query: { app: flavor.name } });
     win.on('moved', () => {
       const [x, y] = win.getPosition();
       ctx.prefs.set('panelX', x);
@@ -707,12 +711,12 @@ function start() {
       height: 720,
       minWidth: 720,
       minHeight: 520,
-      title: 'Dictate & Delegate',
+      title: flavor.name,
       titleBarStyle: 'hiddenInset',
       show: false,
       webPreferences: { preload: PRELOAD, contextIsolation: true, sandbox: true },
     });
-    mainWindow.loadFile(path.join(RENDERER, 'app.html'), { query: { page } });
+    mainWindow.loadFile(path.join(RENDERER, 'app.html'), { query: { page, app: flavor.name } });
     mainWindow.once('ready-to-show', () => {
       mainWindow.show();
       app.focus({ steal: true });
@@ -761,6 +765,14 @@ function start() {
       const w = openMain('assistant');
       return dialog.showMessageBox(w, options);
     };
+    let cloud = null;
+    try {
+      cloud = cloudLib.parseLink(url);
+    } catch (e) {
+      return say({ type: 'warning', message: e.message });
+    }
+    // An invitation or a sign-in: the page shows which server it is and what it does, and asks.
+    if (cloud) return void openMain('access:' + encodeURIComponent(JSON.stringify(cloud)));
     let to;
     try {
       to = hostOf(parse(url).address);
@@ -825,6 +837,10 @@ function start() {
         transcripts.open();
         return true;
       },
+      openTranslator: () => {
+        translator.open();
+        return true;
+      },
       openPrivacySettings: (kind) => {
         const pane = { microphone: 'Privacy_Microphone', accessibility: 'Privacy_Accessibility' }[kind];
         openExternal(pane ? `x-apple.systempreferences:com.apple.preference.security?${pane}` : 'x-apple.systempreferences:com.apple.preference.notifications');
@@ -845,6 +861,12 @@ function start() {
         app.hide();
         await new Promise((r) => setTimeout(r, 400));
         return insertion.insert(text, { method: ctx.prefs.get(INSERT_METHOD, 'paste'), log: ctx.log });
+      },
+      /** A conversation or live transcript is running (it would write its file again). */
+      listening: () => {
+        const l = transcripts && transcripts.live();
+        if (l && l.giveUp) l.giveUp(); // Last words still waiting for a connection: not any more.
+        return !!(translator && translator.running()) || !!(transcripts && transcripts.recording());
       },
       dictationState: () => ({ ...dictation.snapshot(), hasSavedRecording: dictation.hasSavedRecording(), recordingId: ctx.prefs.get('recordingId', '') }),
       callNotes: () => ctx.callNotes,

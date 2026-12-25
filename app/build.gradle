@@ -1,13 +1,23 @@
 plugins { id 'com.android.application' }
+// -Pbeta=true: the beta, an app of its own beside the normal one (translator and cloud mode).
+// -PcloudHost=…: the cloud the app offers for signing in (the beta gets its updates there too); never in this repository.
+def beta = project.findProperty('beta') == 'true'
 android {
     namespace 'app.driftdictation'
     compileSdk 36
     defaultConfig {
-        applicationId 'app.driftdictation'
+        applicationId beta ? 'app.driftdictation.beta' : 'app.driftdictation'
         minSdk 34
         targetSdk 36
-        versionCode((project.findProperty('versionCode') ?: '101') as int)
-        versionName project.findProperty('versionName') ?: '4.1.3'
+        versionCode((project.findProperty('versionCode') ?: '102') as int)
+        versionName project.findProperty('versionName') ?: '4.2.0'
+        manifestPlaceholders = [linkScheme: beta ? 'dictate-delegate-beta' : 'dictate-delegate']
+        buildConfigField 'boolean', 'BETA', "${beta}"
+        buildConfigField 'String', 'SCHEME', "\"${beta ? 'dictate-delegate-beta' : 'dictate-delegate'}\""
+        buildConfigField 'String', 'CLOUD_HOST', "\"${project.findProperty('cloudHost') ?: ''}\""
+        // The translator's live services. Tests: -PsonioxUrl=ws://127.0.0.1:8801 -PscribeUrl=ws://127.0.0.1:8801/realtime
+        buildConfigField 'String', 'SONIOX_URL', "\"${project.findProperty('sonioxUrl') ?: 'wss://stt-rt.soniox.com/transcribe-websocket'}\""
+        buildConfigField 'String', 'SCRIBE_URL', "\"${project.findProperty('scribeUrl') ?: 'wss://openrouter.ai/api/alpha/realtime'}\""
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         // OpenRouter's API. Tests point debug builds at a local fake: -PopenrouterUrl=http://127.0.0.1:8797/api/v1
         buildConfigField 'String', 'OPENROUTER_URL', "\"${project.findProperty('openrouterUrl') ?: 'https://openrouter.ai/api/v1'}\""
@@ -32,11 +42,21 @@ android {
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     // The stand-in for the other end of a link, for the tests on the computer and on a phone.
     sourceSets { test.java.srcDir 'src/testShared/java'; androidTest.java.srcDir 'src/testShared/java' }
+    if (beta) sourceSets { debug.res.srcDirs += 'src/beta/res'; release.res.srcDirs += 'src/beta/res' }
+    // -Pshots=true: the screens drawn on the computer (docs/DEVELOPMENT.md, "Seeing the screens").
+    if (project.hasProperty('shots')) {
+        sourceSets { test.java.srcDir 'src/shots/java' }
+        testOptions {
+            unitTests.includeAndroidResources = true
+            unitTests.all { maxHeapSize = '2g'; systemProperty 'shots.dir', project.findProperty('shotsDir') ?: "${buildDir}/shots" }
+        }
+    }
     lint { abortOnError true }
 }
 dependencies {
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.json:json:20250517'
+    if (project.hasProperty('shots')) testImplementation 'org.robolectric:robolectric:4.18.1'
     androidTestImplementation 'androidx.test:runner:1.6.2'
     androidTestImplementation 'androidx.test.ext:junit:1.2.1'
     androidTestImplementation 'androidx.test.uiautomator:uiautomator:2.3.0'

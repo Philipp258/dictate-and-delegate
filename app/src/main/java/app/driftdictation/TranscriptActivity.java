@@ -53,6 +53,8 @@ public final class TranscriptActivity extends Activity {
   private static final int REQ_PROJECTION = 1, REQ_MIC = 2, REQ_SAVE = 3, REQ_NOTIFY = 4;
   /** Whether Start also asks to record the phone's sound (Android asks each time). */
   static final String PHONE_SOUND = "transcriptPhoneSound";
+  /** Extra: the list first. */
+  static final String LIST = "list";
 
   private Ui ui;
   private Transcripts hub;
@@ -110,11 +112,13 @@ public final class TranscriptActivity extends Activity {
   @Override
   protected void onCreate(Bundle saved) {
     super.onCreate(saved);
+    Ui.theme(this);
     I18n.init(this);
     ui = new Ui(this);
     hub = Transcripts.get(this);
     prefs = getSharedPreferences("settings", MODE_PRIVATE);
     build();
+    if (saved == null) listing = getIntent().getBooleanExtra(LIST, false);
     getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::back);
   }
 
@@ -149,6 +153,10 @@ public final class TranscriptActivity extends Activity {
   private void back() {
     if (full) setFull(false);
     else if (listing) {
+      if (getIntent().getBooleanExtra(LIST, false)) {
+        finish(); // Opened as the list.
+        return;
+      }
       listing = false;
       render();
     } else if (!viewing.isEmpty()) view("");
@@ -342,7 +350,15 @@ public final class TranscriptActivity extends Activity {
     setContentView(root);
   }
 
-  private static String priceLine() {
+  @Override
+  protected void onNewIntent(Intent intent) {
+    super.onNewIntent(intent);
+    setIntent(intent);
+    if (intent.getBooleanExtra(LIST, false)) listing = true;
+  }
+
+  private String priceLine() {
+    if (hub.otherService()) return tr("%1$s, with speaker labels where it tells voices apart · kept on this phone", (TalkAccess.soniox(this) ? "Soniox" : "ElevenLabs Scribe") + (Cloud.on() ? " · " + tr("Cloud") : ""));
     return tr("AssemblyAI STT-3.7 Realtime with speaker labels · about %1$s an hour while recording · kept on this phone", String.format(Locale.ROOT, "$%.2f", LiveTranscript.PER_HOUR));
   }
 
@@ -425,7 +441,7 @@ public final class TranscriptActivity extends Activity {
     if (full) {
       String problem = firstProblem(s);
       fullText.setText(problem.isEmpty() ? statusLine(s) + (s.id().isEmpty() ? "" : " " + duration(s.recordedMs())) : "⚠ " + problem);
-      fullText.setTextColor(problem.isEmpty() ? Ui.BG : 0xffffb4a8);
+      fullText.setTextColor(problem.isEmpty() ? Ui.BG : Ui.dark ? 0xff8a2a16 : 0xffffb4a8);
       fullSend.setVisibility(liveView && m != null && m.followed() ? View.VISIBLE : View.GONE);
       fullSend.setEnabled(busy.isEmpty());
     }
@@ -545,7 +561,7 @@ public final class TranscriptActivity extends Activity {
   }
 
   private void alert(Alert a) {
-    LinearLayout card = ui.add(alerts, ui.card(a.neutral() ? Ui.PANEL : 0xfffde3d8, 0), 6);
+    LinearLayout card = ui.add(alerts, ui.card(a.neutral() ? Ui.PANEL : Ui.WARN_SOFT, 0), 6);
     card.setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8));
     TextView t = ui.text(a.text(), 14, a.neutral() ? Ui.INK : Ui.WARN);
     t.setTextIsSelectable(!a.neutral());
@@ -847,7 +863,7 @@ public final class TranscriptActivity extends Activity {
       String text;
       if (!liveView) text = tr("Nothing was said in this transcript.");
       else if (s.state() == LiveTranscript.State.RECORDING)
-        text = s.connection() == LiveTranscript.Connection.OPEN ? tr("Listening… Words appear here as they are spoken.") : tr("Connecting to AssemblyAI…");
+        text = s.connection() == LiveTranscript.Connection.OPEN ? tr("Listening… Words appear here as they are spoken.") : hub.otherService() ? tr("Connecting…") : tr("Connecting to AssemblyAI…");
       else text = tr("Press Start. What the microphone hears (the room, or a meeting on another device's speaker) is written down live, and the speakers told apart. After Start, an assistant can follow it as a meeting.");
       emptyView.setText(text);
       turnsBox.addView(emptyView);
@@ -920,10 +936,12 @@ public final class TranscriptActivity extends Activity {
       LinearLayout item = ui.add(listBox, ui.card(now ? Ui.TEAL_TINT : Ui.BG, Ui.LINE), 8);
       item.setForeground(ripple());
       LinearLayout head = ui.horizontal();
+      boolean talking = TalkHub.get(this).running(x.id());
       head.addView(ui.strong(day, 15), new LinearLayout.LayoutParams(0, -2, 1));
       if (now) head.addView(ui.text(recording ? tr("● now") : tr("current"), 13, recording ? Ui.REC : Ui.TEAL));
+      if (talking) head.addView(ui.text(tr("● now"), 13, Ui.REC));
       item.addView(head);
-      String meta = duration(x.recordedMs()) + " · " + I18n.plural(x.words(), "%1$d word", "%1$d words") + (x.meeting() ? " · " + tr("Meeting") : "");
+      String meta = duration(x.recordedMs()) + " · " + I18n.plural(x.words(), "%1$d word", "%1$d words") + (x.meeting() ? " · " + tr("Meeting") : "") + (x.talk().isEmpty() ? "" : " · " + x.talk());
       TextView metaView = ui.text(meta, 13, Ui.MUTED);
       metaView.setSingleLine(true);
       metaView.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -933,6 +951,11 @@ public final class TranscriptActivity extends Activity {
       preview.setEllipsize(android.text.TextUtils.TruncateAt.END);
       ui.add(item, preview, 4);
       item.setOnClickListener(v -> {
+        if (!x.talk().isEmpty()) {
+          Intent open = new Intent(this, TalkActivity.class);
+          startActivity(talking ? open : open.putExtra(TalkActivity.ID, x.id()));
+          return;
+        }
         listing = false;
         view(now ? "" : x.id());
       });
@@ -1017,6 +1040,10 @@ public final class TranscriptActivity extends Activity {
   private void startTapped() {
     callError = "";
     callFix = null;
+    if (TalkHub.get(this).session != null) {
+      fail(tr("A conversation is going on. End it first."));
+      return;
+    }
     try {
       hub.key();
     } catch (Exception ex) {
@@ -1083,7 +1110,7 @@ public final class TranscriptActivity extends Activity {
   }
 
   private void openKeySettings() {
-    startActivity(new Intent(this, MainActivity.class).putExtra("open", "live").addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+    startActivity(new Intent(this, MainActivity.class).putExtra("open", hub.otherService() || BuildConfig.BETA && !hub.live.keyRefused() ? "access" : "live").addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP));
   }
 
   private void explainSources() {

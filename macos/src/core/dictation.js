@@ -12,7 +12,8 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { EventEmitter } = require('events');
-const { tr, format, SerialQueue, withTimeout } = require('./util');
+const { offered, speechModel } = require('./profile');
+const { tr, appName, format, SerialQueue, withTimeout } = require('./util');
 const flow = require('./note-flow');
 const netLogLib = require('./net-log');
 const telemetry = require('./telemetry');
@@ -56,20 +57,10 @@ const JEV_MODEL = '~typesafe/jev-latest',
 /** What the activity log calls the step to the assistant. */
 const SEND_STEP = 'link';
 
-// Profile.java: the speech models offered, and the default.
+// Profile.java: the default speech model.
 const DEFAULT_MODEL = 'microsoft/mai-transcribe-2.5';
 /** When the chosen speech model is busy (429, 5xx): another host's model, on the same OpenRouter key. */
 const FALLBACK_DEFAULT = 'openai/gpt-transcribe';
-const OFFERED = new Set([
-  'openai/gpt-transcribe',
-  'openai/gpt-4o-transcribe',
-  'openai/gpt-4o-mini-transcribe',
-  'openai/whisper-1',
-  'assemblyai/universal-3-5-pro',
-  'microsoft/mai-transcribe-2.5',
-  'microsoft/mai-transcribe-2',
-  'microsoft/mai-transcribe-1.5',
-]);
 
 // Mac: the Android texts say "Tap the bubble"; there's no bubble here, so the idle line names the
 // shortcut instead.
@@ -146,7 +137,7 @@ function friendly(ex) {
   if (ex instanceof DictationError || typeof ex.friendly === 'string') return ex.friendly || ex.message;
   const code = String(ex.code || (ex.cause && ex.cause.code) || '');
   if (/^(ENOSPC|ENOENT|EACCES|EPERM|EISDIR|EROFS|EIO|EMFILE)$/.test(code) || /ENOSPC/.test(String(ex.message)))
-    return tr("Dictate & Delegate couldn't read or write its files. Check available storage, then retry.");
+    return tr(appName() + " couldn't read or write its files. Check available storage, then retry.");
   // Raw network failures carry English from the stack, if anything.
   if (
     ex.name === 'AbortError' ||
@@ -565,7 +556,7 @@ class Dictation extends EventEmitter {
       // app quit during, before it became a note, may be half a sentence: it waits for the user.
       if (!this.prefs.get('recordingId', '')) this.prefs.set('sessionInterrupted', true);
       this.state = ERROR;
-      this.detail = tr('Saved recording found. Open Dictate & Delegate to retry or discard.');
+      this.detail = tr('Saved recording found. Open ' + appName() + ' to retry or discard.');
       this.feedbackTimer = this.timers.setTimeout(() => this.finishFeedback(), FEEDBACK_MS);
     }
   }
@@ -754,7 +745,7 @@ class Dictation extends EventEmitter {
         break;
       default:
         if (!this.link.configured() && !this.link.needsLink()) {
-          this.say(tr('Connect your assistant in Dictate & Delegate → Settings → Assistant.'));
+          this.say(tr('Connect your assistant in ' + appName() + ' → Settings → Assistant.'));
           return;
         }
         s.assistant = QUEUED;
@@ -799,7 +790,7 @@ class Dictation extends EventEmitter {
   fallbackModel(model) {
     let id = this.prefs.get('fallbackModel', '');
     if (id === 'none') return '';
-    if (!id || !OFFERED.has(id)) id = model === FALLBACK_DEFAULT ? DEFAULT_MODEL : FALLBACK_DEFAULT;
+    if (!id || !offered().has(id)) id = model === FALLBACK_DEFAULT ? DEFAULT_MODEL : FALLBACK_DEFAULT;
     return id === model ? '' : id;
   }
 
@@ -842,7 +833,7 @@ class Dictation extends EventEmitter {
     }
     this.starting = true;
     try {
-      if (!this.hasKey()) throw new DictationError(tr("Add your OpenRouter key in Dictate & Delegate's Settings first."));
+      if (!this.hasKey()) throw new DictationError(tr("Add your OpenRouter key in " + appName() + "'s Settings first."));
       this.newSession();
       this.prefs.remove('recordingId');
       this.prefs.remove('sessionIntent');
@@ -981,7 +972,7 @@ class Dictation extends EventEmitter {
     // No call without a link, and nothing said is thrown away: the recording goes on.
     if (!this.link.configured()) {
       if (this.link.needsLink()) this.sayNeedsLink();
-      else this.say(tr('Connect your assistant in Dictate & Delegate → Settings → Assistant.'));
+      else this.say(tr('Connect your assistant in ' + appName() + ' → Settings → Assistant.'));
       return;
     }
     this.transition(STOPPING, tr('Starting the call…'));
@@ -1278,7 +1269,7 @@ class Dictation extends EventEmitter {
         this.transition(COPIED, tr('Your text is ready to insert'));
         this.decide();
       } catch {
-        this.transition(ERROR, tr('Transcript saved in history. Open Dictate & Delegate to copy it.'));
+        this.transition(ERROR, tr('Transcript saved in history. Open ' + appName() + ' to copy it.'));
       }
     } catch (ex) {
       let forAssistant = false;
@@ -1324,7 +1315,7 @@ class Dictation extends EventEmitter {
     try {
       this.pending.remove();
     } catch {
-      throw new DictationError(tr('Could not delete saved audio. Try again after restarting Dictate & Delegate.'));
+      throw new DictationError(tr('Could not delete saved audio. Try again after restarting ' + appName() + '.'));
     }
     const id = this.prefs.get('sessionId', '');
     try {
@@ -1488,7 +1479,7 @@ class Dictation extends EventEmitter {
       this.keepTranscript(text);
       // Never on the clipboard by itself: Insert refined, or Copy on the note.
       s.message = shown ? tr('Refined') : '';
-      if (current && !shown) this.emit('notice', tr('Refined. The text is in Dictate & Delegate.'));
+      if (current && !shown) this.emit('notice', tr('Refined. The text is in ' + appName() + '.'));
     }
     if (current) {
       this.autoInsert(s);
@@ -1810,8 +1801,7 @@ class Dictation extends EventEmitter {
   // Profile.java, the parts a dictation reads.
 
   fixedModel() {
-    const id = this.prefs.get('model', DEFAULT_MODEL);
-    return OFFERED.has(id) ? id : DEFAULT_MODEL;
+    return speechModel(this.prefs);
   }
 
   hintWords() {

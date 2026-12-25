@@ -178,6 +178,66 @@ public class LiveTranscriptTest {
     return out;
   }
 
+  private static String soniox(String text, String voice, boolean fin) {
+    return "{\"text\":\"" + text + "\",\"speaker\":\"" + voice + "\",\"language\":\"de\",\"is_final\":" + fin + ",\"start_ms\":0,\"end_ms\":90}";
+  }
+
+  /** The beta: another service writes (Soniox here), and nothing said while the connection is away is lost. */
+  @Test
+  public void withAnotherService() throws Exception {
+    SpeechLineTest.Server p = new SpeechLineTest.Server();
+    closing.add(p::close);
+    long[] retry = SpeechLine.RETRY_MS;
+    SpeechLine.RETRY_MS = new long[] {50, 100};
+    closing.add(() -> SpeechLine.RETRY_MS = retry);
+    LiveTranscript.Store s = store();
+    LiveTranscript l = new LiveTranscript(null, s, log::add, () -> {}, "", System::currentTimeMillis, WebSocket::open, 50);
+    closing.add(l::close);
+    l.speech(
+        new SpeechLine.Service() {
+          public LiveSpeech speech() {
+            return new LiveSpeech.Soniox(null, null, 2000);
+          }
+
+          public String url() {
+            return "ws://127.0.0.1:" + p.port() + "/";
+          }
+
+          public java.util.Map<String, String> headers() {
+            return java.util.Map.of();
+          }
+        },
+        null);
+    l.start();
+    SpeechLineTest.Got a = p.connection(1);
+    until(() -> l.snapshot().connection() == LiveTranscript.Connection.OPEN);
+    speak(l, 3);
+    a.say("{\"tokens\":[" + soniox("Guten Tag.", "1", true) + ",{\"text\":\"<end>\",\"is_final\":true}," + soniox("Hallo", "2", false) + "]}");
+    until(() -> l.snapshot().partial() != null && texts(l).equals(List.of("A: Guten Tag.")));
+    a.socket.close();
+    SpeechLineTest.Got b = p.connection(2);
+    speak(l, 2);
+    until(() -> b.pieces.size() == 5);
+    b.say("{\"tokens\":[" + soniox("Hallo zusammen.", "1", true) + ",{\"text\":\"<end>\",\"is_final\":true}," + soniox("Und", "1", false) + "]}");
+    until(() -> texts(l).size() == 2 && l.snapshot().partial() != null);
+    assertEquals("heard again, not twice and without a gap", List.of("A: Guten Tag.", "A: Hallo zusammen."), texts(l));
+    LiveTranscript.Transcript t = l.finish();
+    until(() -> b.texts.contains(""));
+    l.start(); // The next one begins while the last words of this one are still coming.
+    p.connection(3);
+    b.say("{\"tokens\":[" + soniox("Und tschüss.", "1", true) + "],\"finished\":true}");
+    until(
+        () -> { // Written to its file a moment after it's in memory.
+          try {
+            return s.load(t.id).turns().size() == 3;
+          } catch (Exception notYet) {
+            return false;
+          }
+        });
+    assertEquals("Und tschüss.", s.load(t.id).turns().get(2).text());
+    assertEquals(0, l.snapshot().turns().size());
+  }
+
   @Test
   public void turnsWithSpeakerLabelsAreWrittenDownLiveAndSaved() throws Exception {
     Provider p = provider();

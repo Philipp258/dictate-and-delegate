@@ -2,7 +2,8 @@
 
 The Android app's features on the Mac: a global shortcut to dictate into any app, Refine, and, with a
 link to your own assistant, sending it what you said, text it sends back to insert, and hands-free
-calls. It uses the same providers as the phone, with your own keys and no server of its own.
+calls. It uses the same providers as the phone, with your own keys and no server of its own. With an
+invite it can instead be used in cloud mode, where speech and text go through a cloud's server to those providers.
 
 Apple Silicon and Intel, macOS 12 or later.
 
@@ -130,8 +131,16 @@ npm install
 npm test                                  # unit tests (the ported Java tests and the Mac's own)
 scripts/e2e.sh dictation                  # the real app, headless, a WAV as microphone (Linux, Xvfb)
 DD_WAV_PATTERN=call DD_WAV_SECONDS=7 scripts/e2e.sh handsfree
-DD_SIGNING_PEM=<cert+key.pem> RCODESIGN=<rcodesign> node scripts/package.js --arch arm64,x64 --dmg
+DD_SIGNING_PEM=<cert+key.pem> RCODESIGN=<rcodesign> node scripts/package.js --arch arm64,x64 --dmg   # --cloud <host>: the cloud the app offers
+scripts/e2e.sh translator                 # a conversation with made-up services
+DD_FLAVOR=beta scripts/e2e.sh beta        # the beta's first start; needs the cloud service's code (DD_CLOUD_DIR)
+node scripts/upgrade.js …                  # what an update from the published version keeps, and the way back
 ```
+
+**The beta** (`src/main/flavor.js`) is an app of its own beside this one, with the translator and
+cloud mode: `node scripts/package.js --beta --app-version 0.1.0 --cloud <host>`. It has its own name,
+bundle ID, icon, data folder and link scheme, no shortcuts until you set some, and takes updates only from
+`https://<host>/beta/latest.json`. From the repository: `DD_FLAVOR=beta npm start`.
 
 `package.js` wraps the app in Electron for macOS (@electron/packager), signs every binary with
 rcodesign and the one self-made certificate (designated requirement: the bundle ID and that

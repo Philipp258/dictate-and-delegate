@@ -44,6 +44,15 @@ final class Transcripts {
     return instance;
   }
 
+  /** There is a (new) network: a broken connection is tried at once. */
+  static void networkChanged() {
+    Transcripts t;
+    synchronized (Transcripts.class) {
+      t = instance;
+    }
+    if (t != null) t.live.networkChanged();
+  }
+
   final Context app;
   final LiveTranscript.Store store;
   final LiveTranscript live;
@@ -231,14 +240,18 @@ final class Transcripts {
   }
 
   void notifyProblem(String title, String text) {
+    notifyProblem(title, text, TranscriptActivity.class, 31);
+  }
+
+  void notifyProblem(String title, String text, Class<?> screen, int id) {
     try {
       NotificationManager m = app.getSystemService(NotificationManager.class);
       if (m == null) return;
       if (m.getNotificationChannel(PROBLEM_CHANNEL) == null)
         m.createNotificationChannel(new NotificationChannel(PROBLEM_CHANNEL, tr("Live transcript problems"), NotificationManager.IMPORTANCE_DEFAULT));
-      PendingIntent tap = PendingIntent.getActivity(app, 7, new Intent(app, TranscriptActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+      PendingIntent tap = PendingIntent.getActivity(app, id == 31 ? 7 : id, new Intent(app, screen).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
       m.notify(
-          31,
+          id,
           new Notification.Builder(app, PROBLEM_CHANNEL)
               .setSmallIcon(R.drawable.ic_mic)
               .setContentTitle(title)
@@ -254,8 +267,27 @@ final class Transcripts {
 
   // ------------------------------------------------------------------ recording
 
-  /** The AssemblyAI key, or why there's none. */
+  /** The translator's service writes, in cloud mode and without an AssemblyAI key. */
+  boolean otherService() {
+    return Cloud.on() || !hasKey(StreamingSpeech.ASSEMBLYAI_KEY) && TalkAccess.missing(app).isEmpty();
+  }
+
+  private boolean hasKey(String name) {
+    try {
+      String k = new Vault(app).get(name);
+      return k != null && !k.isBlank();
+    } catch (Exception ex) {
+      return true; // Can't be read: key() says so.
+    }
+  }
+
+  /** The AssemblyAI key ("" when another service writes), or why there's none. */
   String key() throws IOException {
+    if (otherService()) {
+      String why = TalkAccess.missing(app);
+      if (!why.isEmpty()) throw new IOException(why);
+      return "";
+    }
     String k;
     try {
       k = new Vault(app).get(StreamingSpeech.ASSEMBLYAI_KEY);
@@ -268,6 +300,10 @@ final class Transcripts {
 
   /** Recording starts (the service has the microphone): a new transcript, or the paused one goes on. */
   void start(String key) {
+    if (otherService()) {
+      boolean soniox = TalkAccess.soniox(app);
+      live.speech(TalkAccess.service(app, soniox, "transcript", () -> soniox ? new LiveSpeech.Soniox(null, null, 1500) : new LiveSpeech.Scribe()), TalkSession::words);
+    } else live.speech(null, null);
     live.key(key);
     userStop = false;
     audioWarning = "";
@@ -360,6 +396,7 @@ final class Transcripts {
   }
 
   void remove(String id) throws IOException {
+    if (TalkHub.get(app).running(id)) throw new IOException(tr("This conversation is still going on. End it first, then delete it."));
     LiveTranscript.Transcript t = live.transcript();
     if (t != null && t.id.equals(id)) throw new IOException(tr("This transcript is still the current one: press End first, then delete it."));
     LiveTranscript.Transcript e = ended;

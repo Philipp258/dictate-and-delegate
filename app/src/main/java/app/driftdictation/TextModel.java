@@ -83,6 +83,7 @@ final class TextModel {
   }
 
   static String dollars(BigDecimal perMillion) {
+    if (Cloud.on()) return String.format(java.util.Locale.getDefault(), "%,d", perMillion.movePointRight(3).longValue());
     return "$" + perMillion.setScale(2, java.math.RoundingMode.HALF_UP).toPlainString();
   }
 

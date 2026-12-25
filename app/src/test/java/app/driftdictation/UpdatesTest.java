@@ -79,6 +79,7 @@ public class UpdatesTest {
 
   @Test
   public void theCheckAsksGitHubAnonymouslyAndLogsIt() throws Exception {
+    org.junit.Assume.assumeFalse("the beta has a list of its own", BuildConfig.BETA);
     java.util.List<String> paths = new java.util.ArrayList<>();
     JSONArray all = new JSONArray().put(release("v99.0.0", false, "Dictate-and-Delegate-99.0.0.apk", "SHA256SUMS"));
     server = new NetLogTest.Fake((method, path, body) -> {

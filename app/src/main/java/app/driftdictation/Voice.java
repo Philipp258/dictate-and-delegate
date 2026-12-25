@@ -223,6 +223,8 @@ final class Voice {
   private int utterances;
   /** Hears once how Android's voice started: "" ready, else why not (some phones have none). */
   volatile java.util.function.Consumer<String> androidStatus = s -> {};
+  /** The language Android's voice reads in; null: English, as the replies are. */
+  volatile Locale spoken;
   /** Android's voice couldn't start on this phone (no engine, or it failed). */
   volatile boolean androidUnavailable;
 
@@ -512,7 +514,7 @@ final class Voice {
                       HttpURLConnection c = (HttpURLConnection) new URL(OpenRouter.base() + "/key").openConnection();
                       c.setConnectTimeout(10_000);
                       c.setReadTimeout(10_000);
-                      c.setRequestProperty("Authorization", "Bearer " + new Vault(context).get(OpenRouter.KEY));
+                      c.setRequestProperty("Authorization", "Bearer " + OpenRouter.key(new Vault(context)));
                       net.status(c.getResponseCode());
                       try (InputStream in = c.getResponseCode() >= 300 ? c.getErrorStream() : c.getInputStream()) {
                         if (in != null) net.received(in.readAllBytes().length); // Read to the end: the connection stays open for reuse.
@@ -1073,11 +1075,11 @@ final class Voice {
 
   /** The generation's details (GET /generation), or null if OpenRouter can't say yet. */
   static Generation generation(Context context, String generation) {
-    if (generation == null || generation.isEmpty()) return null;
+    if (generation == null || generation.isEmpty() || Cloud.on()) return null; // The cloud counts credits.
     for (int attempt = 0; attempt < 4; attempt++) {
       try {
         Thread.sleep(1500L * (attempt + 1)); // It shows up a moment after the call.
-        String key = new Vault(context).get(OpenRouter.KEY);
+        String key = OpenRouter.key(new Vault(context));
         String url = OpenRouter.base() + "/generation?id=" + java.net.URLEncoder.encode(generation, "UTF-8");
         Generation g =
             NetLog.request(
@@ -1120,7 +1122,7 @@ final class Voice {
    * (keep-alive).
    */
   private File fetch(Choice choice, String text, String[] generation, long[] first, HttpURLConnection[] open, long asked, VoiceStream stream, NetLog.Call net) throws Exception {
-    String key = new Vault(context).get(OpenRouter.KEY);
+    String key = OpenRouter.key(new Vault(context));
     HttpURLConnection c = (HttpURLConnection) new URL(OpenRouter.base() + "/audio/speech").openConnection();
     open[0] = c;
     boolean whole = false;
@@ -1133,6 +1135,7 @@ final class Voice {
       c.setRequestProperty("Authorization", "Bearer " + key);
       c.setRequestProperty("Content-Type", "application/json");
       c.setRequestProperty("X-Title", "Dictate & Delegate");
+      if (Cloud.on()) c.setRequestProperty("X-DD-Kind", "voice");
       c.setFixedLengthStreamingMode(payload.length);
       net.sent(payload.length);
       try (OutputStream out = c.getOutputStream()) {
@@ -1153,7 +1156,8 @@ final class Voice {
         } catch (IOException ignored) {
           /* The status says enough. */
         }
-        throw new Failed(httpError(status, said));
+        String refused = Cloud.on() ? Cloud.codeOf(said) : "";
+        throw new Failed(refused.isEmpty() ? httpError(status, said) : Cloud.words(refused, httpError(status, said)));
       }
       first[0] = android.os.SystemClock.elapsedRealtime() - asked;
       net.note("first byte " + first[0] + " ms");
@@ -1356,6 +1360,12 @@ final class Voice {
                   TextToSpeech t = tts;
                   if (!ttsReady || t == null) {
                     android.util.Log.w("Voice", "Android's voice isn't available");
+                    finished(false);
+                    return;
+                  }
+                  Locale in = spoken;
+                  if (in != null && t.setLanguage(in) < TextToSpeech.LANG_AVAILABLE) {
+                    androidStatus.accept("no voice for " + in);
                     finished(false);
                     return;
                   }

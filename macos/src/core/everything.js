@@ -10,7 +10,7 @@
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
-const { tr } = require('./util');
+const { tr, appName } = require('./util');
 const flac = require('./flac');
 const { FILE_MAX, Refused } = require('./link');
 const { BYTES_PER_SECOND, elapsed } = require('./audio-files');
@@ -202,7 +202,7 @@ class Everything {
           if (!(ex instanceof Refused)) throw ex;
           missing.unshift(name + ' (' + ex.message + ')');
         }
-      const said = '[app data] I tapped "Send everything" in Dictate & Delegate: what it knows about its problems. Look into what went wrong or was slow.' + (this.inCall() ? IN_CALL : '') + '\n\n' + state.get('about', '');
+      const said = '[app data] I tapped "Send everything" in ' + appName() + ': what it knows about its problems. Look into what went wrong or was slow.' + (this.inCall() ? IN_CALL : '') + '\n\n' + state.get('about', '');
       await link.send({ t: 'report', id: request, text: said, files });
       if (forgotten !== this.forgotten) return ''; // Everything was deleted meanwhile.
       this.drop(request);

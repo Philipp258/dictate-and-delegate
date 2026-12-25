@@ -22,6 +22,17 @@ const OFFERED = new Set([
   'microsoft/mai-transcribe-1.5',
 ]);
 
+/** What the cloud offers of them; its own choice is kept, so your own keys' choice stays as it was. */
+const IN_CLOUD = new Set(['microsoft/mai-transcribe-2.5', 'microsoft/mai-transcribe-2', 'openai/gpt-transcribe', 'openai/whisper-1']);
+const offered = () => (require('./openrouter').inCloud() ? IN_CLOUD : OFFERED);
+const modelPref = () => (require('./openrouter').inCloud() ? 'cloudModel' : 'model');
+
+/** The speech model dictation uses now. */
+function speechModel(prefs) {
+  const id = prefs.get(modelPref(), DEFAULT_MODEL);
+  return offered().has(id) ? id : DEFAULT_MODEL;
+}
+
 class Profile {
   /** prefs: the settings store (get/set/remove). */
   constructor(prefs) {
@@ -69,8 +80,7 @@ class Profile {
   }
 
   fixedModel() {
-    const id = this.prefs.get('model', DEFAULT_MODEL);
-    return OFFERED.has(id) ? id : DEFAULT_MODEL;
+    return speechModel(this.prefs);
   }
 
   hintWords() {
@@ -132,4 +142,4 @@ class Profile {
   }
 }
 
-module.exports = { Profile, TOPICS, DEFAULT_MODEL, OFFERED };
+module.exports = { Profile, TOPICS, DEFAULT_MODEL, OFFERED, offered, modelPref, speechModel };

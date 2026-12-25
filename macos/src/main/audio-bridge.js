@@ -4,6 +4,7 @@
 
 const path = require('path');
 const { BrowserWindow, desktopCapturer, ipcMain, systemPreferences } = require('electron');
+const { name: NAME } = require('./flavor');
 const { deferred, withTimeout } = require('../core/util');
 
 class AudioBridge {
@@ -44,7 +45,7 @@ class AudioBridge {
         },
       );
     });
-    this.win.loadFile(path.join(__dirname, '..', 'renderer', 'audio.html'));
+    this.win.loadFile(path.join(__dirname, '..', 'renderer', 'audio.html'), { query: { app: NAME } });
     this.win.webContents.on('console-message', (e) => {
       const level = e.level !== undefined ? e.level : 'info';
       if (level === 'warning' || level === 'error' || level === 2 || level === 3) log(`audio window: ${e.message}`);
@@ -57,6 +58,7 @@ class AudioBridge {
         if (p.callbacks.onEnded) p.callbacks.onEnded(false, 'the audio window stopped');
       }
       if (this.onMicError) this.onMicError('the audio window stopped');
+      if (this.onMixError) this.onMixError('The sound stopped (the audio part of the app had to start again). It is paused; press Resume to go on.', true);
       if (!this.win.isDestroyed()) this.win.webContents.reload();
     });
     // A closed window's messages still arrive (in flight as the app quits): not its, never "Object
@@ -143,7 +145,7 @@ class AudioBridge {
     }
     if (r && r.error) {
       this.onFrame = null;
-      const err = new Error(r.error === 'microphone-denied' ? 'Dictate & Delegate may not use the microphone. Allow it in System Settings → Privacy & Security → Microphone.' : r.error);
+      const err = new Error(r.error === 'microphone-denied' ? NAME + ' may not use the microphone. Allow it in System Settings → Privacy & Security → Microphone.' : r.error);
       err.code = r.error;
       throw err;
     }
@@ -158,36 +160,46 @@ class AudioBridge {
   }
 
   /**
-   * The microphone and what the Mac plays, mixed (the live transcript): 20 ms frames of 16 kHz mono
-   * PCM16LE to onFrame, alongside a dictation or call on the microphone of its own.
+   * The microphone and what the Mac plays, for one listener at a time: mixed (the live transcript),
+   * 20 ms frames of 16 kHz mono PCM16LE to onFrame(pcm); or with pair (the translator) kept apart,
+   * onFrame(mic, system), null for a source not asked for. Runs alongside a dictation or call on the
+   * microphone of its own. what: whose it is, for the one that comes second.
    */
-  async mixStart({ deviceId = '' }, onFrame, onError) {
-    if (process.platform === 'darwin' && systemPreferences.getMediaAccessStatus('microphone') === 'not-determined')
+  async mixStart({ deviceId = '', pair = false, mic = true, system = true, echo = false, what = 'live transcript' }, onFrame, onError) {
+    if (this.mixFor && this.mixFor !== what) throw new Error(`The ${this.mixFor} is running. Pause it first.`);
+    this.mixFor = what;
+    const free = () => this.mixFor === what && (this.mixFor = '');
+    if (mic && process.platform === 'darwin' && systemPreferences.getMediaAccessStatus('microphone') === 'not-determined')
       await systemPreferences.askForMediaAccess('microphone');
-    this.onMixFrame = onFrame;
+    this.onMixFrame = pair ? (b) => onFrame(mic ? b.subarray(0, 640) : null, system ? b.subarray(640, 1280) : null) : onFrame;
     this.onMixError = onError;
     let r;
     try {
-      r = await this.askWithin(120_000, 'mix:start', { deviceId }); // macOS may ask to allow it first.
+      r = await this.askWithin(120_000, 'mix:start', { deviceId, pair, mic, system, echo }); // macOS may ask to allow it first.
     } catch (e) {
-      this.mixStop();
+      this.mixStop(what);
       throw e;
     }
     if (r && r.error) {
       this.onMixFrame = null;
-      throw new Error(
+      free();
+      const e = new Error(
         r.error === 'microphone-denied'
-          ? 'Dictate & Delegate may not use the microphone. Allow it in System Settings → Privacy & Security → Microphone.'
+          ? NAME + ' may not use the microphone. Allow it in System Settings → Privacy & Security → Microphone.'
           : r.error === 'system-audio-denied'
-            ? "Dictate & Delegate may not record what the Mac plays. Allow it in System Settings → Privacy & Security → Screen & System Audio Recording. macOS then asks to quit and reopen Dictate & Delegate; after that, press Start again."
+            ? NAME + " may not record what the Mac plays. Allow it in System Settings → Privacy & Security → Screen & System Audio Recording. macOS then asks to quit and reopen the app; after that, press Start again."
             : r.error,
       );
+      e.code = r.error;
+      throw e;
     }
-    this.log(`audio: live transcript on (${r.label || 'default microphone'} and the Mac's sound, ${r.rate} Hz)`);
+    this.log(`audio: ${what} on (${[mic && (r.label || 'default microphone'), system && "the Mac's sound"].filter(Boolean).join(' and ')}, ${r.rate} Hz${r.own === undefined ? '' : ', own sound left out: ' + r.own})`);
     return r;
   }
 
-  mixStop() {
+  mixStop(what = 'live transcript') {
+    if (this.mixFor && this.mixFor !== what) return; // Somebody else's.
+    this.mixFor = '';
     this.onMixFrame = null;
     this.onMixError = null;
     if (!this.win.isDestroyed()) this.win.webContents.send('mix:stop');

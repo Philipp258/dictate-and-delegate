@@ -24,6 +24,7 @@ public final class RecordActivity extends Activity {
   @Override
   public void onCreate(Bundle state) {
     super.onCreate(state);
+    Ui.theme(this);
     I18n.init(this);
     OverlayIcon icon = new OverlayIcon(this);
     icon.update(DictationService.READY, 65);
@@ -73,7 +74,11 @@ public final class RecordActivity extends Activity {
         return;
       }
       // Without a key there is no point in recording: say so before the user starts speaking.
-      if (!OpenRouter.hasKey(this)) {
+      if (Cloud.on() && !Cloud.signedIn()) {
+        openApp("cloud", Cloud.words("signed_out", ""));
+        return;
+      }
+      if (!OpenRouter.ready(this)) {
         openApp("key", tr("Add your OpenRouter key in Dictate & Delegate's Settings first."));
         return;
       }

@@ -301,7 +301,7 @@ class Voice {
   }
 
   key() {
-    return this.vault.get(openrouter.KEY) || '';
+    return this.baseUrl ? this.vault.get(openrouter.KEY) || '' : openrouter.keyOf(this.vault);
   }
 
   /** Hands a playback callback over later, as Android posted to its main thread. */
@@ -414,7 +414,7 @@ class Voice {
       net.sent(Buffer.byteLength(payload, 'utf8'));
       res = await this.fetch(this.base() + '/audio/speech', {
         method: 'POST',
-        headers: { Authorization: 'Bearer ' + this.key(), 'Content-Type': 'application/json', 'X-Title': 'Dictate & Delegate' },
+        headers: { Authorization: 'Bearer ' + this.key(), 'Content-Type': 'application/json', 'X-Title': 'Dictate & Delegate', ...(openrouter.inCloud() ? { 'X-DD-Kind': 'voice' } : {}) },
         body: payload,
         signal,
       });

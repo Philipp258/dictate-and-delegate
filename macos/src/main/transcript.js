@@ -12,6 +12,8 @@ const { pathToFileURL } = require('url');
 const { LiveTranscript, TranscriptStore, toMarkdown, PER_HOUR } = require('../core/live-transcript');
 const streaming = require('../core/streaming-speech');
 const { MeetingFeed, followed } = require('../core/meeting');
+const { SpokenTranscript } = require('../core/translate/written');
+const access = require('../core/translate/access');
 const { closedOff } = require('../core/meeting-page');
 const { sleep } = require('../core/util');
 
@@ -21,7 +23,7 @@ const TICK_MS = 5_000;
 /** At quitting, the end of a meeting may take this long to arrive; else it goes at the next start. */
 const QUIT_MS = 6_000;
 
-function createTranscripts({ ctx, audio, preload, problem = () => {} }) {
+function createTranscripts({ ctx, audio, preload, problem = () => {}, talking = () => '' }) {
   const store = new TranscriptStore(ctx.files.transcripts);
   let win = null;
   let live = null;
@@ -112,11 +114,34 @@ function createTranscripts({ ctx, audio, preload, problem = () => {} }) {
   /** What a method that changed a transcript's meeting gives the window. */
   const shownAs = (id) => ({ ...load(id), feed: feed.state(id) });
 
+  /** What writes it down: the cloud, your AssemblyAI key, or your Soniox key. */
+  function how() {
+    if (ctx.cloud.on()) return 'cloud';
+    if (!ctx.vault.get(streaming.ASSEMBLYAI_KEY) && ctx.vault.get(access.SONIOX_KEY)) return 'soniox';
+    return 'assemblyai';
+  }
+
   function liveTranscript() {
-    if (live) return live;
+    const through = how();
+    // Another way was chosen since (the cloud, another key): the next recording uses it.
+    if (live && (live.transcript || live.through === through)) return live;
+    if (through === 'soniox' || through === 'cloud') {
+      const { vault, cloud } = ctx;
+      live = new SpokenTranscript({
+        store,
+        log: ctx.log,
+        onChange: push,
+        access: async () => access.live({ vault, cloud, service: 'soniox', kind: 'transcript' }),
+        explain: (ex) => access.explain(ex, { service: 'soniox', viaCloud: cloud.on() }),
+        onCredits: (c) => cloud.heard(c),
+      });
+      live.through = through;
+      return live;
+    }
     const key = ctx.vault.get(streaming.ASSEMBLYAI_KEY);
-    if (!key) throw new Error('Add your AssemblyAI key first: Settings → Hands-free → Streaming transcription.');
+    if (!key) throw new Error('Add a Soniox key (Settings → Models & providers) or an AssemblyAI key (Settings → Hands-free → Live transcription model) first.');
     live = new LiveTranscript({ key, store, log: ctx.log, onChange: push });
+    live.through = through;
     return live;
   }
 
@@ -156,7 +181,7 @@ function createTranscripts({ ctx, audio, preload, problem = () => {} }) {
   }
 
   const methods = {
-    state: () => ({ ...snapshot(), perHour: PER_HOUR }),
+    state: () => ({ ...snapshot(), perHour: PER_HOUR, how: how() }),
     start,
     pause,
     /** Ends this transcript: the next Start begins a new one. */
@@ -208,7 +233,7 @@ function createTranscripts({ ctx, audio, preload, problem = () => {} }) {
       const t = load(id);
       const d = new Date(t.startedAt);
       const two = (n) => String(n).padStart(2, '0');
-      const name = `Transcript ${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}.${two(d.getMinutes())}.md`;
+      const name = `${t.kind === 'conversation' ? 'Conversation' : 'Transcript'} ${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}.${two(d.getMinutes())}.md`;
       const r = await dialog.showSaveDialog(win, {
         defaultPath: path.join(os.homedir(), 'Documents', name),
         filters: [{ name: 'Markdown', extensions: ['md'] }, { name: 'Text', extensions: ['txt'] }],
@@ -218,11 +243,13 @@ function createTranscripts({ ctx, audio, preload, problem = () => {} }) {
       return r.filePath;
     },
     async remove(id) {
+      if (talking() === id) throw new Error('This conversation is still going on: end it in the translator first.');
       if (live && live.transcript && live.transcript.id === id) throw new Error('This transcript is still being recorded: press Pause, then New, before deleting it.');
       const r = await dialog.showMessageBox(win, { type: 'warning', message: 'Delete this transcript?', detail: 'It is removed from this Mac.', buttons: ['Delete', 'Cancel'], defaultId: 1, cancelId: 1 });
       if (r.response !== 0) return false;
       feed.forget(id);
       store.remove(id);
+      fs.rmSync(path.join(ctx.files.transcripts, id + '.wav'), { force: true }); // A conversation's sound, if it was kept.
       fs.rmSync(pageFile(id), { force: true });
       return true;
     },
@@ -254,8 +281,10 @@ function createTranscripts({ ctx, audio, preload, problem = () => {} }) {
     return s;
   }
 
-  function open() {
+  /** which: a saved one to show ('' leaves it as it is). */
+  function open(which = '') {
     if (win && !win.isDestroyed()) {
+      if (which) win.webContents.send('transcript:show', which);
       win.show();
       win.focus();
       return win;
@@ -274,7 +303,7 @@ function createTranscripts({ ctx, audio, preload, problem = () => {} }) {
       show: false,
       webPreferences: { preload, contextIsolation: true, sandbox: true, session: shut },
     });
-    win.loadFile(PAGE);
+    win.loadFile(PAGE, which ? { query: { show: which } } : {});
     win.once('ready-to-show', () => win.show());
     const wc = win.webContents;
     wc.setWebRTCIPHandlingPolicy('disable_non_proxied_udp'); // WebRTC only through the proxy, which isn't there.
@@ -314,8 +343,16 @@ function createTranscripts({ ctx, audio, preload, problem = () => {} }) {
   /** Quitting: the recording is saved as it is, and a meeting's end goes, or waits for the next start. */
   async function quit() {
     const t = live && live.transcript;
+    const l = live;
     pause();
-    if (t) await Promise.race([endMeeting(live, t), sleep(QUIT_MS)]);
+    const meeting = t && Promise.race([endMeeting(l, t), sleep(QUIT_MS)]);
+    // The last words are waited for; after 15 s what is missing is marked.
+    if (l && l.giveUp) {
+      for (let i = 0; i < 150 && l.closing(); i++) await sleep(100);
+      if (l.closing()) l.giveUp();
+      for (let i = 0; i < 30 && l.closing(); i++) await sleep(100);
+    }
+    await meeting;
   }
 
   return { open, pause, quit, finishLeft, methods, feed, live: () => live, recording: () => !!live && live.state === 'recording' };

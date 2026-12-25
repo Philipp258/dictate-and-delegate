@@ -4,7 +4,7 @@ This guide is for the Android app. The Mac app has its own page, with its instal
 
 ## Set up
 
-Install the APK (Android 14+) and open Dictate & Delegate. You need an [OpenRouter](https://openrouter.ai) account with a few dollars of credits: Dictate & Delegate calls the models with your own key and has no server of its own. Setup also shows you how Dictate & Delegate works:
+Install the APK (Android 14+) and open Dictate & Delegate. You need an [OpenRouter](https://openrouter.ai) account with a few dollars of credits: Dictate & Delegate calls the models with your own key, and nothing goes through a server of this app. (If somebody invited you to a cloud, tap **I have an invite** on the first page instead: then you need no key.) Setup also shows you how Dictate & Delegate works:
 
 1. **Your OpenRouter key.** Create one at [openrouter.ai/keys](https://openrouter.ai/keys), paste it, tap **Check and save**. Dictate & Delegate checks it with OpenRouter and keeps it encrypted on the phone.
 2. **Microphone and privacy.** Allow the microphone and read what leaves your phone.
@@ -82,7 +82,7 @@ Settings → **Hands-free** changes the send and end words (clear cues for Jev, 
 
 ## Live transcript and meetings
 
-Home → **📝 Live transcript** writes down what the microphone hears while it's said (the room, or a meeting on another device's speaker) and tells the speakers apart; it needs your AssemblyAI key. Pause, resume and end it there or in its notification; past ones are in its list, to search, copy, save as Markdown or delete.
+Home → **📝 Live transcript** writes down what the microphone hears while it's said (the room, or a meeting on another device's speaker) and tells the speakers apart; it uses your AssemblyAI key, or without one Soniox or your OpenRouter key. Pause, resume and end it there or in its notification; past ones are in its list, to search, copy, save as Markdown or delete.
 
 **Your assistant can follow it as a meeting**, if its side takes meetings (otherwise the screen says why nobody follows):
 
@@ -92,6 +92,16 @@ Home → **📝 Live transcript** writes down what the microphone hears while it
 - Without a connection, everything waits on the phone and goes by itself, in order. A part that didn't get there is shown and goes again with the next. If the end isn't done with, a notification says so, and **Send again** is on that meeting.
 
 A hands-free call can run at the same time only as far as Android lets both have the microphone; the screen says when it's silent.
+
+## Conversation in two languages
+
+Home → **🗣 Conversation**: two people talk, each in their own language, and each reads the other in theirs. Reading aloud can be switched on. **💬 Subtitles** shows what is said around you, translated, in a small window over other apps. Conversations are kept on the phone with your transcripts until you delete them.
+
+It works with your OpenRouter key: each sentence is translated once it's finished. With a Soniox key (Settings → **Models & providers**), or with a cloud, you also read along while someone is still speaking.
+
+## Cloud or own keys
+
+Settings → **Cloud or own keys**. Own keys are the normal way, and an update never changes that. With an invite you can sign in to a cloud instead: enter the code, or paste the link you were sent. Nothing changes until you're signed in. The page then shows your credits, your devices and a way to sign out; your own keys stay saved, and after signing out the app uses them again.
 
 ## Attachments
 
@@ -115,7 +125,9 @@ Have Anthropic API credits? Settings → **Models & providers** → **Anthropic 
 
 ## Data
 
-Dictate & Delegate has no server, so everything it keeps is on the phone, in its private storage, which other apps can't read and which isn't backed up. Live transcripts and meeting pages stay there until you delete them. Your keys and your assistants' links are also encrypted with a key in Android's Keystore; notes, templates and the last transcript are not, so the app opens quickly however many notes you have. Settings → **Data on this phone**: **Keep audio for 7 days** (on by default) keeps recordings for redos, at most 100 MB, and **Delete saved audio** keeps text and costs. **Delete local data** removes notes, audio, templates, words, About you, both keys, your assistants' links and settings from the phone; your accounts at OpenRouter and Anthropic and what your assistants already have stay as they are. Dictate & Delegate's own language follows the system or Settings → **Using Dictate & Delegate** → **Language**.
+Everything Dictate & Delegate keeps is on the phone, in its private storage, which other apps can't read and which isn't backed up. Live transcripts and meeting pages stay there until you delete them. Your keys and your assistants' links are also encrypted with a key in Android's Keystore; notes, templates and the last transcript are not, so the app opens quickly however many notes you have. Settings → **Data on this phone**: **Keep audio for 7 days** (on by default) keeps recordings for redos, at most 100 MB, and **Delete saved audio** keeps text and costs. **Delete local data** removes notes, audio, templates, words, About you, both keys, your assistants' links and settings from the phone; your accounts at OpenRouter and Anthropic and what your assistants already have stay as they are. Dictate & Delegate's own language follows the system or Settings → **Using Dictate & Delegate** → **Language**.
+
+**With a cloud:** what you dictate, refine or say in a conversation goes through the server you were invited to, and from there to the same providers. The server keeps no speech and no text, only your name, your devices, and how many credits were used when and for what. Notes and conversations stay on the phone.
 
 **Settings on another device:** **Export settings** in Settings writes all settings, with your templates and words, to one file; **Import settings** reads it on another phone or on the Mac, and the other way round. The settings there are replaced, templates and words are added. The file has no keys, assistants' links, notes or recordings: enter those there.
 
@@ -127,4 +139,4 @@ Dictate & Delegate has no server, so everything it keeps is on the phone, in its
 
 **Updates:** about once a day the app asks GitHub whether there's a newer version (only that; no account, nothing about you). If there is, Home shows **Update to …** with what's new; tap **Update**: it downloads the APK, checks it (checksum, and that it's signed like your app) and hands it to Android, which asks you to confirm. The first time, Android asks you to allow installs from Dictate & Delegate. Settings → About → **Check for updates** checks at once.
 
-Settings → **About** says it in one line: your voice and text go only to the providers you choose, and there's no Dictate & Delegate server. It also has the source code (MIT License) and **Report a problem** (GitHub issues).
+Settings → **About** says it in one line: where your voice and text go, with your own keys and with a cloud. It also has the source code (MIT License) and **Report a problem** (GitHub issues).

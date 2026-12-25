@@ -16,6 +16,7 @@ public final class App extends android.app.Application {
   @Override
   public void onCreate() {
     super.onCreate();
+    Cloud.init(this);
     Telemetry.install(this);
     NetState.install(this);
     // Notes not at their assistant yet, and failures not reported: a try soon, once there's a network.

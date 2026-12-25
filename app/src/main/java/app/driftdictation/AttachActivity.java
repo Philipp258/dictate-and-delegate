@@ -31,6 +31,7 @@ public final class AttachActivity extends Activity {
   @Override
   public void onCreate(Bundle state) {
     super.onCreate(state);
+    Ui.theme(this);
     I18n.init(this);
     ui = new Ui(this);
     attachments = new Attachments(this);

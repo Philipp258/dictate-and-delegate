@@ -116,4 +116,9 @@ class HttpError extends Error {
 /** UI text: English only on the Mac for now, so tr() just fills in the arguments. */
 const tr = (english, ...args) => (args.length ? format(english, ...args) : english);
 
-module.exports = { tr, sleep, deferred, withTimeout, TimeoutError, SerialQueue, waitFor, format, HttpError };
+/** The app's name in its texts: the beta sets its own at the start (main/flavor.js). */
+let name = 'Dictate & Delegate';
+const appName = () => name;
+const setAppName = (n) => { name = n; };
+
+module.exports = { tr, appName, setAppName, sleep, deferred, withTimeout, TimeoutError, SerialQueue, waitFor, format, HttpError };

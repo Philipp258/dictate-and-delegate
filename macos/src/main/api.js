@@ -11,11 +11,12 @@
 
 const fs = require('fs');
 const path = require('path');
-const { tr } = require('../core/util');
+const { tr, appName } = require('../core/util');
 const decimal = require('../core/decimal');
 const openrouter = require('../core/openrouter');
 const anthropic = require('../core/anthropic');
 const textModel = require('../core/text-model');
+const { money } = require('../core/money');
 const jev = require('../core/jev');
 const profileLib = require('../core/profile');
 const { ModelCatalog } = require('../core/model-catalog');
@@ -23,6 +24,8 @@ const ModelRanking = require('../core/model-ranking');
 const feedback = require('../core/feedback');
 const NoteList = require('../core/note-list');
 const voiceLib = require('../core/voice');
+const { SONIOX_KEY, checkSoniox } = require('../core/translate/access');
+const { TOKEN: CLOUD_TOKEN } = require('../core/cloud');
 const streaming = require('../core/streaming-speech');
 const HandsFree = require('../core/handsfree');
 const HandsFreeLog = require('../core/handsfree-log');
@@ -64,16 +67,6 @@ const has = (o, k) => o != null && Object.prototype.hasOwnProperty.call(o, k);
 const str = (v) => (v === undefined || v === null ? '' : String(v));
 
 // ------------------------------------------------------------------ money and time (pure)
-
-/** US dollars with this many decimals ("$7.14"); the texts are English, so is the format. */
-function money(value, decimals) {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  }).format(Number(value) || 0);
-}
 
 /** Spending: cents for a dollar and more, otherwise four decimals so small notes don't read $0.00. */
 function amount(value) {
@@ -275,6 +268,7 @@ function createMethods(ctx, shell = {}, push = () => {}) {
     ctx.log(`api: models.json not read (${e.message})`);
   }
   let refineCatalog = null;
+  let refineCatalogOf = null;
 
   const call = (name, ...args) => (typeof shell[name] === 'function' ? shell[name](...args) : undefined);
   /** The notes calls left, with their own sound (CallNotes); null where the shell has none. */
@@ -294,9 +288,9 @@ function createMethods(ctx, shell = {}, push = () => {}) {
     const chosen = profile.fixedModel();
     const standard = chosen === 'openai/gpt-transcribe' ? 'microsoft/mai-transcribe-2.5' : 'openai/gpt-transcribe';
     const saved = str(prefs.get('fallbackModel', ''));
-    const used = saved === 'none' ? '' : saved && profileLib.OFFERED.has(saved) && saved !== chosen ? saved : standard;
+    const used = saved === 'none' ? '' : saved && profileLib.offered().has(saved) && saved !== chosen ? saved : standard;
     const choices = ['', 'openai/gpt-transcribe', 'microsoft/mai-transcribe-2.5', 'assemblyai/universal-3-5-pro', 'none']
-      .filter((id) => id !== chosen)
+      .filter((id) => id !== chosen && (!id || id === 'none' || profileLib.offered().has(id)))
       .map((id) => ({ id, label: id === '' ? tr('Default (%1$s)', modelName(standard)) : id === 'none' ? tr('None') : modelName(id), on: saved === id }));
     return {
       line: used
@@ -372,8 +366,9 @@ function createMethods(ctx, shell = {}, push = () => {}) {
     const note = notes[c.note] || tr('cheapest');
     if (!c.model) return note;
     // OpenRouter's price; Gemini's is per token, so about.
-    const price = decimal.plain(decimal.strip(decimal.shift(decimal.of(c.pricePerCharacter), 6)));
-    return note + ' · ' + (c.model === voiceLib.GEMINI ? tr('about $%1$s per million characters', price) : tr('$%1$s per million characters', price));
+    const perMillion = decimal.plain(decimal.strip(decimal.shift(decimal.of(c.pricePerCharacter), 6)));
+    const price = ctx.cloud && ctx.cloud.on() ? money(perMillion, 2) : '$' + perMillion;
+    return note + ' · ' + (c.model === voiceLib.GEMINI ? tr('about %1$s per million characters', price) : tr('%1$s per million characters', price));
   };
   const voiceLabel = () => {
     const c = voiceLib.choice(prefs.get(HandsFree.VOICE, voiceLib.DEFAULT.id));
@@ -386,9 +381,9 @@ function createMethods(ctx, shell = {}, push = () => {}) {
     return c.name + ' · ' + (hasKey(streaming.keyName(c)) ? tr('key saved') : tr('no key yet'));
   };
   const refineModelLabel = () =>
-    anthropic.hasKey(vault)
+    textModel.direct(vault)
       ? tr('%1$s · Anthropic, your key', textModel.claude(prefs).name)
-      : textModel.modelName(prefs) + ' · OpenRouter';
+      : textModel.modelName(prefs) + (openrouter.inCloud() ? ' · Cloud' : ' · OpenRouter');
   const refineLabel = () => tr('When you tap ✨ Refine · %1$s', textModel.name(prefs, vault));
   const connectionLabel = () => (link.configured() ? link.status().reason || tr('Connected to %1$s', link.who()) : link.needsLink() ? tr('Needs a new link') : tr('Not set up'));
   const permissions = async () => {
@@ -475,7 +470,13 @@ function createMethods(ctx, shell = {}, push = () => {}) {
           anthropic: anthropic.hasKey(vault),
           assemblyai: hasKey(streaming.ASSEMBLYAI_KEY),
           elevenlabs: hasKey(streaming.ELEVENLABS_KEY),
+          soniox: hasKey(SONIOX_KEY),
+          own: hasKey(openrouter.KEY),
         },
+        /** The beta beside the app. */
+        beta: !!(ctx.flavor && ctx.flavor.beta),
+        appName: (ctx.flavor && ctx.flavor.name) || 'Dictate & Delegate',
+        cloud: ctx.cloud ? { on: ctx.cloud.on(), signedIn: ctx.cloud.signedIn(), name: prefs.get('cloudName', ''), host: ctx.cloud.host(), credits: ctx.cloud.credits } : null,
         permissions: await permissions(),
         hotkey: (await call('hotkey')) ?? prefs.get('hotkey', HOTKEY_DEFAULT),
         callHotkey: (await call('callHotkey')) ?? prefs.get('callHotkey', CALL_HOTKEY_DEFAULT),
@@ -574,6 +575,54 @@ function createMethods(ctx, shell = {}, push = () => {}) {
       ctx.emit('settings', 'openrouterKey');
       return true;
     },
+    async checkSonioxKey(key) {
+      const k = String(key || '').trim();
+      if (!k) throw new Error(tr('Paste your key first'));
+      await checkSoniox(k);
+      vault.set(SONIOX_KEY, k);
+      await flush();
+      ctx.emit('settings', 'sonioxKey');
+      return tr('Key saved');
+    },
+    removeSonioxKey() {
+      vault.remove(SONIOX_KEY);
+      ctx.emit('settings', 'sonioxKey');
+      return true;
+    },
+
+    // ---------------------------------------------------------------- the cloud (core/cloud.js)
+
+    /** how: "signup" { invite, name, password }, "login" { name, password } or "link" { code }; host: from a link. */
+    async cloudIn(how, what) {
+      if (!['signup', 'login', 'link'].includes(how)) throw new Error('not allowed');
+      const { invite, code, name, password, host } = what || {};
+      if (how !== 'link' && !String(name || '').trim()) throw new Error(tr('Enter a name.'));
+      if (how !== 'link' && !password) throw new Error(tr('Enter a password.'));
+      await ctx.cloud[how]({ invite, code, name, password, host });
+      return tr('Signed in');
+    },
+    cloudAccount: () => ctx.cloud.account(),
+    cloudUsage: (days) => ctx.cloud.usage(Math.min(366, Math.max(1, Math.trunc(Number(days) || 30)))),
+    cloudDevices: () => ctx.cloud.devices(),
+    cloudRemoveDevice: (id) => ctx.cloud.removeDevice(id),
+    cloudLinkCode: () => ctx.cloud.linkCode(),
+    async cloudOut() {
+      const problem = await ctx.cloud.logout();
+      // With a key of your own the app goes on with that, instead of standing still.
+      const own = hasKey(openrouter.KEY);
+      if (own) ctx.cloud.useKeys();
+      await flush();
+      return [problem ? tr('Signed out on this Mac. The cloud wasn’t told: %1$s', problem) : own ? tr('Signed out.') : tr('Signed out'), own ? tr('Your own keys are used now.') : ''].filter(Boolean).join(' ');
+    },
+    async cloudDelete(password) {
+      await ctx.cloud.deleteAccount(String(password || ''));
+      ctx.cloud.useKeys();
+      await flush();
+      return tr('Your cloud account is deleted');
+    },
+    useCloud: () => ctx.cloud.useCloud(),
+    useKeys: () => ctx.cloud.useKeys(),
+
     async checkAnthropicKey(key) {
       const k = String(key || '').trim();
       if (!k) throw new Error(tr('Paste your key first'));
@@ -627,6 +676,7 @@ function createMethods(ctx, shell = {}, push = () => {}) {
         const st = flowStatus(e, l);
         if (st.problem) needs.push({ id: n.id(), created: n.created(), elapsed: elapsed(Math.round(e.duration() * 1000)), preview: e.text().trim() ? preview(n) : '', line: st.line });
       }
+      if (ctx.cloud && ctx.cloud.on() && ctx.cloud.signedIn() && !ctx.cloud.credits) ctx.cloud.account().then(() => ctx.emit('settings', 'cloud'), (ex) => ctx.log('cloud: ' + ex.message));
       return {
         needs: needs.slice(0, 6),
         moreNeeds: needs.length > 6,
@@ -828,7 +878,7 @@ function createMethods(ctx, shell = {}, push = () => {}) {
     /** Refine again, Send again, Redo: main's dictation does them (optional shell hooks). */
     async refineAgain(id) {
       if (typeof shell.refineNote !== 'function') throw new Error(tr('Not available yet.'));
-      if (!openrouter.hasKey(vault)) throw new Error(tr("Add your OpenRouter key in Dictate & Delegate's Settings first."));
+      if (!openrouter.hasKey(vault)) throw new Error(tr("Add your OpenRouter key in " + appName() + "'s Settings first."));
       const n = currentNote(String(id));
       if (!n) throw new Error(tr('This note was deleted.'));
       const failed = await shell.refineNote(n.shown.id(), str(n.shown.json.template));
@@ -895,12 +945,12 @@ function createMethods(ctx, shell = {}, push = () => {}) {
       const n = currentNote(String(id));
       if (!n) throw new Error(tr('This note was deleted.'));
       const fe = flowEntry(n);
-      return flow.details(fe.json, flowStatus(fe).line, netLog.forNoteLines(netLog.read(), fe.id()), 'Dictate & Delegate ' + ctx.version + ' for macOS');
+      return flow.details(fe.json, flowStatus(fe).line, netLog.forNoteLines(netLog.read(), fe.id()), ((ctx.flavor && ctx.flavor.name) || 'Dictate & Delegate') + ' ' + ctx.version + ' for macOS');
     },
     /** The whole network log, newest first on screen (Copy network log copies it all). */
     networkLog() {
       const os = require('os');
-      return netLog.report('Dictate & Delegate ' + ctx.version + ' for macOS (Darwin ' + os.release() + ')', netLog.read()).trim();
+      return netLog.report(((ctx.flavor && ctx.flavor.name) || 'Dictate & Delegate') + ' ' + ctx.version + ' for macOS (Darwin ' + os.release() + ')', netLog.read()).trim();
     },
     async redo(id) {
       if (typeof shell.redo !== 'function') throw new Error(tr('Not available yet.'));
@@ -952,7 +1002,9 @@ function createMethods(ctx, shell = {}, push = () => {}) {
           value: (x.seconds > 0 ? duration(x.seconds) + ' · ' : '') + amount(x.cost),
           share: max <= 0 ? 0 : x.cost / max,
         })),
-        footnote: u.partial
+        footnote: ctx.cloud && ctx.cloud.on()
+          ? tr('Dictation, Refine and calls, in credits. What the translator took is under Cloud or own keys.')
+          : u.partial
           ? tr('What OpenRouter charged for each call. Some calls reported no cost, so the real total is a little higher.')
           : tr('What OpenRouter charged for each call.'),
         anthropic:
@@ -1041,7 +1093,7 @@ function createMethods(ctx, shell = {}, push = () => {}) {
         fallback: fallbackInfo(),
         priceDate: catalog.priceDate,
         selected,
-        models: ModelRanking.filter(catalog.models, String(query || ''), String(sort || 'recommended')).map((m) => ({
+        models: ModelRanking.filter(catalog.models.filter((m) => profileLib.offered().has(str(m.id))), String(query || ''), String(sort || 'recommended')).map((m) => ({
           id: str(m.id),
           name: ModelRanking.name(m),
           perMinute: perMinute(str(m.id)),
@@ -1056,10 +1108,10 @@ function createMethods(ctx, shell = {}, push = () => {}) {
     },
     setSpeechModel(id) {
       if (dictationBusy()) throw new Error(tr('Finish recording or upload first'));
-      if (!profileLib.OFFERED.has(id)) throw new Error('not offered');
-      prefs.set('model', id);
+      if (!profileLib.offered().has(id)) throw new Error('not offered');
+      prefs.set(profileLib.modelPref(), id);
       const m = catalog && catalog.find(id);
-      return tr('Dictate & Delegate now always uses %1$s', m ? ModelRanking.name(m) : id);
+      return tr(appName() + ' now always uses %1$s', m ? ModelRanking.name(m) : id);
     },
 
     /** Text-to-speech choices (Voice.CHOICES) with their notes and prices. */
@@ -1100,7 +1152,10 @@ function createMethods(ctx, shell = {}, push = () => {}) {
 
     /** Refine's models: the Claude models on the Anthropic key, and OpenRouter's text models (loaded once). */
     async refineModels({ reload = false } = {}) {
-      const direct = anthropic.hasKey(vault);
+      const direct = textModel.direct(vault);
+      const inCloud = openrouter.inCloud();
+      if (refineCatalogOf !== inCloud) refineCatalog = null; // The other one's list.
+      refineCatalogOf = inCloud;
       const claudeSelected = textModel.claude(prefs).id;
       const out = {
         direct,
@@ -1136,8 +1191,9 @@ function createMethods(ctx, shell = {}, push = () => {}) {
     setRefineModel(id, name) {
       const i = String(id || '').trim();
       if (!i || i.length > 200) throw new Error('no model');
-      prefs.set(textModel.PREF_MODEL, i);
-      prefs.set(textModel.PREF_NAME, String(name || i).substring(0, 200));
+      const inCloud = openrouter.inCloud();
+      prefs.set(inCloud ? textModel.CLOUD_MODEL : textModel.PREF_MODEL, i);
+      prefs.set(inCloud ? textModel.CLOUD_NAME : textModel.PREF_NAME, String(name || i).substring(0, 200));
       return tr('Refine now uses %1$s', String(name || i));
     },
     setClaudeModel(id) {
@@ -1234,7 +1290,7 @@ function createMethods(ctx, shell = {}, push = () => {}) {
     /** Copy network log: every request of the last days, with a header that says how to read the times. */
     async copyNetworkLog() {
       const os = require('os');
-      await call('copy', netLog.report('Dictate & Delegate ' + ctx.version + ' for macOS (Darwin ' + os.release() + ')', netLog.read()).trim());
+      await call('copy', netLog.report(((ctx.flavor && ctx.flavor.name) || 'Dictate & Delegate') + ' ' + ctx.version + ' for macOS (Darwin ' + os.release() + ')', netLog.read()).trim());
       return tr('Copied. Paste it where you report the problem.');
     },
     /** Copy window log: what opened windows and took the focus (opt-in), to see why a window appeared. */
@@ -1243,7 +1299,7 @@ function createMethods(ctx, shell = {}, push = () => {}) {
       const log = ctx.windowLog.read().trim();
       await call(
         'copy',
-        'Window log · Dictate & Delegate ' + ctx.version + ' for macOS (Darwin ' + os.release() + ')\n' +
+        'Window log · ' + appName() + ' ' + ctx.version + ' for macOS (Darwin ' + os.release() + ')\n' +
           (log || (prefs.get('windowLog', false) === true ? '(nothing logged yet)' : '(off: turn on Window log in Settings → Data first)')),
       );
       return tr('Copied. Paste it where you report the problem.');
@@ -1304,6 +1360,9 @@ function createMethods(ctx, shell = {}, push = () => {}) {
       return true;
     },
     /** The live transcript's window: the microphone and what the Mac plays, written down live. */
+    openTranslator() {
+      return shell.openTranslator();
+    },
     openTranscript() {
       return shell.openTranscript();
     },
@@ -1382,6 +1441,7 @@ function createMethods(ctx, shell = {}, push = () => {}) {
     /** Everything Dictate & Delegate keeps lives on this Mac; this removes all of it. */
     async deleteLocalData() {
       if (dictationBusy() || (callNotes() && callNotes().busy())) throw new Error(tr('Finish recording or upload first'));
+      if (call('listening')) throw new Error(tr('End the conversation or live transcript first'));
       const tryTo = (fn) => {
         try {
           fn();
@@ -1402,8 +1462,10 @@ function createMethods(ctx, shell = {}, push = () => {}) {
       tryTo(() => {
         for (const name of fs.readdirSync(ctx.files.notes)) fs.rmSync(path.join(ctx.files.notes, name), { force: true, recursive: true });
       });
-      for (const k of [openrouter.KEY, anthropic.KEY, streaming.ASSEMBLYAI_KEY, streaming.ELEVENLABS_KEY, 'templates', 'transcript', 'progress'])
+      for (const k of [openrouter.KEY, anthropic.KEY, streaming.ASSEMBLYAI_KEY, streaming.ELEVENLABS_KEY, SONIOX_KEY, CLOUD_TOKEN, 'templates', 'transcript', 'progress'])
         tryTo(() => vault.remove(k));
+      for (const d of [ctx.files.transcripts, ctx.files.meetingPages])
+        if (d) tryTo(() => { for (const name of fs.readdirSync(d)) fs.rmSync(path.join(d, name), { force: true, recursive: true }); });
       tryTo(() => attachments.deleteAll());
       tryTo(() => fs.rmSync(ctx.files.handsFreeLog, { force: true }));
       tryTo(() => fs.rmSync(ctx.files.netLog, { force: true }));
@@ -1431,6 +1493,8 @@ function createMethods(ctx, shell = {}, push = () => {}) {
       });
       if (!file) return null;
       const data = settingsFile.build(prefs, ctx.version);
+      // The beta's shortcuts (or none) say nothing about the app beside it.
+      if (ctx.flavor && ctx.flavor.beta) for (const k of ['hotkey', 'callHotkey']) delete data.prefs[k];
       // Only the user reads it: it holds templates and About you.
       fs.writeFileSync(file, JSON.stringify(data, null, 2) + '\n', { mode: 0o600 });
       fs.chmodSync(file, 0o600); // mode only applies to a new file, not one written over.
@@ -1452,6 +1516,8 @@ function createMethods(ctx, shell = {}, push = () => {}) {
         throw new Error(tr("This file isn't a Dictate & Delegate settings file."));
       }
       const r = settingsFile.read(raw, prefs);
+      // The beta leaves the shortcuts to the app beside it.
+      if (ctx.flavor && ctx.flavor.beta) for (const k of ['hotkey', 'callHotkey']) delete r.prefs[k];
       for (const [k, v] of Object.entries(r.prefs)) prefs.set(k, v);
       await flush();
       ctx.emit('settings', 'import');

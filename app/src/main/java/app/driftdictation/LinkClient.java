@@ -72,12 +72,14 @@ final class LinkClient {
   /** An address and its key, from the one link the user gets. */
   record Address(String base, String key) {
     /** The scheme that opens the app: the link with this instead of https. */
-    static final String SCHEME = "dictate-delegate";
+    static final String SCHEME = BuildConfig.SCHEME;
 
     /** null when it isn't a complete link. */
     static Address parse(String link) {
       String l = link == null ? "" : link.trim();
-      if (l.regionMatches(true, 0, SCHEME + "://", 0, SCHEME.length() + 3)) l = "https" + l.substring(SCHEME.length());
+      // The normal app's links too: pasted into the beta they mean the same.
+      for (String scheme : new String[] {SCHEME, "dictate-delegate"})
+        if (l.regionMatches(true, 0, scheme + "://", 0, scheme.length() + 3)) l = "https" + l.substring(scheme.length());
       java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?i)^(https?)://([^\\s#?@]+)#([\\x21-\\x7e]+)$").matcher(l);
       if (!m.matches()) return null;
       String base = m.group(1).toLowerCase(java.util.Locale.ROOT) + "://" + m.group(2).replaceAll("/+$", "");

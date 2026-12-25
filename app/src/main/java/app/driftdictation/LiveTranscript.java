@@ -29,7 +29,8 @@ import org.json.JSONObject;
  * plays where Android lets it be recorded, mixed into one stream, written down live by AssemblyAI
  * with speaker labels ("Speaker A", "Speaker B"), and kept as a transcript to browse and export.
  * Pausing closes the connection (AssemblyAI bills while it's open); a connection that drops opens
- * again by itself. Speakers are told apart by voice only, so "me" and "them" aren't separate:
+ * again by itself. Another service can write instead (speech(): Soniox or Scribe, with
+ * own keys or through the cloud); it keeps up to 90 s of sound while the connection is away. Speakers are told apart by voice only, so "me" and "them" aren't separate:
  * labels are AssemblyAI's guess, and start afresh after a pause.
  */
 final class LiveTranscript {
@@ -72,6 +73,8 @@ final class LiveTranscript {
     private final List<Turn> turns = new ArrayList<>();
     /** How an assistant follows it or did, null when none ever did. */
     volatile Meeting.Kept meeting;
+    /** A conversation of the translator as it was (Talk.json), null for a live transcript. */
+    volatile JSONObject talk;
 
     Transcript(String id, long startedAt) {
       this.id = id;
@@ -81,6 +84,13 @@ final class LiveTranscript {
 
     synchronized void add(Turn t) {
       turns.add(t);
+    }
+
+    /** A conversation: all of it anew, a line's translation can come or change later. */
+    synchronized void replace(List<Turn> all, JSONObject conversation) {
+      turns.clear();
+      turns.addAll(all);
+      talk = conversation;
     }
 
     synchronized List<Turn> turns() {
@@ -97,6 +107,7 @@ final class LiveTranscript {
         for (Turn t : turns) a.put(new JSONObject().put("speaker", t.speaker()).put("text", t.text()).put("at", t.at()));
         JSONObject o = new JSONObject().put("id", id).put("startedAt", startedAt).put("endedAt", endedAt).put("recordedMs", recordedMs).put("turns", a);
         if (meeting != null) o.put("meeting", meeting.json());
+        if (talk != null) o.put("talk", talk);
         return o;
       } catch (org.json.JSONException ex) {
         throw new IllegalStateException(ex);
@@ -114,12 +125,13 @@ final class LiveTranscript {
       }
       JSONObject m = o.optJSONObject("meeting");
       if (m != null) t.meeting = Meeting.Kept.from(m);
+      t.talk = o.optJSONObject("talk");
       return t;
     }
   }
 
-  /** What the list shows of a transcript (text: all its words, for search). */
-  record Summary(String id, long startedAt, long endedAt, long recordedMs, int words, String preview, String text, boolean meeting) {}
+  /** What the list shows of a transcript (text: all its words, for search; talk: a conversation's languages, "" for a live transcript). */
+  record Summary(String id, long startedAt, long endedAt, long recordedMs, int words, String preview, String text, boolean meeting, String talk) {}
 
   static Summary summary(Transcript t) {
     StringBuilder all = new StringBuilder();
@@ -130,7 +142,7 @@ final class LiveTranscript {
       for (String w : x.text().trim().split("\\s+")) if (!w.isEmpty()) words++;
     }
     String text = all.toString();
-    return new Summary(t.id, t.startedAt, t.endedAt, t.recordedMs, words, text.length() > 140 ? text.substring(0, 140) : text, text, t.meeting != null);
+    return new Summary(t.id, t.startedAt, t.endedAt, t.recordedMs, words, text.length() > 140 ? text.substring(0, 140) : text, text, t.meeting != null, t.talk == null ? "" : TalkKeep.languages(Talk.config(t.talk)));
   }
 
   /** Each transcript one JSON file in dir. */
@@ -205,10 +217,15 @@ final class LiveTranscript {
     return label == null || label.isEmpty() ? "Speaker" : "Speaker " + label;
   }
 
+  static String markdownDate(long ms) {
+    java.time.LocalDate d = java.time.LocalDate.ofInstant(java.time.Instant.ofEpochMilli(ms), java.time.ZoneId.systemDefault());
+    return d.format(java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ENGLISH));
+  }
+
   /** The transcript as Markdown: a heading with its date, then each speaker's turns under their name. */
   static String toMarkdown(Transcript t) {
-    java.time.LocalDate d = java.time.LocalDate.ofInstant(java.time.Instant.ofEpochMilli(t.startedAt), java.time.ZoneId.systemDefault());
-    String date = d.format(java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ENGLISH));
+    if (t.talk != null) return TalkKeep.markdown(t);
+    String date = markdownDate(t.startedAt);
     String body = turnsMarkdown(t.turns());
     return "# Transcript, " + date + ", " + clockTime(t.startedAt) + "–" + clockTime(t.endedAt == 0 ? t.startedAt : t.endedAt) + "\n" + (body.isEmpty() ? "" : "\n" + body + "\n");
   }
@@ -299,6 +316,18 @@ final class LiveTranscript {
 
   private long lastPing;
 
+  /** Another service than AssemblyAI (null: AssemblyAI), from the next Start on. */
+  private volatile SpeechLine.Service service;
+  /** What a refusal or a break of that service means, in words: code, detail. */
+  private volatile java.util.function.BinaryOperator<String> words = (code, detail) -> code + " " + detail;
+  /** The connection to that service, null when AssemblyAI is used or nothing records. */
+  private SpeechLine line;
+
+  void speech(SpeechLine.Service s, java.util.function.BinaryOperator<String> says) {
+    service = s;
+    if (says != null) words = says;
+  }
+
   LiveTranscript(String key, Store store, Consumer<String> log, Runnable onChange, String url, LongSupplier clock, Opener opener, long retryMs) {
     this.key = key;
     this.store = store;
@@ -361,7 +390,14 @@ final class LiveTranscript {
         session++;
         ending.close();
       }
-      connect();
+      line = null; // One that still waits for its last words does so by itself, for its transcript.
+      partial = null;
+      if (service != null) {
+        connection = Connection.CONNECTING;
+        SpeechLine[] l = {null};
+        line = l[0] = new SpeechLine(service, events(transcript, l), opener);
+        line.start();
+      } else connect();
     }
     changed();
   }
@@ -384,7 +420,8 @@ final class LiveTranscript {
       t = transcript;
       // What was still being said is kept in this transcript now; its final, if it comes, is
       // ignored (same turn), and nothing of it reaches the next transcript.
-      keepPartial(t);
+      if (line == null) keepPartial(t);
+      partial = null;
       transcript = null;
       state = State.IDLE;
       error = "";
@@ -403,8 +440,147 @@ final class LiveTranscript {
     changed();
   }
 
+  // ------------------------------------------------------------------ another service
+
+  /** Soniox numbers the voices 1, 2, … on each connection ("2.1"): shown as A, B, … */
+  static String letter(String voice) {
+    try {
+      int n = Integer.parseInt(voice.substring(voice.indexOf('.') + 1));
+      return n >= 1 && n <= 26 ? String.valueOf((char) ('A' + n - 1)) : String.valueOf(n);
+    } catch (NumberFormatException none) {
+      return "";
+    }
+  }
+
+  private SpeechLine.Events events(Transcript t, SpeechLine[] l) {
+    return new SpeechLine.Events() {
+      /** The words being spoken, kept if no line comes of them. */
+      private Partial open;
+
+      private boolean mine() {
+        return line == l[0] && t == transcript;
+      }
+
+      public void partial(String text, String lang, String voice, String tr) {
+        synchronized (LiveTranscript.this) {
+          open = text.isEmpty() ? null : new Partial("live", letter(voice), text);
+          if (!mine()) return;
+          if (open != null) lastWords = clock.getAsLong();
+          partial = open;
+        }
+        changed();
+      }
+
+      public void line(LiveSpeech.Line x) {
+        synchronized (LiveTranscript.this) {
+          open = null;
+          if (mine()) {
+            lastWords = clock.getAsLong();
+            partial = null;
+          }
+          t.add(new Turn(letter(x.voice()), x.text(), clock.getAsLong()));
+          save(t);
+        }
+        changed();
+      }
+
+      public void moreTranslation(String text, String voice) {}
+
+      public void nothing() {}
+
+      public void state(SpeechLine.State s, String code, String detail) {
+        synchronized (LiveTranscript.this) {
+          if (s == SpeechLine.State.REFUSED && !mine()) ended();
+          if (!mine()) return;
+          switch (s) {
+            case OPEN -> {
+              connection = Connection.OPEN;
+              if (state == State.RECORDING) error = "";
+            }
+            case RETRYING -> {
+              connection = Connection.RETRYING;
+              if (lostSince == 0) lostSince = clock.getAsLong();
+              if (state == State.RECORDING) error = tr("No connection (%1$s). What's said is kept for up to 90 seconds and written down once it's back.", words.apply(code, detail));
+            }
+            case REFUSED -> {
+              log.accept("live transcript: refused: " + code + " " + detail);
+              keyRefused = code.equals("key_refused") || code.equals("signed_out");
+              pauseLocked();
+              error = words.apply(code, detail);
+              ended();
+            }
+            default -> {}
+          }
+        }
+        changed();
+      }
+
+      public void back(long lostMs, boolean again) {
+        synchronized (LiveTranscript.this) {
+          if (!again) keepOpen();
+          open = null;
+          if (!mine()) return;
+          partial = null;
+          long since = lostSince;
+          lostSince = 0;
+          if (lostMs <= 0) return;
+          t.add(new Turn(GAP, gapText(since, since + lostMs), clock.getAsLong()));
+          save(t);
+        }
+        changed();
+      }
+
+      public void credits(long left, boolean low) {
+        Cloud.heard(left, low);
+      }
+
+      public void drained(boolean complete) {
+        synchronized (LiveTranscript.this) {
+          if (!complete) log.accept("live transcript: the last words may be missing");
+          ended();
+        }
+        changed();
+      }
+
+      /** Under the lock. */
+      private void ended() {
+        keepOpen();
+        l[0].close();
+        if (line != l[0]) return;
+        line = null;
+        connection = Connection.CLOSED;
+        lostSince = 0;
+        partial = null;
+      }
+
+      private void keepOpen() {
+        if (open == null) return;
+        t.add(new Turn(open.speaker(), open.text(), clock.getAsLong()));
+        open = null;
+        save(t);
+      }
+
+      public void log(String text) {
+        log.accept("live transcript: " + text);
+      }
+    };
+  }
+
+  /** The phone has a network again. */
+  void networkChanged() {
+    SpeechLine l;
+    synchronized (this) {
+      l = line;
+    }
+    if (l != null) l.networkChanged();
+  }
+
   /** Ends its threads (the app's process stays; tests end each one). */
   void close() {
+    synchronized (this) {
+      if (line != null) line.close();
+      line = null;
+    }
     timers.shutdownNow();
     connector.shutdownNow();
     sender.shutdownNow();
@@ -423,6 +599,10 @@ final class LiveTranscript {
     WebSocket w;
     synchronized (this) {
       if (state != State.RECORDING) return;
+      if (line != null) {
+        line.audio(frame, length);
+        return;
+      }
       chunk.write(frame, 0, length);
       if (chunk.size() < CHUNK_BYTES) return;
       c = chunk.toByteArray();
@@ -465,7 +645,7 @@ final class LiveTranscript {
 
   /** Stopped, but its last words can still come. */
   synchronized boolean closing() {
-    return state != State.RECORDING && ws != null;
+    return state != State.RECORDING && (ws != null || line != null);
   }
 
   synchronized Partial partial() {
@@ -648,7 +828,8 @@ final class LiveTranscript {
     state = State.PAUSED;
     transcript.recordedMs += clock.getAsLong() - recordingSince;
     recordingSince = 0;
-    if (lostSince > 0 && clock.getAsLong() - lostSince > RING_CHUNKS * 100L)
+    // With another service the words said meanwhile still come: drained() says when they couldn't.
+    if (line == null && lostSince > 0 && clock.getAsLong() - lostSince > RING_CHUNKS * 100L)
       transcript.add(new Turn(GAP, gapText(lostSince, clock.getAsLong()), clock.getAsLong()));
     lostSince = 0;
     if (retryTimer != null) retryTimer.cancel(false);
@@ -660,6 +841,12 @@ final class LiveTranscript {
 
   /** Asks AssemblyAI for the last words (Terminate), and closes once they came or after a while (under the lock). */
   private void endSession() {
+    if (line != null) {
+      SpeechLine l = line;
+      // Not under this lock: it may tell drained() at once.
+      connector.execute(l::drain);
+      return;
+    }
     WebSocket w = ws;
     if (w == null) {
       session++; // A connection still opening is closed when it opens.
@@ -725,7 +912,7 @@ final class LiveTranscript {
     try {
       m = new JSONObject(text);
     } catch (org.json.JSONException ex) {
-      log.accept("live transcript: a message not understood: " + (text.length() > 200 ? text.substring(0, 200) : text));
+      log.accept("live transcript: a message not understood, " + text.length() + " characters");
       return;
     }
     String type = m.optString("type");

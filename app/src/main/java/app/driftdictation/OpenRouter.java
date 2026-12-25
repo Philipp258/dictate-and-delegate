@@ -28,13 +28,47 @@ final class OpenRouter {
   private final Vault vault;
   private final android.content.SharedPreferences prefs;
 
+  /** In cloud mode: what the requests are for, for the usage list ("" by the kind of request). */
+  private final String kind;
+
   OpenRouter(Context context) {
+    this(context, "");
+  }
+
+  OpenRouter(Context context, String kind) {
+    this.kind = kind;
     vault = new Vault(context.getApplicationContext());
     prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE);
   }
 
+  /** Where requests go: OpenRouter itself, or the cloud, which passes them on. */
   static String base() {
-    return BuildConfig.OPENROUTER_URL;
+    return Cloud.on() ? Cloud.openRouter() : BuildConfig.OPENROUTER_URL;
+  }
+
+  /** What signs a request: the user's OpenRouter key, or in cloud mode this device's sign-in. "" without one. */
+  static String key(Vault vault) throws Exception {
+    return Cloud.on() ? Cloud.token() : vault.get(KEY);
+  }
+
+  private String needKey() throws Exception {
+    String key = key(vault);
+    if (!key.isBlank()) return key;
+    throw new IOException(Cloud.on() ? Cloud.words("signed_out", "") : tr("Add your OpenRouter key in Dictate & Delegate's Settings first."));
+  }
+
+  /** Can requests be made: there's a key, or in cloud mode a sign-in? */
+  static boolean ready(Context context) {
+    return Cloud.on() ? Cloud.signedIn() : hasKey(context);
+  }
+
+  /** A key of the user's own that can be read, whatever is used now. */
+  static boolean savedKey(Context context) {
+    try {
+      return !new Vault(context).get(KEY).isBlank();
+    } catch (Exception ex) {
+      return false;
+    }
   }
 
   static boolean hasKey(Context context) {
@@ -48,7 +82,7 @@ final class OpenRouter {
   /** Checks a key before it is saved (GET /key); throws with a readable message if it doesn't work. */
   static void check(String key) throws Exception {
     try {
-      send("GET", base() + "/key", null, key.trim(), 20000, 120000);
+      send("GET", BuildConfig.OPENROUTER_URL + "/key", null, key.trim(), 20000, 120000);
     } catch (Unauthorized ex) {
       throw new IOException(tr("This key isn't valid. Check that you copied all of it."), ex);
     } catch (Busy ex) {
@@ -59,7 +93,7 @@ final class OpenRouter {
   /** OpenRouter's model catalog (GET /models), for the Refine model picker. */
   static JSONObject models() throws Exception {
     try {
-      return send("GET", base() + "/models", null, "", 20000, 60000);
+      return send("GET", base() + "/models", null, Cloud.on() ? Cloud.token() : "", 20000, 60000);
     } catch (Busy ex) {
       throw new IOException(ex.getMessage(), ex);
     }
@@ -73,8 +107,7 @@ final class OpenRouter {
 
   /** The same, tried again within control's budget, and stopped by its Cancel. */
   Result transcribe(byte[] wav, String model, List<String> words, Control control) throws Exception {
-    String key = vault.get(KEY);
-    if (key.isBlank()) throw new IOException(tr("Add your OpenRouter key in Dictate & Delegate's Settings first."));
+    String key = needKey();
     String wavOnly = WAV_ONLY + model;
     boolean flac = prefs.getInt(wavOnly, 0) != BuildConfig.VERSION_CODE;
     JSONObject r = speech(base() + "/audio/transcriptions", key, wav, model, words, control, flac);
@@ -125,15 +158,31 @@ final class OpenRouter {
     return new Result(text, cost(r));
   }
 
+  /** A chat completion tried once, for what's only useful now (a line of a conversation); the whole answer. */
+  JSONObject once(JSONObject body, int timeoutMs) throws Exception {
+    try {
+      return send("POST", base() + "/chat/completions", body, needKey(), 8000, timeoutMs, 0, new Control(0).kind(kind));
+    } catch (Unauthorized ex) {
+      throw new KeyRefused(ex);
+    } catch (Busy ex) {
+      throw new IOException(ex.getMessage(), ex);
+    }
+  }
+
+  static final class KeyRefused extends IOException {
+    KeyRefused(Throwable cause) {
+      super(tr("Your OpenRouter key isn't valid anymore. Change it in Dictate & Delegate's Settings."), cause);
+    }
+  }
+
   /**
    * Jev's decisions (POST /api/alpha/decisions, next to /api/v1): the whole answer, once. No
    * retries and a short timeout, because nothing waits for it.
    */
   JSONObject decide(JSONObject body, int timeoutMs) throws Exception {
-    String key = vault.get(KEY);
-    if (key.isBlank()) throw new IOException(tr("Add your OpenRouter key in Dictate & Delegate's Settings first."));
+    String key = needKey();
     try {
-      return send("POST", decisionsUrl(), body, key, timeoutMs, timeoutMs);
+      return send("POST", decisionsUrl(), body, key, timeoutMs, timeoutMs, 0, new Control(0).kind(kind));
     } catch (Unauthorized ex) {
       throw new IOException(tr("Your OpenRouter key isn't valid anymore. Change it in Dictate & Delegate's Settings."), ex);
     } catch (Busy ex) {
@@ -143,6 +192,7 @@ final class OpenRouter {
 
   /** The decisions endpoint lives at /api/alpha, beside the /api/v1 base. */
   static String decisionsUrl() {
+    if (Cloud.on()) return base() + "/decisions";
     return base().replaceFirst("/api/v1/?$", "") + "/api/alpha/decisions";
   }
 
@@ -244,12 +294,11 @@ final class OpenRouter {
   // ------------------------------------------------------------------ transport
 
   private JSONObject call(String path, JSONObject body) throws Exception {
-    return call(path, body, new Control(RETRY_BUDGET_MS));
+    return call(path, body, new Control(RETRY_BUDGET_MS).kind(kind));
   }
 
   private JSONObject call(String path, JSONObject body, Control control) throws Exception {
-    String key = vault.get(KEY);
-    if (key.isBlank()) throw new IOException(tr("Add your OpenRouter key in Dictate & Delegate's Settings first."));
+    String key = needKey();
     return post(base() + path, body, key, control);
   }
 
@@ -361,8 +410,15 @@ final class OpenRouter {
     private volatile Runnable abort;
     private volatile Retrying listener;
 
+    private String kind = "";
+
     Control(long budgetMs) {
       this.budgetMs = budgetMs;
+    }
+
+    Control kind(String k) {
+      kind = k;
+      return this;
     }
 
     Control onRetry(Retrying l) {
@@ -600,6 +656,10 @@ final class OpenRouter {
     return NetLog.request(what(url, body), method, url, retry, net -> exchange(method, url, body, key, connectMs, readMs, net, control));
   }
 
+  private static String kind(String url) {
+    return url.contains("/audio/transcriptions") ? "dictate" : url.contains("/decisions") ? "dictate" : "refine";
+  }
+
   /** What a call is for, in the network log: "OpenRouter transcribe <model>", "Jev <model>"… */
   static String what(String url, JSONObject body) {
     String model = body == null ? "" : body.optString("model");
@@ -695,6 +755,7 @@ final class OpenRouter {
       String method, String url, JSONObject body, String key, int connectMs, int readMs, NetLog.Call net, Control control)
       throws Exception {
     HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+    boolean cloud = Cloud.mine(url);
     byte[] payload = body == null ? null : body.toString().getBytes(StandardCharsets.UTF_8);
     // An upload (a recording, a file) gets a connection of its own, see SmallSendBuffer; small
     // requests (Jev, a text) keep sharing kept-alive ones, which saves a round trip.
@@ -728,6 +789,7 @@ final class OpenRouter {
       c.setRequestMethod(method);
       if (!key.isEmpty()) c.setRequestProperty("Authorization", "Bearer " + key);
       c.setRequestProperty("X-Title", "Dictate & Delegate"); // OpenRouter's app attribution
+      if (cloud) c.setRequestProperty("X-DD-Kind", control.kind.isEmpty() ? kind(url) : control.kind);
       if (payload != null) {
         total = payload.length;
         c.setDoOutput(true);
@@ -777,6 +839,8 @@ final class OpenRouter {
         for (String h : new String[] {"retry-after", "x-ratelimit-limit", "x-ratelimit-remaining", "x-ratelimit-reset", "x-generation-id", "cf-ray"})
           net.header(h, c.getHeaderField(h));
       }
+      String refused = cloud && status >= 400 ? Cloud.codeOf(text) : "";
+      if (Cloud.fatal(refused)) throw new Cloud.Refused(refused, new JSONObject(text).getJSONObject("error").optString("message"));
       if (status == 401) throw new Unauthorized();
       if (busyStatus(status)) throw new Busy(status, describe(status, text), retryAfter(c.getHeaderField("retry-after"), System.currentTimeMillis()));
       JSONObject json;
@@ -787,7 +851,20 @@ final class OpenRouter {
       }
       // OpenRouter may answer 200 with an error object when the provider failed mid-way.
       JSONObject error = json.optJSONObject("error");
-      if (status >= 200 && status < 300 && error == null) return json;
+      if (status >= 200 && status < 300 && error == null) {
+        // What the cloud counted is what the user paid; 1,000 credits are a dollar here and shown as credits.
+        String credits = cloud ? c.getHeaderField("X-DD-Credits") : null;
+        if (credits != null)
+          try {
+            BigDecimal cost = new BigDecimal(credits).movePointLeft(3);
+            JSONObject usage = json.optJSONObject("usage");
+            if (usage == null) json.put("usage", usage = new JSONObject());
+            usage.put("cost", cost.toPlainString());
+          } catch (NumberFormatException unreadable) {
+            /* What the service said stands. */
+          }
+        return json;
+      }
       int refusal = status;
       if (error != null && status < 300) {
         // 200 with an error: the provider failed mid-way. Its own code says whether it's "busy".
@@ -804,7 +881,7 @@ final class OpenRouter {
     } catch (SocketTimeoutException ex) {
       if (control.cancelled()) throw new Cancelled(ex);
       if (NetLog.classify(ex).equals("connect timeout"))
-        throw new IOException(
+        throw new IOException(cloud ? tr("The cloud can't be reached. Check your internet connection, then try again.") :
             tr("No connection to OpenRouter. Check your internet connection, then try again."), ex);
       if (sentAt == 0 && status == 0) {
         // Timed out connecting or writing: OpenRouter hasn't got the whole request.
@@ -814,10 +891,10 @@ final class OpenRouter {
       throw new IOException(tr("The model took too long. The recording is kept; try again."), ex);
     } catch (UnknownHostException | ConnectException ex) {
       if (control.cancelled()) throw new Cancelled(ex);
-      throw new IOException(
+      throw new IOException(cloud ? tr("The cloud can't be reached. Check your internet connection, then try again.") :
           tr("No connection to OpenRouter. Check your internet connection, then try again."), ex);
     } catch (IOException ex) {
-      if (ex instanceof Unauthorized || ex instanceof Busy || ex instanceof Refused || ex.getClass() == IOException.class && status > 0) throw ex;
+      if (ex instanceof Cloud.Refused || ex instanceof Unauthorized || ex instanceof Busy || ex instanceof Refused || ex.getClass() == IOException.class && status > 0) throw ex;
       if (control.cancelled()) {
         net.note("stopped (" + NetLog.size(written[0]) + " of " + NetLog.size(total) + " sent)");
         throw new Cancelled(ex);

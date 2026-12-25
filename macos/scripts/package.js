@@ -5,6 +5,11 @@
 // self-made certificate, and zips it (symlinks kept, as Electron's frameworks need them).
 //
 //   node scripts/package.js [--arch arm64,x64] [--out <dir>]
+//   node scripts/package.js --beta --app-version 0.1.0 [--cloud <host>]
+//     the test version beside the app (src/main/flavor.js): its own name, bundle ID, icon, data
+//     folder and link scheme; its updates come from the cloud it knows.
+//   --cloud <host> (or DD_CLOUD_HOST): the cloud this build knows, for both apps. It is never in the
+//     code; a build without it asks for the address that comes with an invitation.
 //
 // Environment: DD_SIGNING_PEM (certificate + key, PEM), RCODESIGN (path to rcodesign).
 
@@ -14,13 +19,20 @@ const { execFileSync } = require('child_process');
 
 const ROOT = path.join(__dirname, '..');
 const pkg = require(path.join(ROOT, 'package.json'));
-const BUNDLE_ID = 'app.driftdictation.mac';
-const NAME = 'Dictate & Delegate';
 
 function arg(name, fallback) {
   const i = process.argv.indexOf('--' + name);
   return i > 0 ? process.argv[i + 1] : fallback;
 }
+
+const BETA = process.argv.includes('--beta');
+if (BETA) process.env.DD_FLAVOR = 'beta';
+const { name: NAME, bundleId: BUNDLE_ID, scheme: SCHEME } = require('../src/main/flavor');
+const VERSION = arg('app-version', pkg.version);
+const CLOUD = arg('cloud', process.env.DD_CLOUD_HOST || '');
+if (!/^\d+\.\d+\.\d+$/.test(VERSION)) throw new Error('A version is x.y.z, not ' + VERSION);
+if (CLOUD && !/^[a-z0-9.-]+(:\d+)?$/i.test(CLOUD)) throw new Error('--cloud is a host name, not ' + CLOUD);
+const FILE = `Dictate-and-Delegate${BETA ? '-Beta' : ''}-${VERSION}-mac-`;
 
 const arches = arg('arch', 'arm64,x64').split(',');
 const outDir = path.resolve(arg('out', path.join(ROOT, 'dist')));
@@ -39,11 +51,13 @@ function copy(from, to, filter = () => true) {
 /** The app as it goes into Resources/app.asar: code, assets, production modules only. */
 function stage() {
   fs.mkdirSync(path.join(ROOT, 'build'), { recursive: true });
-  run('python3', [path.join(__dirname, 'make-icons.py'), path.join(ROOT, 'build')]);
+  run('python3', [path.join(__dirname, 'make-icons.py'), path.join(ROOT, 'build'), ...(BETA ? ['--beta'] : [])]);
   const dir = path.join(ROOT, 'build', 'stage');
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
   const { devDependencies, scripts, ...rest } = pkg;
+  // productName names the data folder too, so the beta never touches the other app's.
+  Object.assign(rest, { productName: NAME, version: VERSION }, BETA ? { name: rest.name + '-beta', flavor: 'beta' } : {}, CLOUD ? { cloudHost: CLOUD } : {});
   fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify(rest, null, 2));
   copy(path.join(ROOT, 'src'), path.join(dir, 'src'));
   copy(path.join(ROOT, '..', 'app', 'src', 'main', 'assets', 'models.json'), path.join(dir, 'assets', 'models.json'));
@@ -72,8 +86,8 @@ async function wrap(dir, arch) {
     executableName: NAME,
     appBundleId: BUNDLE_ID,
     helperBundleId: BUNDLE_ID + '.helper',
-    appVersion: pkg.version,
-    buildVersion: pkg.version,
+    appVersion: VERSION,
+    buildVersion: VERSION,
     appCategoryType: 'public.app-category.productivity',
     appCopyright: 'MIT License, Philipp258',
     icon: path.join(ROOT, 'build', 'icon.icns'),
@@ -82,13 +96,13 @@ async function wrap(dir, arch) {
     prune: false,
     osxSign: false,
     darwinDarkModeSupport: true,
-    protocols: [{ name: 'Dictate & Delegate link', schemes: ['dictate-delegate'] }],
+    protocols: [{ name: NAME + ' link', schemes: [SCHEME] }],
     extendInfo: {
       LSMinimumSystemVersion: '12.0',
       NSMicrophoneUsageDescription:
-        'Dictate & Delegate records your voice while you dictate or are in a hands-free call, and sends it to the speech model you chose.',
+        NAME + ' records your voice while you dictate, are in a hands-free call or use the translator, and sends it to the speech model you chose.',
       NSAudioCaptureUsageDescription:
-        'Dictate & Delegate records what your Mac plays, together with your microphone, while you run a live transcript.',
+        NAME + ' records what your Mac plays, together with your microphone, while you run a live transcript or the translator.',
       NSHumanReadableCopyright: 'MIT License',
       // Alerts (not banners): notifications with buttons (Insert / Copy) need this.
       NSUserNotificationAlertStyle: 'alert',
@@ -150,7 +164,7 @@ async function main() {
   for (const arch of arches) {
     const app = await wrap(dir, arch);
     sign(app);
-    const name = `Dictate-and-Delegate-${pkg.version}-mac-${arch}`;
+    const name = FILE + arch;
     zip(app, path.join(outDir, name + '.zip'));
     console.log('built', path.join(outDir, name + '.zip'));
     if (process.argv.includes('--dmg')) {

@@ -10,6 +10,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const netLog = require('./net-log');
+const { appName } = require('./util');
 
 const REPO = 'Philipp258/dictate-and-delegate';
 const BUNDLE_ID = 'app.driftdictation.mac';
@@ -68,6 +69,31 @@ async function fetchReleases(fetch, { version = '', timeoutMs = 15_000 } = {}) {
     });
   } catch {
     return { error: 'offline' };
+  }
+}
+
+/**
+ * The beta's own list, <host>/beta/latest.json: { mac: { version, notes?, arm64: { url, sha256 }, x64 } }.
+ * The download must come from the same server. { found } as pick() gives it (null: none newer), or { error }.
+ */
+async function fetchFeed(fetch, { url, arch, current = '', timeoutMs = 15_000 }) {
+  try {
+    return await netLog.request('update check', 'GET', url, async (net) => {
+      const res = await fetch(url, { headers: { 'User-Agent': 'Dictate-and-Delegate-mac/' + current }, signal: AbortSignal.timeout(timeoutMs) });
+      net.status(res.status);
+      if (res.status === 404) return { found: null }; // Nothing published yet.
+      if (!res.ok) return { error: 'HTTP ' + res.status };
+      const mac = (JSON.parse(await res.text()) || {}).mac;
+      if (!mac) return { found: null };
+      const zip = mac[arch];
+      if (!parseVersion(mac.version) || !zip || !/^[0-9a-f]{64}$/i.test(zip.sha256 || '')) return { error: 'unexpected answer' };
+      const from = new URL(zip.url, url);
+      if (from.origin !== new URL(url).origin) return { error: 'unexpected answer' };
+      if (current && !newer(mac.version, current)) return { found: null };
+      return { found: { version: mac.version, tag: '', notes: String(mac.notes || ''), url: '', zip: { name: path.posix.basename(from.pathname), url: from.href, size: Number(zip.size) || 0, digest: 'sha256:' + zip.sha256 }, sums: null } };
+    });
+  } catch (ex) {
+    return { error: ex instanceof SyntaxError ? 'unexpected answer' : 'offline' };
   }
 }
 
@@ -171,7 +197,7 @@ async function runningLeaf(appPath, exec) {
  * --deep --strict), the same certificate, the bundle ID and the release's version. Throws a
  * readable error when one fails.
  */
-async function verifyApp(appPath, { exec, version, leaf, readFile = (f) => fs.readFileSync(f, 'utf8') }) {
+async function verifyApp(appPath, { exec, version, leaf, bundleId = BUNDLE_ID, readFile = (f) => fs.readFileSync(f, 'utf8') }) {
   const check = await exec('codesign', ['--verify', '--deep', '--strict', appPath]);
   if (check.code !== 0) throw new Error('The download\'s code signature isn\'t valid; the update wasn\'t installed.');
   const req = await exec('codesign', ['-d', '-r-', appPath]);
@@ -179,7 +205,7 @@ async function verifyApp(appPath, { exec, version, leaf, readFile = (f) => fs.re
   if (!got || got !== String(leaf || LEAF).toLowerCase())
     throw new Error('The download is signed with another certificate; the update wasn\'t installed.');
   const plist = readFile(path.join(appPath, 'Contents', 'Info.plist'));
-  if (plistString(plist, 'CFBundleIdentifier') !== BUNDLE_ID) throw new Error('The download isn\'t Dictate & Delegate; the update wasn\'t installed.');
+  if (plistString(plist, 'CFBundleIdentifier') !== bundleId) throw new Error('The download isn\'t ' + appName() + '; the update wasn\'t installed.');
   const v = plistString(plist, 'CFBundleShortVersionString');
   if (v !== version) throw new Error(`The download is version ${v || '?'}, not ${version}; the update wasn't installed.`);
   return true;
@@ -230,6 +256,7 @@ module.exports = {
   parseVersion,
   newer,
   fetchReleases,
+  fetchFeed,
   zipName,
   pick,
   expectedSha,

@@ -41,7 +41,8 @@ module.exports = async function (dd) {
     };
     await sleep(2000);
     await capture(dd.panel(), path.join(shots, 'panel-recording.png'));
-    assert.ok(frames.length > 60, `microphone frames arrived (${frames.length})`);
+    // On a busy computer the fake microphone runs slower than the clock.
+    await waitFor(() => frames.length > 60, 8000, 'microphone frames').catch((e) => { throw new Error(`${e.message} (${frames.length})`); });
     assert.ok(frames.every((n) => n === 640), 'each frame is 20 ms of 16 kHz PCM16');
     step('await d.stop();');
     await d.stop();

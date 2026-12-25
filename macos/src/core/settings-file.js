@@ -16,7 +16,7 @@
 const { tr } = require('./util');
 const anthropic = require('./anthropic');
 const textModel = require('./text-model');
-const { Profile, OFFERED } = require('./profile');
+const { Profile, OFFERED, DEFAULT_MODEL } = require('./profile');
 const templatesLib = require('./templates');
 const voiceLib = require('./voice');
 const streaming = require('./streaming-speech');
@@ -100,11 +100,12 @@ function inEffect(prefs) {
   const fallback = text('fallbackModel');
   const opacity = Math.round(Number(prefs.get('bubbleOpacity', 65)));
   return {
-    model: profile.fixedModel(),
+    // What is chosen for your own keys, also while the cloud is used: its choices are its own.
+    model: OFFERED.has(text('model')) ? text('model') : DEFAULT_MODEL,
     fallbackModel: fallback === 'none' || OFFERED.has(fallback) ? fallback : '',
     [textModel.PREF_CLAUDE]: textModel.claude(prefs).id,
-    [textModel.PREF_MODEL]: textModel.model(prefs),
-    [textModel.PREF_NAME]: textModel.modelName(prefs),
+    [textModel.PREF_MODEL]: textModel.ownModel(prefs),
+    [textModel.PREF_NAME]: textModel.ownModelName(prefs),
     processingPrompt: text('processingPrompt'), // "" is the default, whatever it says in each version.
     profileTopics: JSON.stringify(profile.topics()),
     profileWords: JSON.stringify(profile.words()),

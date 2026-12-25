@@ -1,0 +1,28 @@
+/* A conversation's bubbles (bubbles.js): your language in one colour, theirs in another. */
+:root { --mine: #1f4fb5; --theirs: #a5520f; --note: #6a43c4; --me-bg: #eaf0fc; --them-bg: #fbf1e6; --note-bg: #f1ecfb; --o: 14px; --t: 15px; }
+@media (prefers-color-scheme: dark) {
+  :root { --mine: #9dbcff; --theirs: #f0b27a; --note: #c3aaff; --me-bg: #232b3d; --them-bg: #352b22; --note-bg: #2d2740; }
+}
+.stream { display: flex; flex-direction: column; gap: 10px; user-select: text; }
+.bub, .bnote { max-width: 78%; min-width: 120px; padding: 9px 13px; border-radius: 14px; line-height: 1.42; overflow-wrap: anywhere; }
+.bub.me { align-self: flex-end; background: var(--me-bg); border-bottom-right-radius: 4px; }
+.bub.them { align-self: flex-start; background: var(--them-bg); border-bottom-left-radius: 4px; }
+.bub.src { align-self: stretch; max-width: none; padding: 2px 0; }
+.bub.unsure { outline: 1px dashed color-mix(in srgb, currentColor 25%, transparent); }
+.pair + .pair { margin-top: 7px; }
+.bmine { color: var(--mine); }
+.btheirs { color: var(--theirs); }
+.orig { font-size: var(--o); opacity: 0.86; }
+.tr, .orig.only { font-size: var(--t); font-weight: 600; opacity: 1; }
+.orig.only { font-weight: 500; }
+.tr.failed { font-weight: 400; color: var(--warn); }
+.tr.failed .link { border: 0; background: none; color: inherit; text-decoration: underline; padding: 0; font: inherit; }
+.chip { font-size: 12px; color: var(--muted); margin: 5px 0 1px; }
+.chip.me b { color: var(--mine); }
+.chip.them b { color: var(--theirs); }
+.bread, .speaking { font-size: 12px; color: var(--muted); margin-top: 5px; }
+.bnote { align-self: center; background: var(--note-bg); font-size: var(--t); }
+.bnote::before { content: '✦ '; color: var(--note); float: left; margin-right: 6px; }
+.bnote .btheirs, .bnote .why { font-size: var(--o); }
+.bgap { align-self: center; color: var(--muted); font-size: 12px; }
+.bgap.bad { color: var(--warn); }

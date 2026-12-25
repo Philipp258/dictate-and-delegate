@@ -1,6 +1,7 @@
 'use strict';
 // Refine: one call to the chosen text model, through OpenRouter or, with an Anthropic key, Anthropic.
 
+const { money } = require('./money');
 const decimal = require('./decimal');
 const openrouter = require('./openrouter');
 const anthropic = require('./anthropic');
@@ -13,13 +14,30 @@ const NAME = 'Claude Sonnet 5.5';
 const PREF_MODEL = 'refineModel';
 const PREF_NAME = 'refineModelName';
 const PREF_CLAUDE = 'refineClaude';
+const CLOUD_MODEL = 'cloudRefineModel',
+  CLOUD_NAME = 'cloudRefineModelName';
+
+/** Refine goes to Anthropic itself: with that key, and not while the cloud is used. */
+const direct = (vault) => !openrouter.inCloud() && anthropic.hasKey(vault);
 
 /** The OpenRouter model Refine uses without an Anthropic key, and when Anthropic fails. */
 function model(prefs) {
+  // The cloud has a list of its own, so its choice is its own too.
+  if (openrouter.inCloud()) return prefs.get(CLOUD_MODEL, MODEL);
+  return ownModel(prefs);
+}
+
+/** The one chosen for your own keys, whatever is used now. */
+function ownModel(prefs) {
   return prefs.get(PREF_MODEL, MODEL);
 }
 
 function modelName(prefs) {
+  if (openrouter.inCloud()) return prefs.get(CLOUD_NAME, NAME);
+  return ownModelName(prefs);
+}
+
+function ownModelName(prefs) {
   return prefs.get(PREF_NAME, NAME);
 }
 
@@ -30,7 +48,7 @@ function claude(prefs) {
 
 /** The name of the model Refine calls first. */
 function name(prefs, vault) {
-  return anthropic.hasKey(vault) ? claude(prefs).name : modelName(prefs);
+  return direct(vault) ? claude(prefs).name : modelName(prefs);
 }
 
 const obj = (v) => (v !== null && typeof v === 'object' && !Array.isArray(v) ? v : null);
@@ -81,7 +99,7 @@ function price(m) {
 /** "$2.00" from a per-million price (a decimal, string or number). */
 function dollars(perMillion) {
   const d = typeof perMillion === 'object' ? perMillion : decimal.of(perMillion);
-  return '$' + decimal.plain(decimal.setScale(d, 2));
+  return money(decimal.plain(decimal.setScale(d, 2)), 2);
 }
 
 const MAX_TOKENS = 4096;
@@ -135,7 +153,8 @@ async function refine(deps, text, attachments, prompt, template, context) {
   const sys = system(prompt, template, attachments.length > 0, context);
   let fallback = null;
   let keyProblem = false;
-  if (anthropic.hasKey(vault)) {
+  if (openrouter.inCloud() && attachments.some((a) => a.type === 'file')) throw new Error("PDFs can't go through the cloud. Remove the PDF, or paste its text instead.");
+  if (direct(vault)) {
     try {
       const id = claude(prefs).id;
       const client = deps.anthropic || new anthropic.Anthropic({ vault, fetch: deps.fetch });
@@ -167,6 +186,11 @@ module.exports = {
   MAX_TOKENS,
   DEFAULT_PROMPT,
   ATTACHED,
+  CLOUD_MODEL,
+  CLOUD_NAME,
+  ownModel,
+  ownModelName,
+  direct,
   model,
   modelName,
   claude,

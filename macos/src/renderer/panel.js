@@ -4,6 +4,11 @@
 // app you were typing in.
 // window.dd comes from preload.js.
 const root = document.getElementById('panel');
+const app = new URLSearchParams(location.search).get('app');
+if (app) {
+  document.title = app;
+  root.setAttribute('aria-label', app);
+}
 
 function button(b) {
   const el = document.createElement('button');

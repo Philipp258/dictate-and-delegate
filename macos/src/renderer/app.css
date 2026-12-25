@@ -103,6 +103,7 @@ p, .text { line-height: 1.5; margin: 0; }
 
 /* ---- back */
 .back {
+  align-self: flex-start;
   border: 0; background: transparent; color: var(--teal-text); font: inherit; font-size: 13px; padding: 2px 0;
   margin: 0 0 10px; cursor: default;
 }

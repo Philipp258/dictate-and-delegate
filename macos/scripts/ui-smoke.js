@@ -392,10 +392,11 @@ async function main() {
   win.webContents.send('navigate', 'start');
   await waitPage('start');
   await js("document.querySelector('.keycap').click()");
-  await sleep(200);
+  const comes = async (want) => { for (let i = 0; i < 100 && state.suspended !== want; i++) await sleep(50); };
+  await comes(true);
   const suspended = state.suspended;
   win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' });
-  await sleep(300);
+  await comes(false);
   if (suspended !== true || state.suspended !== false) problems.push(`recorder: hotkeys suspended ${suspended}, after Esc ${state.suspended}`);
   // Many renders of Home leave one poller, not one each.
   win.webContents.send('navigate', 'home');

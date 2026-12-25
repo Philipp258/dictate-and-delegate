@@ -136,6 +136,7 @@ function confirmDialog({ title, message = '', ok = 'OK', cancel = 'Cancel', dang
 // ------------------------------------------------------------------ money, time, keys
 
 function money(value, decimals) {
+  if (S && S.cloud && S.cloud.on) return `${((Number(value) || 0) * 1000).toLocaleString('en-US', { maximumFractionDigits: 1 })} credits`; // As core/money.js.
   return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(Number(value) || 0);
 }
 
@@ -336,13 +337,22 @@ async function linkAction(button, resultEl, working, fn) {
 function example(root) {
   add(root, [
     card('panel gap-16', label('You say'), p('“Dear Mr. Weber, uh, the tap in the kitchen, no actually the one in the bathroom, has been dripping since Monday. Oh and make that a bit more formal please.”', 'body gap-4')),
-    card('tint gap-8', label('Dictate & Delegate writes'), p('Dear Mr. Weber,\n\nI would like to let you know that the bathroom tap has been dripping since Monday.', 'pre gap-4')),
+    card('tint gap-8', label(S.appName + ' writes'), p('Dear Mr. Weber,\n\nI would like to let you know that the bathroom tap has been dripping since Monday.', 'pre gap-4')),
   ]);
 }
 
 // ------------------------------------------------------------------ navigation
 
-const SETUP = ['key1', 'allow1', 'how1', 'start1', 'insert1', 'try1', 'assistant1'];
+const SETUP_PAGES = ['key1', 'allow1', 'how1', 'start1', 'insert1', 'try1', 'assistant1'];
+/**
+ * The beta asks first whether you use your own keys or the cloud. The app itself starts with your
+ * key; "I have an invite" there leads to the account, and with one there's no key to add.
+ */
+const setup = () => {
+  const cloud = !!(S && S.cloud && S.cloud.on);
+  if (S && S.beta) return ['access1', ...(cloud ? SETUP_PAGES.slice(1) : SETUP_PAGES)];
+  return cloud || ui.page === 'access1' ? ['access1', ...SETUP_PAGES.slice(1)] : SETUP_PAGES;
+};
 const SECTION = { home: 'home', usage: 'home', notes: 'notes', note: 'notes', handsfree: 'handsfree' };
 
 function leave() {
@@ -382,8 +392,9 @@ function goBack() {
 }
 
 function nextSetupPage() {
-  const i = SETUP.indexOf(ui.page);
-  if (i >= 0 && i + 1 < SETUP.length) open(SETUP[i + 1]);
+  const all = setup();
+  const i = all.indexOf(ui.page);
+  if (i >= 0 && i + 1 < all.length) open(all[i + 1]);
   else finishSetup();
 }
 
@@ -394,8 +405,8 @@ async function finishSetup() {
 
 /** Progress dots for the setup page shown now, and an optional Skip. */
 function steps(root, skippable) {
-  const current = Math.max(0, SETUP.indexOf(ui.page));
-  add(root, h('div', { class: 'steps' }, SETUP.map((_, i) => h('div', { class: 'dot' + (i < current ? ' done' : i === current ? ' now' : '') })), skippable ? btn('Skip', 'quiet skip', nextSetupPage) : null));
+  const current = Math.max(0, setup().indexOf(ui.page));
+  add(root, h('div', { class: 'steps' }, setup().map((_, i) => h('div', { class: 'dot' + (i < current ? ' done' : i === current ? ' now' : '') })), skippable ? btn('Skip', 'quiet skip', nextSetupPage) : null));
 }
 
 function continueButton(root, text = 'Continue') {
@@ -439,10 +450,11 @@ async function render(fresh = false) {
   const scroll = contentEl.scrollTop;
   contentEl.replaceChildren(root);
   contentEl.scrollTop = fresh ? 0 : scroll;
-  document.body.classList.toggle('setup', page === 'welcome' || SETUP.includes(page));
+  document.body.classList.toggle('setup', page === 'welcome' || setup().includes(page));
   document.body.classList.toggle('soft', page === 'settings');
   const section = SECTION[page] || 'settings';
   for (const b of document.querySelectorAll('#sidebar .nav')) b.classList.toggle('on', b.dataset.section === section);
+  if (S) document.getElementById('brand').textContent = document.title = S.appName;
   const foot = document.getElementById('sidebar-foot');
   foot.replaceChildren();
   add(foot, [
@@ -462,7 +474,175 @@ function refreshSoon() {
 
 // ------------------------------------------------------------------ setup
 
+function pageWelcomeBeta(root) {
+  add(root, [
+    h('div', { class: 'gap-24' }, h('span', { class: 'chip on' }, 'Beta')),
+    h('h1', { class: 'title big gap-12' }, 'Talk in two languages.'),
+    p('New here: a translator. On a video call or across the table, you read what each of you says in both languages, while you talk.', 'muted gap-12'),
+    p('The rest is Dictate & Delegate as you know it: dictate anywhere, refine, live transcripts, your assistant.', 'muted gap-12'),
+    h('div', { class: 'grow' }),
+    btn('Get started', 'primary', () => open(setup()[0]), { block: true, tall: true }),
+    p('A test version beside the app you use: its own data, settings and keys.', 'muted small center gap-12'),
+  ]);
+}
+
+// ------------------------------------------------------------------ your own keys, or the cloud
+
+const credits = (n) => Math.floor(Number(n) || 0).toLocaleString('en-US');
+const KINDS = { translate: 'Translator', dictate: 'Dictation', refine: 'Refine', voice: 'Reading aloud', notes: 'Helper and teacher', transcript: 'Live transcript' };
+
+/** "https://<cloud>/join#CODE" (or /signin#CODE), or the app's own link → { host, invite } or { host, code }; null: not a link. */
+function invitation(text) {
+  let u;
+  try {
+    u = new URL(text.trim());
+  } catch {
+    return null;
+  }
+  if (/^https?:$/.test(u.protocol)) {
+    const what = { '/join': 'invite', '/signin': 'code' }[u.pathname];
+    return what && u.hash.length > 1 ? { host: u.host, [what]: decodeURIComponent(u.hash.slice(1)) } : null;
+  }
+  const host = u.searchParams.get('host'), invite = u.searchParams.get('invite'), code = u.searchParams.get('code');
+  return /^dictate-delegate/.test(u.protocol) && host && (invite || code) ? { host, ...(invite ? { invite } : { code }) } : null;
+}
+
+/** params: { host, invite, code } from a link you opened. */
+async function pageAccess(root, onboarding) {
+  const c = S.cloud;
+  const from = ui.params || {};
+  if (onboarding) steps(root, false);
+  heading(root, onboarding ? 'How do you want to use it?' : 'Cloud or own keys', 'You can change this at any time in Settings.');
+  if (c.on && c.signedIn && !from.invite && !from.code) {
+    if (onboarding) {
+      add(root, card('tint gap-16', strong('✓  You use the cloud'), p('Signed in as ' + c.name + '.', 'body gap-4')));
+      return continueButton(root);
+    }
+    return cloudAccount(root);
+  }
+  const ask = from.code ? 'link' : from.invite ? 'signup' : ui.accessTab || (onboarding ? '' : c.on ? 'login' : 'keys');
+  if (c.on && !c.signedIn) add(root, card('tint gap-16', strong('Signed out of the cloud'), p('Sign in again, or use your own keys.', 'body gap-4')));
+  if (!from.invite && !from.code)
+    add(root, h('div', { class: 'gap-16' },
+      h('div', { class: 'card clickable' + (ask === 'keys' ? ' selected' : ''), onclick: () => { ui.accessTab = 'keys'; if (onboarding) act(() => api('useKeys'), S.beta ? nextSetupPage : () => open('key1')); else render(); } }, strong('Your own keys'), p('You pay the providers yourself. Nothing goes through a server of this app.', 'muted small gap-4')),
+      h('div', { class: 'card clickable gap-8' + (ask && ask !== 'keys' ? ' selected' : ''), onclick: () => { ui.accessTab = 'signup'; render(); } }, strong('The cloud, with an invite'), p('Nothing to set up. You get credits to use; everything goes through the server of whoever invited you.', 'muted small gap-4'))));
+  if (ask === 'keys' && !onboarding) {
+    add(root, [card('list gap-16',
+      row({ title: 'OpenRouter key', sub: S.keys.own ? 'Saved on this Mac' : 'Not set · dictation, Refine, the translator', onclick: () => open('key') }),
+      row({ title: 'Soniox key', sub: S.keys.soniox ? 'Saved on this Mac' : 'Not set · the translator, word by word', onclick: () => open('soniox') })),
+      c.signedIn ? h('div', { class: 'gap-12' }, btn('Use the cloud again as ' + c.name, 'outline', () => act(() => api('useCloud')))) : null]);
+  }
+  if (!ask || ask === 'keys') return;
+  if (c.signedIn && ask === 'signup' && !from.invite) add(root, h('div', { class: 'gap-16' }, btn('Use the cloud as ' + c.name, 'primary', () => act(() => api('useCloud')), { block: true })));
+  const result = h('div', { class: 'text gap-8 hidden', role: 'status' });
+  const field = (id, placeholder, type = 'text', value = '') => h('div', { class: 'gap-8' }, input({ id, placeholder, type, value }));
+  const value = (id) => { const e = document.getElementById(id); return e ? e.value : ''; };
+  const go1 = btn(ask === 'signup' ? 'Create account' : 'Sign in', 'primary', async () => {
+    go1.disabled = true;
+    showResult(result, { message: ask === 'signup' ? 'Creating your account…' : 'Signing in…' });
+    try {
+      toast(await api('cloudIn', ask, { host: from.host || value('cloud-host'), invite: value('cloud-invite'), code: from.code, name: value('cloud-name'), password: value('cloud-password') }));
+      ui.params = {};
+      if (onboarding) { S = await api('state'); nextSetupPage(); } else render(true);
+    } catch (e) {
+      go1.disabled = false;
+      showResult(result, { ok: false, message: e.message });
+    }
+  }, { block: true });
+  const server = from.host ? p('Server: ' + from.host, 'muted small gap-12') : c.host ? p('Server: ' + c.host, 'muted small gap-12') : field('cloud-host', "The server's address, from your invitation");
+  if (from.code) add(root, [card('gap-16', strong('Sign in on this Mac?'), p('The link signs this Mac in to an account on ' + from.host + '. What you dictate and translate then goes through that server.', 'body gap-4'))]);
+  else add(root, [
+    h('div', { class: 'gap-16' }, chips([['signup', 'I have an invite'], ['login', 'I have an account']], ask, (v) => { ui.params = from.host ? { host: from.host } : {}; ui.accessTab = v; render(); })),
+    server,
+    ask === 'signup' ? field('cloud-invite', 'Invite code or link', 'text', from.invite || '') : null,
+    field('cloud-name', ask === 'signup' ? 'Choose a name' : 'Your name'),
+    field('cloud-password', ask === 'signup' ? 'Choose a password' : 'Password', 'password'),
+  ]);
+  // The whole link may be pasted: its server is shown before anything goes there.
+  const pasted = root.querySelector('#cloud-invite');
+  if (pasted) pasted.addEventListener('input', () => {
+    const link = invitation(pasted.value);
+    if (!link) return;
+    ui.params = link;
+    render(true);
+  });
+  add(root, [h('div', { class: 'gap-12' }, go1), result, p('Your speech and text go through the server to the providers. It keeps no speech, no transcript and no text: only how many credits each use took.', 'muted small gap-12')]);
+  if (from.code || from.invite) add(root, btn('Cancel', 'quiet', () => { ui.params = {}; render(true); }, { block: true }));
+}
+
+async function cloudAccount(root) {
+  const c = S.cloud;
+  const top = card('gap-16', strong('Signed in as ' + c.name), p(c.host, 'muted small gap-4'));
+  add(root, top);
+  let a = null;
+  try {
+    a = await api('cloudAccount');
+    const share = a.credits.granted ? Math.max(0, Math.min(1, a.credits.left / a.credits.granted)) : 0;
+    add(top, [
+      h('div', { class: 'head-row gap-16' }, h('span', { class: 'strong', style: 'font-size:22px' }, credits(a.credits.left) + ' credits left'), h('span', { class: 'muted small' }, 'of ' + credits(a.credits.granted))),
+      h('div', { class: 'track' }, h('div', { style: 'width:' + Math.round(share * 100) + '%' })),
+      p(typeof a.hoursLeft === 'number' ? `Enough for about ${a.hoursLeft < 10 ? a.hoursLeft.toFixed(1) : Math.round(a.hoursLeft)} hours of translating.` : '', 'body gap-8'),
+      p(`Used today: ${credits(a.usage.today)} · this month: ${credits(a.usage.month)}`, 'muted small gap-4'),
+    ]);
+    const u = await api('cloudUsage', 30);
+    const by = {};
+    for (const d of u.days || []) for (const [k, v] of Object.entries(d.byKind || {})) by[k] = (by[k] || 0) + v;
+    const all = Object.entries(by).filter(([, v]) => v > 0).sort((x, y) => y[1] - x[1]);
+    const most = all.length ? all[0][1] : 1;
+    const box = card('gap-16', strong('What it went to, last 30 days'));
+    if (!all.length) box.append(p('Nothing yet.', 'muted gap-8'));
+    for (const [k, v] of all) add(box, [h('div', { class: 'head-row gap-12' }, h('span', { class: 'small', style: 'color:var(--ink)' }, KINDS[k] || k), h('span', { class: 'muted small' }, v < 1 ? 'under 1' : credits(v))), h('div', { class: 'track' }, h('div', { style: 'width:' + Math.max(2, Math.round((v / most) * 100)) + '%' }))]);
+    add(root, box);
+    const { devices } = await api('cloudDevices');
+    add(root, [label('Devices'), card('list', devices.map((d) => row({ title: d.name + (d.current ? ' · this Mac' : ''), sub: 'Last used ' + dateTimeShort(new Date(d.seen).getTime()), control: d.current ? h('span') : btn('Sign out', 'quiet', () => act(() => api('cloudRemoveDevice', d.id))) })))]);
+  } catch (e) {
+    add(top, p(e.message, 'warn gap-12'));
+  }
+  const code = h('div', { class: 'text gap-8 hidden' });
+  add(root, [
+    h('div', { class: 'btns gap-16' },
+      btn('Sign in another device', 'outline', async () => {
+        const r = await attempt(null, () => api('cloudLinkCode'));
+        if (r) showResult(code, { ok: true, message: `Open this link on the other device: https://${c.host}/signin#${r.code}\nIt works once${r.expiresAt ? ', until ' + timeShort(new Date(r.expiresAt).getTime()) : ''}.` });
+      }),
+      btn('Use my own keys', 'quiet', () => { ui.accessTab = 'keys'; act(() => api('useKeys')); })),
+    S.keys.own ? p('Your own keys stay saved on this Mac.', 'muted small gap-8') : null,
+    code,
+    h('div', { class: 'btns gap-8' },
+      btn('Sign out', 'quiet', () => act(() => api('cloudOut'), (r) => { ui.accessTab = ''; toast(r); render(true); })),
+      btn('Delete account', 'quiet', async () => {
+        const pw = input({ type: 'password', placeholder: 'Your password' });
+        code.className = 'gap-8';
+        code.replaceChildren(p('This deletes the account and its credits on the server. What is on this Mac stays.', 'warn'), h('div', { class: 'gap-8' }, pw), h('div', { class: 'btns gap-8' }, btn('Delete account', 'outline', () => act(() => api('cloudDelete', pw.value), (r) => r && (toast(r), render(true))), { danger: true })));
+      }, { danger: true })),
+  ]);
+}
+
+/** The Soniox key: the translator word by word, and live transcripts. */
+function pageSoniox(root) {
+  const saved = S.keys.soniox;
+  heading(root, 'Soniox key', 'Soniox listens for the translator and translates while someone is still speaking. It also writes live transcripts.');
+  if (saved) add(root, p("✓  A key is saved on this Mac, in the app's data folder (not encrypted).", 'ok gap-16'));
+  const field = input({ type: 'password', placeholder: saved ? 'Paste a new key to replace it' : 'Paste your Soniox key', id: 'soniox-input' });
+  const result = h('div', { class: 'text gap-8 hidden', role: 'status' });
+  const check = btn('Check and save', saved ? 'outline' : 'primary', async () => {
+    check.disabled = true;
+    showResult(result, { message: 'Checking…' });
+    try {
+      toast(await api('checkSonioxKey', field.value));
+      render();
+    } catch (e) {
+      check.disabled = false;
+      showResult(result, { ok: false, message: e.message });
+    }
+  });
+  field.addEventListener('keydown', (e) => e.key === 'Enter' && check.click());
+  add(root, [h('div', { class: 'gap-16' }, field), result,
+    h('div', { class: 'btns gap-12' }, check, btn('Get a key on soniox.com', 'quiet', () => openUrl('https://console.soniox.com')), saved ? btn('Remove key', 'quiet', () => act(() => api('removeSonioxKey')), { danger: true }) : null)]);
+}
+
 function pageWelcome(root) {
+  if (S.beta) return pageWelcomeBeta(root);
   const keys = accelLabel(S.hotkey).split('').filter((c) => '⌃⌥⇧⌘'.includes(c));
   const key = accelLabel(S.hotkey).replace(/[⌃⌥⇧⌘]/g, '');
   add(root, [
@@ -474,20 +654,20 @@ function pageWelcome(root) {
       h('div', { class: 'pill' }, '●   2:14    ■'),
     ),
     h('h1', { class: 'title big gap-24' }, 'Talk anywhere.'),
-    p('Start Dictate & Delegate, then keep using any app: read, look things up, switch. When you stop, your words are written down, ready to insert where you type. Then decide: ✨ Refine makes them the text you need, and your assistant, if you connect one, takes on tasks.', 'muted gap-12'),
+    p('Start ' + S.appName + ', then keep using any app: read, look things up, switch. When you stop, your words are written down, ready to insert where you type. Then decide: ✨ Refine makes them the text you need, and your assistant, if you connect one, takes on tasks.', 'muted gap-12'),
     h('div', { class: 'grow' }),
-    btn('Get started', 'primary', () => open(SETUP[0]), { block: true, tall: true }),
-    p('Open source. Your own OpenRouter key, no Dictate & Delegate server in between.', 'muted small center gap-12'),
+    btn('Get started', 'primary', () => open(setup()[0]), { block: true, tall: true }),
+    p(S.beta ? 'A test version beside the app you use: its own data, settings and keys.' : 'Open source. With your own keys nothing goes through a server of this app.', 'muted small center gap-12'),
   ]);
 }
 
 /** The OpenRouter key: the first setup page, and Settings → Models & providers → OpenRouter key. */
 function pageKey(root, onboarding) {
-  const saved = S.keys.openrouter;
+  const saved = S.keys.own;
   if (onboarding) {
     steps(root, false);
-    heading(root, 'Your OpenRouter key', 'Dictate & Delegate calls the speech and text models through OpenRouter, with your own key. You pay OpenRouter for what you use; Dictate & Delegate has no server and takes no cut.');
-  } else heading(root, 'OpenRouter key', 'Dictate & Delegate calls the speech and text models through OpenRouter with this key.');
+    heading(root, 'Your OpenRouter key', S.appName + ' calls the speech and text models through OpenRouter, with your own key. You pay OpenRouter for what you use, and nothing goes through a server of this app.');
+  } else heading(root, 'OpenRouter key', S.appName + ' calls the speech and text models through OpenRouter with this key.');
   if (saved) add(root, p('✓  A key is saved on this Mac, in the app\'s data folder (not encrypted).', 'ok gap-16'));
   const field = input({ type: 'password', placeholder: saved ? 'Paste a new key to replace it' : 'sk-or-v1-…', id: 'key-input' });
   const result = h('div', { class: 'text gap-8 hidden' });
@@ -513,6 +693,7 @@ function pageKey(root, onboarding) {
     p('Create a key there and copy it, then paste it above. Add a few dollars of credits on OpenRouter too: a one-minute note usually costs well under one cent.', 'muted small gap-8'),
   ]);
   if (onboarding) {
+    if (!S.beta) add(root, h('div', { class: 'gap-16' }, btn('I have an invite', 'outline', () => { ui.accessTab = 'signup'; open('access1'); }), p('An account instead of your own keys: you get credits, and speech and text go through the server you were invited to.', 'muted small gap-8')));
     if (saved) continueButton(root);
     return;
   }
@@ -520,7 +701,7 @@ function pageKey(root, onboarding) {
   if (saved)
     actions.append(
       btn('Remove key', 'quiet', async () => {
-        if (await confirmDialog({ title: 'Remove your OpenRouter key?', message: "Dictate & Delegate can't dictate until you add a key again.", ok: 'Remove', cancel: 'Keep', danger: true })) {
+        if (await confirmDialog({ title: 'Remove your OpenRouter key?', message: S.appName + " can't dictate until you add a key again.", ok: 'Remove', cancel: 'Keep', danger: true })) {
           act(() => api('removeOpenRouterKey'));
         }
       }, { danger: true }),
@@ -572,9 +753,9 @@ function microphoneCard() {
   if (mic === 'granted') c.append(p('✓  Allowed', 'ok gap-8'));
   else if (mic === 'denied' || mic === 'restricted') {
     add(c, [
-      p('macOS has the microphone turned off for Dictate & Delegate.', 'warn gap-8'),
+      p('macOS has the microphone turned off for ' + S.appName + '.', 'warn gap-8'),
       h('div', { class: 'btns gap-8' }, btn('Open System Settings', 'primary', () => act(() => api('openPrivacySettings', 'microphone'), null)), btn('Check again', 'quiet', () => render())),
-      p('System Settings → Privacy & Security → Microphone: turn on Dictate & Delegate.', 'muted small gap-8'),
+      p('System Settings → Privacy & Security → Microphone: turn on ' + S.appName + '.', 'muted small gap-8'),
     ]);
   } else
     c.append(
@@ -586,12 +767,18 @@ function microphoneCard() {
   return c;
 }
 
+/** A key of your own for live transcription in calls is used in cloud mode too. */
+const ownInCalls = () => {
+  const own = [S.keys.assemblyai && 'AssemblyAI', S.keys.elevenlabs && 'ElevenLabs'].filter(Boolean);
+  return own.length ? ` In hands-free calls, live transcription still goes straight to ${own.join(' or ')} with your own key.` : '';
+};
+
 /** What leaves the Mac, and where it goes. */
 function dataCard() {
   return card(
     'tint gap-12',
     strong('What leaves your Mac'),
-    p("• Your notes, audio, words and templates stay on this Mac.\n• To write down what you said, your recording goes straight to OpenRouter with your key, and on to the speech model's provider. If you have templates, the text goes the same way to Jev, a fast model that picks the template you named, with your template names. When you refine it, it goes to the text model, with what you told Dictate & Delegate about you, your words, the template you named and what you attached.\n• In calls, the text of what you say also goes to Jev the same way, to tell whether you're done.\n• With your own key for AssemblyAI, ElevenLabs or Anthropic, live transcription or Refine goes straight to that provider instead.\n• If you connect your assistant, what you say in a call or send to it goes to the address in its link, with what you attached.\n• Dictate & Delegate has no server and collects nothing. OpenRouter and the model providers handle the data under their own policies.", 'body pre gap-8'),
+    S.cloud && S.cloud.on ? p('You use the cloud: what you say, dictate, translate and refine goes to ' + S.cloud.host + ' and from there to the speech and text models. The server keeps no speech and no text, only how many credits each use took. Notes, transcripts and conversations stay on this Mac. If you connect your assistant, what you send to it goes to the address in its link.' + ownInCalls(), 'body gap-8') : p("• Your notes, audio, words, templates, transcripts and conversations stay on this Mac.\n• The translator and live transcripts send the sound they listen to straight to Soniox, AssemblyAI or OpenRouter, whichever key you gave.\n• To write down what you said, your recording goes straight to OpenRouter with your key, and on to the speech model's provider. If you have templates, the text goes the same way to Jev, a fast model that picks the template you named, with your template names. When you refine it, it goes to the text model, with what you told " + S.appName + " about you, your words, the template you named and what you attached.\n• In calls, the text of what you say also goes to Jev the same way, to tell whether you're done.\n• With your own key for AssemblyAI, ElevenLabs or Anthropic, live transcription or Refine goes straight to that provider instead.\n• If you connect your assistant, what you say in a call or send to it goes to the address in its link, with what you attached.\n• With your own keys nothing goes through a server of this app, and it collects nothing. OpenRouter and the model providers handle the data under their own policies.", 'body pre gap-8'),
   );
 }
 
@@ -610,12 +797,12 @@ function pageHow(root) {
     ['Insert', "Puts the text at the cursor, where you're typing."],
     ['✨ Refine', fmt('%1$s makes it the text you need: an email, a reply, a tidy note, your template. Then Insert refined.', S.labels.refineName)],
     ['🧑‍💼 Send', 'Hands it to your assistant, if you connect one.'],
-    ['✕', 'Closes the panel. The note stays in Dictate & Delegate.'],
+    ['✕', 'Closes the panel. The note stays in ' + S.appName + '.'],
   ];
   add(root, card('gap-16', rows.map(([t, s], i) => [strong(t, i ? 'gap-12' : ''), p(s, 'muted gap-4')])));
   add(root, p('You can click Refine or Send while you\'re still talking. Nothing is refined or sent unless you click it. Say what you want in the same breath (“make this an email”, “use my apartment application”) and Refine follows it.', 'body gap-16'));
   example(root);
-  add(root, p("Each note shows what it cost, as OpenRouter reports it. Picking the template you named costs about $0.00002, a minute of speech with the default model about $0.002.", 'muted small gap-12'));
+  add(root, p(S.cloud && S.cloud.on ? 'Each note shows how many credits it took: a minute of speech with the default model about 2.' : "Each note shows what it cost, as OpenRouter reports it. Picking the template you named costs about $0.00002, a minute of speech with the default model about $0.002.", 'muted small gap-12'));
   continueButton(root);
 }
 
@@ -699,7 +886,7 @@ function panelCard(title) {
 
 function pageStart1(root) {
   steps(root, true);
-  heading(root, 'Start from any app', "You don't need to open Dictate & Delegate. Start and stop wherever you are.");
+  heading(root, 'Start from any app', "You don't need to open " + S.appName + ". Start and stop wherever you are.");
   add(root, [shortcutCard('1 · Your shortcut'), panelCard('2 · Floating panel')]);
   continueButton(root);
 }
@@ -709,7 +896,7 @@ function accessCard() {
   const c = card(
     'tint gap-12',
     strong('Insert · Accessibility permission'),
-    p("Dictate & Delegate uses macOS's Accessibility permission for one thing only: to put your text at the cursor when you click Insert, by pressing ⌘V for you (or typing it directly, if you choose that in Settings). It reads nothing on your screen and looks up the text field you're typing in only when you click Insert. Dictate & Delegate is open source, so you can check.", 'body gap-4'),
+    p(S.appName + " uses macOS's Accessibility permission for one thing only: to put your text at the cursor when you click Insert, by pressing ⌘V for you (or typing it directly, if you choose that in Settings). It reads nothing on your screen and looks up the text field you're typing in only when you click Insert. Dictate & Delegate is open source, so you can check.", 'body gap-4'),
   );
   if (S.permissions.accessibility) {
     c.append(p('✓  On', 'ok gap-8'));
@@ -725,14 +912,14 @@ function accessCard() {
       }),
       btn('Check again', 'quiet', () => render()),
     ),
-    p("System Settings → Privacy & Security → Accessibility: turn on Dictate & Delegate. If it's listed but Insert still copies, remove it with − and add it again. Without it, Insert copies the text and you paste it with ⌘V.", 'muted small gap-8'),
+    p("System Settings → Privacy & Security → Accessibility: turn on " + S.appName + ". If it's listed but Insert still copies, remove it with − and add it again. Without it, Insert copies the text and you paste it with ⌘V.", 'muted small gap-8'),
   ]);
   return c;
 }
 
 function pageInsert1(root) {
   steps(root, true);
-  heading(root, 'Insert where you type', 'With one permission, Insert puts your text right at the cursor. Without it, Dictate & Delegate copies the text and you paste it with ⌘V.');
+  heading(root, 'Insert where you type', 'With one permission, Insert puts your text right at the cursor. Without it, ' + S.appName + ' copies the text and you paste it with ⌘V.');
   add(root, accessCard());
   continueButton(root);
 }
@@ -784,12 +971,12 @@ function recordControls(root, startLabel) {
 function pageTry(root) {
   steps(root, false);
   heading(root, 'Try it once');
-  add(root, p(fmt('1. Press %1$s (or click Start) and say a sentence.\n2. Press it again to stop. Dictate & Delegate writes it down.\n3. Click into the box below, then 📥 Insert on the floating panel. Your clipboard stays as it was.', accelLabel(S.hotkey)), 'body pre gap-8'));
+  add(root, p(fmt('1. Press %1$s (or click Start) and say a sentence.\n2. Press it again to stop. ' + S.appName + ' writes it down.\n3. Click into the box below, then 📥 Insert on the floating panel. Your clipboard stays as it was.', accelLabel(S.hotkey)), 'body pre gap-8'));
   const box = h('div', { class: 'gap-16' });
   recordControls(box, 'Start');
   root.append(box);
   const practice = h('textarea', { class: 'editor gap-16', placeholder: 'Insert here', rows: 3 });
-  const done = p('That\'s it. It works the same in any app: start, talk, stop, insert. Your notes are saved in Dictate & Delegate, where you can also copy them or switch back to exactly what you said.', 'ok gap-12 hidden');
+  const done = p('That\'s it. It works the same in any app: start, talk, stop, insert. Your notes are saved in ' + S.appName + ', where you can also copy them or switch back to exactly what you said.', 'ok gap-12 hidden');
   const finish = btn('Continue', 'primary hidden', nextSetupPage, { block: true, tall: true });
   const skip = btn('Skip', 'quiet', nextSetupPage, { block: true });
   practice.addEventListener('input', () => {
@@ -816,7 +1003,7 @@ function pageAssistant(root, onboarding) {
   const l = S.link;
   if (onboarding) {
     steps(root, false);
-    heading(root, 'Connect your assistant', 'Optional. Without it, Dictate & Delegate is a dictation app.');
+    heading(root, 'Connect your assistant', 'Optional. Without it, ' + S.appName + ' is a dictation app.');
   } else heading(root, 'Assistant');
   if (l.why && ui.notice && ui.notice.ok) ui.notice = null; // Not true any more.
   const result = resultLine('link');
@@ -889,15 +1076,17 @@ function updateLine() {
 }
 
 async function pageHome(root) {
-  add(root, h('h1', { class: 'title' }, 'Dictate & Delegate'));
+  add(root, h('h1', { class: 'title' }, S.appName));
   add(root, updateBanner());
   add(root, needsLinkCard());
-  if (!S.keys.openrouter) add(root, h('button', { class: 'card warncard clickable gap-12 btn block', style: 'height:auto;padding:14px 16px;justify-content:flex-start', onclick: () => open('key') }, strong('Add your OpenRouter key to start dictating')));
+  if (S.cloud && S.cloud.on && !S.cloud.signedIn) add(root, h('button', { class: 'card warncard clickable gap-12 btn block', style: 'height:auto;padding:14px 16px;justify-content:flex-start', onclick: () => open('access') }, strong('Signed out of the cloud. Sign in to go on.')));
+  else if (!S.keys.openrouter) add(root, h('button', { class: 'card warncard clickable gap-12 btn block', style: 'height:auto;padding:14px 16px;justify-content:flex-start', onclick: () => open('key') }, strong('Add your OpenRouter key to start dictating')));
   else if (S.permissions.microphone === 'denied' || S.permissions.microphone === 'restricted')
     add(root, h('button', { class: 'card warncard clickable gap-12 btn block', style: 'height:auto;padding:14px 16px;justify-content:flex-start', onclick: () => open('start') }, strong('Finish setup to start dictating')));
   const rec = h('div', { class: 'gap-16' });
   recordControls(rec, 'Start dictating');
   root.append(rec);
+  add(root, h('div', { class: 'gap-12' }, btn('🌐 Translator: a conversation in two languages', 'outline', () => act(() => api('openTranslator')), { block: true })));
   add(root, h('div', { class: 'gap-12' }, btn('📝 Live transcript of the mic and the Mac', 'outline', () => act(() => api('openTranscript')), { block: true })));
   if ((S.link.configured || S.link.needsLink) && S.handsFreeAvailable) {
     const snap = await api('call').catch(() => null);
@@ -920,13 +1109,19 @@ async function pageHome(root) {
     if (data.moreNeeds) add(root, h('div', { class: 'btns gap-4' }, btn('More in All notes', 'quiet', () => go('notes'))));
   }
   const max = Math.max(0, ...data.month.days);
-  add(root, h(
+  if (S.cloud && S.cloud.on) {
+    const left = S.cloud.credits && S.cloud.credits.left;
+    if (S.cloud.signedIn) add(root, h('button', { class: 'card panel month gap-16 btn block', style: 'height:auto;display:block;text-align:left;font-weight:400', onclick: () => open('access') },
+      h('div', { class: 'muted' }, 'Your cloud credits'),
+      h('div', { class: 'amount' }, typeof left === 'number' ? credits(left) : '…'),
+      p('What they went to, and your account ›', 'muted small gap-8')));
+  } else add(root, h(
     'button',
     { class: 'card panel month gap-16 btn block', style: 'height:auto;display:block;text-align:left;font-weight:400', onclick: () => open('usage') },
     h('div', { class: 'head-row' }, h('span', { class: 'muted' }, fmt('%1$s so far', monthName(0))), h('span', { class: 'muted small' }, data.month.talked)),
     h('div', { class: 'amount' }, data.month.spent),
     h('div', { class: 'bars', 'aria-hidden': 'true' }, data.month.days.map((d, i) => h('div', { class: i === 13 ? 'today' : '', style: 'height:' + (max <= 0 ? 2 : Math.max(2, Math.round((40 * d) / max))) + 'px' }))),
-    p('Days without dictation cost nothing.', 'muted small gap-8'),
+    p(S.keys.soniox ? 'Without the translator’s Soniox minutes: soniox.com shows those.' : 'Days without dictation cost nothing.', 'muted small gap-8'),
   ));
   add(root, card(
     'list gap-8',
@@ -1192,6 +1387,7 @@ async function pageActivity(root) {
 }
 
 async function pageUsage(root) {
+  if (S.cloud && S.cloud.on) return open('access'); // Counted in credits there.
   const m = ui.usageMonth;
   add(root, back());
   add(root, h('div', { class: 'head-row' }, h('h1', { class: 'title' }, monthName(m)), h('div', { class: 'btns' }, btn('‹ Earlier', 'quiet', () => {
@@ -1216,10 +1412,12 @@ function pageSettings(root) {
   heading(root, 'Settings');
   const L = S.labels;
   add(root, [
+    S.cloud ? [label('Access'), card('list', row({ title: 'Cloud or own keys', sub: S.cloud.on ? (S.cloud.signedIn ? 'Cloud, signed in as ' + S.cloud.name : 'Cloud, signed out') : 'Your own keys', onclick: () => { ui.accessTab = ''; open('access'); } }))] : null,
     label('Models & providers'),
     card('list',
-      row({ title: 'OpenRouter key', sub: S.keys.openrouter ? 'Saved on this Mac · speech, decisions and Refine' : 'Not set', onclick: () => open('key') }),
-      row({ title: 'Anthropic key', sub: S.keys.anthropic ? 'Saved on this Mac · Refine uses your Anthropic credits' : 'Optional · Refine on your Anthropic credits', onclick: () => open('anthropic') }),
+      S.cloud && S.cloud.on ? null : row({ title: 'Soniox key', sub: S.keys.soniox ? 'Saved on this Mac · translator and live transcripts' : 'Optional · the translator word by word', onclick: () => open('soniox') }),
+      S.cloud && S.cloud.on ? null : row({ title: 'OpenRouter key', sub: S.keys.own ? 'Saved on this Mac · speech, decisions and Refine' : 'Not set', onclick: () => open('key') }),
+      row({ title: 'Anthropic key', sub: S.keys.anthropic ? (S.cloud && S.cloud.on ? 'Saved on this Mac · not used in cloud mode' : 'Saved on this Mac · Refine uses your Anthropic credits') : 'Optional · Refine on your Anthropic credits', onclick: () => open('anthropic') }),
       row({ title: 'Voice-to-text', sub: L.speech, onclick: () => open('models') }),
       row({ title: 'Text-to-speech', sub: L.voice, onclick: () => open('voices') }),
       row({ title: 'Refine', sub: L.refineModel, onclick: () => open('refineModel') })),
@@ -1235,7 +1433,7 @@ function pageSettings(root) {
       row({ title: 'About you', sub: L.about, onclick: () => open('aboutyou') })),
     label('Assistant'),
     card('list', row({ title: 'Connection', sub: L.connection, onclick: () => open('assistant') })),
-    label('Using Dictate & Delegate'),
+    label('Using ' + S.appName),
     card('list',
       row({ title: 'Start and insert', sub: fmt('Shortcut %1$s · %2$s', accelLabel(S.hotkey), S.permissions.accessibility ? (S.mac.insertMethod === 'direct' ? 'Insert types directly' : 'Insert pastes with ⌘V') : 'Insert copies'), onclick: () => open('start') }),
       row({ title: 'Hands-free', sub: 'Send words and timing', onclick: () => open('hfsettings') }),
@@ -1250,15 +1448,15 @@ function pageSettings(root) {
       row({ title: 'Network log', sub: "Every connection to your assistant and the models, with error answers: see or copy it when something didn't arrive", onclick: () => open('netlog') }),
       prefRow('Window log', 'Logs what opens windows and takes the focus, for a bug report', 'windowLog', S.windowLog),
       row({ title: 'Copy window log', sub: 'Paste it where you report the problem', onclick: () => act(() => api('copyWindowLog'), toast) }),
-      row({ title: 'Delete local data', sub: "Notes, audio, templates, keys, your assistant's link and settings", onclick: deleteLocalData, warn: true })),
+      row({ title: 'Delete local data', sub: "Notes, transcripts, audio, templates, keys, your assistant's link and settings", onclick: deleteLocalData, warn: true })),
     S.telemetry && (S.link.configured || (S.everything && S.everything.waiting)) ? [label('Problems and speed'), problemsCard()] : null,
     label('About'),
     card('list',
-      h('div', { class: 'row' }, p("Your voice and text go only to the providers you choose. There's no Dictate & Delegate server.", 'muted')),
+      h('div', { class: 'row' }, p(S.cloud && S.cloud.on ? 'In cloud mode your voice and text go through ' + S.cloud.host + ' to the providers.' + ownInCalls() : 'Your voice and text go only to the providers you choose. With your own keys nothing goes through a server of this app' + (S.beta ? '; only the check for a new version asks one.' : '.'), 'muted')),
       row({ title: 'Source code', sub: 'Open source, MIT License · github.com/Philipp258/dictate-and-delegate', onclick: () => openUrl(S.sourceUrl) }),
       row({ title: 'Report a problem', sub: 'On GitHub', onclick: () => openUrl(S.sourceUrl + '/issues') }),
       row({ title: 'Check for updates', sub: updateLine(), id: 'check-updates', onclick: () => act(() => api('checkUpdates')) })),
-    p('Dictate & Delegate ' + S.version, 'muted small center gap-16'),
+    p(S.appName + ' ' + S.version, 'muted small center gap-16'),
   ]);
 }
 
@@ -1332,7 +1530,7 @@ async function deleteAudio() {
 async function deleteLocalData() {
   const ok = await confirmDialog({
     title: 'Delete local data?',
-    message: "Dictate & Delegate has no server, so everything it keeps is on this Mac. This deletes your notes, audio, templates, words, About you, your OpenRouter, Anthropic and live transcription keys, your assistant's link and settings. It can't be undone. Your accounts at OpenRouter and Anthropic stay as they are.",
+    message: "This deletes what " + S.appName + " keeps on this Mac: your notes, transcripts and conversations, audio, templates, words, About you, your OpenRouter, Anthropic and live transcription keys, your assistant's link and settings. It can't be undone. Your accounts at OpenRouter and Anthropic stay as they are." + (S.cloud && S.cloud.signedIn ? ' So does your cloud account with its credits; this Mac is signed out of it.' : ''),
     ok: 'Delete everything',
     cancel: 'Keep',
     danger: true,
@@ -1361,7 +1559,7 @@ async function importSettings() {
 }
 
 async function pageModels(root) {
-  heading(root, 'Speech model', 'Dictate & Delegate uses this model for every note.');
+  heading(root, 'Speech model', S.appName + ' uses this model for every note.');
   const list = h('div', { class: 'gap-8' });
   const foot = p('', 'muted small gap-16');
   const draw = async () => {
@@ -1469,7 +1667,7 @@ function pageRefineModel(root) {
       draw();
     });
     const rows = h('div');
-    list.replaceChildren(search, rows, p('Prices per million tokens in / out, from OpenRouter.', 'muted small gap-12'));
+    list.replaceChildren(search, rows, p('Prices per million tokens in / out' + (S.cloud && S.cloud.on ? '.' : ', from OpenRouter.'), 'muted small gap-12'));
     draw();
     if (first && direct) render();
   };
@@ -1494,7 +1692,7 @@ function pageRefine(root) {
 
 async function pageTemplates(root) {
   heading(root, 'Templates', "Keep texts you write again and again, like an application for an apartment. Then dictate which one you want and what's different this time.");
-  add(root, card('panel gap-16', label('You say'), p('“Use my apartment application for the two-room flat on Hauptstraße 5, the viewing is on Saturday, and mention that I work from home.”', 'body gap-4'), p('Click ✨ Refine and Dictate & Delegate writes your application with these details, ready to paste.', 'muted gap-4')));
+  add(root, card('panel gap-16', label('You say'), p('“Use my apartment application for the two-room flat on Hauptstraße 5, the viewing is on Saturday, and mention that I work from home.”', 'body gap-4'), p('Click ✨ Refine and ' + S.appName + ' writes your application with these details, ready to paste.', 'muted gap-4')));
   const all = await api('templates');
   if (!all.length) add(root, p('No templates yet.', 'muted gap-16'));
   else add(root, card('list gap-16', all.map((t) => row({ title: t.name.trim() ? t.name : 'Untitled', sub: t.preview, onclick: () => open('template', { id: t.id }) }))));
@@ -1554,7 +1752,7 @@ async function pageWords(root) {
 }
 
 async function pageAboutYou(root) {
-  heading(root, 'About you', 'Helps Dictate & Delegate spell names right and process each note for its purpose.');
+  heading(root, 'About you', 'Helps ' + S.appName + ' spell names right and process each note for its purpose.');
   const a = await api('aboutYou');
   let selected = a.selected.slice();
   const topics = h('div', { class: 'chips gap-12' }, a.topics.map((t) => {
@@ -1570,7 +1768,7 @@ async function pageAboutYou(root) {
   }));
   const about = h('textarea', { rows: 5, maxlength: 2000, placeholder: 'For example: I build an app called Dictate & Delegate. Jana is a colleague. Write numbers as digits.' });
   about.value = a.about;
-  add(root, [strong('What you usually dictate', 'gap-16'), topics, strong('Anything else Dictate & Delegate should know?', 'gap-24'), h('div', { class: 'gap-8' }, autosave(about, (v) => api('setAbout', v)))]);
+  add(root, [strong('What you usually dictate', 'gap-16'), topics, strong('Anything else ' + S.appName + ' should know?', 'gap-24'), h('div', { class: 'gap-8' }, autosave(about, (v) => api('setAbout', v)))]);
 }
 
 // ------------------------------------------------------------------ start (Mac)
@@ -1616,7 +1814,7 @@ async function pageStart(root) {
     microphoneCard(),
     accessCard(),
     h('div', { class: 'btns gap-12' }, btn('Test Insert in the app behind', 'quiet', async () => {
-      const r = await attempt(null, () => api('testInsert', 'Dictate & Delegate inserted this.'));
+      const r = await attempt(null, () => api('testInsert', S.appName + ' inserted this.'));
       if (r && r.how) toast(r.how === 'copied' ? 'Copied instead, paste with ⌘V' : '✓ Inserted');
     })),
     p('Not needed: screen recording, contacts, location.', 'muted small gap-12'),
@@ -1855,6 +2053,9 @@ async function pageLive(root) {
 
 const PAGES = {
   welcome: pageWelcome,
+  access1: (r) => pageAccess(r, true),
+  access: (r) => pageAccess(r, false),
+  soniox: pageSoniox,
   key1: (r) => pageKey(r, true),
   allow1: pageAllow,
   how1: pageHow,
@@ -1891,6 +2092,7 @@ const PAGES = {
 /** Pages main.js may ask for, mapped to this window's; before setup is done, the setup ones. */
 function target(page) {
   const onboarded = S ? S.onboarded : true;
+  if (!onboarded && page === 'access') return 'access1';
   if (!onboarded && page === 'assistant') return 'assistant1';
   if (!onboarded && page === 'key') return 'key1';
   return PAGES[page] ? page : 'home';
@@ -1901,7 +2103,10 @@ for (const type of ['dragover', 'drop']) document.addEventListener(type, (e) => 
 
 for (const b of document.querySelectorAll('#sidebar .nav')) b.addEventListener('click', () => go(b.dataset.section));
 
-dd.on('navigate', (page) => (String(page).startsWith('note:') ? go('note', { id: String(page).slice(5) }) : go(target(page))));
+/** "access:{…}": a cloud's invitation or sign-in link you opened. */
+const linked = (page) => (String(page).startsWith('access:') ? JSON.parse(decodeURIComponent(String(page).slice(7))) : null);
+
+dd.on('navigate', (page) => (linked(page) ? go(target('access'), linked(page)) : String(page).startsWith('note:') ? go('note', { id: String(page).slice(5) }) : go(target(page))));
 
 dd.on('event', (name, payload) => {
   switch (name) {
@@ -1938,7 +2143,9 @@ window.addEventListener('focus', () => {
 });
 
 (async () => {
-  const first = new URLSearchParams(location.search).get('page') || '';
+  const query = new URLSearchParams(location.search);
+  const first = query.get('page') || '';
+  if (query.get('app')) document.getElementById('brand').textContent = document.title = query.get('app');
   try {
     S = await api('state');
   } catch (e) {
@@ -1948,6 +2155,9 @@ window.addEventListener('focus', () => {
     // From a "not written down / not sent" notification: that note.
     ui.page = 'note';
     ui.params = { id: first.slice(5) };
+  } else if (linked(first)) {
+    ui.page = target('access');
+    ui.params = linked(first);
   } else ui.page = first ? target(first) : S && S.onboarded ? 'home' : 'welcome';
   render(true);
 })();

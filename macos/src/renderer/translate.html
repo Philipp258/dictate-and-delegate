@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="bubbles.css">
+<link rel="stylesheet" href="translate.css">
+<title>Translator</title></head>
+<body>
+<section id="setup" hidden>
+  <div class="drag"></div>
+  <div class="page">
+    <h1>Translator</h1>
+    <p class="sub">Both sides of a conversation, in both languages, while you talk.</p>
+    <div class="label" id="l-where">What is it for?</div>
+    <div class="cards" id="where" role="radiogroup" aria-labelledby="l-where"></div>
+    <div class="langs">
+      <label><span id="minelabel">You speak</span><select id="mine"></select></label>
+      <button id="swap" title="Swap the languages" aria-label="Swap the languages">⇄</button>
+      <label id="theirsbox"><span>They speak</span><select id="theirs"></select></label>
+    </div>
+    <div id="talkonly">
+      <div class="label" id="l-role">What should the app do besides translating?</div>
+      <div class="chips" id="role" role="radiogroup" aria-labelledby="l-role"></div>
+      <p class="hint" id="rolehint"></p>
+      <label class="check"><input type="checkbox" id="read"><span><b>Read translations aloud</b><small id="readhint"></small></span></label>
+    </div>
+    <details id="more">
+      <summary>More</summary>
+      <div id="silencebox"><div class="label" id="l-silence">Someone is finished after a pause of</div><div class="chips" id="silence" role="radiogroup" aria-labelledby="l-silence"></div></div>
+      <div id="servicebox"><div class="label" id="l-service">Listens with</div><div class="chips" id="service" role="radiogroup" aria-labelledby="l-service"></div><p class="hint" id="servicehint"></p></div>
+      <label class="check"><input type="checkbox" id="keep"><span><b>Keep the sound</b><small>As a sound file on this Mac, about 115 MB an hour. Off: only the text is kept.</small></span></label>
+    </details>
+    <div id="problem" class="error" hidden></div>
+    <div id="needs" class="needs" hidden></div>
+    <button id="start" class="primary big">Start</button>
+    <p class="hint center" id="account"></p>
+  </div>
+</section>
+
+<section id="live" hidden>
+  <header>
+    <div class="status"><span id="dot" class="dot"></span><span id="status" role="status"></span><span id="timer"></span><span id="credits"></span></div>
+    <div class="actions">
+      <button id="aloud" title="Read translations aloud"></button>
+      <button id="float" title="A small window on top of the call">Small window</button>
+      <button id="pause">Pause</button>
+      <button id="end" class="end">End</button>
+    </div>
+  </header>
+  <div id="bar" class="bar"><span id="what"></span><label id="liverole">Helps with <select id="role2"></select></label></div>
+  <div id="notices"></div>
+  <div id="scroller" tabindex="0" aria-label="The conversation"></div>
+  <div id="empty"></div>
+  <button id="newest" hidden>↓ Newest</button>
+  <footer id="after" hidden><span id="kept"></span><button id="saved">Show it there</button><button id="again" class="primary">New conversation</button></footer>
+</section>
+<script src="bubbles.js"></script>
+<script src="translate.js"></script>
+</body></html>

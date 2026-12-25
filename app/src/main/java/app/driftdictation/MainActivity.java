@@ -22,16 +22,17 @@ import java.util.concurrent.*;
 import org.json.JSONObject;
 
 public final class MainActivity extends Activity {
-  private final Handler main = new Handler(Looper.getMainLooper());
-  private final ExecutorService io = Executors.newSingleThreadExecutor();
-  private final Deque<String> stack = new ArrayDeque<>();
+  final Handler main = new Handler(Looper.getMainLooper());
+  final ExecutorService io = Executors.newSingleThreadExecutor();
+  final Deque<String> stack = new ArrayDeque<>();
   private Ui ui;
   private Vault vault;
-  private SharedPreferences prefs;
+  SharedPreferences prefs;
   private Profile profile;
   private ModelCatalog catalog;
-  private LinearLayout content;
-  private String page = "", noteId = "", redoSession = "", templateId = "";
+  LinearLayout content;
+  String page = "";
+  private String noteId = "", redoSession = "", templateId = "";
   static final String SOURCE_URL = "https://github.com/Philipp258/dictate-and-delegate";
   private long seenRevision = Long.MIN_VALUE;
   private boolean loading, reloadNotes, allowScreenshots;
@@ -64,6 +65,10 @@ public final class MainActivity extends Activity {
     return m;
   }
 
+  private CloudPages cloudPages;
+  /** Home was drawn while a conversation or subtitles were going on. */
+  private boolean talking;
+
   /** What came of a connection page's button, shown once. */
   private String notice = "";
   private boolean noticeOk;
@@ -81,9 +86,11 @@ public final class MainActivity extends Activity {
   @Override
   public void onCreate(Bundle saved) {
     super.onCreate(saved);
+    Ui.theme(this);
     I18n.init(this);
     QuietNotifications.initialize(this);
     ui = new Ui(this);
+    cloudPages = new CloudPages(this, ui);
     vault = new Vault(this);
     prefs = getSharedPreferences("settings", 0);
     profile = new Profile(prefs);
@@ -157,12 +164,14 @@ public final class MainActivity extends Activity {
   }
 
   /** The tile or the floating button open Dictate & Delegate on a page, e.g. the key when there is none; a link opened or scanned, on its page. */
-  private void openFromIntent(Intent intent) {
+  void openFromIntent(Intent intent) {
     String target = intent == null ? null : intent.getStringExtra("open");
     Uri link = intent == null ? null : intent.getData();
     if (link != null && LinkClient.Address.SCHEME.equalsIgnoreCase(link.getScheme())) {
       intent.setData(null);
-      linkOpened(link.toString());
+      Cloud.Link cloud = Cloud.Link.parse(link.toString());
+      if (cloud != null) cloudPages.opened(cloud);
+      else linkOpened(link.toString());
       return;
     }
     if ("note".equals(target) && prefs.getBoolean("onboarded", false)) {
@@ -189,8 +198,12 @@ public final class MainActivity extends Activity {
         show("connect");
         return;
       }
-      if (target.equals("live")) stack.push("settings"); // From the live transcript: its key.
-      show(target.equals("key") ? "key" : target.equals("handsfree") ? "handsfree" : target.equals("live") ? "live" : "home");
+      if (target.equals("live") || target.equals("access")) stack.push("settings"); // From the live transcript: its key.
+      if (target.equals("soniox") || target.equals("cloud")) { // From the translator.
+        stack.push("settings");
+        cloudPages.forgetShown();
+      }
+      show(target.equals("key") ? "key" : target.equals("handsfree") ? "handsfree" : target.equals("live") ? "live" : List.of("access", "soniox", "cloud").contains(target) ? target : "home");
       if (message != null) toast(message);
     }
   }
@@ -278,7 +291,8 @@ public final class MainActivity extends Activity {
 
   // ---------------------------------------------------------------- navigation
 
-  private void open(String next) {
+  void open(String next) {
+    if (next.equals("cloud")) cloudPages.forgetShown();
     stack.push(page);
     show(next);
   }
@@ -288,7 +302,7 @@ public final class MainActivity extends Activity {
     else show(stack.pop());
   }
 
-  private void show(String next) {
+  void show(String next) {
     if (page.equals("note")) saveEdits();
     page = next;
     if (!allowScreenshots
@@ -328,6 +342,12 @@ public final class MainActivity extends Activity {
     switch (next) {
       case "welcome" -> welcomePage();
       case "key1" -> keyPage(true);
+      case "access1" -> cloudPages.access(true);
+      case "access" -> cloudPages.access(false);
+      case "cloud1" -> cloudPages.cloud(true);
+      case "cloud" -> cloudPages.cloud(false);
+      case "soniox1" -> cloudPages.soniox(true);
+      case "soniox" -> cloudPages.soniox(false);
       case "allow1" -> allowPage();
       case "how1" -> howPage();
       case "start1" -> startPage();
@@ -371,19 +391,27 @@ public final class MainActivity extends Activity {
     return v;
   }
 
-  private void heading(String back, String title, String subtitle) {
+  void heading(String back, String title, String subtitle) {
     if (back != null) content.addView(ui.back(back, v -> goBack()));
     ui.add(content, ui.title(title, 30), back == null ? 8 : 4);
     if (subtitle != null) ui.add(content, ui.text(subtitle, 15, Ui.MUTED), 8);
   }
 
   /** Setup pages in order, after the welcome page; the last one (your assistant) is optional. */
+  private List<String> setup() {
+    boolean cloud = page.equals("cloud1") || Cloud.on();
+    return BuildConfig.BETA ? CloudPages.setup(cloud) : cloud ? SETUP_CLOUD : SETUP;
+  }
+
+  private static final List<String> SETUP_CLOUD =
+      List.of("cloud1", "allow1", "how1", "start1", "insert1", "try1", "connect1");
+
   private static final List<String> SETUP =
       List.of("key1", "allow1", "how1", "start1", "insert1", "try1", "connect1");
 
   /** Progress dots for the setup page shown now, and an optional Skip to the next page. */
-  private void steps(boolean skippable) {
-    List<String> pages = SETUP;
+  void steps(boolean skippable) {
+    List<String> pages = setup();
     int current = Math.max(0, pages.indexOf(page));
     LinearLayout row = ui.horizontal();
     for (int i = 0; i < pages.size(); i++) {
@@ -405,8 +433,8 @@ public final class MainActivity extends Activity {
     ui.add(content, row, 8);
   }
 
-  private void nextSetupPage() {
-    List<String> pages = SETUP;
+  void nextSetupPage() {
+    List<String> pages = setup();
     int i = pages.indexOf(page);
     if (i >= 0 && i + 1 < pages.size()) open(pages.get(i + 1));
     else finishSetup();
@@ -418,7 +446,7 @@ public final class MainActivity extends Activity {
     show("home");
   }
 
-  private void continueButton(String label) {
+  void continueButton(String label) {
     spacer();
     ui.add(content, ui.button(label, Ui.Kind.PRIMARY, v -> nextSetupPage()), 24);
   }
@@ -431,7 +459,7 @@ public final class MainActivity extends Activity {
     LinearLayout page1 = ui.card(Ui.BG, Ui.LINE);
     page1.addView(ui.label(tr("Article")));
     View photo = new View(this);
-    photo.setBackground(ui.shape(0xffd8dcd3, 0, 8));
+    photo.setBackground(ui.shape(Ui.LINE, 0, 8));
     page1.addView(photo, new LinearLayout.LayoutParams(-1, ui.dp(70)));
     FrameLayout.LayoutParams p1 = new FrameLayout.LayoutParams(ui.dp(170), ui.dp(200));
     p1.leftMargin = ui.dp(28);
@@ -448,6 +476,16 @@ public final class MainActivity extends Activity {
     pp.bottomMargin = ui.dp(32);
     art.addView(pill, pp);
     content.addView(art, new LinearLayout.LayoutParams(-1, ui.dp(300)));
+    if (BuildConfig.BETA) {
+      content.removeAllViews();
+      content.addView(cloudPages.art(), new LinearLayout.LayoutParams(-1, ui.dp(270)));
+      ui.add(content, ui.title(tr("Talk with anyone."), 34), 28);
+      ui.add(content, ui.text(tr("Two people, two languages: put the phone between you and talk. The app writes down and translates both, and reads it aloud if you like. It also shows subtitles for what you hear, and does everything Dictate & Delegate does."), 16, Ui.MUTED), 12);
+      ui.add(content, ui.text(tr("This is a test version, an app of its own: your normal Dictate & Delegate stays as it is."), 14, Ui.MUTED), 12);
+      spacer();
+      ui.add(content, ui.button(tr("Get started"), Ui.Kind.PRIMARY, v -> open(setup().get(0))), 24);
+      return;
+    }
     ui.add(content, ui.title(tr("Talk anywhere."), 34), 28);
     ui.add(
         content,
@@ -457,9 +495,9 @@ public final class MainActivity extends Activity {
             Ui.MUTED),
         12);
     spacer();
-    ui.add(content, ui.button(tr("Get started"), Ui.Kind.PRIMARY, v -> open(SETUP.get(0))), 24);
+    ui.add(content, ui.button(tr("Get started"), Ui.Kind.PRIMARY, v -> open(setup().get(0))), 24);
     TextView note =
-        ui.text(tr("Open source. Your own OpenRouter key, no Dictate & Delegate server in between."), 13, Ui.MUTED);
+        ui.text(tr("Open source. With your own OpenRouter key nothing goes through a server of this app."), 13, Ui.MUTED);
     note.setGravity(Gravity.CENTER);
     ui.add(content, note, 12);
   }
@@ -468,11 +506,11 @@ public final class MainActivity extends Activity {
   private void keyPage(boolean onboarding) {
     boolean saved = OpenRouter.hasKey(this);
     if (onboarding) {
-      steps(false);
+      steps(BuildConfig.BETA && !saved); // A Soniox key alone can translate too.
       heading(
           null,
           tr("Your OpenRouter key"),
-          tr("Dictate & Delegate calls the speech and text models through OpenRouter, with your own key. You pay OpenRouter for what you use; Dictate & Delegate has no server and takes no cut."));
+          tr("With your own keys, what you say and write goes straight from this phone to the services, and you pay them for what you use. Dictate & Delegate takes no cut. Only in cloud mode does it go through a server, paid with credits."));
     } else
       heading(
           tr("Settings"),
@@ -512,6 +550,7 @@ public final class MainActivity extends Activity {
             Ui.MUTED),
         4);
     if (onboarding) {
+      if (!BuildConfig.BETA) ui.add(content, ui.button(tr("I have an invite"), Ui.Kind.QUIET, v -> open("cloud1")), 4);
       if (saved) continueButton(tr("Continue"));
       return;
     }
@@ -697,7 +736,7 @@ public final class MainActivity extends Activity {
     ui.add(
         data,
         ui.text(
-            tr("• Your notes, audio, words and templates stay on this phone.\n• To write down what you said, your recording goes straight to OpenRouter with your key, and on to the speech model's provider. If you have templates, the text goes the same way to Jev, a fast model that picks the template you named, with your template names. When you refine it, it goes to the text model, with what you told Dictate & Delegate about you, your words, the template you named and what you attached.\n• In calls, the text of what you say also goes to Jev the same way, to tell whether you're done.\n• With your own key for AssemblyAI, ElevenLabs or Anthropic, live transcription or Refine goes straight to that provider instead.\n• If you connect an assistant, what you say to it goes to the address of its link: calls, dictations you send, with what you attached, and failure reports.\n• Dictate & Delegate has no server and collects nothing. OpenRouter and the model providers handle the data under their own policies."),
+            CloudPages.facts(),
             14,
             Ui.BODY),
         6);
@@ -1228,7 +1267,7 @@ public final class MainActivity extends Activity {
     for (int a = 0; a < Assistants.COUNT; a++) {
       if (!Assistants.needsLink(this, a)) continue;
       int assistant = a;
-      LinearLayout card = ui.add(content, ui.card(0xfffde3d8, 0), 12);
+      LinearLayout card = ui.add(content, ui.card(Ui.WARN_SOFT, 0), 12);
       card.addView(ui.strong(needsLinkTitle(a), 15));
       ui.add(card, ui.text(tr("Since this update the app reaches it over a link. Paste yours to go on."), 14, Ui.BODY), 4);
       ui.add(card, ui.button(tr("Paste the link"), Ui.Kind.OUTLINE, v -> openConnection(assistant)), 8);
@@ -1307,7 +1346,7 @@ public final class MainActivity extends Activity {
   }
 
   /** Runs something on the network, then says what came of it; again: the page is drawn anew when it worked. */
-  private void connecting(Button button, TextView result, String working, boolean again, Connecting task) {
+  void connecting(Button button, TextView result, String working, boolean again, Connecting task) {
     if (button != null) button.setEnabled(false);
     result.setVisibility(View.VISIBLE);
     result.setTextColor(Ui.MUTED);
@@ -1345,7 +1384,7 @@ public final class MainActivity extends Activity {
         .start();
   }
 
-  private interface Connecting {
+  interface Connecting {
     String run() throws Exception;
   }
 
@@ -1416,22 +1455,35 @@ public final class MainActivity extends Activity {
 
   private void homePage() {
     LinearLayout top = ui.horizontal();
-    top.addView(ui.title("Dictate & Delegate", 26), new LinearLayout.LayoutParams(0, -2, 1));
+    top.addView(ui.title(BuildConfig.BETA ? getString(R.string.app_name) : "Dictate & Delegate", 26), new LinearLayout.LayoutParams(0, -2, 1));
     top.addView(ui.button(tr("Settings"), Ui.Kind.QUIET, v -> open("settings")));
     content.addView(top);
     updateBanner();
     needsLink();
-    if (!OpenRouter.hasKey(this)) {
-      LinearLayout warn = ui.add(content, ui.card(0xfffde3d8, 0), 12);
+    if (Cloud.on()) {
+      TextView credits = ui.text(CloudPages.line() + " ›", 14, Cloud.low || !Cloud.signedIn() ? Ui.WARN : Ui.MUTED);
+      credits.setMinHeight(ui.dp(40));
+      credits.setGravity(Gravity.CENTER_VERTICAL);
+      credits.setOnClickListener(v -> open("cloud"));
+      content.addView(credits);
+    }
+    talking = cloudPages.running(content);
+    if (BuildConfig.BETA && !talking) cloudPages.home(content);
+    if (Cloud.on() && !Cloud.signedIn()) {
+      LinearLayout warn = ui.add(content, ui.card(Ui.WARN_SOFT, 0), 12);
+      warn.addView(ui.strong(tr("Sign in to the cloud to use the app"), 15));
+      warn.setOnClickListener(v -> open("cloud"));
+    } else if (!OpenRouter.ready(this)) {
+      LinearLayout warn = ui.add(content, ui.card(Ui.WARN_SOFT, 0), 12);
       warn.addView(ui.strong(tr("Add your OpenRouter key to start dictating"), 15));
       warn.setOnClickListener(v -> open("key"));
     } else if (!microphone()) {
-      LinearLayout warn = ui.add(content, ui.card(0xfffde3d8, 0), 12);
+      LinearLayout warn = ui.add(content, ui.card(Ui.WARN_SOFT, 0), 12);
       warn.addView(ui.strong(tr("Finish setup to start dictating"), 15));
       warn.setOnClickListener(v -> open("setup"));
     }
     if (android.os.Build.VERSION.SDK_INT >= 33
-        && OpenRouter.hasKey(this)
+        && OpenRouter.ready(this)
         && !prefs.getBoolean("askedNotifications", false)
         && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
       // A recording not written down or a note not sent shows as a notification: ask once.
@@ -1491,6 +1543,7 @@ public final class MainActivity extends Activity {
             Ui.Kind.OUTLINE,
             v -> startActivity(new Intent(this, TranscriptActivity.class))),
         8);
+    if (!BuildConfig.BETA && !talking) cloudPages.small(content);
     LinearLayout attach = ui.horizontal();
     int attached = new Attachments(this).pending().size();
     attach.addView(
@@ -1517,7 +1570,7 @@ public final class MainActivity extends Activity {
     }
     monthBox = ui.add(content, ui.card(Ui.PANEL, 0), 14);
     monthBox.setPadding(ui.dp(18), ui.dp(18), ui.dp(18), ui.dp(18));
-    monthBox.setOnClickListener(v -> open("usage"));
+    monthBox.setOnClickListener(v -> open(Cloud.on() ? "cloud" : "usage"));
     monthBox.addView(ui.text(tr("%1$s so far", monthName(0)), 14, Ui.MUTED));
     LinearLayout models = ui.add(content, ui.card(Ui.BG, Ui.LINE), 8);
     models.setPadding(0, 0, 0, 0);
@@ -1618,7 +1671,7 @@ public final class MainActivity extends Activity {
         ui.add(needsBox, ui.button(tr("More in All notes"), Ui.Kind.QUIET, v -> open("notes")), 2);
         break;
       }
-      LinearLayout card = ui.add(needsBox, ui.card(0xfffde3d8, 0), 6);
+      LinearLayout card = ui.add(needsBox, ui.card(Ui.WARN_SOFT, 0), 6);
       TextView head = ui.text(DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(new Date(n.created())) + " · " + AudioFiles.elapsed((long) (e.duration() * 1000)) + (e.text().isBlank() ? "" : " · " + preview(n)), 13, Ui.MUTED);
       head.setSingleLine(true);
       head.setEllipsize(TextUtils.TruncateAt.END);
@@ -1710,6 +1763,10 @@ public final class MainActivity extends Activity {
       if (ago >= 0 && ago < 14) days[13 - ago] += e.cost().doubleValue();
     }
     monthBox.removeAllViews();
+    if (Cloud.on()) { // No money here, and the credits stand at the top of the page.
+      monthBox.addView(ui.text(tr("Dictated in %1$s: %2$s", monthName(0), duration(seconds)), 14, Ui.MUTED));
+      return;
+    }
     LinearLayout head = ui.horizontal();
     head.addView(
         ui.text(tr("%1$s so far", monthName(0)), 14, Ui.MUTED), new LinearLayout.LayoutParams(0, -2, 1));
@@ -2151,7 +2208,7 @@ public final class MainActivity extends Activity {
         }
       return;
     }
-    LinearLayout card = ui.add(content, ui.card(st.problem() ? 0xfffde3d8 : Ui.PANEL, 0), 12);
+    LinearLayout card = ui.add(content, ui.card(st.problem() ? Ui.WARN_SOFT : Ui.PANEL, 0), 12);
     card.addView(ui.text(st.line(), 14, st.problem() ? Ui.WARN : Ui.BODY));
     Ui.Flow buttons = ui.add(card, ui.flow(), 8);
     if (transcribing)
@@ -2857,6 +2914,9 @@ public final class MainActivity extends Activity {
     ui.add(content, ui.label(tr("Models & providers")), 22);
     LinearLayout models = ui.add(content, ui.card(Ui.BG, 0), 8);
     models.setPadding(0, 0, 0, 0);
+    models.addView(ui.row(tr("Cloud or own keys"), Cloud.on() ? tr("Cloud") + " · " + CloudPages.line() : TalkAccess.sonioxKey(this).isEmpty() ? tr("Own keys") : tr("Own keys, with Soniox"), null, v -> open("access")));
+    models.addView(ui.divider());
+    if (!Cloud.on()) {
     models.addView(
         ui.row(
             tr("OpenRouter key"),
@@ -2875,6 +2935,7 @@ public final class MainActivity extends Activity {
             null,
             v -> open("anthropic")));
     models.addView(ui.divider());
+    }
     models.addView(
         ui.row(tr("Voice-to-text"), modelName(profile.fixedModel()), null, v -> open("models")));
     models.addView(ui.divider());
@@ -2886,7 +2947,7 @@ public final class MainActivity extends Activity {
     ui.add(content, ui.label(tr("Costs and activity")), 22);
     LinearLayout costs = ui.add(content, ui.card(Ui.BG, 0), 8);
     costs.setPadding(0, 0, 0, 0);
-    costs.addView(ui.row(tr("Usage"), tr("What each month cost"), null, v -> open("usage")));
+    costs.addView(Cloud.on() ? ui.row(tr("Usage"), tr("Your credits, and what used them"), null, v -> open("cloud")) : ui.row(tr("Usage"), tr("What each month cost"), null, v -> open("usage")));
     costs.addView(ui.divider());
     costs.addView(
         ui.row(
@@ -2963,7 +3024,7 @@ public final class MainActivity extends Activity {
               }
             }));
     problemsCard();
-    // Dictate & Delegate has no server: everything it keeps is here, on the phone.
+    // Everything the app keeps is here, on the phone; in cloud mode the server has only the account.
     ui.add(content, ui.label(tr("Settings on another device")), 22);
     LinearLayout file = ui.add(content, ui.card(Ui.BG, 0), 8);
     file.setPadding(0, 0, 0, 0);
@@ -2990,7 +3051,7 @@ public final class MainActivity extends Activity {
     LinearLayout about = ui.add(content, ui.card(Ui.BG, 0), 8);
     about.setPadding(0, 0, 0, 0);
     TextView facts =
-        ui.text(tr("Your voice and text go only to the providers you choose. There's no Dictate & Delegate server."), 14, Ui.MUTED);
+        ui.text(CloudPages.facts(), 14, Ui.MUTED);
     facts.setPadding(ui.dp(18), ui.dp(14), ui.dp(18), ui.dp(14));
     about.addView(facts);
     about.addView(ui.divider());
@@ -3005,7 +3066,7 @@ public final class MainActivity extends Activity {
         ui.row(tr("Report a problem"), tr("On GitHub"), null, v -> openUrl(SOURCE_URL + "/issues")));
     about.addView(ui.divider());
     about.addView(ui.row(tr("Check for updates"), updateState(), null, v -> checkUpdates()));
-    TextView version = ui.text("Dictate & Delegate " + BuildConfig.VERSION_NAME, 12, Ui.MUTED);
+    TextView version = ui.text((BuildConfig.BETA ? getString(R.string.app_name) : "Dictate & Delegate") + " " + BuildConfig.VERSION_NAME, 12, Ui.MUTED);
     version.setGravity(Gravity.CENTER);
     ui.add(content, version, 18);
   }
@@ -3301,14 +3362,14 @@ public final class MainActivity extends Activity {
         ui.text(
             fallback.isEmpty()
                 ? tr("No fallback: a busy model is tried 5 times over about a minute, then the recording waits for Retry.")
-                : tr("Tried twice, then %1$s (%2$s), then both once more, over about a minute. Your OpenRouter key pays as usual; the note says which model wrote it down.", modelName(fallback), perMinute(fallback)),
+                : Cloud.on() ? tr("Tried twice, then %1$s, then both once more, over about a minute. The note says which model wrote it down.", modelName(fallback)) : tr("Tried twice, then %1$s (%2$s), then both once more, over about a minute. Your OpenRouter key pays as usual; the note says which model wrote it down.", modelName(fallback), perMinute(fallback)),
             13,
             Ui.MUTED),
         4);
     Ui.Flow fallbacks = ui.add(content, ui.flow(), 6);
     String saved = prefs.getString("fallbackModel", "");
     for (String id : new String[] {"", "openai/gpt-transcribe", "microsoft/mai-transcribe-2.5", "assemblyai/universal-3-5-pro", "none"}) {
-      if (id.equals(chosen)) continue;
+      if (id.equals(chosen) || !id.isEmpty() && !id.equals("none") && !Profile.offered(id)) continue;
       String standard = Profile.FALLBACK_DEFAULT.equals(chosen) ? Profile.DEFAULT_MODEL : Profile.FALLBACK_DEFAULT;
       String label = id.isEmpty() ? tr("Default (%1$s)", modelName(standard)) : id.equals("none") ? tr("None") : modelName(id);
       fallbacks.addView(
@@ -3339,6 +3400,7 @@ public final class MainActivity extends Activity {
     List<JSONObject> list = ModelRanking.filter(catalog.models, modelsQuery, modelsSort);
     if (list.isEmpty()) ui.add(modelList, ui.text(tr("No models match."), 14, Ui.MUTED), 10);
     for (JSONObject m : list) {
+      if (!Profile.offered(m.optString("id"))) continue; // The cloud has fewer.
       boolean on = m.optString("id").equals(selected);
       LinearLayout row = ui.card(on ? Ui.TEAL_TINT : Ui.BG, on ? Ui.TEAL : Ui.LINE);
       LinearLayout top = ui.horizontal();
@@ -3509,9 +3571,9 @@ public final class MainActivity extends Activity {
     hfStatus.setBackground(
         ui.shape(
             switch (live) {
-              case PLAYING, REPLY_COMING -> 0xffe8e0f7;
-              case REPLY_WAITING, SENDING, WRITING -> 0xfffbefd5;
-              case MUTED -> 0xffeceff1;
+              case PLAYING, REPLY_COMING -> Ui.dark ? 0xff33284f : 0xffe8e0f7;
+              case REPLY_WAITING, SENDING, WRITING -> Ui.dark ? 0xff423516 : 0xfffbefd5;
+              case MUTED -> Ui.dark ? 0xff2a3033 : 0xffeceff1;
               default -> Ui.TEAL_SOFT;
             },
             0,
@@ -3801,6 +3863,7 @@ public final class MainActivity extends Activity {
           default -> tr("cheapest");
         };
     if (c.model().isEmpty()) return note;
+    if (Cloud.on()) return note + " · " + tr("%1$s per 1,000 characters", credits(c.perCharacter().multiply(BigDecimal.valueOf(1000))));
     // OpenRouter's price; Gemini's is per token, so about.
     String price = c.perCharacter().multiply(java.math.BigDecimal.valueOf(1_000_000)).stripTrailingZeros().toPlainString();
     return note + " · " + (c.model().equals(Voice.GEMINI) ? tr("about $%1$s per million characters", price) : tr("$%1$s per million characters", price));
@@ -3872,14 +3935,14 @@ public final class MainActivity extends Activity {
 
   /** Everything Dictate & Delegate keeps lives on this phone; this removes all of it. */
   private void deleteLocalData() {
-    if (DictationService.busy() || TranscriptService.running()) {
+    if (DictationService.busy() || TranscriptService.running() || TalkHub.get(this).session != null) {
       toast(tr("Finish recording or upload first"));
       return;
     }
     new AlertDialog.Builder(this)
         .setTitle(tr("Delete local data?"))
         .setMessage(
-            tr("Dictate & Delegate has no server, so everything it keeps is on this phone. This deletes your notes, audio, live transcripts, templates, words, About you, your OpenRouter, Anthropic and live transcription keys, your assistant's link and settings. It can't be undone. Your accounts at OpenRouter and Anthropic stay as they are."))
+            tr("This deletes your notes, audio, conversations, live transcripts, templates, words, About you, your keys, your assistant's link and settings on this phone. It can't be undone. Your accounts at OpenRouter and the other services stay as they are.") + (Cloud.signedIn() ? "\n\n" + tr("It also signs this phone out of the cloud. The cloud account stays, with its credits; delete it on its own page.") : ""))
         .setPositiveButton(
             tr("Delete everything"),
             (d, w) -> {
@@ -3895,6 +3958,8 @@ public final class MainActivity extends Activity {
                 vault.remove(Anthropic.KEY);
                 vault.remove(StreamingSpeech.ASSEMBLYAI_KEY);
                 vault.remove(StreamingSpeech.ELEVENLABS_KEY);
+                vault.remove(TalkAccess.SONIOX_KEY);
+                TalkHub.deleteAll(this);
                 vault.remove("templates");
                 new Attachments(this).deleteAll();
                 HandsFreeService.logFile(this).delete();
@@ -3908,6 +3973,11 @@ public final class MainActivity extends Activity {
               } catch (Exception ignored) {
                 /* Continue with what can be removed. */
               }
+              if (Cloud.signedIn()) {
+                String gone = Cloud.host(), was = Cloud.token();
+                new Thread(() -> Cloud.endSignIn(gone, was), "cloud-sign-out").start();
+              }
+              Cloud.forget();
               prefs.edit().clear().commit();
               stack.clear();
               toast(tr("Local data deleted"));
@@ -3955,7 +4025,7 @@ public final class MainActivity extends Activity {
     heading(
         tr("Back"),
         tr("Decisions"),
-        tr("Nothing happens by itself after a transcript: you tap ✨ to refine and choose who gets it. Jev, a fast decision model, only picks the template you named (\"use my apartment application\") for a Refine you tap, and in hands-free calls checks whether a send word was meant to send. It takes about a third of a second and runs on your OpenRouter key."));
+        tr("Nothing happens by itself after a transcript: you tap ✨ to refine and choose who gets it. Jev, a fast decision model, only picks the template you named (\"use my apartment application\") for a Refine you tap, and in hands-free calls checks whether a send word was meant to send. It takes about a third of a second.") + " " + (Cloud.on() ? tr("It runs through the cloud.") : tr("It runs on your OpenRouter key.")));
     LinearLayout card = ui.add(content, ui.card(Ui.BG, Ui.LINE), 18);
     card.setPadding(0, 0, 0, 0);
     card.addView(ui.row(tr("Model"), "Jev · " + Jev.MODEL, null, null));
@@ -3968,7 +4038,7 @@ public final class MainActivity extends Activity {
   private String refineModelLabel() {
     return Anthropic.hasKey(this)
         ? tr("%1$s · Anthropic, your key", TextModel.claude(this).name())
-        : TextModel.modelName(this) + " · OpenRouter";
+        : TextModel.modelName(this) + (Cloud.on() ? "" : " · OpenRouter");
   }
 
   /** Which tab the Refine model page shows, and OpenRouter's catalog once loaded. */
@@ -3989,7 +4059,7 @@ public final class MainActivity extends Activity {
         tr("Refine model"),
         direct
             ? tr("With your Anthropic key, ✨ Refine goes to the Claude model you pick here. If Anthropic fails, it goes through OpenRouter, to the OpenRouter model.")
-            : tr("✨ Refine goes through OpenRouter to the model you pick here. Add an Anthropic key under Models & providers to use Claude on your Anthropic credits."));
+            : Cloud.on() ? tr("✨ Refine goes through the cloud to the model you pick here.") : tr("✨ Refine goes through OpenRouter to the model you pick here. Add an Anthropic key under Models & providers to use Claude on your Anthropic credits."));
     if (direct) {
       Ui.Flow tabs = ui.add(content, ui.flow(), 14);
       tabs.addView(
@@ -4046,12 +4116,12 @@ public final class MainActivity extends Activity {
             }));
     ui.add(content, search, 4);
     refineList = ui.add(content, ui.vertical(), 8);
-    ui.add(content, ui.text(tr("Prices per million tokens in / out, from OpenRouter."), 12, Ui.MUTED), 14);
+    ui.add(content, ui.text(Cloud.on() ? tr("Credits per million tokens in / out.") : tr("Prices per million tokens in / out, from OpenRouter."), 12, Ui.MUTED), 14);
     if (refineCatalog != null) {
       renderRefineModels();
       return;
     }
-    ui.add(refineList, ui.text(tr("Loading OpenRouter's models…"), 14, Ui.MUTED), 10);
+    ui.add(refineList, ui.text(Cloud.on() ? tr("Loading the models…") : tr("Loading OpenRouter's models…"), 14, Ui.MUTED), 10);
     io.execute(
         () -> {
           List<JSONObject> list = null;
@@ -4456,6 +4526,8 @@ public final class MainActivity extends Activity {
         && DictationService.instance == null
         && setupComplete()) send(DictationService.CONFIGURE);
     if (List.of("setup", "settings", "allow1", "start1", "insert1", "start").contains(page)) show(page);
+    if (page.equals("home") && (BuildConfig.BETA || talking != (TalkHub.get(this).session != null))) show("home"); // A conversation may have begun or ended.
+    if (Cloud.on() && Cloud.signedIn()) refreshCredits();
     main.post(refresh);
     // About once a day: is there a newer version? It shows on Home.
     Updates.checkIfDue(this, () -> main.post(() -> {
@@ -4478,6 +4550,25 @@ public final class MainActivity extends Activity {
     super.onDestroy();
   }
 
+  /** The credits on Home, asked for when the app comes to the front. */
+  private void refreshCredits() {
+    io.execute(
+        () -> {
+          long before = Cloud.left;
+          try {
+            Cloud.account();
+          } catch (Exception ex) {
+            if (!(ex instanceof Cloud.Refused no && no.code.equals("signed_out"))) return; // Offline: as it was.
+            Cloud.forget();
+          }
+          if (before != Cloud.left)
+            main.post(
+                () -> {
+                  if (page.equals("home") && !isDestroyed()) show("home");
+                });
+        });
+  }
+
   // ---------------------------------------------------------------- helpers
 
   private boolean microphone() {
@@ -4486,11 +4577,16 @@ public final class MainActivity extends Activity {
   }
 
   private boolean setupComplete() {
-    return microphone() && OpenRouter.hasKey(this);
+    return microphone() && OpenRouter.ready(this);
   }
 
   private boolean ready() {
-    if (!OpenRouter.hasKey(this)) {
+    if (Cloud.on() && !Cloud.signedIn()) {
+      open("cloud");
+      toast(Cloud.words("signed_out", ""));
+      return false;
+    }
+    if (!OpenRouter.ready(this)) {
       open("key");
       toast(tr("Add your OpenRouter key to start dictating"));
       return false;
@@ -4541,8 +4637,18 @@ public final class MainActivity extends Activity {
     return money(value, decimals);
   }
 
-  /** US dollars, written the way the current language writes amounts ("$7.14", "7,14 $"). */
+  /** 1,000 credits are one dollar of what the services cost; next to nothing isn't shown as 0. */
+  private static String credits(BigDecimal dollars) {
+    BigDecimal n = dollars.movePointRight(3);
+    if (n.signum() > 0 && n.compareTo(new BigDecimal("0.05")) < 0) return tr("under 0.1 credits");
+    java.text.NumberFormat f = java.text.NumberFormat.getNumberInstance(Locale.getDefault());
+    f.setMaximumFractionDigits(n.abs().compareTo(BigDecimal.valueOf(100)) < 0 ? 1 : 0);
+    return tr("%1$s credits", f.format(n));
+  }
+
+  /** Credits in cloud mode, never dollars there. US dollars, written the way the current language writes amounts ("$7.14", "7,14 $"). */
   static String money(BigDecimal value, int decimals) {
+    if (Cloud.on()) return credits(value);
     java.text.NumberFormat f = java.text.NumberFormat.getCurrencyInstance(Locale.getDefault());
     f.setCurrency(java.util.Currency.getInstance("USD"));
     f.setMinimumFractionDigits(decimals);
@@ -4649,7 +4755,7 @@ public final class MainActivity extends Activity {
     }
   }
 
-  private void openUrl(String url) {
+  void openUrl(String url) {
     try {
       startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
     } catch (Exception ex) {
@@ -4666,7 +4772,7 @@ public final class MainActivity extends Activity {
     }
   }
 
-  private void toast(String s) {
+  void toast(String s) {
     Toast.makeText(this, s, Toast.LENGTH_LONG).show();
   }
 }

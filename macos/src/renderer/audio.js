@@ -91,47 +91,69 @@ dd.on('mic:stop', () => micStop());
 // ------------------------------------------------------------------ the live transcript's mix
 
 // The microphone (the raw signal) and what the Mac plays, summed into one stream of frames: the
-// live transcript tells speakers apart by voice, not by where they come from.
+// live transcript tells speakers apart by voice, not by where they come from. The translator takes
+// them as a pair instead (pair: true), which says for certain who spoke, and may want only one of them.
 let mix = null;
 let mixTurn = 0;
 
-async function mixStart({ deviceId = '' } = {}) {
+async function mixStart({ deviceId = '', pair = false, mic: wantsMic = true, system: wantsSystem = true, echo = false } = {}) {
   await mixStop();
   const turn = mixTurn;
-  const constraints = { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+  // echo: the app reads aloud meanwhile, so its own voice is kept out of the microphone.
+  const constraints = { channelCount: 1, echoCancellation: echo, noiseSuppression: false, autoGainControl: false };
   if (deviceId) constraints.deviceId = { ideal: deviceId };
-  const micStream = await navigator.mediaDevices.getUserMedia({ audio: constraints });
-  let screen;
-  try {
-    screen = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
-  } catch (e) {
-    micStream.getTracks().forEach((t) => t.stop());
-    console.warn("the Mac's sound: " + (e && e.name) + ' ' + (e && e.message));
-    throw new Error('system-audio-denied');
-  }
-  screen.getVideoTracks().forEach((t) => t.stop()); // Only its sound is wanted.
-  const system = screen.getAudioTracks()[0];
-  if (!system) {
-    micStream.getTracks().forEach((t) => t.stop());
-    throw new Error("macOS gave no sound from the Mac. Check System Settings → Privacy & Security → Screen & System Audio Recording, then press Start again.");
+  const micStream = wantsMic ? await navigator.mediaDevices.getUserMedia({ audio: constraints }) : null;
+  const stopMic = () => micStream && micStream.getTracks().forEach((t) => t.stop());
+  let system = null;
+  if (wantsSystem) {
+    let screen;
+    try {
+      // Without what this app plays itself, where Chromium can (the translation read aloud).
+      screen = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: pair ? { restrictOwnAudio: true } : true });
+    } catch (e) {
+      stopMic();
+      console.warn("the Mac's sound: " + (e && e.name) + ' ' + (e && e.message));
+      throw new Error('system-audio-denied');
+    }
+    screen.getVideoTracks().forEach((t) => t.stop()); // Only its sound is wanted.
+    system = screen.getAudioTracks()[0];
+    if (!system) {
+      stopMic();
+      throw new Error("macOS gave no sound from the Mac. Check System Settings → Privacy & Security → Screen & System Audio Recording, then press Start again.");
+    }
   }
   if (turn !== mixTurn) {
-    micStream.getTracks().forEach((t) => t.stop());
-    system.stop();
+    stopMic();
+    if (system) system.stop();
     throw new Error('stopped');
   }
   const ctx = new AudioContext({ sampleRate: 16000, latencyHint: 'interactive' });
-  await ctx.audioWorklet.addModule('mic-worklet.js');
-  const node = new AudioWorkletNode(ctx, 'mic-frames', { numberOfInputs: 1, numberOfOutputs: 0 });
+  await ctx.audioWorklet.addModule(pair ? 'pair-worklet.js' : 'mic-worklet.js');
+  if (turn !== mixTurn) {
+    // Stopped while that loaded: nothing may stay open.
+    stopMic();
+    if (system) system.stop();
+    await ctx.close();
+    throw new Error('stopped');
+  }
+  const node = pair
+    ? new AudioWorkletNode(ctx, 'pair-frames', { numberOfInputs: 2, numberOfOutputs: 0, channelCount: 1, channelCountMode: 'explicit' })
+    : new AudioWorkletNode(ctx, 'mic-frames', { numberOfInputs: 1, numberOfOutputs: 0 });
   node.port.onmessage = (e) => dd.send('mix:frame', new Uint8Array(e.data));
-  // Both into one input: Web Audio sums them (the worklet clips what goes over).
-  const sources = [ctx.createMediaStreamSource(micStream), ctx.createMediaStreamSource(new MediaStream([system]))];
-  for (const s of sources) s.connect(node);
-  const micTrack = micStream.getAudioTracks()[0];
-  micTrack.onended = () => dd.send('mix:error', 'The microphone stopped (it was unplugged or taken by another app). Recording is paused; press Resume to go on.');
-  system.onended = () => dd.send('mix:error', "macOS stopped recording what the Mac plays (was the permission withdrawn?). Recording is paused; press Resume to go on.");
-  mix = { tracks: [micTrack, system], ctx, node, sources };
-  return { rate: ctx.sampleRate, label: micTrack.label };
+  const streams = [micStream, system && new MediaStream([system])];
+  const sources = [];
+  // Into one input, Web Audio sums them (the worklet clips what goes over); as a pair each has its own.
+  streams.forEach((stream, i) => {
+    if (!stream) return;
+    const s = ctx.createMediaStreamSource(stream);
+    s.connect(node, 0, pair ? i : 0);
+    sources.push(s);
+  });
+  const micTrack = micStream && micStream.getAudioTracks()[0];
+  if (micTrack) micTrack.onended = () => dd.send('mix:error', 'The microphone stopped (it was unplugged or taken by another app). It is paused; press Resume to go on.');
+  if (system) system.onended = () => dd.send('mix:error', "macOS stopped recording what the Mac plays (was the permission withdrawn?). It is paused; press Resume to go on.");
+  mix = { tracks: [micTrack, system].filter(Boolean), ctx, node, sources };
+  return { rate: ctx.sampleRate, label: micTrack ? micTrack.label : '', own: system ? (system.getSettings() || {}).restrictOwnAudio : undefined };
 }
 
 async function mixStop() {
@@ -201,7 +223,7 @@ function mediaButtonsOn() {
   nowPlaying = new Audio(silentWav(5));
   nowPlaying.loop = true;
   nowPlaying.play().catch(() => {});
-  navigator.mediaSession.metadata = new MediaMetadata({ title: 'Hands-free call', artist: 'Dictate & Delegate' });
+  navigator.mediaSession.metadata = new MediaMetadata({ title: 'Hands-free call', artist: new URLSearchParams(location.search).get('app') || 'Dictate & Delegate' });
   for (const action of ['play', 'pause', 'stop'])
     navigator.mediaSession.setActionHandler(action, () => {
       dd.send('media:button', action);

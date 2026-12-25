@@ -3,10 +3,11 @@
 // key (kept in the vault). Every call reports what it cost (usage.cost); notes and Activity show
 // that, and nothing when it's missing.
 
-const { tr, sleep } = require('./util');
+const { tr, appName, sleep } = require('./util');
 const netLog = require('./net-log');
 const decimal = require('./decimal');
 const flac = require('./flac');
+const { CloudError, codeOf } = require('./cloud');
 
 /** The vault entry that holds the key. */
 const KEY = 'openrouterKey';
@@ -19,13 +20,41 @@ const MAX_WORDS = 100;
 
 const DEFAULT_URL = 'https://openrouter.ai/api/v1';
 
-/** The base URL: an option, else DD_OPENROUTER_URL (the fake in tests), else OpenRouter's. */
-function base(baseUrl) {
+/**
+ * Cloud mode: where requests go instead of OpenRouter, { base, key }, or null with the user's own
+ * keys. main sets it once (core/cloud.js); asked anew for each request.
+ */
+let access = () => null;
+function useAccess(fn) {
+  access = fn || (() => null);
+}
+
+/** OpenRouter's own URL, whatever the mode: DD_OPENROUTER_URL (the fake in tests), else the real one. */
+function own(baseUrl) {
   return baseUrl || process.env.DD_OPENROUTER_URL || DEFAULT_URL;
+}
+
+/** The base URL: an option, else the cloud's in cloud mode, else OpenRouter's. */
+function base(baseUrl) {
+  const cloud = baseUrl ? null : access();
+  return cloud ? cloud.base : own(baseUrl);
+}
+
+/** The key requests go out with: the user's own, or the account's token in cloud mode; '' without one. */
+function keyOf(vault) {
+  const cloud = access();
+  if (cloud) return cloud.key || '';
+  try {
+    return String((vault && vault.get(KEY)) || '').trim();
+  } catch {
+    return '';
+  }
 }
 
 /** The decisions endpoint lives at /api/alpha, beside the /api/v1 base. */
 function decisionsUrl(baseUrl) {
+  const cloud = baseUrl ? null : access();
+  if (cloud) return cloud.base + '/decisions';
   return base(baseUrl).replace(/\/api\/v1\/?$/, '') + '/api/alpha/decisions';
 }
 
@@ -34,13 +63,9 @@ function obj(v) {
   return v !== null && typeof v === 'object' && !Array.isArray(v) ? v : null;
 }
 
+/** Requests can go out: there's a key, or in cloud mode an account. */
 function hasKey(vault) {
-  try {
-    const key = vault.get(KEY);
-    return typeof key === 'string' && key.trim() !== '';
-  } catch {
-    return false;
-  }
+  return keyOf(vault) !== '';
 }
 
 // ------------------------------------------------------------------ errors
@@ -127,8 +152,8 @@ function busyPlan(model, fallback) {
     return [[model, 0], [model, 4000], [model, 10000], [model, 20000], [model, 30000]];
   return [[model, 0], [model, 4000], [fallback, 0], [fallback, 5000], [model, 20000], [fallback, 30000]];
 }
-const noKey = () => tr("Add your OpenRouter key in Dictate & Delegate's Settings first.");
-const badKey = () => tr("Your OpenRouter key isn't valid anymore. Change it in Dictate & Delegate's Settings.");
+const noKey = () => tr("Add your OpenRouter key in " + appName() + "'s Settings first.");
+const badKey = () => tr("Your OpenRouter key isn't valid anymore. Change it in " + appName() + "'s Settings.");
 
 /** OpenRouter's own message is English and technical; Dictate & Delegate's users can read it. */
 function error(status, message) {
@@ -160,9 +185,12 @@ function wrap(message, cause) {
  * longer (read) one is used. signal (optional) aborts it before then, when nobody waits for it
  * any more.
  */
-async function send(fetchImpl, method, url, body, key, timeoutMs, retry = 0, signal = null) {
+async function send(fetchImpl, method, url, body, key, timeoutMs, retry = 0, signal = null, kind = '') {
+  const cloud = access();
+  const viaCloud = !!cloud && String(url).startsWith(cloud.base);
   const headers = { 'X-Title': 'Dictate & Delegate' }; // OpenRouter's app attribution
   if (key) headers.Authorization = 'Bearer ' + key;
+  if (viaCloud && kind) headers['X-DD-Kind'] = kind;
   if (body) headers['Content-Type'] = 'application/json';
   let res, text;
   try {
@@ -190,9 +218,16 @@ async function send(fetchImpl, method, url, body, key, timeoutMs, retry = 0, sig
   } catch (ex) {
     if (ex && (ex.name === 'TimeoutError' || ex.name === 'AbortError'))
       throw wrap(tr('The model took too long. The recording is kept; try again.'), ex);
+    if (viaCloud) throw wrap(tr('The cloud can’t be reached. Check your internet connection, then try again.'), ex);
     throw wrap(tr('No connection to OpenRouter. Check your internet connection, then try again.'), ex);
   }
   const status = res.status;
+  if (viaCloud && status >= 400) {
+    const code = codeOf(text);
+    // The account, the credits, what isn't allowed: the cloud's own words. Its provider being down or busy is the usual case below.
+    if (code && !busyStatus(status)) throw refusedByCloud(code, text, status);
+    if (['too_many_live', 'too_many_tries'].includes(code)) throw refusedByCloud(code, text, status);
+  }
   if (status === 401) throw new Unauthorized();
   const after = res.headers && typeof res.headers.get === 'function' ? res.headers.get('retry-after') : null;
   if (busyStatus(status)) throw new Busy(status, describe(status, text), retryAfter(after));
@@ -216,6 +251,19 @@ async function send(fetchImpl, method, url, body, key, timeoutMs, retry = 0, sig
   // The host refused the request as it is: nothing ran (transcribe sends a refused FLAC as WAV).
   if (REFUSED.has(err && status < 300 ? Number(err.code) : status)) e.refused = err && status < 300 ? Number(err.code) : status;
   throw e;
+}
+
+/** An answer of the cloud itself. notRun: nothing was charged; refused: the request as it is won't do. */
+function refusedByCloud(code, text, status) {
+  let said = '';
+  try {
+    said = String(JSON.parse(text).error.message || '');
+  } catch {
+    /* The code says enough. */
+  }
+  const e = new CloudError(code, said, status);
+  if (REFUSED.has(status)) e.refused = status;
+  return e;
 }
 
 /** HTTP answers that mean: not like this, nothing ran. */
@@ -301,7 +349,9 @@ function cost(response) {
  * refused FLAC.
  */
 class OpenRouter {
-  constructor({ vault, prefs = null, version = '', fetch: fetchImpl, baseUrl, retryMs = 1500, sleep: wait = sleep, noConnectionMs = NO_CONNECTION_MS } = {}) {
+  constructor({ vault, prefs = null, version = '', fetch: fetchImpl, baseUrl, retryMs = 1500, sleep: wait = sleep, noConnectionMs = NO_CONNECTION_MS, kind = '' } = {}) {
+    /** What the requests count as in the cloud's usage ("translate", "notes"); '' : by what they are. */
+    this.kind = kind;
     this.vault = vault;
     this.prefs = prefs;
     this.version = String(version);
@@ -319,9 +369,10 @@ class OpenRouter {
   }
 
   key() {
-    const key = this.vault ? this.vault.get(KEY) : null;
-    if (!key || key.trim() === '') throw new Error(noKey());
-    return key;
+    const key = this.baseUrl ? this.vault && this.vault.get(KEY) : keyOf(this.vault);
+    if (key && key.trim() !== '') return key;
+    if (!this.baseUrl && access()) throw new CloudError('signed_out');
+    throw new Error(noKey());
   }
 
   /**
@@ -389,7 +440,7 @@ class OpenRouter {
     const key = this.key();
     try {
       // Android gives Jev a connect and a read timeout of timeoutMs each; fetch has one for both.
-      return await send(this.fetch, 'POST', decisionsUrl(this.baseUrl), body, key, timeoutMs * 2);
+      return await send(this.fetch, 'POST', decisionsUrl(this.baseUrl), body, key, timeoutMs * 2, 0, null, this.kind || 'dictate');
     } catch (ex) {
       if (ex instanceof Unauthorized) throw wrap(badKey(), ex);
       if (ex instanceof Busy) throw wrap(ex.message, ex);
@@ -401,7 +452,7 @@ class OpenRouter {
     const key = this.key();
     for (let attempt = 0; ; attempt++) {
       try {
-        return await send(this.fetch, 'POST', this.base() + path, body, key, 120000, attempt, signal);
+        return await send(this.fetch, 'POST', this.base() + path, body, key, 120000, attempt, signal, this.kind || (path === '/chat/completions' ? 'refine' : 'dictate'));
       } catch (ex) {
         if (ex instanceof Unauthorized) throw wrap(badKey(), ex);
         if (signal && signal.aborted) throw ex; // Nobody waits for it: not tried again.
@@ -426,7 +477,8 @@ const NO_CONNECTION_MS = [2_000, 5_000, 10_000];
 /** Checks a key before it is saved (GET /key); throws with a readable message if it doesn't work. */
 async function check(key, { fetch: fetchImpl, baseUrl } = {}) {
   try {
-    await send(fetchImpl || globalThis.fetch, 'GET', base(baseUrl) + '/key', null, key.trim(), 120000);
+    // The user's own key: asked at OpenRouter itself, also while the cloud is used.
+    await send(fetchImpl || globalThis.fetch, 'GET', own(baseUrl) + '/key', null, key.trim(), 120000);
   } catch (ex) {
     if (ex instanceof Unauthorized) throw wrap(tr("This key isn't valid. Check that you copied all of it."), ex);
     if (ex instanceof Busy) throw wrap(ex.message, ex);
@@ -437,7 +489,7 @@ async function check(key, { fetch: fetchImpl, baseUrl } = {}) {
 /** OpenRouter's model catalog (GET /models), for the Refine model picker. */
 async function models({ fetch: fetchImpl, baseUrl } = {}) {
   try {
-    return await send(fetchImpl || globalThis.fetch, 'GET', base(baseUrl) + '/models', null, '', 60000);
+    return await send(fetchImpl || globalThis.fetch, 'GET', base(baseUrl) + '/models', null, baseUrl || !access() ? '' : access().key, 60000);
   } catch (ex) {
     if (ex instanceof Busy) throw wrap(ex.message, ex);
     throw ex;
@@ -457,6 +509,9 @@ module.exports = {
   MAX_WORDS,
   DEFAULT_URL,
   base,
+  useAccess,
+  inCloud: () => !!access(),
+  keyOf,
   decisionsUrl,
   hasKey,
   check,

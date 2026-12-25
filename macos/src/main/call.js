@@ -16,7 +16,7 @@ const cues = require('../core/cues');
 const RENDERER = path.join(__dirname, '..', 'renderer');
 
 /** The voice's player on top of the audio window (what voice.js asks of a player). */
-function makePlayer(audio, prefs) {
+function makePlayer(audio, prefs, systemVoice = () => prefs.get('macVoice', '')) {
   return {
     stream(vs, { onStarted, onEnded }) {
       let format;
@@ -54,7 +54,7 @@ function makePlayer(audio, prefs) {
     },
 
     speak(text, callbacks) {
-      if (process.platform === 'darwin') return sayThrough(audio, text, prefs.get('macVoice', ''), callbacks);
+      if (process.platform === 'darwin') return sayThrough(audio, text, systemVoice(), callbacks);
       const { onStarted, onRange, onEnded, onError } = callbacks;
       const h = audio.speak(
         text,
@@ -66,7 +66,7 @@ function makePlayer(audio, prefs) {
             else onEnded && onEnded(!!played);
           },
         },
-        prefs.get('macVoice', ''),
+        systemVoice(),
       );
       return { stop: () => h.stop(), playing: () => h.playing() };
     },

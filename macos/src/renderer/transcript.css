@@ -89,3 +89,7 @@ footer { border-top: 1px solid var(--line); padding: 6px 16px; color: var(--mute
 body.full #sidebar, body.full header, body.full .meetingbar, body.full #scroller, body.full footer, body.full .panehead, body.full #error { display: none; }
 body.full #pane { width: 100%; border-left: 0; }
 [hidden] { display: none !important; }
+
+/* A translated conversation from the past. */
+#scroller .stream { gap: 10px; }
+.item .langs { color: var(--teal); font-weight: 600; font-size: 11px; }

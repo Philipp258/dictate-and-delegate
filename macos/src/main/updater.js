@@ -16,6 +16,7 @@ const os = require('os');
 const path = require('path');
 const { execFile, spawn } = require('child_process');
 const updates = require('../core/updates');
+const { appName } = require('../core/util');
 
 const LAST_CHECK = 'updateLastCheck';
 const NOTIFIED = 'updateNotified';
@@ -32,22 +33,24 @@ function run(cmd, args) {
 }
 
 /** What a failed check says when you asked for it. */
-function readable(error) {
-  if (error === 'rate-limited') return 'GitHub limits checks right now. Try again in an hour.';
-  if (error === 'offline') return 'No connection to GitHub. Check your internet connection.';
-  if (error === 'unexpected answer') return 'GitHub sent something unexpected. Try again later.';
-  return `GitHub answered with ${error}. Try again later.`;
+const cap = (s) => s[0].toUpperCase() + s.slice(1);
+
+function readable(error, who = 'GitHub') {
+  if (error === 'rate-limited') return `${cap(who)} limits checks right now. Try again in an hour.`;
+  if (error === 'offline') return `No connection to ${who}. Check your internet connection.`;
+  if (error === 'unexpected answer') return `${cap(who)} sent something unexpected. Try again later.`;
+  return `${cap(who)} answered with ${error}. Try again later.`;
 }
 
 class Updater extends EventEmitter {
   /**
    * prefs, log; version (this app's), arch ('arm64'|'x64'); appPath: the .app it runs from;
    * fetch, exec (cmd, args → {code, stdout, stderr}); notify(version): the macOS notification;
-   * quit(): quits the app; platform; tmp(): a fresh temp dir.
+   * feed: the beta's own list instead of GitHub's releases, with its bundleId; quit(): quits the app; platform; tmp(): a fresh temp dir.
    */
-  constructor({ prefs, log = () => {}, version, arch = process.arch, appPath, fetch = (...a) => globalThis.fetch(...a), exec = run, notify = () => {}, quit = () => {}, platform = process.platform, now = () => Date.now(), tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'dd-update-')), spawnScript }) {
+  constructor({ prefs, log = () => {}, version, feed = '', bundleId = updates.BUNDLE_ID, arch = process.arch, appPath, fetch = (...a) => globalThis.fetch(...a), exec = run, notify = () => {}, quit = () => {}, platform = process.platform, now = () => Date.now(), tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'dd-update-')), spawnScript }) {
     super();
-    Object.assign(this, { prefs, log, version, arch, appPath, fetch, exec, notify, quit, platform, now, tmp });
+    Object.assign(this, { prefs, log, version, feed, bundleId, arch, appPath, fetch, exec, notify, quit, platform, now, tmp });
     this.spawnScript = spawnScript || ((file) => spawn('/bin/sh', [file], { detached: true, stdio: 'ignore' }).unref());
     this.s = { checking: false, available: null, downloading: null, installing: false, error: '', upToDate: false, lastCheck: Number(prefs.get(LAST_CHECK, 0)) || 0 };
     this.timer = null;
@@ -95,15 +98,15 @@ class Updater extends EventEmitter {
     this.s.error = '';
     this.changed();
     try {
-      const r = await updates.fetchReleases(this.fetch, { version: this.version });
+      const r = this.feed ? await updates.fetchFeed(this.fetch, { url: this.feed, arch: this.arch, current: this.version }) : await updates.fetchReleases(this.fetch, { version: this.version });
       if (r.error) {
         this.log(`update: check failed (${r.error})`);
-        if (manual) this.s.error = readable(r.error);
+        if (manual) this.s.error = readable(r.error, this.feed ? 'the update server' : 'GitHub');
         return this.state();
       }
       this.s.lastCheck = this.now();
       this.prefs.set(LAST_CHECK, this.s.lastCheck);
-      const found = updates.pick(r.releases, { arch: this.arch, current: this.version });
+      const found = this.feed ? r.found : updates.pick(r.releases, { arch: this.arch, current: this.version });
       this.s.available = found;
       this.s.upToDate = !found;
       if (found) {
@@ -171,7 +174,7 @@ class Updater extends EventEmitter {
       try {
         fs.accessSync(parent, fs.constants.W_OK);
       } catch {
-        throw new Error(`Dictate & Delegate can't replace itself in ${parent}. Move it to Applications, then update.`);
+        throw new Error(`${appName()} can't replace itself in ${parent}. Move it to Applications, then update.`);
       }
       // The checksum first: without one the download isn't installed.
       let sums = '';
@@ -195,7 +198,7 @@ class Updater extends EventEmitter {
       if (!name) throw new Error('The download holds no app; the update wasn\'t installed.');
       const newApp = path.join(unpacked, name);
       const leaf = await updates.runningLeaf(appPath, this.exec);
-      await updates.verifyApp(newApp, { exec: this.exec, version: a.version, leaf });
+      await updates.verifyApp(newApp, { exec: this.exec, version: a.version, leaf, bundleId: this.bundleId });
       this.log(`update: ${a.version} downloaded and checked (SHA-256, signature ${leaf.slice(0, 8)}…, bundle, version)`);
       if (this.platform !== 'darwin') throw new Error('Installing an update works on macOS only.');
       const script = path.join(dir, 'install.sh');

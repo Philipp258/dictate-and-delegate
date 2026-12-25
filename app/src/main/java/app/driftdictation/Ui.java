@@ -10,20 +10,42 @@ import android.widget.*;
 
 /** The small view kit behind every screen: colours, type and controls from the Dictate & Delegate design. */
 final class Ui {
-  static final int BG = 0xffffffff,
-      SOFT_BG = 0xfff6f8f7,
-      PANEL = 0xfff1f4f3,
-      LINE = 0xffdce4e1,
-      DIVIDER = 0xffeef2f0,
-      INK = 0xff0e1a16,
-      BODY = 0xff34413c,
-      MUTED = 0xff56635e,
-      TEAL = 0xff0b7a5e,
-      TEAL_SOFT = 0xffd8f0e7,
-      TEAL_TINT = 0xfff2faf6,
-      BAR = 0xffa8dcc8,
-      REC = 0xffe5484d,
-      WARN = 0xff8a2a16;
+  /** The normal app is light only; the beta follows the phone (theme()). */
+  static int BG, SOFT_BG, PANEL, LINE, DIVIDER, INK, BODY, MUTED, TEAL, TEAL_SOFT, TEAL_TINT, BAR, REC, WARN;
+
+  /** Behind a warning, and a switch that's off. */
+  static int WARN_SOFT, OFF;
+
+  static boolean dark;
+
+  static {
+    colors(false);
+  }
+
+  /** Before an activity draws: light, the beta as the phone is. */
+  static void theme(Context c) {
+    colors(BuildConfig.BETA && (c.getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES);
+  }
+
+  private static void colors(boolean night) {
+    dark = night;
+    BG = night ? 0xff101513 : 0xffffffff;
+    SOFT_BG = night ? 0xff161c1a : 0xfff6f8f7;
+    PANEL = night ? 0xff1c2421 : 0xfff1f4f3;
+    LINE = night ? 0xff34403b : 0xffdce4e1;
+    DIVIDER = night ? 0xff232c29 : 0xffeef2f0;
+    INK = night ? 0xffecf2ef : 0xff0e1a16;
+    BODY = night ? 0xffcbd5d1 : 0xff34413c;
+    MUTED = night ? 0xff98a5a0 : 0xff56635e;
+    TEAL = night ? 0xff46cfa4 : 0xff0b7a5e;
+    TEAL_SOFT = night ? 0xff17443a : 0xffd8f0e7;
+    TEAL_TINT = night ? 0xff15302a : 0xfff2faf6;
+    BAR = night ? 0xff2b6f5b : 0xffa8dcc8;
+    REC = night ? 0xffff6b6f : 0xffe5484d;
+    WARN = night ? 0xffffb59f : 0xff8a2a16;
+    WARN_SOFT = night ? 0xff43241c : 0xfffde3d8;
+    OFF = night ? 0xff3a4541 : 0xffc9d3cf;
+  }
 
   static final Typeface MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
   static final Typeface BOLD = Typeface.create("sans-serif", Typeface.BOLD);
@@ -208,8 +230,8 @@ final class Ui {
     Switch s = new Switch(c);
     s.setChecked(checked);
     int[][] states = {{android.R.attr.state_checked}, {}};
-    s.setThumbTintList(new ColorStateList(states, new int[] {BG, BG}));
-    s.setTrackTintList(new ColorStateList(states, new int[] {TEAL, 0xffc9d3cf}));
+    s.setThumbTintList(new ColorStateList(states, new int[] {BG, dark ? MUTED : BG}));
+    s.setTrackTintList(new ColorStateList(states, new int[] {TEAL, OFF}));
     return s;
   }
 

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<link rel="stylesheet" href="bubbles.css">
+<link rel="stylesheet" href="float.css">
+<title>Translator, small</title></head>
+<body>
+<div id="box">
+  <div id="top">
+    <span id="dot"></span><span id="state"></span>
+    <button id="less" title="Smaller text" aria-label="Smaller text">A−</button>
+    <button id="more" title="Bigger text" aria-label="Bigger text">A+</button>
+    <button id="hide"></button>
+    <button id="pause"></button>
+    <button id="show" title="Open the big window" aria-label="Open the big window">⤢</button>
+    <button id="close" title="Close this small window; the conversation goes on" aria-label="Close">✕</button>
+  </div>
+  <div id="scroller"></div>
+</div>
+<script src="bubbles.js"></script>
+<script src="float.js"></script>
+</body></html>

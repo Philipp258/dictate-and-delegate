@@ -158,12 +158,37 @@ final class Updates {
 
   /** The newest release on GitHub (null without one). Anonymous; at most a few kB. */
   static Release latest() throws IOException {
+    if (BuildConfig.BETA) return beta();
     String url = api + "/repos/" + REPO + "/releases?per_page=30";
     try {
       return pick(new JSONArray(get("update check", url, 2_000_000)));
     } catch (org.json.JSONException ex) {
       throw new IOException(tr("GitHub sent something unexpected"), ex);
     }
+  }
+
+  /**
+   * The beta's own list, on the cloud's server ({android: {version, url, sha256, notes}}): it never
+   * looks at the normal app's releases. Also with own keys; then it's the only thing asked there.
+   */
+  private static Release beta() throws IOException {
+    String host = BuildConfig.CLOUD_HOST.isEmpty() ? Cloud.host() : BuildConfig.CLOUD_HOST;
+    if (host.isEmpty()) return null;
+    String base = Cloud.url(host, "/beta/latest.json", "http");
+    try {
+      return betaRelease(new JSONObject(get("update check", base, 100_000)), base);
+    } catch (org.json.JSONException ex) {
+      throw new IOException(tr("the update list can't be read"), ex);
+    }
+  }
+
+  static Release betaRelease(JSONObject list, String base) throws IOException {
+    JSONObject a = list.optJSONObject("android");
+    if (a == null || a.optString("version").isEmpty()) return null;
+    String url = java.net.URI.create(base).resolve(a.optString("url")).toString();
+    // The file comes from the same server as the list, whatever the list says.
+    if (!java.net.URI.create(base).getAuthority().equals(java.net.URI.create(url).getAuthority())) throw new IOException(tr("the update list can't be read"));
+    return new Release(a.optString("version"), "", a.optString("notes"), "", "dictate-and-delegate-beta.apk", url, a.optLong("size"), "", "sha256:" + a.optString("sha256"));
   }
 
   private static String get(String what, String url, int max) throws IOException {
@@ -176,7 +201,7 @@ final class Updates {
           try {
             int status = c.getResponseCode();
             net.status(status);
-            if (status == 403 || status == 429) throw new IOException(tr("GitHub's limit for now; it checks again later"));
+            if (status == 403 || status == 429) throw new IOException(BuildConfig.BETA ? "HTTP " + status : tr("GitHub's limit for now; it checks again later"));
             if (status >= 300) throw new IOException("HTTP " + status);
             try (InputStream in = c.getInputStream()) {
               byte[] b = in.readNBytes(max);

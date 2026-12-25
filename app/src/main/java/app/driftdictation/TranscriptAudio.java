@@ -50,6 +50,8 @@ final class TranscriptAudio {
   private final Context context;
   private final MediaProjection projection;
   private final Sink sink;
+  /** The app itself speaks meanwhile, as in a call: what it plays is taken out of the microphone. null: it doesn't. */
+  private final CallAudio call;
   private AudioRecord mic, phone;
   private volatile boolean running, phoneOn, silencedByAndroid;
   private Thread micThread, phoneThread;
@@ -67,6 +69,11 @@ final class TranscriptAudio {
 
   /** projection: what the user allowed for the phone's sound, null for the microphone only. */
   TranscriptAudio(Context context, MediaProjection projection, Sink sink) {
+    this(context, projection, sink, null);
+  }
+
+  TranscriptAudio(Context context, MediaProjection projection, Sink sink, CallAudio call) {
+    this.call = call;
     this.context = context;
     this.projection = projection;
     this.sink = sink;
@@ -81,7 +88,7 @@ final class TranscriptAudio {
     int min = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
     if (min <= 0) throw new IOException(tr("Microphone does not support 16 kHz audio."));
     try {
-      mic = new AudioRecord(MediaRecorder.AudioSource.MIC, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, Math.max(min * 2, 8192));
+      mic = new AudioRecord(call == null ? MediaRecorder.AudioSource.MIC : MediaRecorder.AudioSource.VOICE_COMMUNICATION, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, Math.max(min * 2, 8192));
     } catch (RuntimeException ex) {
       throw new IOException(tr("Microphone is unavailable."), ex);
     }
@@ -102,6 +109,15 @@ final class TranscriptAudio {
             silencedByAndroid = silenced;
           }
         });
+    if (call != null) {
+      String echo = "not available on this phone";
+      if (android.media.audiofx.AcousticEchoCanceler.isAvailable()) {
+        var aec = android.media.audiofx.AcousticEchoCanceler.create(mic.getAudioSessionId());
+        echo = aec != null && aec.setEnabled(true) == android.media.audiofx.AcousticEchoCanceler.SUCCESS && aec.getEnabled() ? "on" : "couldn't be turned on";
+      }
+      sink.log("audio: echo cancellation " + echo);
+      call.microphone(mic);
+    }
     try {
       mic.startRecording();
     } catch (RuntimeException ex) {
@@ -231,13 +247,16 @@ final class TranscriptAudio {
       if (now - lastModeCheck >= 1000) {
         lastModeCheck = now;
         int mode = am == null ? AudioManager.MODE_NORMAL : am.getMode();
-        boolean call = mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION || mode == AudioManager.MODE_CALL_SCREENING;
+        // In communication mode because of this app itself: no call. Echo cancellation can give silence for a while too.
+        boolean own = this.call != null;
+        int silentAfter = own ? 5 * SILENT_FRAMES : SILENT_FRAMES;
+        boolean call = mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION && !own || mode == AudioManager.MODE_CALL_SCREENING;
         String w = "";
-        if (call && (silencedByAndroid || zeros >= SILENT_FRAMES))
+        if (call && (silencedByAndroid || zeros >= silentAfter))
           w = tr("A call is on this phone: Android gives the call the microphone, so this recording gets only silence until the call ends. Its sound can't be recorded either.");
         else if (call)
           w = tr("A call is on this phone: Android doesn't let other apps record a call's sound. Only what the microphone hears is written down.");
-        else if (silencedByAndroid || zeros >= SILENT_FRAMES)
+        else if (silencedByAndroid || zeros >= silentAfter)
           w = tr("The microphone gets only silence: another app is using it, or Android's microphone access is off. Nothing is written down meanwhile.");
         if (!w.equals(warning)) {
           warning = w;

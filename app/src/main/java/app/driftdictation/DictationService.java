@@ -1025,8 +1025,8 @@ public final class DictationService extends Service {
    * nothing is recorded that couldn't be transcribed.
    */
   static void requireKey(Context context) throws IOException {
-    if (!OpenRouter.hasKey(context))
-      throw new IOException(tr("Add your OpenRouter key in Dictate & Delegate's Settings first."));
+    if (!OpenRouter.ready(context))
+      throw new IOException(Cloud.on() ? Cloud.words("signed_out", "") : tr("Add your OpenRouter key in Dictate & Delegate's Settings first."));
   }
 
   /**
@@ -1253,7 +1253,7 @@ public final class DictationService extends Service {
 
   /** Plain words plus what technically went wrong, unless the words carry it already. */
   static String withDetail(String words, Throwable ex) {
-    if (ex == null || words.contains("HTTP ") || ex.getClass() == IOException.class) return words;
+    if (ex == null || words.contains("HTTP ") || ex.getClass() == IOException.class || ex instanceof Cloud.Refused) return words;
     String kind = NetLog.classify(ex);
     String message = ex.getMessage() == null ? "" : ex.getMessage().replaceAll("\\s+", " ").trim();
     if (message.length() > 300) message = message.substring(0, 300) + "…";
@@ -2176,6 +2176,8 @@ public final class DictationService extends Service {
     // Dictate & Delegate's own errors are plain IOExceptions with a translated message. Subclasses come from
     // the network stack (connection reset, TLS, timeouts) and carry raw English, if anything.
     if (ex.getClass() == IOException.class && ex.getMessage() != null) return ex.getMessage();
+    // These come with words that say what to do.
+    if ((ex instanceof Cloud.Refused || ex instanceof OpenRouter.KeyRefused) && ex.getMessage() != null) return ex.getMessage();
     if (ex instanceof LinkClient.Later) return tr("No connection: %1$s.", Link.words(String.valueOf(ex.getMessage())));
     if (ex instanceof LinkClient.Refused) return tr("It wasn't taken: %1$s.", ex.getMessage());
     if (ex instanceof OpenRouter.Cancelled || ex instanceof OpenRouter.Busy || ex instanceof OpenRouter.Refused) return ex.getMessage();

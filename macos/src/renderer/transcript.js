@@ -123,9 +123,30 @@ function showPartial(p) {
   rendered.partial = box;
 }
 
+/** The bubbles of a past conversation, as the translator showed them. */
+let talk = null;
+function renderConversation(t) {
+  if (rendered.id !== t.id) {
+    rendered = { id: t.id, count: t.turns.length, speaker: null, partial: null };
+    talk = new Bubbles.Stream(scrollerIn(), { still: true });
+    talk.draw({ items: t.turns.map((x) => (x.kind ? x : { ...x, kind: 'line' })), partial: null, speaking: false, openTurn: 0, mine: t.mine, theirs: t.theirs, mode: t.mode });
+    scroller.scrollTop = 0;
+  }
+  $('title').textContent = day(t.startedAt) + ', ' + clock(t.startedAt) + ' · ' + duration(t.recordedMs) + (t.sound ? ' · the sound is kept beside it' : '');
+  $('empty').hidden = t.turns.length > 0;
+  $('empty').textContent = 'Nothing was said.';
+}
+/** The bubbles live in the transcript's place; the window's own scrolling stays. */
+const scrollerIn = () => turnsEl;
+
 function renderTranscript() {
   const t = viewing === '' ? live : shown;
   const id = t ? t.id : '';
+  if (t && t.kind === 'conversation') return renderConversation(t);
+  if (talk) {
+    talk = null;
+    rendered.id = null; // Bubbles were here.
+  }
   const turns = t ? t.turns : [];
   if (rendered.id !== id || turns.length < rendered.count) {
     // Another transcript: drawn anew, from the top for a past one, at its end for the live one.
@@ -200,6 +221,7 @@ function renderList() {
     const when = el('div', 'when');
     when.append(el('span', '', day(x.startedAt) + ', ' + clock(x.startedAt)));
     if (now && live.state === 'recording') when.append(el('span', 'live', '● now'));
+    if (x.kind === 'conversation') item.append(el('div', 'langs', x.theirs ? `Conversation ${x.mine.toUpperCase()} ⇄ ${x.theirs.toUpperCase()}` : `Subtitles in ${x.mine.toUpperCase()}`));
     item.append(when, el('div', 'meta', duration(x.recordedMs) + ' · ' + x.words + ' words'), el('div', 'preview', x.preview || '(no words yet)'));
     item.onclick = () => view(now ? '' : x.id);
     box.append(item);
@@ -378,9 +400,16 @@ setInterval(() => live.state === 'recording' && loadList().catch(() => {}), 1500
     live = s;
     liveAt = Date.now();
     lastState = s.state + ':' + s.id;
-    $('footer').textContent = 'AssemblyAI STT-3.7 Realtime with speaker labels · about $' + s.perHour.toFixed(2) + ' an hour while recording · kept on this Mac';
+    const by = { cloud: 'Soniox through the cloud, counted in credits', soniox: 'Soniox with your key', assemblyai: 'AssemblyAI STT-3.7 Realtime · about $' + s.perHour.toFixed(2) + ' an hour while recording' }[s.how];
+    $('footer').textContent = by + ' · speakers told apart by voice · kept on this Mac';
     renderTranscript();
     await loadList();
     showPage(await call('pageOf', ''));
   });
+  const which = new URLSearchParams(location.search).get('show');
+  if (which) await view(which);
 })();
+dd.on('transcript:show', async (id) => {
+  await loadList();
+  await view(id);
+});

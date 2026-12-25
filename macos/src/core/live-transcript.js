@@ -65,9 +65,11 @@ class TranscriptStore {
 }
 
 function summary(t) {
-  const words = t.turns.reduce((n, x) => n + x.text.split(/\s+/).filter(Boolean).length, 0);
-  const preview = t.turns.map((x) => x.text).join(' ').slice(0, 140);
-  return { id: t.id, startedAt: t.startedAt, endedAt: t.endedAt, recordedMs: t.recordedMs, words, preview };
+  const said = t.turns.filter((x) => !x.kind || x.kind === 'line');
+  const words = said.reduce((n, x) => n + x.text.split(/\s+/).filter(Boolean).length, 0);
+  const preview = said.map((x) => x.text).join(' ').slice(0, 140);
+  const s = { id: t.id, startedAt: t.startedAt, endedAt: t.endedAt, recordedMs: t.recordedMs, words, preview };
+  return t.kind === 'conversation' ? { ...s, kind: t.kind, mine: t.mine, theirs: t.theirs } : s;
 }
 
 /** "20261203-140512": when it started, sortable and safe as a file name. */
@@ -90,8 +92,36 @@ function speakerName(label) {
 function toMarkdown(t) {
   const start = new Date(t.startedAt);
   const date = start.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
-  const body = turnsMarkdown(t.turns);
-  return `# Transcript, ${date}, ${clockTime(t.startedAt)}–${clockTime(t.endedAt || t.startedAt)}\n` + (body ? '\n' + body + '\n' : '');
+  const body = t.kind === 'conversation' ? conversationMarkdown(t) : turnsMarkdown(t.turns);
+  return `# ${t.kind === 'conversation' ? 'Conversation' : 'Transcript'}, ${date}, ${clockTime(t.startedAt)}–${clockTime(t.endedAt || t.startedAt)}\n` + (body ? '\n' + body + '\n' : '');
+}
+
+/** A translated conversation: each person's lines, the translation of each right under it. */
+function conversationMarkdown(t) {
+  const who = { me: 'You', them: 'Partner', unsure: 'Someone', src: '' };
+  const out = [];
+  let last = null;
+  for (const x of t.turns) {
+    if (x.kind === 'gap') {
+      if (x.lostMs >= 500) out.push(`*(connection lost at ${clockTime(x.at)}, about ${Math.round(x.lostMs / 1000)} s missing)*`, '');
+      continue;
+    }
+    if (x.greeting) continue;
+    if (x.kind === 'note') {
+      if (x.better) {
+        out.push(`> ${x.said} → **${x.better}**` + (x.mine ? '  \n> ' + x.mine : ''), '');
+        last = null;
+        continue;
+      }
+      out.push('> ' + x.mine + (x.theirs && x.theirs !== x.mine ? '  \n> ' + x.theirs : ''), '');
+      last = null;
+      continue;
+    }
+    if (x.who !== last && who[x.who]) out.push(`**${who[x.who]}** (${clockTime(x.at)})`, '');
+    last = x.who;
+    out.push(x.text + (x.tr ? '  \n*' + x.tr + '*' : ''), '');
+  }
+  return out.join('\n').trimEnd();
 }
 
 /** Turns as Markdown: each speaker's turns under their name and the time they began. */

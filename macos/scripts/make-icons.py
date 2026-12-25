@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """Draws the app icon (the Android launcher's wave on its green) as a macOS .icns and a PNG.
-Usage: make-icons.py <out dir>"""
+Usage: make-icons.py <out dir> [--beta]   (the test version: two waves on violet, as on the phone)"""
 import io, struct, sys
 from PIL import Image, ImageDraw
 
 WAVE = [((30, 58), (37, 58), (37, 44), (44, 44)), ((44, 44), (51, 44), (51, 64), (58, 64)),
         ((58, 64), (65, 64), (65, 48), (72, 48)), ((72, 48), (77, 48), (77, 55), (79, 55))]
+
+BETA = '--beta' in sys.argv
+BODY = (67, 56, 168, 255) if BETA else (11, 122, 94, 255)
 
 def points(scale, dx, dy):
     out = []
@@ -32,13 +35,18 @@ def app_icon(size):
     img = Image.new('RGBA', (big, big), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     m = big * 100 / 1024  # Apple's grid: the body is 824 of 1024.
-    d.rounded_rectangle((m, m, big-m, big-m), radius=big*185/1024, fill=(11, 122, 94, 255))
+    d.rounded_rectangle((m, m, big-m, big-m), radius=big*185/1024, fill=BODY)
     # The wave spans x 30..79 of 108 (centre 54.5, 56 tall around y 54): fill ~62% of the body.
     body = big - 2*m
     scale = body * 0.56 / 49
     dx = big/2 - 54.5*scale
     dy = big/2 - 54*scale
-    wave(d, scale, dx, dy, 6.5*scale, (255, 255, 255, 255))
+    if BETA:
+        # Two voices: 12 units up and 11 down.
+        wave(d, scale, dx, dy - 12*scale, 6*scale, (255, 255, 255, 255))
+        wave(d, scale, dx, dy + 11*scale, 6*scale, (155, 231, 206, 255))
+    else:
+        wave(d, scale, dx, dy, 6.5*scale, (255, 255, 255, 255))
     return img.resize((size, size), Image.LANCZOS)
 
 def png(img):

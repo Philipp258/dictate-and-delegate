@@ -78,7 +78,7 @@ function parse(text) {
   const incomplete = () => new Error(tr("That isn't a complete link: it starts with https:// and has a # and a key at the end."));
   let u;
   try {
-    u = new URL(s.replace(/^dictate-delegate:\/\//i, 'https://'));
+    u = new URL(s.replace(/^dictate-delegate(-beta)?:\/\//i, 'https://'));
   } catch {
     throw incomplete();
   }

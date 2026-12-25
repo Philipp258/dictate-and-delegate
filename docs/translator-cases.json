@@ -1,0 +1,460 @@
+{
+  "about": [
+    "What a conversation does with what it hears: run by the tests of the phone and the Mac (translator-behaviour.md; rule names its numbers).",
+    "Time goes in steps of 20 ms from 0 to until (ms). Each step: the events with at <= now, in order; one 20 ms frame, with a voice while a sound event runs (at to at + ms), else quiet; every 100 ms a tick.",
+    "Reading something aloud takes readMs (default 1000), then readingDone. start and end of a line are ms of the sound; without them the time isn't known.",
+    "config defaults: mine de, theirs es, listen false, role NONE, aloud false, silenceMs 2000.",
+    "expect: only what is named is checked. Times may be 200 ms off. bubbles: in the order on screen, texts of all lines; reactions and failed: those among them. cuts: every line not read to its end, with why. stopped: when a reading was stopped (none: read to its end or still going on). open: whether a turn is still open."
+  ],
+  "cases": [
+    {
+      "name": "two seconds of silence end a turn, then it's read aloud",
+      "rule": "1, 14",
+      "config": {"aloud": true},
+      "events": [
+        {"at": 0, "t": "sound", "ms": 2000},
+        {"at": 2100, "t": "line", "text": "Guten Tag, ich suche den Bahnhof.", "lang": "de", "voice": "1", "tr": "Buenos días, busco la estación.", "start": 100, "end": 1900}
+      ],
+      "until": 6000,
+      "expect": {
+        "bubbles": [{"who": "ME", "texts": ["Guten Tag, ich suche den Bahnhof."]}],
+        "read": [{"text": "Buenos días, busco la estación.", "lang": "es", "at": 4000}],
+        "open": false
+      }
+    },
+    {
+      "name": "a pause shorter than that doesn't",
+      "rule": "1",
+      "config": {"aloud": true},
+      "events": [
+        {"at": 0, "t": "sound", "ms": 2000},
+        {"at": 2100, "t": "line", "text": "Guten Tag.", "lang": "de", "voice": "1", "tr": "Buenos días."},
+        {"at": 3500, "t": "sound", "ms": 1500},
+        {"at": 5200, "t": "line", "text": "Ich suche den Bahnhof.", "lang": "de", "voice": "1", "tr": "Busco la estación."}
+      ],
+      "until": 8500,
+      "expect": {
+        "bubbles": [{"who": "ME", "texts": ["Guten Tag.", "Ich suche den Bahnhof."]}],
+        "read": [{"text": "Buenos días. Busco la estación.", "lang": "es", "at": 7000}],
+        "open": false
+      }
+    },
+    {
+      "name": "the same person going on: the same bubble, and what was cut off is read again with the rest",
+      "rule": "5, 15",
+      "config": {"aloud": true, "readMs": 2000},
+      "events": [
+        {"at": 0, "t": "sound", "ms": 2000},
+        {"at": 2100, "t": "line", "text": "Ich nehme den Zug um neun Uhr.", "lang": "de", "voice": "1", "tr": "Tomo el tren de las nueve."},
+        {"at": 4400, "t": "sound", "ms": 2000},
+        {"at": 5000, "t": "partial", "text": "Oder doch lieber", "lang": "de", "voice": "1", "tr": ""},
+        {"at": 6500, "t": "line", "text": "Oder doch lieber den um zehn.", "lang": "de", "voice": "1", "tr": "O mejor el de las diez.", "start": 4500, "end": 6300}
+      ],
+      "until": 11000,
+      "expect": {
+        "bubbles": [{"who": "ME", "texts": ["Ich nehme den Zug um neun Uhr.", "Oder doch lieber den um zehn."]}],
+        "read": [{"text": "Tomo el tren de las nueve.", "lang": "es", "at": 4000, "stopped": 5000}, {"text": "Tomo el tren de las nueve. O mejor el de las diez.", "lang": "es", "at": 8400}],
+        "cuts": []
+      }
+    },
+    {
+      "name": "someone else talks into the reading: it stops, and the bubble says so",
+      "rule": "15",
+      "config": {"aloud": true, "readMs": 2000},
+      "events": [
+        {"at": 0, "t": "sound", "ms": 2000},
+        {"at": 2100, "t": "line", "text": "Ich nehme den Zug um neun Uhr.", "lang": "de", "voice": "1", "tr": "Tomo el tren de las nueve."},
+        {"at": 4400, "t": "sound", "ms": 2000},
+        {"at": 5000, "t": "partial", "text": "Perdón, pero ese", "lang": "es", "voice": "2", "tr": ""},
+        {"at": 6500, "t": "line", "text": "Perdón, pero ese no sale hoy.", "lang": "es", "voice": "2", "tr": "Entschuldigung, aber der fährt heute nicht.", "start": 4500, "end": 6300}
+      ],
+      "until": 11000,
+      "expect": {
+        "bubbles": [{"who": "ME", "texts": ["Ich nehme den Zug um neun Uhr."]}, {"who": "THEM", "texts": ["Perdón, pero ese no sale hoy."]}],
+        "read": [{"text": "Tomo el tren de las nueve.", "lang": "es", "at": 4000, "stopped": 5000}, {"text": "Entschuldigung, aber der fährt heute nicht.", "lang": "de", "at": 8400}],
+        "cuts": [["Ich nehme den Zug um neun Uhr.", "SPEECH"]]
+      }
+    },
+    {
+      "name": "another voice ends the turn at once, and it isn't read aloud",
+      "rule": "2, 16",
+      "config": {"aloud": true},
+      "events": [
+        {"at": 0, "t": "sound", "ms": 5000},
+        {"at": 2100, "t": "line", "text": "Wie lange dauert das zu Fuß?", "lang": "de", "voice": "1", "tr": "¿Cuánto se tarda a pie?"},
+        {"at": 4000, "t": "line", "text": "Unos diez minutos, más o menos.", "lang": "es", "voice": "2", "tr": "Ungefähr zehn Minuten."}
+      ],
+      "until": 9000,
+      "expect": {
+        "bubbles": [{"who": "ME", "texts": ["Wie lange dauert das zu Fuß?"]}, {"who": "THEM", "texts": ["Unos diez minutos, más o menos."]}],
+        "cuts": [["Wie lange dauert das zu Fuß?", "OTHER"]],
+        "read": [{"text": "Ungefähr zehn Minuten.", "lang": "de", "at": 7000}]
+      }
+    },
+    {
+      "name": "a reaction doesn't end the turn and isn't read aloud",
+      "rule": "3",
+      "config": {"aloud": true},
+      "events": [
+        {"at": 0, "t": "sound", "ms": 6000},
+        {"at": 2100, "t": "line", "text": "Zuerst gehen wir zum Hafen.", "lang": "de", "voice": "1", "tr": "Primero vamos al puerto."},
+        {"at": 3000, "t": "line", "text": "Sí.", "lang": "es", "voice": "2", "tr": "Ja."},
+        {"at": 5900, "t": "line", "text": "Und danach in die Altstadt.", "lang": "de", "voice": "1", "tr": "Y después al casco antiguo."}
+      ],
+      "until": 10000,
+      "expect": {
+        "bubbles": [{"who": "ME", "texts": ["Zuerst gehen wir zum Hafen.", "Sí.", "Und danach in die Altstadt."], "reactions": ["Sí."]}],
+        "read": [{"text": "Primero vamos al puerto. Y después al casco antiguo.", "lang": "es", "at": 8000}]
+      }
+    },
+    {
+      "name": "an answer of one word from a voice that's known ends the turn",
+      "rule": "2",
+      "events": [
+        {"at": 0, "t": "sound", "ms": 8000},
+        {"at": 2000, "t": "line", "text": "Unos diez minutos andando por esta calle hasta el puente.", "lang": "es", "voice": "2", "tr": "Etwa zehn Minuten zu Fuß durch diese Straße bis zur Brücke."},
+        {"at": 4000, "t": "line", "text": "Und fährt heute noch ein Zug in die Stadt am Meer?", "lang": "de", "voice": "1", "tr": "¿Y sale hoy todavía un tren a la ciudad del mar?"},
+        {"at": 6000, "t": "line", "text": "Mañana.", "lang": "es", "voice": "2", "tr": "Morgen."}
+      ],
+      "until": 9000,
+      "expect": {
+        "bubbles": [{"who": "THEM", "texts": ["Unos diez minutos andando por esta calle hasta el puente."]}, {"who": "ME", "texts": ["Und fährt heute noch ein Zug in die Stadt am Meer?"]}, {"who": "THEM", "texts": ["Mañana."]}]
+      }
+    },
+    {
+      "name": "a stray word of a voice nobody knows yet stays in the turn",
+      "rule": "2",
+      "events": [
+        {"at": 0, "t": "sound", "ms": 6000},
+        {"at": 2000, "t": "line", "text": "Und fährt heute noch ein Zug in die Stadt?", "lang": "de", "voice": "1", "tr": "¿Y sale hoy todavía un tren a la ciudad?"},
+        {"at": 3000, "t": "line", "text": "Bahnhof.", "lang": "de", "voice": "3", "tr": "Estación."}
+      ],
+      "until": 7000,
+      "expect": {
+        "bubbles": [{"who": "ME", "texts": ["Und fährt heute noch ein Zug in die Stadt?", "Bahnhof."]}]
+      }
+    },
+    {
+      "name": "without voices the other language ends the turn, but not a word both have",
+      "rule": "2, 3, 8, 12",
+      "events": [
+        {"at": 0, "t": "sound", "ms": 8000},
+        {"at": 2000, "t": "line", "text": "Fährt heute noch ein Zug?", "lang": "de", "voice": ""},
+        {"at": 3000, "t": "line", "text": "Okay.", "lang": "es", "voice": ""},
+        {"at": 4000, "t": "line", "text": "Der letzte um neun?", "lang": "de", "voice": ""},
+        {"at": 6500, "t": "line", "text": "Sale a las nueve y media.", "lang": "es", "voice": ""}
+      ],
+      "until": 9000,
+      "expect": {
+        "bubbles": [{"who": "ME", "texts": ["Fährt heute noch ein Zug?", "Okay.", "Der letzte um neun?"], "reactions": ["Okay."]}, {"who": "THEM", "texts": ["Sale a las nueve y media."]}],
+        "translate": [["Fährt heute noch ein Zug?", "de", "es"], ["Okay.", "es", "de"], ["Der letzte um neun?", "de", "es"], ["Sale a las nueve y media.", "es", "de"]]
+      }
+    },
+    {
+      "name": "a voice that's known stays that person, whatever they speak",
+      "rule": "7, 9",
+      "events": [
+        {"at": 0, "t": "sound", "ms": 3000},
+        {"at": 3000, "t": "line", "text": "Ich lerne gerade Spanisch und möchte ein bisschen üben.", "lang": "de", "voice": "1", "tr": "Estoy aprendiendo español y quiero practicar un poco."},
+        {"at": 6000, "t": "sound", "ms": 2000},
+        {"at": 8100, "t": "line", "text": "Me gusta mucho esta ciudad.", "lang": "es", "voice": "1", "tr": "Mir gefällt diese Stadt sehr."}
+      ],
+      "until": 11000,
+      "expect": {
+        "bubbles": [{"who": "ME", "texts": ["Ich lerne gerade Spanisch und möchte ein bisschen üben.", "Me gusta mucho esta ciudad."]}]
+      }
+    },
+    {
+      "name": "a voice is learned, then its earlier lines move to the right person",
+      "rule": "7",
+      "events": [
+        {"at": 0, "t": "sound", "ms": 2000},
+        {"at": 2000, "t": "line", "text": "Buenas tardes.", "lang": "es", "voice": "1", "tr": "Guten Tag."},
+        {"at": 6000, "t": "sound", "ms": 3000},
+        {"at": 9000, "t": "line", "text": "Ich übe heute mit meiner Lehrerin ein paar Sätze für die Reise.", "lang": "de", "voice": "1", "tr": "Hoy practico con mi profesora unas frases para el viaje."}
+      ],
+      "until": 12000,
+      "expect": {
+        "bubbles": [{"who": "ME", "texts": ["Buenas tardes.", "Ich übe heute mit meiner Lehrerin ein paar Sätze für die Reise."]}]
+      }
+    },
+    {
+      "name": "the app's own voice isn't shown",
+      "rule": "17",
+      "config": {"aloud": true, "readMs": 2000},
+      "events": [
+        {"at": 0, "t": "sound", "ms": 2000},
+        {"at": 2100, "t": "line", "text": "Wo ist der Bahnhof, bitte?", "lang": "de", "voice": "1", "tr": "¿Dónde está la estación, por favor?", "start": 100, "end": 1900},
+        {"at": 4100, "t": "sound", "ms": 1800},
+        {"at": 5000, "t": "partial", "text": "¿Dónde está la", "lang": "es", "voice": "2", "tr": ""},
+        {"at": 6200, "t": "line", "text": "¿Dónde está la estación, por favor?", "lang": "es", "voice": "2", "tr": "Wo ist der Bahnhof, bitte?", "start": 4200, "end": 5900}
+      ],
+      "until": 9000,
+      "expect": {
+        "bubbles": [{"who": "ME", "texts": ["Wo ist der Bahnhof, bitte?"]}],
+        "read": [{"text": "¿Dónde está la estación, por favor?", "lang": "es", "at": 4000}],
+        "cuts": []
+      }
+    },
+    {
+      "name": "someone repeating it afterwards is heard",
+      "rule": "17",
+      "config": {"aloud": true, "readMs": 2000},
+      "events": [
+        {"at": 0, "t": "sound", "ms": 2000},
+        {"at": 2100, "t": "line", "text": "Wo ist der Bahnhof, bitte?", "lang": "de", "voice": "1", "tr": "¿Dónde está la estación, por favor?", "start": 100, "end": 1900},
+        {"at": 9000, "t": "sound", "ms": 1800},
+        {"at": 11000, "t": "line", "text": "¿Dónde está la estación?", "lang": "es", "voice": "2", "tr": "Wo ist der Bahnhof?", "start": 9100, "end": 10700}
+      ],
+      "until": 13500,
+      "expect": {
+        "bubbles": [{"who": "ME", "texts": ["Wo ist der Bahnhof, bitte?"]}, {"who": "THEM", "texts": ["¿Dónde está la estación?"]}]
+      }
+    },
+    {
+      "name": "words still open at the silence: the service is asked to finish them",
+      "rule": "1",
+      "config": {"aloud": true},
+      "events": [
+        {"at": 0, "t": "sound", "ms": 2000},
+        {"at": 1500, "t": "partial", "text": "Guten Tag, ich", "lang": "de", "voice": "1", "tr": ""},
+        {"at": 4400, "t": "line", "text": "Guten Tag, ich suche den Bahnhof.", "lang": "de", "voice": "1", "tr": "Buenos días, busco la estación."}
+      ],
+      "until": 6000,
+      "expect": {
+        "bubbles": [{"who": "ME", "texts": ["Guten Tag, ich suche den Bahnhof."]}],
+        "finish": [4000],
+        "read": [{"text": "Buenos días, busco la estación.", "lang": "es", "at": 4400}],
+        "open": false
+      }
+    },
+    {
+      "name": "nothing comes back: the turn ends after two more seconds",
+      "rule": "1",
+      "config": {"aloud": true},
+      "events": [
+        {"at": 0, "t": "sound", "ms": 2000},
+        {"at": 1800, "t": "line", "text": "Guten Tag.", "lang": "de", "voice": "1", "tr": "Buenos días."},
+        {"at": 2100, "t": "partial", "text": "Hm", "lang": "de", "voice": "1", "tr": ""}
+      ],
+      "until": 8000,
+      "expect": {
+        "bubbles": [{"who": "ME", "texts": ["Guten Tag."]}],
+        "finish": [4000],
+        "read": [{"text": "Buenos días.", "lang": "es", "at": 6100}],
+        "open": false
+      }
+    },
+    {
+      "name": "noise without words: the turn still ends",
+      "rule": "4",
+      "config": {"aloud": true},
+      "events": [
+        {"at": 0, "t": "sound", "ms": 20000},
+        {"at": 2000, "t": "line", "text": "Guten Tag.", "lang": "de", "voice": "1", "tr": "Buenos días."}
+      ],
+      "until": 9000,
+      "expect": {
+        "bubbles": [{"who": "ME", "texts": ["Guten Tag."]}],
+        "read": [{"text": "Buenos días.", "lang": "es", "at": 7100}],
+        "open": false
+      }
+    },
+    {
+      "name": "listening: one line after the other",
+      "rule": "6",
+      "config": {"listen": true, "theirs": ""},
+      "events": [
+        {"at": 0, "t": "sound", "ms": 8000},
+        {"at": 2000, "t": "line", "text": "El tren sale a las nueve.", "lang": "es", "voice": "", "tr": "Der Zug fährt um neun."},
+        {"at": 4000, "t": "line", "text": "Guten Tag.", "lang": "de", "voice": ""},
+        {"at": 6000, "t": "line", "text": "Es la vía tres.", "lang": "es", "voice": "", "tr": "Es ist Gleis drei."}
+      ],
+      "until": 9000,
+      "expect": {
+        "bubbles": [{"who": "SOURCE", "texts": ["El tren sale a las nueve."]}, {"who": "SOURCE", "texts": ["Guten Tag."]}, {"who": "SOURCE", "texts": ["Es la vía tres."]}],
+        "translate": []
+      }
+    },
+    {
+      "name": "the same language on both sides: only written down",
+      "rule": "10",
+      "config": {"mine": "de", "theirs": "de"},
+      "events": [
+        {"at": 0, "t": "sound", "ms": 8000},
+        {"at": 2000, "t": "line", "text": "Guten Tag, wie geht es?", "lang": "de", "voice": "1"},
+        {"at": 5000, "t": "line", "text": "Danke, sehr gut sogar.", "lang": "de", "voice": "2"}
+      ],
+      "until": 9000,
+      "expect": {
+        "bubbles": [{"who": "ME", "texts": ["Guten Tag, wie geht es?"]}, {"who": "THEM", "texts": ["Danke, sehr gut sogar."]}],
+        "translate": []
+      }
+    },
+    {
+      "name": "a line the service left untranslated is asked for, and read once it's there",
+      "rule": "11, 14",
+      "config": {"aloud": true},
+      "events": [
+        {"at": 0, "t": "sound", "ms": 2000},
+        {"at": 2100, "t": "line", "text": "Genau so machen wir das.", "lang": "de", "voice": "1"},
+        {"at": 5000, "t": "translated", "line": 1, "text": "Así lo hacemos."}
+      ],
+      "until": 7000,
+      "expect": {
+        "bubbles": [{"who": "ME", "texts": ["Genau so machen wir das."]}],
+        "translate": [["Genau so machen wir das.", "de", "es"]],
+        "read": [{"text": "Así lo hacemos.", "lang": "es", "at": 5000}]
+      }
+    },
+    {
+      "name": "it can't be translated: said so, the rest is read",
+      "rule": "13",
+      "config": {"aloud": true},
+      "events": [
+        {"at": 0, "t": "sound", "ms": 2000},
+        {"at": 1500, "t": "line", "text": "Genau so machen wir das.", "lang": "de", "voice": "1"},
+        {"at": 2100, "t": "line", "text": "Morgen früh um acht.", "lang": "de", "voice": "1", "tr": "Mañana a las ocho."},
+        {"at": 5000, "t": "notTranslated", "line": 1}
+      ],
+      "until": 7000,
+      "expect": {
+        "bubbles": [{"who": "ME", "texts": ["Genau so machen wir das.", "Morgen früh um acht."], "failed": ["Genau so machen wir das."]}],
+        "read": [{"text": "Mañana a las ocho.", "lang": "es", "at": 5000}]
+      }
+    },
+    {
+      "name": "the rest of a translation after the line",
+      "rule": "11",
+      "config": {"aloud": true},
+      "events": [
+        {"at": 0, "t": "sound", "ms": 2000},
+        {"at": 2100, "t": "line", "text": "Ich suche den Bahnhof.", "lang": "de", "voice": "1", "tr": "Busco la"},
+        {"at": 2500, "t": "moreTranslation", "text": " estación.", "voice": "1"}
+      ],
+      "until": 6000,
+      "expect": {
+        "bubbles": [{"who": "ME", "texts": ["Ich suche den Bahnhof."]}],
+        "translations": ["Busco la estación."],
+        "read": [{"text": "Busco la estación.", "lang": "es", "at": 4000}]
+      }
+    },
+    {
+      "name": "while the connection is away the turn waits",
+      "rule": "27",
+      "config": {"aloud": true},
+      "events": [
+        {"at": 0, "t": "sound", "ms": 2000},
+        {"at": 1900, "t": "line", "text": "Guten Tag.", "lang": "de", "voice": "1", "tr": "Buenos días."},
+        {"at": 2000, "t": "offline"},
+        {"at": 9000, "t": "online"},
+        {"at": 9800, "t": "line", "text": "Ich suche den Bahnhof.", "lang": "de", "voice": "1", "tr": "Busco la estación."}
+      ],
+      "until": 12500,
+      "expect": {
+        "bubbles": [{"who": "ME", "texts": ["Guten Tag.", "Ich suche den Bahnhof."]}],
+        "read": [{"text": "Buenos días. Busco la estación.", "lang": "es", "at": 10800}]
+      }
+    },
+    {
+      "name": "a pause ends the turn, nothing is read",
+      "rule": "18",
+      "config": {"aloud": true},
+      "events": [
+        {"at": 0, "t": "sound", "ms": 2000},
+        {"at": 2100, "t": "line", "text": "Guten Tag.", "lang": "de", "voice": "1", "tr": "Buenos días."},
+        {"at": 2500, "t": "pause"},
+        {"at": 8000, "t": "resume"}
+      ],
+      "until": 10000,
+      "expect": {
+        "bubbles": [{"who": "ME", "texts": ["Guten Tag."]}],
+        "read": [],
+        "cuts": [["Guten Tag.", "PAUSED"]],
+        "open": false
+      }
+    },
+    {
+      "name": "muted: not read, and it says so",
+      "rule": "18",
+      "config": {"aloud": true},
+      "events": [
+        {"at": 0, "t": "mute"},
+        {"at": 0, "t": "sound", "ms": 2000},
+        {"at": 2100, "t": "line", "text": "Guten Tag.", "lang": "de", "voice": "1", "tr": "Buenos días."}
+      ],
+      "until": 6000,
+      "expect": {
+        "bubbles": [{"who": "ME", "texts": ["Guten Tag."]}],
+        "read": [],
+        "cuts": [["Guten Tag.", "MUTED"]]
+      }
+    },
+    {
+      "name": "the helper is asked at the end of a turn, and its note is read after it",
+      "rule": "19, 21",
+      "config": {"aloud": true, "role": "HELPER", "readMs": 2000},
+      "events": [
+        {"at": 0, "t": "sound", "ms": 2000},
+        {"at": 2100, "t": "line", "text": "Ich nehme den Zug um neun Uhr abends.", "lang": "de", "voice": "1", "tr": "Tomo el tren de las nueve de la noche."},
+        {"at": 5000, "t": "note", "after": 1, "mine": "Der letzte fährt um acht.", "theirs": "El último sale a las ocho.", "forWhom": "both"}
+      ],
+      "until": 11000,
+      "expect": {
+        "bubbles": [{"who": "ME", "texts": ["Ich nehme den Zug um neun Uhr abends."]}, {"note": "Der letzte fährt um acht."}],
+        "asked": [4000],
+        "read": [{"text": "Tomo el tren de las nueve de la noche.", "lang": "es", "at": 4000}, {"text": "Der letzte fährt um acht.", "lang": "de", "at": 6000}, {"text": "El último sale a las ocho.", "lang": "es", "at": 8000}]
+      }
+    },
+    {
+      "name": "a note waits for the sentence being spoken, and isn't read then",
+      "rule": "21",
+      "config": {"aloud": true, "role": "HELPER", "readMs": 1000},
+      "events": [
+        {"at": 0, "t": "sound", "ms": 2000},
+        {"at": 2100, "t": "line", "text": "Ich nehme den Zug um neun Uhr abends.", "lang": "de", "voice": "1", "tr": "Tomo el tren de las nueve de la noche."},
+        {"at": 5500, "t": "sound", "ms": 3000},
+        {"at": 6300, "t": "partial", "text": "Pero ese tren", "lang": "es", "voice": "2", "tr": ""},
+        {"at": 6500, "t": "note", "after": 1, "mine": "Der letzte fährt um acht.", "theirs": "El último sale a las ocho.", "forWhom": "both"},
+        {"at": 8600, "t": "line", "text": "Pero ese tren no sale hoy.", "lang": "es", "voice": "2", "tr": "Aber der Zug fährt heute nicht.", "start": 5600, "end": 8400}
+      ],
+      "until": 13000,
+      "expect": {
+        "bubbles": [{"who": "ME", "texts": ["Ich nehme den Zug um neun Uhr abends."]}, {"who": "THEM", "texts": ["Pero ese tren no sale hoy."]}, {"note": "Der letzte fährt um acht."}],
+        "read": [{"text": "Tomo el tren de las nueve de la noche.", "lang": "es", "at": 4000}, {"text": "Aber der Zug fährt heute nicht.", "lang": "de", "at": 10500}]
+      }
+    },
+    {
+      "name": "nothing read aloud: the helper is asked in a pause too",
+      "rule": "19",
+      "config": {"role": "TEACHER"},
+      "events": [
+        {"at": 0, "t": "sound", "ms": 2000},
+        {"at": 1800, "t": "partial", "text": "Das heißt auf Spanisch", "lang": "de", "voice": "1", "tr": ""}
+      ],
+      "until": 4500,
+      "expect": {
+        "bubbles": [],
+        "asked": [2800],
+        "finish": [4000]
+      }
+    },
+    {
+      "name": "the end keeps the words still being said",
+      "rule": "29",
+      "config": {"aloud": true},
+      "events": [
+        {"at": 0, "t": "sound", "ms": 2000},
+        {"at": 1000, "t": "line", "text": "Guten Tag.", "lang": "de", "voice": "1", "tr": "Buenos días."},
+        {"at": 1900, "t": "partial", "text": "Ich suche den", "lang": "de", "voice": "1", "tr": "Busco"},
+        {"at": 2200, "t": "end"}
+      ],
+      "until": 3000,
+      "expect": {
+        "bubbles": [{"who": "ME", "texts": ["Guten Tag.", "Ich suche den"]}],
+        "read": [],
+        "open": false
+      }
+    }
+  ]
+}

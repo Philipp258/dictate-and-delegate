@@ -77,6 +77,14 @@ final class Profile {
           "microsoft/mai-transcribe-2",
           "microsoft/mai-transcribe-1.5");
 
+  /** Those the cloud passes on. */
+  private static final java.util.Set<String> IN_CLOUD =
+      java.util.Set.of("microsoft/mai-transcribe-2.5", "microsoft/mai-transcribe-2", "openai/gpt-transcribe", "openai/whisper-1");
+
+  static boolean offered(String model) {
+    return OFFERED.contains(model) && (!Cloud.on() || IN_CLOUD.contains(model));
+  }
+
   /** When the chosen speech model is busy (429, 5xx): another host's model, on the same OpenRouter key. */
   static final String FALLBACK_DEFAULT = "openai/gpt-transcribe";
 
@@ -84,13 +92,13 @@ final class Profile {
   String fallbackModel(String model) {
     String id = prefs.getString("fallbackModel", "");
     if (id.equals("none")) return "";
-    if (id.isEmpty() || !OFFERED.contains(id)) id = FALLBACK_DEFAULT.equals(model) ? DEFAULT_MODEL : FALLBACK_DEFAULT;
+    if (id.isEmpty() || !offered(id)) id = FALLBACK_DEFAULT.equals(model) ? DEFAULT_MODEL : FALLBACK_DEFAULT;
     return id.equals(model) ? "" : id;
   }
 
   String fixedModel() {
     String id = prefs.getString("model", DEFAULT_MODEL);
-    return OFFERED.contains(id) ? id : DEFAULT_MODEL;
+    return offered(id) ? id : DEFAULT_MODEL;
   }
 
   List<String> hintWords() {

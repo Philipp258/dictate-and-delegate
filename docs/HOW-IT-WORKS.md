@@ -14,7 +14,8 @@ The short version is in the [README](../README.md). This page has the details: t
 | **🧑‍💼 Your assistant** | Sends what you said, plus anything you attached with 📎 (copied text, images, PDFs), to an agent of your own, over one link you paste once. In a call it reads the answers aloud; outside one, telling you is up to your agent. |
 | **Two assistants** | A second agent with its own link, say "Personal" and "Work". The panel then has one round button for each, its initial in its colour (tap: send to it, hold while recording: call it), so it stays one row; holding the other volume key starts a dictation for the second (it only puts its buttons first). Calls, notes and failure reports stay with their assistant. |
 | **🎧 Hands-free calls** | Talk with your assistant without touching the phone (made for English, German works too): "over" sends what you said, its answers are read aloud, and you can talk over them. Words appear while you speak with your own AssemblyAI or ElevenLabs key; without one they're written down at your pauses. [More](GUIDE.md#hands-free-with-your-assistant) |
-| **📝 Live transcript** | Writes down a conversation or a meeting while it's going on and tells the speakers apart; needs your own AssemblyAI key. If your assistant's side takes meetings, it can follow along. [More](GUIDE.md#live-transcript-and-meetings) |
+| **📝 Live transcript** | Writes down a conversation or a meeting while it's going on and tells the speakers apart; uses your own AssemblyAI key, or without one Soniox or your OpenRouter key. If your assistant's side takes meetings, it can follow along. [More](GUIDE.md#live-transcript-and-meetings) |
+| **🗣 Conversation** | Two people, two languages: each reads, and hears if wanted, the other in their own. Works with your OpenRouter key, sentence by sentence; with a Soniox key also while someone is still speaking. [More](GUIDE.md#conversation-in-two-languages) |
 | **Text back** | When your assistant sends something for you to paste, the panel offers to insert it, and the note keeps it. |
 | **Costs in view** | Every note shows what it cost, usually a fraction of a cent. Activity shows which model did what and how long it took. |
 | **Notes** | Every dictation is kept on the phone, in the app's private storage: what you said and the refined version. Redo a note with a more accurate speech model. |
@@ -40,7 +41,7 @@ You choose where the transcript goes: nothing is refined or sent because of what
 
 ## Who talks to whom
 
-There is no Dictate & Delegate server. The app talks directly to the services you set up, with your own accounts:
+With your own keys, nothing goes through a server of this app. It talks directly to the services you set up, with your own accounts (with an invite to a cloud it's different, see [below](#with-a-cloud-instead-of-keys)):
 
 ```mermaid
 flowchart TB
@@ -66,6 +67,10 @@ flowchart TB
 - **Your assistant** is whatever is behind the link: the app knows its address, its key and the name it gives itself, nothing else, and installs nothing there. How it works, which conversation a message goes to and what the agent has to know is settled on that side.
 - **Notifications** of answers don't come from the app: in a call they are read aloud, otherwise they stand in your conversation with your agent.
 - **A second assistant** is a second link. A hands-free call hears only the assistant it's with.
+
+### With a cloud instead of keys
+
+With an invite you can sign in to a cloud in the app (Settings → **Cloud or own keys**). Speech and text then go to that cloud's server, which passes them on to the providers with its own keys and counts them in credits. The link to your assistant isn't part of that: it stays a direct connection. Your own keys stay saved on the phone, and you can go back to them at any time.
 
 ## Handing off a task
 

@@ -2,7 +2,7 @@
 
 **Talk in any app on your Android phone or Mac. Get your words as text, a finished text made from them, or hand the task to an AI agent of your own.**
 
-You press a key and talk; a small panel stays next to what you're doing. The app uses your own keys at the model providers. There's no Dictate & Delegate account, subscription or server.
+You press a key and talk; a small panel stays next to what you're doing. The app uses your own keys at the model providers, with no account, subscription or server of its own. With an invite it can also work through a cloud, with an account instead of keys.
 
 - **Android** 14 or newer, in eight languages: [install](#android) · [how to use it](docs/GUIDE.md)
 - **macOS** 12 or newer, Apple Silicon and Intel, in English: [install](#mac) · [how to use it](macos/README.md)
@@ -80,7 +80,11 @@ A hands-free call is for when you can't use your hands: you talk, pause as long 
 
 ### Live transcript
 
-Writes down a conversation or a meeting while it's going on and tells the speakers apart. On the phone it hears the microphone, on the Mac also what the Mac plays. It needs your own AssemblyAI key, on both.
+Writes down a conversation or a meeting while it's going on and tells the speakers apart. On the phone it hears the microphone, on the Mac also what the Mac plays. It uses your own AssemblyAI key, or without one Soniox or your OpenRouter key.
+
+### Conversation in two languages
+
+Two people talk, each in their own language; everyone reads (and, if you like, hears) the other in theirs. It works with your OpenRouter key: each sentence is translated once it's finished. With a [Soniox](https://soniox.com) key you also read along while someone is still speaking.
 
 ## How it works
 
@@ -116,7 +120,7 @@ Speech goes to MAI-Transcribe 2.5 by default (65 languages according to its prov
 
 ### Open source
 
-It's MIT licensed, so you can read exactly what it sends, or build it yourself. Your voice and text go only to the providers you choose and to your own agent; there's no Dictate & Delegate server. If your agent's side accepts it, the app also sends it technical data about speed and failures, never text or audio; [what exactly](docs/DEVELOPMENT.md), and a switch for it is in the settings.
+It's MIT licensed, so you can read exactly what it sends, or build it yourself. With your own keys, your voice and text go only to the providers you choose and to your own agent; nothing goes through a server of this app. If you sign in to a cloud with an invite, they go through that cloud's server to the providers. If your agent's side accepts it, the app also sends it technical data about speed and failures, never text or audio; [what exactly](docs/DEVELOPMENT.md), and a switch for it is in the settings.
 
 ### The app's rules
 
@@ -124,7 +128,7 @@ How the app has to behave, each rule with its reason and how to check it, is in 
 
 ## Install
 
-**You need** an [OpenRouter](https://openrouter.ai) key with a few dollars of credit. Everything else is optional: an AssemblyAI or ElevenLabs key for live words, an Anthropic key for Refine, a link to your own agent.
+**You need** an [OpenRouter](https://openrouter.ai) key with a few dollars of credit. Everything else is optional: an AssemblyAI or ElevenLabs key for live words, an Anthropic key for Refine, a Soniox key for conversations, a link to your own agent.
 
 Both apps are on one [Releases](https://github.com/Philipp258/dictate-and-delegate/releases) page. Versions with the tag **`v…`** (like `v4.1.1`) are for Android, those with **`mac-v…`** (like `mac-v1.1.0`) for the Mac. The one GitHub marks as "Latest" may be for the other platform, so go by the tag.
 

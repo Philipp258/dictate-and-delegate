@@ -1,0 +1,19 @@
+/* The small window over a call: dark glass whatever the Mac's mode, as it lies on video. */
+:root { color-scheme: dark; --mine: #a9c4ff; --theirs: #ffc48f; --note: #cdb8ff; --me-bg: transparent; --them-bg: transparent; --note-bg: rgba(106, 67, 196, 0.35); --muted: #b9c2bf; --warn: #ffb59e; font: 13px -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+#box { height: 100%; display: flex; flex-direction: column; background: rgba(18, 21, 20, 0.86); border-radius: 14px; border: 1px solid rgba(255, 255, 255, 0.14); overflow: hidden; }
+#top { display: flex; align-items: center; gap: 4px; padding: 5px 8px 5px 12px; -webkit-app-region: drag; color: var(--muted); font-size: 12px; flex: none; }
+#state { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-left: 4px; }
+#state.bad { color: var(--warn); }
+#dot { width: 8px; height: 8px; border-radius: 50%; background: #d9a400; flex: none; }
+#dot.rec { background: #e5484d; }
+button { -webkit-app-region: no-drag; font: inherit; font-size: 12px; color: #e8eeec; background: rgba(255, 255, 255, 0.1); border: 0; border-radius: 6px; padding: 3px 8px; white-space: nowrap; }
+button:hover { background: rgba(255, 255, 255, 0.2); }
+#scroller { flex: 1; overflow: hidden; padding: 2px 14px 10px; display: flex; flex-direction: column; justify-content: flex-end; }
+.stream { gap: 7px; }
+.bub, .bnote { max-width: none; padding: 0 0 0 9px; border-radius: 0; line-height: 1.32; }
+.bub.me, .bub.them, .bub.src { align-self: stretch; border-radius: 0; }
+.bub.me { border-left: 3px solid var(--mine); }
+.bub.them { border-left: 3px solid var(--theirs); }
+.bnote { align-self: stretch; border-radius: 6px; padding: 4px 9px; }

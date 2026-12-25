@@ -71,6 +71,7 @@ final class Anthropic {
   }
 
   static boolean hasKey(Context context) {
+    if (Cloud.on()) return false; // In cloud mode Refine goes through the cloud.
     try {
       return !new Vault(context).get(KEY).isBlank();
     } catch (Exception ex) {

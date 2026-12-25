@@ -3,7 +3,7 @@
 **/build/
 __pycache__/
 local.properties
-.signing/
+.signing
 *.jks
 *.keystore
 .DS_Store

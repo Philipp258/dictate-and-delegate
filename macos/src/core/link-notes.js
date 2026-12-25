@@ -7,7 +7,7 @@
 // A note belongs to a message by its request (chiefRequest: the message's id on the link).
 
 const crypto = require('crypto');
-const { tr } = require('./util');
+const { tr, appName } = require('./util');
 const flow = require('./note-flow');
 const { Refused } = require('./link');
 const { createEntry } = require('./dictation');
@@ -73,7 +73,7 @@ class LinkNotes {
         }),
       )
     ).filter(Boolean);
-    if (failed.length) parts.push({ kind: 'context', from: 'Dictate & Delegate', text: "Attached, but it couldn't be passed on: " + failed.join('; ') });
+    if (failed.length) parts.push({ kind: 'context', from: appName(), text: "Attached, but it couldn't be passed on: " + failed.join('; ') });
     const call = typeof note.fromCall === 'string' ? note.fromCall : null; // true: only its sound was left.
     await link.said({ id: request, from: call ? 'call' : 'dictation', call, text, missed: note.chiefMissed || [], parts, files });
     return { files: files.length, failed };
