@@ -108,9 +108,9 @@ final class Link implements LinkClient.Listener {
       try {
         address = LinkClient.Address.parse(new Vault(app).get(Assistants.key(assistant, ADDRESS)));
       } catch (Exception ex) {
-        throw new IOException(tr("The link couldn't be read from this phone's storage: %1$s. Paste it again in Settings → Assistant.", String.valueOf(ex.getMessage())));
+        throw new IOException(tr("The link couldn't be read from this phone's storage: %1$s. Paste it again under Assistants.", String.valueOf(ex.getMessage())));
       }
-      if (address == null) throw new IOException(tr("The link couldn't be read from this phone's storage: %1$s. Paste it again in Settings → Assistant.", "–"));
+      if (address == null) throw new IOException(tr("The link couldn't be read from this phone's storage: %1$s. Paste it again under Assistants.", "–"));
       return LINKS[assistant] = new Link(app, assistant, address);
     }
   }
@@ -118,7 +118,7 @@ final class Link implements LinkClient.Listener {
   /** The same; throws in plain words when none is set up. */
   static Link need(Context c, int assistant) throws IOException {
     Link l = of(c, assistant);
-    if (l == null) throw new IOException(Assistants.needsLink(c, assistant) ? tr("Your assistant needs a new link: paste it in Settings → Assistant.") : tr("%1$s isn't set up: Settings → Assistant.", Assistants.name(c, assistant)));
+    if (l == null) throw new IOException(Assistants.needsLink(c, assistant) ? tr("Your assistant needs a new link: paste it under Assistants.") : tr("%1$s isn't set up: see Assistants.", Assistants.name(c, assistant)));
     return l;
   }
 

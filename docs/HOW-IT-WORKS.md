@@ -67,7 +67,7 @@ flowchart TB
 
 ### With a cloud instead of keys
 
-With an invite you can sign in to a cloud in the app (Settings → **Cloud or own keys**). Speech and text then go to that cloud's server, which passes them on to the providers with its own keys and counts them in credits. The link to your assistant isn't part of that: it stays a direct connection. Your own keys stay saved on the phone, and you can go back to them at any time.
+With an invite you can sign in to a cloud in the app (Settings → **Services and keys**). Speech and text then go to that cloud's server, which passes them on to the providers with its own keys and counts them in credits. The link to your assistant isn't part of that: it stays a direct connection. Your own keys stay saved on the phone, and you can go back to them at any time.
 
 ## Reading aloud
 

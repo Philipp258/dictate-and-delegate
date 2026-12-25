@@ -542,7 +542,7 @@ final class Telemetry {
 
   /** Settings → Data: how many events wait, when they last went, and why not. */
   static String line(Context c) {
-    if (!on(c)) return tr("Off. Nothing technical is sent by itself.");
+    if (!on(c)) return tr("Off. Nothing is sent by itself.");
     int waiting;
     synchronized (LOCK) {
       try {

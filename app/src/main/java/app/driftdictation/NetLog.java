@@ -21,7 +21,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The network log (Settings → Copy network log): one line for every request the app makes, to
+ * The network log (Settings → Connections): one line for every request the app makes, to
  * find out why something didn't arrive. Each line holds when the request started (local time with
  * milliseconds and the UTC offset, to match against the other side's logs), what it was for, the
  * request ID where there is one, the method, host and path (secrets masked, no query values), the

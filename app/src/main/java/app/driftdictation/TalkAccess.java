@@ -48,8 +48,8 @@ final class TalkAccess {
   /** Why nothing can listen, "" when something can. */
   static String missing(Context c) {
     if (Cloud.on()) return Cloud.signedIn() ? "" : Cloud.words("signed_out", "");
-    if (soniox(c)) return sonioxKey(c).isEmpty() ? tr("Soniox is chosen, but there is no key for it. Add it in Settings → Cloud or own keys.") : "";
-    return OpenRouter.hasKey(c) ? "" : tr("Add a key for OpenRouter or Soniox first, or use the cloud (Settings → Cloud or own keys).");
+    if (soniox(c)) return sonioxKey(c).isEmpty() ? tr("Soniox is chosen, but there is no key for it. Add it in Settings → Services and keys.") : "";
+    return OpenRouter.hasKey(c) ? "" : tr("Add a key for OpenRouter or Soniox first, or use the cloud (Settings → Services and keys).");
   }
 
   /** Text models are there: translating, the built-in assistant, reading aloud. */

@@ -154,10 +154,10 @@ final class Cloud {
       case "name_taken" -> tr("This name is taken. Choose another one.");
       case "login_wrong" -> tr("That didn't fit. Check the name and the password, or ask for a new link.");
       case "too_many_tries" -> tr("Too many tries. Wait a few minutes, then try again.");
-      case "signed_out" -> tr("This phone is signed out of the cloud. Sign in again in Settings → Cloud or own keys.");
+      case "signed_out" -> tr("This phone is signed out of the cloud. Sign in again in Settings → Services and keys.");
       case "blocked" -> tr("This account is blocked. Ask whoever invited you.");
-      case "no_credit" -> tr("You don't have enough credits left for this. Ask whoever invited you for more, or use your own keys (Settings → Cloud or own keys).");
-      case "cloud_limit" -> tr("The cloud's limit for today is reached. Try again tomorrow; with your own keys it works now (Settings → Cloud or own keys).");
+      case "no_credit" -> tr("You don't have enough credits left for this. Ask whoever invited you for more, or use your own keys (Settings → Services and keys).");
+      case "cloud_limit" -> tr("The cloud's limit for today is reached. Try again tomorrow; with your own keys it works now (Settings → Services and keys).");
       case "too_many_live" -> tr("Your account is already listening somewhere else. End that conversation, then try again.");
       case "not_allowed" -> tr("The cloud doesn't offer this (%1$s).", said);
       case "too_large" -> tr("This is too large for the cloud.");

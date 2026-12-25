@@ -54,21 +54,33 @@ final class CloudPages {
     LinearLayout c = a.content;
     boolean chosen = Cloud.chosen(), cloud = Cloud.on();
     if (onboarding) a.steps(false);
-    a.heading(onboarding ? null : tr("Settings"), tr("How do you want to use it?"), onboarding ? tr("You can change this later in Settings.") : null);
+    a.heading(onboarding ? null : tr("Settings"), onboarding ? tr("How do you want to use it?") : tr("Services and keys"), onboarding ? tr("You can change this later in Settings.") : tr("Writing down, answering and reading aloud is done by services on the internet. This is how the app reaches them, and which ones it uses."));
     LinearLayout one = choice(c, "☁️", tr("Cloud"), tr("With an invite. No keys to set up: everything runs through the server you were invited to, and counts against your credits."), chosen && cloud);
     one.setOnClickListener(v -> choose(Cloud.CLOUD, onboarding));
     LinearLayout two = choice(c, "🔑", tr("Your own keys"), tr("With your accounts at OpenRouter and, for the best translation, Soniox. The app talks to them directly, and you pay them."), chosen && !cloud);
     two.setOnClickListener(v -> choose(Cloud.KEYS, onboarding));
     if (onboarding || !chosen) return;
-    LinearLayout rows = ui.add(c, ui.card(Ui.BG, Ui.LINE), 20);
-    rows.setPadding(0, 0, 0, 0);
-    if (cloud || Cloud.signedIn()) rows.addView(ui.row(tr("Cloud account"), Cloud.signedIn() ? Cloud.name() : tr("Not signed in"), null, v -> a.open("cloud")));
-    if (!cloud) {
-      if (Cloud.signedIn()) rows.addView(ui.divider());
-      rows.addView(ui.row(tr("OpenRouter key"), OpenRouter.hasKey(a) ? tr("Saved, encrypted") : tr("Not set"), null, v -> a.open("key")));
-      rows.addView(ui.divider());
-      rows.addView(ui.row(tr("Soniox key"), TalkAccess.sonioxKey(a).isEmpty() ? tr("Not set · translates with ElevenLabs Scribe over OpenRouter") : tr("Saved, encrypted"), null, v -> a.open("soniox")));
+    if (cloud || Cloud.signedIn()) {
+      LinearLayout account = rows(c, tr("Cloud account"));
+      account.addView(ui.row(Cloud.signedIn() ? Cloud.name() : tr("Not signed in"), Cloud.signedIn() ? tr("Credits, devices, password") : null, null, v -> a.open("cloud")));
     }
+    if (!cloud) {
+      LinearLayout keys = rows(c, tr("Your keys"));
+      String saved = tr("Saved on this phone, encrypted");
+      keys.addView(ui.row("OpenRouter", (OpenRouter.hasKey(a) ? saved : tr("Not set")) + " · " + tr("the one key that is enough for everything"), null, v -> a.open("key")));
+      keys.addView(ui.divider());
+      keys.addView(ui.row("Soniox", (TalkAccess.sonioxKey(a).isEmpty() ? tr("Not set") : saved) + " · " + tr("optional: writes down while you talk, tells voices apart, translates at once"), null, v -> a.open("soniox")));
+      keys.addView(ui.divider());
+      keys.addView(ui.row("Anthropic", (Anthropic.hasKey(a) ? saved : tr("Not set")) + " · " + tr("optional: the built-in assistant, paid from your credits there"), null, v -> a.open("anthropic")));
+    }
+    a.whoDoesWhat(rows(c, tr("What is used for what")));
+  }
+
+  private LinearLayout rows(LinearLayout c, String label) {
+    ui.add(c, ui.label(label), 22);
+    LinearLayout box = ui.add(c, ui.card(Ui.BG, Ui.LINE), 8);
+    box.setPadding(0, 0, 0, 0);
+    return box;
   }
 
   private LinearLayout choice(LinearLayout c, String glyph, String title, String text, boolean on) {
@@ -246,7 +258,7 @@ final class CloudPages {
         .setTitle(link.invite().isEmpty() ? tr("Sign in at %1$s?", link.host()) : tr("Join at %1$s?", link.host()))
         .setMessage(
             tr("What you say and write in this app then goes through this server. Go on only if this link was made for you.")
-                + (OpenRouter.savedKey(a) ? "\n\n" + tr("Your own keys stay saved on this phone: you can go back to them in Settings → Cloud or own keys.") : "")
+                + (OpenRouter.savedKey(a) ? "\n\n" + tr("Your own keys stay saved on this phone: you can go back to them in Settings → Services and keys.") : "")
                 + (other ? "\n\n" + tr("You are signed in as %1$s now; this phone then changes to the other account.", Cloud.name()) : ""))
         .setNegativeButton(tr("Cancel"), null)
         .setPositiveButton(

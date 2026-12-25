@@ -3,27 +3,25 @@
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation,UnusedResources">
     <string name="t_002deb27" formatted="false">niet uitgeschreven (%1$d rondes pogingen, laatste om %2$s): %3$s De audio is bewaard.</string>
     <string name="t_00836dbd" formatted="false">Modellen van OpenRouter laden…</string>
-    <string name="t_00a11af1" formatted="false">Op GitHub</string>
+    <string name="t_0094ddab" formatted="false">Of een aangesloten headset met kabel.</string>
     <string name="t_0122be9a" formatted="false">Koppel je assistent</string>
     <string name="t_01476aa7" formatted="false">De gekozen stem antwoordt niet: de ingebouwde stem van de telefoon leest voor.</string>
-    <string name="t_0173e8b2" formatted="false">De stemmen gaan via OpenRouter met jouw sleutel; wat ze kosten staat in de details van elke opname en bij Verbruik. De stem van Android werkt offline en neemt het over als OpenRouter uitvalt. Valt een stem uit, dan zegt het venster waarom.</string>
     <string name="t_01a4fac4" formatted="false">Dit bestand komt uit een nieuwere versie van de app. Werk deze eerst bij.</string>
     <string name="t_01ae3989" formatted="false">%1$s is niet aangenomen: HTTP %2$d</string>
     <string name="t_01e4f1a8" formatted="false">Alles verwijderen</string>
     <string name="t_01ec5bfb" formatted="false">Niet verzonden naar %1$s: wacht op jou</string>
-    <string name="t_01f8e246" formatted="false">Tegel of volume omhoog ingedrukt houden</string>
-    <string name="t_022438b9" formatted="false">Je assistent heeft een nieuwe link nodig: plak hem in Instellingen → Assistent.</string>
+    <string name="t_0204f23e" formatted="false">Een volledig rapport sturen?</string>
     <string name="t_0255636d" formatted="false">OpenRouter-sleutel</string>
     <string name="t_02986d74" formatted="false">Bijvoorbeeld: Woningreactie</string>
-    <string name="t_02c19270" formatted="false">Cloud of eigen sleutels</string>
     <string name="t_02eb1806" formatted="false">Dictate &amp; Delegate toevoegen aan Snelle instellingen</string>
     <string name="t_035b4948" formatted="false">Woorden die nog niet verstuurd waren, konden ook niet worden opgeslagen.</string>
     <string name="t_03748cab" formatted="false">Het model is overbelast of beperkt verzoeken (%1$s).</string>
     <string name="t_039fff92" formatted="false">hij is niet ondertekend met de sleutel van deze app</string>
     <string name="t_03c09783" formatted="false">geen sleutel om te vertalen</string>
     <string name="t_04528f67" formatted="false">Android gaf geen bestand om in te schrijven.</string>
+    <string name="t_0454cf0f" formatted="false">Altijd die van de telefoon; antwoorden kunnen via Bluetooth klinken</string>
     <string name="t_04b3ad39" formatted="false">Hier is de tekst.</string>
-    <string name="t_04bb15b6" formatted="false">Opgeslagen audio verwijderd</string>
+    <string name="t_04e5ac74" formatted="false">Voor een auto of luidspreker die je niet goed hoort.</string>
     <string name="t_05d759ec" formatted="false">De dienst achter de cloud antwoordt momenteel niet.</string>
     <string name="t_05db04e6" formatted="false">Prijs niet beschikbaar · zie bron</string>
     <string name="t_05ff3c07" formatted="false">Niets om te plakken: kopieer eerst tekst.</string>
@@ -34,17 +32,14 @@
     <string name="t_07937360" formatted="false">De code of de link die je hebt ontvangen</string>
     <string name="t_07f59b6d" formatted="false">en</string>
     <string name="t_08294947" formatted="false">De microfoon is gestopt (Android-fout %1$d).</string>
-    <string name="t_08547b31" formatted="false">Voor een auto, luidspreker of headset via Bluetooth. Een wijziging geldt meteen, ook tijdens het opnemen.</string>
     <string name="t_086f21f8" formatted="false">Het wachtwoord moet minstens 8 tekens lang zijn.</string>
     <string name="t_08db7524" formatted="false">Vanaf $%1$s / min</string>
     <string name="t_08e77a0c" formatted="false">Weergeven over andere apps toestaan</string>
     <string name="t_09222bc3" formatted="false">de dienst heeft momenteel een probleem</string>
     <string name="t_092d8ce0" formatted="false">goedkoopste</string>
-    <string name="t_098821db" formatted="false">Netwerklogboek kopiëren</string>
     <string name="t_09d59b20" formatted="false">Kleiner</string>
     <string name="t_09ea3edd" formatted="false">De app werd gestopt terwijl hij werd uitgeschreven.</string>
     <string name="t_0a02afc6" formatted="false">Elk verzoek van de afgelopen dagen: wanneer, wat, het resultaat, hoe lang, groottes en de inhoud van foutantwoorden. Geen sleutels en niets van wat je zei.</string>
-    <string name="t_0a12cd86" formatted="false">Problemen en snelheid</string>
     <string name="t_0a7ebfef" formatted="false">Toegevoegd</string>
     <string name="t_0abc2614" formatted="false">Android gaf het niet vrij</string>
     <string name="t_0ae539d0" formatted="false">Jouw woorden</string>
@@ -53,8 +48,6 @@
     <string name="t_0bdc7183" formatted="false">De verbinding is niet veilig: het servercertificaat klopt niet. Zit je op een netwerk met een inlogpagina?</string>
     <string name="t_0bf045a7" formatted="false">Je Anthropic-sleutel verwijderen?</string>
     <string name="t_0c4ebb56" formatted="false">Prijzen per miljoen tokens in / uit, lijstprijzen van Anthropic.</string>
-    <string name="t_0cdf6bf3" formatted="false">Soniox-sleutel</string>
-    <string name="t_0d48b3f6" formatted="false">Eigen sleutels, met Soniox</string>
     <string name="t_0dc541d5" formatted="false">Herstellen naar standaard</string>
     <string name="t_0de44d68" formatted="false">1 bericht</string>
     <string name="t_0de4e961" formatted="false">niets antwoordt op het adres</string>
@@ -62,25 +55,30 @@
     <string name="t_0e83b3b8" formatted="false">Apparaat</string>
     <string name="t_0e8e2295" formatted="false">Kosten %1$s</string>
     <string name="t_0f3c6ed4" formatted="false">De cloud biedt dit niet aan (%1$s).</string>
+    <string name="t_0fae3513" formatted="false">Met een auto, luidspreker of headset via Bluetooth</string>
     <string name="t_0fbe06c1" formatted="false">Je naam, apparaten, verbruik en resterende credits worden van de server verwijderd. Dit kan niet ongedaan worden gemaakt. Je opnamen op deze telefoon blijven.</string>
+    <string name="t_10f1f79b" formatted="false">Voeg eerst een sleutel toe voor OpenRouter of Soniox, of gebruik de cloud (Instellingen → Diensten en sleutels).</string>
+    <string name="t_1118b81e" formatted="false">Wie je stem en je teksten krijgt</string>
     <string name="t_111e611c" formatted="false">De dienst achter de cloud had een probleem.</string>
     <string name="t_11291bb3" formatted="false">de assistent</string>
-    <string name="t_112a7174" formatted="false">Verbruik</string>
     <string name="t_115acf0a" formatted="false">Geef eerst toegang tot de microfoon</string>
     <string name="t_115f8e33" formatted="false">Nog geen woorden.</string>
     <string name="t_116a173e" formatted="false">De app stopte tijdens een gesprek voordat deze woorden verstuurd waren.</string>
     <string name="t_119fdc4d" formatted="false">Open dit op het andere apparaat</string>
+    <string name="t_12713cd5" formatted="false">optioneel: de ingebouwde assistent, betaald van je tegoed daar</string>
     <string name="t_12a53da0" formatted="false">(in een HTTP %1$d-antwoord)</string>
     <string name="t_13f11ba3" formatted="false">Uit</string>
+    <string name="t_1430f124" formatted="false">Instellingen uit een bestand laden</string>
     <string name="t_14abf2c9" formatted="false">Deze link vergeten?</string>
+    <string name="t_14b224ad" formatted="false">Opschrijven wat gemist is</string>
     <string name="t_1515cfb6" formatted="false">Geen resultaten.</string>
     <string name="t_153bdc23" formatted="false">opgenomen %1$s</string>
     <string name="t_15c690b9" formatted="false">De app gaat daarna verder met je eigen sleutels.</string>
     <string name="t_15f8ef12" formatted="false">Up-to-date (%1$s)</string>
     <string name="t_16545ddd" formatted="false">Model</string>
+    <string name="t_1686b29f" formatted="false">Alles is toegestaan</string>
     <string name="t_16a10ff5" formatted="false">Hij wordt al verzonden.</string>
     <string name="t_17279ecc" formatted="false">Hij is niet bedoeld voor een assistent.</string>
-    <string name="t_174788cc" formatted="false">Alles versturen?</string>
     <string name="t_174fc48a" formatted="false">niet verzonden</string>
     <string name="t_1755bb4c" formatted="false">%1$s zonder verbinding opgenomen. Het wordt opgeschreven zodra er een is.</string>
     <string name="t_17855bfc" formatted="false">• Ongeveer één keer per dag vraagt de app de server van de bèta of er een nieuwere versie is, ook bij gebruik van je eigen sleutels.</string>
@@ -108,13 +106,14 @@
     <string name="t_1ca48dd6" formatted="false">Verzoekcontrole mislukt, behouden zoals gezegd</string>
     <string name="t_1cf132d9" formatted="false">Er gaat niets meer naar %1$s tot je weer een link plakt. Je opnamen blijven.</string>
     <string name="t_1d492b6a" formatted="false">%1$s is in de chat. Tik om een andere te kiezen</string>
-    <string name="t_1d79e1af" formatted="false">Dit model schrijft uit de opname op wat de live-dienst niet heeft gekregen, en een hele opname als je daar om vraagt.</string>
+    <string name="t_1d72bb85" formatted="false">%1$s nu een volledig rapport sturen</string>
     <string name="t_1d84730a" formatted="false">Livetekst</string>
     <string name="t_1dab1890" formatted="false">Langer dan 5 minuten, blijft hier: %1$d</string>
     <string name="t_1dba215a" formatted="false">Update downloaden…</string>
     <string name="t_1e4c91af" formatted="false">Er is geen cloud voor deze app op %1$s.</string>
     <string name="t_1f0c41b6" formatted="false">Niet verzonden naar %1$s (%2$d× geprobeerd, laatste om %3$s): %4$s Hij gaat niet meer vanzelf: lees hem en tik dan op Verzenden.</string>
     <string name="t_1f4189ef" formatted="false">Helpt Dictate &amp; Delegate namen goed te spellen en teksten passend bij hun doel te schrijven.</string>
+    <string name="t_1f572a01" formatted="false">Voeg toe wat vaak verkeerd wordt gespeld</string>
     <string name="t_1f79c5d2" formatted="false">Niet versturen</string>
     <string name="t_1fd66e58" formatted="false">Verder zonder assistent</string>
     <string name="t_1fde91b3" formatted="false">Je Anthropic-tegoed is op.</string>
@@ -129,14 +128,14 @@
     <string name="t_230cee95" formatted="false">Geen live-tekst: OpenRouter heeft daarvoor ongeveer $ 1 vrij tegoed nodig. De opname loopt door en het blijft proberen; wat ontbreekt, wordt na Stop opgeschreven.</string>
     <string name="t_232b7928" formatted="false">Deze telefoon</string>
     <string name="t_236a5def" formatted="false">Wat je zei</string>
+    <string name="t_237733d2" formatted="false">Je assistent heeft een nieuwe link nodig: plak hem onder Assistenten.</string>
     <string name="t_237de5f1" formatted="false">geen beveiligde verbinding</string>
-    <string name="t_2396b7c6" formatted="false">Als de live-tekst ontbreekt</string>
     <string name="t_23ee1c01" formatted="false">Android liet het nu niet opschrijven: %1$s</string>
     <string name="t_244d0dc6" formatted="false">“Gebruik mijn woningreactie voor het tweekamerappartement aan de Hoofdstraat 5, de bezichtiging is zaterdag, en vermeld dat ik vanuit huis werk.”</string>
     <string name="t_24c7367a" formatted="false">Geplakte tekst invoegen</string>
     <string name="t_24d0b22c" formatted="false">Tik om uit te loggen</string>
     <string name="t_24df3bb6" formatted="false">%1$d bijgevoegd. Wijzigen</string>
-    <string name="t_2532720d" formatted="false">%1$s is niet ingesteld: Instellingen → Assistent.</string>
+    <string name="t_24f4e7d0" formatted="false">Wat niet kon worden opgeschreven terwijl je praatte, bijvoorbeeld zonder internet, wordt daarna uit de opname opgeschreven. Dit doet dat; ook voor een hele opname, als je er daar om vraagt.</string>
     <string name="t_255b09d9" formatted="false">Vertaling staat aan. Uitzetten</string>
     <string name="t_2561911e" formatted="false">Taal van de app</string>
     <string name="t_256649c4" formatted="false">snel</string>
@@ -163,11 +162,10 @@
     <string name="t_2beb4bcb" formatted="false">mislukt: uitschrijven</string>
     <string name="t_2c467e9e" formatted="false">Tik om te stoppen</string>
     <string name="t_2ce33943" formatted="false">Standaard</string>
-    <string name="t_2d16ce2c" formatted="false">Schrijft mee terwijl je praat. Geldt vanaf de volgende opname. Dit is de tekst die je krijgt. Alleen wat de dienst niet kon horen, bijvoorbeeld zonder internet, wordt daarna uit de opname opgeschreven.</string>
     <string name="t_2d8e320f" formatted="false">Rapport wordt verstuurd…</string>
     <string name="t_2dc29d4d" formatted="false">Later</string>
-    <string name="t_2dcbc0b2" formatted="false">Zeg het met een gekozen assistent aan het eind van wat je wilt verzenden. Een klein model controleert of je het zo bedoelde. Het verzendt alleen: de opname gaat door. Scheid meerdere met komma\'s.</string>
     <string name="t_2dd159ed" formatted="false">Geen browser beschikbaar</string>
+    <string name="t_2e1d9ca4" formatted="false">Elke via internet: wanneer, met wie, hoelang, wat mislukte</string>
     <string name="t_2e5c65fd" formatted="false">via OpenRouter: %1$s</string>
     <string name="t_2ee54e8b" formatted="false">Antwoorden voorlezen</string>
     <string name="t_2eea8f6f" formatted="false">Er wordt nog opgenomen of uitgeschreven. Sluit dat eerst af.</string>
@@ -176,6 +174,7 @@
     <string name="t_2fd00faf_other" formatted="false">%1$d instellingen geïmporteerd.</string>
     <string name="t_300e6242" formatted="false">De tekst kopiëren</string>
     <string name="t_3017cfb9" formatted="false">niet doorgestuurd: %1$s</string>
+    <string name="t_307f3342" formatted="false">De teksten blijven</string>
     <string name="t_30a4185d" formatted="false">Besteed</string>
     <string name="t_30a98a26" formatted="false">Kon geschiedenis niet bijwerken.</string>
     <string name="t_30aa3c3e" formatted="false">je tweede assistent</string>
@@ -197,35 +196,35 @@
     <string name="t_34c685f5" formatted="false">Optioneel: een eigen assistent, op je computer of een server.</string>
     <string name="t_34f63f9b" formatted="false">Rapport verstuurd</string>
     <string name="t_3542e6bc" formatted="false">Opname niet gevonden</string>
-    <string name="t_36692360" formatted="false">Nodig om een opname opnieuw op te schrijven</string>
     <string name="t_367266d7" formatted="false">Inloggen op een ander apparaat</string>
     <string name="t_36a1e64d" formatted="false">Nu proberen</string>
     <string name="t_36ab2407" formatted="false">audio weg</string>
     <string name="t_36e67eda" formatted="false">Er is een tijdje niets gezegd.</string>
     <string name="t_3750a1e7" formatted="false">Steeds vanzelf versturen</string>
     <string name="t_383e423f" formatted="false">Houd de toets ingedrukt om te starten, nog een keer om te stoppen. Kort drukken verandert nog steeds het volume. Werkt met het scherm aan en ontgrendeld, niet tijdens gesprekken.</string>
-    <string name="t_38d108df" formatted="false">Voeg eerst een sleutel toe voor OpenRouter of Soniox, of gebruik de cloud (Instellingen → Cloud of eigen sleutels).</string>
     <string name="t_38f75207" formatted="false">Een toets per assistent</string>
     <string name="t_392fc8a5" formatted="false">%1$s accepteert deze link niet. Een link werkt maar één keer en maar één dag: vraag om een nieuwe.</string>
     <string name="t_394fec80" formatted="false">Geluid</string>
+    <string name="t_396a73c2" formatted="false">Verbindingen</string>
     <string name="t_39873da2" formatted="false">Venster boven andere apps</string>
     <string name="t_39a2a9f0" formatted="false">Opname</string>
     <string name="t_39a8cb63" formatted="false">De tekst tonen: %1$s</string>
     <string name="t_39d6b660" formatted="false">Ik</string>
+    <string name="t_3a0e82ff" formatted="false">De tekst die je ziet terwijl je praat komt van een van deze. Een wijziging geldt vanaf de volgende opname.</string>
     <string name="t_3a4cd0f3" formatted="false">Via OpenRouter. Houdt stemmen niet uit elkaar; vertaalt regel voor regel</string>
     <string name="t_3a98665a" formatted="false">Bijvoorbeeld: Ik bouw een app genaamd Dictate &amp; Delegate. Jana is een collega. Schrijf getallen als cijfers.</string>
-    <string name="t_3ad3251d" formatted="false">Microfoon en venster</string>
+    <string name="t_3b3d002e" formatted="false">Zodat ze goed gespeld in je teksten staan.</string>
     <string name="t_3b45163d" formatted="false">Nog niets verstuurd.</string>
     <string name="t_3b71f15b" formatted="false">Beste allround</string>
     <string name="t_3b9938d1" formatted="false">Dit sjabloon verwijderen?</string>
-    <string name="t_3c4a57fd" formatted="false">Toegestaan</string>
+    <string name="t_3bc0efae" formatted="false">Wat %1$s te weten komt</string>
+    <string name="t_3c361088" formatted="false">Als iets niet werkt</string>
     <string name="t_3c58f559" formatted="false">Je bent binnen</string>
     <string name="t_3ce1b08b" formatted="false">beste stem</string>
     <string name="t_3d06124e" formatted="false">Je OpenRouter-sleutel is niet meer geldig. Wijzig deze in de instellingen van Dictate &amp; Delegate.</string>
     <string name="t_3d0d97d9" formatted="false">Gaat vanzelf naar %1$s: %2$s</string>
     <string name="t_3d7ccd94" formatted="false">Er zijn nog geen kosten gemeld</string>
     <string name="t_3db0d508" formatted="false">In de app openen</string>
-    <string name="t_3dbbd3aa" formatted="false">Anthropic-sleutel</string>
     <string name="t_3dbe79b1" formatted="false">Verwijderen</string>
     <string name="t_3dc0bb4c" formatted="false">Je saldo bij de dienst is op. Waardeer het daar op en ga verder.</string>
     <string name="t_3de28b99" formatted="false">Tik daar op Dictate &amp; Delegate en schakel het in. Als Android aangeeft dat de instelling beperkt is, open dan App-info → ⋮ → Beperkte instellingen toestaan, en probeer het opnieuw.</string>
@@ -241,27 +240,32 @@
     <string name="t_40848737" formatted="false">Een moment…</string>
     <string name="t_4089d1d0" formatted="false">Tekst en kosten blijven. Die opnamen kunnen niet meer opnieuw worden opgeschreven.</string>
     <string name="t_40de4e2a" formatted="false">Gekopieerd. Plak het waar je het probleem meldt.</string>
-    <string name="t_41014822" formatted="false">Alle instellingen als bestand, voor een andere telefoon of Mac. Zonder sleutels, assistenten of opnamen.</string>
     <string name="t_41265b45" formatted="false">Ingedrukt houden voor</string>
     <string name="t_41660de1" formatted="false">Nieuwe poging: %1$s</string>
+    <string name="t_419896bd" formatted="false">%1$s is niet ingesteld: zie Assistenten.</string>
     <string name="t_41b9441d" formatted="false">snel, goedkoop</string>
     <string name="t_41e74ef0" formatted="false">Gestopt. Het staat bij je opnamen.</string>
     <string name="t_421f0793" formatted="false">Kon opgeslagen audio niet verwijderen. Probeer het opnieuw na het herstarten van Dictate &amp; Delegate.</string>
     <string name="t_42296ede" formatted="false">%1$d s van wat je in een gesprek zei kon niet worden opgeslagen, de opslag was vol: dat is verloren.</string>
+    <string name="t_424cfabd" formatted="false">De cloudlimiet voor vandaag is bereikt. Probeer het morgen opnieuw; met je eigen sleutels werkt het nu al (Instellingen → Diensten en sleutels).</string>
+    <string name="t_42ce30a7" formatted="false">Opnamen gebruiken de microfoon van de telefoon, of die van een aangesloten headset met kabel.</string>
     <string name="t_42d9ce09" formatted="false">Vergeten</string>
     <string name="t_4300bc70" formatted="false">%1$d keer geprobeerd in %2$d s (%3$s), steeds overbelast. Laatste antwoord: %4$s</string>
     <string name="t_431bd872" formatted="false">Het adres ontbreekt: open de link die je hebt ontvangen.</string>
     <string name="t_43273a17" formatted="false">Maakt van wat je zei de tekst die je nodig hebt: opgeruimd, een e-mail, een antwoord, een samenvatting. Zeg wat je wilt terwijl je praat, of zeg daarna meer.</string>
     <string name="t_446b3ccc" formatted="false">%1$d u %2$d min</string>
     <string name="t_449d8bae" formatted="false">%1$s verwijderen</string>
+    <string name="t_44a50df7" formatted="false">uit de opname, bijvoorbeeld na een verbroken verbinding</string>
+    <string name="t_44ec6f03" formatted="false">optioneel: schrijft mee terwijl je praat, onderscheidt stemmen, vertaalt meteen</string>
     <string name="t_44ecafff" formatted="false">een tekst kon niet op deze telefoon worden opgeslagen</string>
     <string name="t_45d08313" formatted="false">OpenRouter kon dit verzoek niet uitvoeren (HTTP %1$d).</string>
     <string name="t_464a5b03" formatted="false">In elke app: starten, praten, stoppen en de tekst zetten waar je typt.\n\nElke opname is een chat. Geef wat je zei aan een assistent en zijn antwoord verschijnt eronder. Zet de vertaling aan, en wat anderen zeggen wordt vertaald.</string>
     <string name="t_464bc94c" formatted="false">Dat is alles. Het staat bij Opnamen; je kunt het kopiëren, wijzigen of verder praten.</string>
-    <string name="t_46713b89" formatted="false">Invoegen · Toegankelijkheidstoestemming</string>
     <string name="t_467f1c34" formatted="false">Opname stoppen</string>
+    <string name="t_46875f76" formatted="false">Opnamen, sjablonen, sleutels, links van je assistenten en instellingen</string>
+    <string name="t_46ad7659" formatted="false">Namen en bijzondere woorden</string>
     <string name="t_46e4fba1" formatted="false">%1$d s</string>
-    <string name="t_47306474" formatted="false">Optioneel · de ingebouwde assistent op je Anthropic-tegoed</string>
+    <string name="t_470d13c6" formatted="false">Diensten en sleutels</string>
     <string name="t_477837bd" formatted="false">Account verwijderen?</string>
     <string name="t_47fbe122" formatted="false">Sinds deze update bereikt de app hem via een link. Plak die van jou om verder te gaan.</string>
     <string name="t_47fbfb16" formatted="false">Wijzigen</string>
@@ -269,6 +273,7 @@
     <string name="t_49807c01" formatted="false">Aan %1$s geven</string>
     <string name="t_4a113fa0" formatted="false">Wat OpenRouter per verzoek rekende. Sommige meldden geen kosten, dus het echte totaal is iets hoger.</string>
     <string name="t_4a14f028" formatted="false">Overgeslagen, omdat ze onverwachte waarden hadden: %1$s.</string>
+    <string name="t_4a1f77c1" formatted="false">Je Anthropic-sleutel</string>
     <string name="t_4a347160" formatted="false">Het is niet aangenomen: %1$s.</string>
     <string name="t_4a473e6c" formatted="false">Kon opgeslagen gegevens niet laden. Je gegevens zijn niet verwijderd.</string>
     <string name="t_4a71e869" formatted="false">Niet vertaald: %1$s Tik om het opnieuw te proberen.</string>
@@ -278,16 +283,14 @@
     <string name="t_4acc3573" formatted="false">Als tweede toevoegen</string>
     <string name="t_4aea3d2d" formatted="false">Als het overbelast is</string>
     <string name="t_4b2ded64" formatted="false">E-mails</string>
+    <string name="t_4b346cb7" formatted="false">Zeg ‘%1$s’ en je assistent krijgt wat je zei</string>
     <string name="t_4b3b3168" formatted="false">Een deel is niet opgeschreven</string>
-    <string name="t_4b7b05d6" formatted="false">Je eigen sleutels blijven bewaard op deze telefoon: je kunt ernaar terugkeren via Instellingen → Cloud of eigen sleutels.</string>
     <string name="t_4c1cd0fc" formatted="false">Optioneel. Met je eigen Anthropic-sleutel gebruikt de ingebouwde assistent Claude rechtstreeks, betaald van je Anthropic-tegoed. Spraak en Jev blijven bij OpenRouter. Valt Anthropic uit, dan gaat het via OpenRouter.</string>
     <string name="t_4c2540de" formatted="false">Anthropic kon dit verzoek niet uitvoeren (HTTP %1$d): %2$s</string>
     <string name="t_4c8985b5" formatted="false">Kosten per maand</string>
     <string name="t_4ca91e62" formatted="false">%1$s antwoordt</string>
-    <string name="t_4cd1d740" formatted="false">Instellingen exporteren</string>
     <string name="t_4d228ab3" formatted="false">Geluid, kosten en logboek</string>
     <string name="t_4d425ba7" formatted="false">%1$s per 1.000 tekens</string>
-    <string name="t_4da08f61" formatted="false">Welk model wat deed, hoe lang het duurde, wat het kostte</string>
     <string name="t_4e3aca8c" formatted="false">Plak je sleutel</string>
     <string name="t_4ede5c50" formatted="false">Wat de ingebouwde assistent bij elk antwoord te horen krijgt.</string>
     <string name="t_4f1a094f" formatted="false">Bijna op. Degene die je heeft uitgenodigd kan je meer geven.</string>
@@ -313,30 +316,29 @@
     <string name="t_527a9664" formatted="false">Standaard (%1$s)</string>
     <string name="t_5292360c" formatted="false">Vorige versie · model onbekend</string>
     <string name="t_52ad2d6f" formatted="false">Laatste woorden uitschrijven…</string>
-    <string name="t_5300e89a" formatted="false">Audio 7 dagen bewaren</string>
     <string name="t_5331500e" formatted="false">Het was tot nu toe niet opgeschreven, dus is het niet vanzelf verstuurd.</string>
     <string name="t_53b19702" formatted="false">Kon niet mee: %1$s</string>
     <string name="t_53e69361" formatted="false">Bluetooth</string>
     <string name="t_54d4ab2a" formatted="false">Houdt stemmen en talen uit elkaar en vertaalt terwijl iemand nog praat</string>
-    <string name="t_55026b0c" formatted="false">Activiteit</string>
     <string name="t_551d8c4b" formatted="false">Geen app om bestanden mee te kiezen.</string>
     <string name="t_5581e58b" formatted="false">niet uitgeschreven: %1$s De audio is bewaard.</string>
     <string name="t_55f04687" formatted="false">Nog niets opgenomen.\n\nTik op Start en praat: wat je zegt wordt opgeschreven. Je kunt het ook aan een assistent geven, die er de tekst van maakt die je nodig hebt, of iets voor je doet.</string>
     <string name="t_55f69d3e" formatted="false">De vergaderpagina kan niet op deze telefoon worden getoond: %1$s</string>
+    <string name="t_5602d52c" formatted="false">Deze stem leest antwoorden voor als je dat in een opname aanzet. Gemaakt voor Engels; Duits werkt ook, andere talen zijn niet geprobeerd. De stem van Android verwacht Engels.</string>
+    <string name="t_5727230d" formatted="false">Uit. Er wordt niets vanzelf verzonden.</string>
     <string name="t_576353af" formatted="false">Met je accounts bij OpenRouter en, voor de beste vertaling, Soniox. De app maakt direct verbinding en je betaalt hen rechtstreeks.</string>
     <string name="t_5802ee29" formatted="false">Geen spraak herkend.</string>
     <string name="t_5844fa43" formatted="false">Overslaan</string>
     <string name="t_5851ec64" formatted="false">Microfoon en privacy</string>
     <string name="t_5853ed37" formatted="false">Je kunt Dictate &amp; Delegate ook toevoegen via de bewerkknop van Snelle instellingen.</string>
     <string name="t_5856a326" formatted="false">✓  Ingelogd</string>
-    <string name="t_589ed2ac" formatted="false">Technische gegevens sturen</string>
-    <string name="t_58b8016e" formatted="false">Leest antwoorden voor als je dat in een opname aanzet. Gemaakt voor Engels; Duits werkt ook, andere talen zijn niet geprobeerd. De eigen stem van Android verwacht Engels.</string>
-    <string name="t_5924e9f3" formatted="false">Uit een bestand dat op een telefoon of Mac is geëxporteerd</string>
     <string name="t_592f4b0e" formatted="false">Hij gaat niet meer vanzelf.</string>
     <string name="t_5945bfc8" formatted="false">Microfoon ondersteunt geen 16kHz-audio.</string>
     <string name="t_59661a4a" formatted="false">OpenRouter heeft je tegoed even opzijgezet</string>
     <string name="t_597ec35a" formatted="false">✓  Toegevoegd</string>
     <string name="t_5992ec55" formatted="false">wordt uitgeschreven…</string>
+    <string name="t_59d3e48f" formatted="false">Invoegen, en de volumetoets</string>
+    <string name="t_5a366fb0" formatted="false">Opgeslagen op een andere telefoon of je Mac</string>
     <string name="t_5afff0dd" formatted="false">Veeg omlaag, bewerk Snelle instellingen en voeg Dictate &amp; Delegate toe.</string>
     <string name="t_5b299103" formatted="false">Opgeschreven door %1$s</string>
     <string name="t_5b2a09dc" formatted="false">Wat OpenRouter per verzoek rekende.</string>
@@ -346,16 +348,17 @@
     <string name="t_5c2ddf3e" formatted="false">Tik om het opnieuw te proberen.</string>
     <string name="t_5c43660e" formatted="false">De laatste poging mislukte: %1$s</string>
     <string name="t_5caf7ca0" formatted="false">• In de cloudmodus gaat wat je opneemt en aan de ingebouwde assistent geeft via de server waarvoor je bent uitgenodigd, en van daar naar dezelfde aanbieders. De server bewaart geen spraak en geen tekst, alleen je naam, je apparaten en hoeveel credits wanneer waarvoor zijn gebruikt.</string>
+    <string name="t_5cb0e598" formatted="false">Dit geldt terwijl de antwoorden van een assistent worden voorgelezen.</string>
     <string name="t_5cffefec" formatted="false">%1$s Hij wordt opnieuw opgehaald.</string>
     <string name="t_5d00536d" formatted="false">Gekopieerd</string>
     <string name="t_5da707be" formatted="false">Volgende maand</string>
     <string name="t_5defafba" formatted="false">Uit de opname opgeschreven</string>
     <string name="t_5e45383f" formatted="false">Verzendwoord</string>
     <string name="t_5e84bb28" formatted="false">%1$s/min</string>
-    <string name="t_5eb87a8b" formatted="false">Start</string>
     <string name="t_5f0c4367" formatted="false">De cloud had een probleem (%1$s).</string>
     <string name="t_5f1cb221" formatted="false">Wat je meestal dicteert</string>
     <string name="t_5f1eb3a5" formatted="false">Het geluid van deze opname is weg. De tekst tot dan staat bij je opnamen.</string>
+    <string name="t_5f891f05" formatted="false">Zeg dit woord met een gekozen assistent aan het eind van wat je wilt verzenden. Een klein model controleert of je het zo bedoelde. Het verzendt alleen: de opname gaat door. Scheid meerdere met komma’s.</string>
     <string name="t_5fb826c9" formatted="false">Het sjabloon dat je noemt wordt gebruikt als je de tekst aan de ingebouwde assistent geeft.</string>
     <string name="t_5fc11a64" formatted="false">De providers verwerken de gegevens volgens hun eigen beleid.</string>
     <string name="t_5fce37b2" formatted="false">Persoon %1$d</string>
@@ -383,19 +386,18 @@
     <string name="t_644f10ce" formatted="false">%1$s credits over</string>
     <string name="t_64b0e37a" formatted="false">Ingebouwde assistent: Anthropic-tegoed ≈%1$s</string>
     <string name="t_6515318d" formatted="false">Doorgestuurd</string>
-    <string name="t_6541bc8a" formatted="false">Zoals bij een telefoongesprek, terwijl antwoorden worden voorgelezen</string>
     <string name="t_657ce781" formatted="false">Geen passende modellen.</string>
     <string name="t_65c84835" formatted="false">Geen spraak herkend</string>
-    <string name="t_6660ac13" formatted="false">De luidspreker en microfoon van de telefoon, of een bedrade headset</string>
     <string name="t_6670bbb9" formatted="false">Niet meer bewaard.</string>
     <string name="t_66fadc54" formatted="false">Niet uitgeschreven of niet verzonden</string>
     <string name="t_67c5a895" formatted="false">Gisteren</string>
     <string name="t_681c74cc" formatted="false">Je tweede assistent heeft een nieuwe link nodig</string>
     <string name="t_68e294d0" formatted="false">Proberen</string>
+    <string name="t_693cdfee" formatted="false">Je eigen sleutels blijven bewaard op deze telefoon: je kunt ernaar terugkeren via Instellingen → Diensten en sleutels.</string>
+    <string name="t_6980db38" formatted="false">De link kan niet uit de opslag van deze telefoon gelezen worden: %1$s. Plak hem opnieuw onder Assistenten.</string>
     <string name="t_69b90bc7" formatted="false">Kon audio niet verwijderen</string>
     <string name="t_69d7ad13" formatted="false">Ik heb een uitnodiging</string>
     <string name="t_6a21d63f" formatted="false">Begin met dicteren</string>
-    <string name="t_6a6c05f9" formatted="false">De cloudlimiet voor vandaag is bereikt. Probeer het morgen opnieuw; met je eigen sleutels werkt het nu al (Instellingen → Cloud of eigen sleutels).</string>
     <string name="t_6a811f23" formatted="false">Robot %1$d</string>
     <string name="t_6aa2af59" formatted="false">heeft een Soniox-sleutel nodig</string>
     <string name="t_6af7900c" formatted="false">een ander apparaat gebruikt deze link nu</string>
@@ -410,19 +412,19 @@
     <string name="t_6da772d0" formatted="false">Voorlezen</string>
     <string name="t_6dd34cae" formatted="false">Tekst delen</string>
     <string name="t_6dde3895" formatted="false">Anthropic is momenteel overbelast.</string>
+    <string name="t_6edc78ac" formatted="false">Kosten</string>
     <string name="t_6f2c1806" formatted="false">Verwijderen</string>
     <string name="t_70ac0ed2" formatted="false">Ingebouwde assistent</string>
     <string name="t_70b3bc6e" formatted="false">Zeg iets. Het wordt hier opgeschreven.\n\nTik op een robot om iets met je woorden te laten doen: hij krijgt ze als je op Verzenden of Stop tikt.</string>
     <string name="t_71371dec" formatted="false">Wat gezegd is, kon niet worden opgeslagen op deze telefoon: %1$s</string>
     <string name="t_716005d9" formatted="false">Er is een gesprek op deze telefoon: Android laat andere apps het geluid van een gesprek niet opnemen. Alleen wat de microfoon hoort wordt opgeschreven.</string>
+    <string name="t_7194a1a4" formatted="false">Elke opname, stap voor stap: wat het deed, hoelang het duurde en wat het kostte. Tijden zijn inclusief de verbinding. Alleen op deze telefoon bewaard.</string>
     <string name="t_721589c1" formatted="false">Vandaag</string>
-    <string name="t_7281ca01" formatted="false">Account en kosten</string>
-    <string name="t_72923903" formatted="false">Je Anthropic-sleutel is niet geldig. Controleer hem in Instellingen → Account en kosten → Anthropic-sleutel.</string>
     <string name="t_72ec293c" formatted="false">GitHub stuurde iets onverwachts</string>
     <string name="t_734e9995" formatted="false">%1$s vervangen</string>
     <string name="t_7356d478" formatted="false">Alle drie zijn optioneel en staan later in de instellingen.</string>
-    <string name="t_735dd1ee" formatted="false">De stappen van elke opname: welk model wat deed, hoe lang het duurde en wat het kostte. Bewaard op dit apparaat bij je opnamen; tijden zijn inclusief de verbinding.</string>
     <string name="t_74350de7" formatted="false">Over</string>
+    <string name="t_74551d29" formatted="false">Diensten en kosten</string>
     <string name="t_749dd663" formatted="false">%1$s · Anthropic, jouw sleutel</string>
     <string name="t_74ea6182" formatted="false">Het geluid van deze opname (%1$s)</string>
     <string name="t_750222ec" formatted="false">Hulp en beslissingen</string>
@@ -439,20 +441,17 @@
     <string name="t_777bc8c5" formatted="false">De microfoon krijgt alleen stilte: een andere app gebruikt hem, of de microfoontoegang van Android staat uit. Intussen wordt niets opgeschreven.</string>
     <string name="t_7787a5b2" formatted="false">Verzenden naar %1$s…</string>
     <string name="t_77e1dd28" formatted="false">Vervangen door deze tekst</string>
-    <string name="t_77fa7736" formatted="false">Niet gebruiken</string>
     <string name="t_783d9fbc" formatted="false">Kon deze afbeelding niet lezen.</string>
     <string name="t_78686f20" formatted="false">Bestanden worden daar niet aangenomen: berichten gaan zonder.</string>
-    <string name="t_78e66b38" formatted="false">Lokale gegevens verwijderen?</string>
     <string name="t_7a933498" formatted="false">Kon niet alle audio verwijderen</string>
-    <string name="t_7ae431b8" formatted="false">Wat er verstuurd wordt</string>
     <string name="t_7b647fb8" formatted="false">Altijd: het netwerklogboek en de stappen van recente opnamen, zonder tekst</string>
     <string name="t_7b65d791" formatted="false">Dictate &amp; Delegate roept de spraak- en tekstmodellen aan via OpenRouter met deze sleutel.</string>
     <string name="t_7b6adb04" formatted="false">Meedoen op %1$s?</string>
-    <string name="t_7bd88b42" formatted="false">Bluetooth terwijl antwoorden worden voorgelezen</string>
     <string name="t_7c0675c9" formatted="false">Hoe wil je de app gebruiken?</string>
     <string name="t_7c3766eb" formatted="false">Dictate &amp; Delegate staat in Snelle instellingen, achteraan. Veeg omlaag en dan naar links om het te vinden.</string>
     <string name="t_7c42fa74" formatted="false">Minimaal 8 tekens</string>
     <string name="t_7c9032c3" formatted="false">Opnames die niet uitgeschreven konden worden: %1$d</string>
+    <string name="t_7cfca66d" formatted="false">Vanuit elke app, op twee manieren.</string>
     <string name="t_7d61e537" formatted="false">Maakt van wat je zei de tekst die je nodig hebt, of beantwoordt een vraag</string>
     <string name="t_7d6b813e" formatted="false">Geluid wordt klaargemaakt…</string>
     <string name="t_7db61362" formatted="false">een opname van %1$s</string>
@@ -466,6 +465,7 @@
     <string name="t_7f528ab8" formatted="false">%1$s is in de chat. Tik om hem te laten gaan</string>
     <string name="t_7f819dcb" formatted="false">Elke stap en poging van deze opname, met wat er misging. Kopieer het om het door te sturen.</string>
     <string name="t_7f88ff45" formatted="false">Voorlopig zonder</string>
+    <string name="t_7fb13a0d" formatted="false">Het bewaarde geluid verwijderen?</string>
     <string name="t_7fd53415_one" formatted="false">%1$d sjabloon</string>
     <string name="t_7fd53415_other" formatted="false">%1$d sjablonen</string>
     <string name="t_7ff603a4" formatted="false">%1$s Wat tot dan gezegd is, is bewaard.</string>
@@ -479,8 +479,8 @@
     <string name="t_814c5ad3" formatted="false">Instructies</string>
     <string name="t_81e2a271" formatted="false">Transcriptie</string>
     <string name="t_82a7b056" formatted="false">Het tekstmodel gaf niets terug. Probeer opnieuw.</string>
+    <string name="t_82b71f87" formatted="false">Ontbreekt: het kleine venster over andere apps</string>
     <string name="t_8315a33b" formatted="false">Niet bewaard: er was niet genoeg ruimte.</string>
-    <string name="t_8329bc09" formatted="false">Deze telefoon is uitgelogd bij de cloud. Log opnieuw in via Instellingen → Cloud of eigen sleutels.</string>
     <string name="t_84119bba" formatted="false">Kon versleutelde gegevens niet opslaan.</string>
     <string name="t_842cec6c" formatted="false">Ongeldige opname-ID</string>
     <string name="t_842f0951" formatted="false">Andere link gebruiken</string>
@@ -489,22 +489,20 @@
     <string name="t_84dd077d" formatted="false">goedkoop</string>
     <string name="t_85004d41" formatted="false">Tik om op te nemen</string>
     <string name="t_850a2c8e" formatted="false">Telefoongeluid wordt niet meer opgenomen: Android heeft het delen gestopt (scherm vergrendeld, of gestopt via de statusbalk). De microfoon gaat door.</string>
-    <string name="t_851cf65f" formatted="false">Stem voor voorlezen</string>
-    <string name="t_85223107" formatted="false">De dienst accepteerde je sleutel niet. Controleer deze in Instellingen → Cloud of eigen sleutels.</string>
     <string name="t_859034c6" formatted="false">Optioneel. Als Android dit niet toestaat, open dan App-info → ⋮ → Beperkte instellingen toestaan, en probeer het opnieuw.</string>
     <string name="t_8636cba2" formatted="false">Laden…</string>
     <string name="t_8659ee18" formatted="false">Wat nog niet verzonden is, kon niet als opname worden bewaard. Controleer de vrije opslag en probeer het opnieuw.</string>
     <string name="t_86693878" formatted="false">Deze naam is al bezet. Kies een andere.</string>
     <string name="t_874caa6a" formatted="false">Microfoon is niet beschikbaar.</string>
     <string name="t_8754b956" formatted="false">Kleur %1$d</string>
-    <string name="t_87747dc3" formatted="false">Start met de tegel of een volumeknop; Invoegen plaatst de tekst waar je typt.</string>
     <string name="t_87cbe654" formatted="false">De tekst en het geluid worden van deze telefoon verwijderd.</string>
+    <string name="t_88efa128" formatted="false">Nog geen sleutel</string>
     <string name="t_895d6ab0" formatted="false">Voorlezen</string>
-    <string name="t_89696e9c" formatted="false">Het venster boven andere apps is niet toegestaan</string>
     <string name="t_8975e212" formatted="false">het kon %1$d minuten lang niet worden verstuurd</string>
     <string name="t_898bfb27" formatted="false">Totaal</string>
     <string name="t_89f5791a" formatted="false">Zeg ‘%1$s’ of tik op Versturen: het gaat naar %2$s</string>
     <string name="t_8a13f386" formatted="false">wacht op opschrijven.</string>
+    <string name="t_8a7681ef" formatted="false">Wat de app deed</string>
     <string name="t_8b814d52" formatted="false">Broncode</string>
     <string name="t_8ba502af" formatted="false">Open de opname die je opnieuw wilt proberen en tik daar op Opnieuw proberen.</string>
     <string name="t_8ba61760" formatted="false">OpenRouter heeft je tegoed opzijgezet voor andere verzoeken die nog lopen (%1$s).</string>
@@ -521,8 +519,6 @@
     <string name="t_8ff945d5" formatted="false">Opnieuw opschrijven mislukt: %1$s De tekst is ongewijzigd; je kunt het opnieuw proberen.</string>
     <string name="t_900e8667" formatted="false">Niets deze maand.</string>
     <string name="t_905e4f75" formatted="false">Je kunt dit later aanpassen in Instellingen.</string>
-    <string name="t_9112d15a" formatted="false">In elke app</string>
-    <string name="t_915109ac" formatted="false">Opschrijven en voorlezen</string>
     <string name="t_916bac28" formatted="false">Geen verbinding: het opnemen gaat door en het wordt opgeschreven zodra ze terug is.</string>
     <string name="t_923f09db" formatted="false">Uitnodigingscode</string>
     <string name="t_92c3b173" formatted="false">Een opname wordt afgerond</string>
@@ -530,11 +526,14 @@
     <string name="t_9396e48b" formatted="false">Link plakken</string>
     <string name="t_939996ca" formatted="false">Opname op de achtergrond</string>
     <string name="t_93b4c6bd" formatted="false">Netjes maken</string>
+    <string name="t_93c3dae0" formatted="false">In andere apps</string>
     <string name="t_93e8b41b" formatted="false">Niet meer vanzelf versturen</string>
+    <string name="t_940a1733" formatted="false">Houd volume omhoog ingedrukt, of tik op de tegel boven aan het scherm</string>
     <string name="t_9462ddeb" formatted="false">Gebruikt in 30 dagen</string>
     <string name="t_9466b840" formatted="false">De app mag de microfoon nog niet gebruiken: toestaan</string>
     <string name="t_946ab421" formatted="false">Modellen zoeken</string>
     <string name="t_9486247d" formatted="false">Ingevoegd</string>
+    <string name="t_95147ad5" formatted="false">Erdoor luisteren en praten</string>
     <string name="t_9558d4c2" formatted="false">Inloggen op %1$s?</string>
     <string name="t_955fe8e7" formatted="false">Ingevoegd (de livetekst: de definitieve duurde te lang)</string>
     <string name="t_956c0f09" formatted="false">Je taal</string>
@@ -555,15 +554,18 @@
     <string name="t_9bb908f9" formatted="false">Tekst</string>
     <string name="t_9bef8b14" formatted="false">Ideeën &amp; dagboek</string>
     <string name="t_9bfbe622" formatted="false">Het telefoongeluid kan niet worden gebruikt (%1$s). De microfoon blijft aan.</string>
-    <string name="t_9c550f09" formatted="false">Tegel of volume omlaag ingedrukt houden</string>
+    <string name="t_9c15548d" formatted="false">Openbaar, op GitHub</string>
     <string name="t_9c721b62" formatted="false">USB</string>
     <string name="t_9cc96167" formatted="false">Werknotities</string>
+    <string name="t_9ccd1df4" formatted="false">Antwoorden voorlezen</string>
     <string name="t_9cd8f163" formatted="false">Tekst van %1$s</string>
+    <string name="t_9d82b626" formatted="false">Je sleutels</string>
     <string name="t_9d837834" formatted="false">Soniox gaf een foutmelding (HTTP %1$d). Probeer het zo meteen opnieuw.</string>
     <string name="t_9e365b0a" formatted="false">Geen uitwijkmodel: een overbelast model wordt in ongeveer een minuut 5 keer geprobeerd, daarna wacht de opname op Opnieuw proberen.</string>
     <string name="t_9e4d5639" formatted="false">Gegevens over jou, je woorden en het sjabloon dat je noemt worden automatisch toegevoegd.</string>
     <string name="t_9e68cad6" formatted="false">3 · Invoegen waar je typt</string>
     <string name="t_9ea68bf4" formatted="false">Praat. Het wordt opgeschreven.</string>
+    <string name="t_9ed1059c" formatted="false">Verzenden met je stem</string>
     <string name="t_9f536a40" formatted="false">Nu niet bereikbaar. Het rapport gaat vanzelf zodra het kan.</string>
     <string name="t_9f89304e" formatted="false">Bijwerken</string>
     <string name="t_9fa5c669" formatted="false">Er is een tekst klaar. Tonen</string>
@@ -575,11 +577,11 @@
     <string name="t_a07ff1f4" formatted="false">Houd een volumeknop ingedrukt</string>
     <string name="t_a0af135d" formatted="false">Dat klopte niet. Controleer de naam en het wachtwoord, of vraag om een nieuwe link.</string>
     <string name="t_a10d1423" formatted="false">Je OpenRouter-sleutel heeft de bestedingslimiet bereikt. Verhoog die op openrouter.ai.</string>
+    <string name="t_a16e6631" formatted="false">Deze telefoon is uitgelogd bij de cloud. Log opnieuw in via Instellingen → Diensten en sleutels.</string>
     <string name="t_a1b47f25" formatted="false">Dictate &amp; Delegate kan pas weer dicteren als je een sleutel toevoegt.</string>
     <string name="t_a23585a4" formatted="false">Voorlezen</string>
     <string name="t_a25bd8f3" formatted="false">Dit bestand is geen instellingenbestand van Dictate &amp; Delegate.</string>
     <string name="t_a2878767" formatted="false">Kies eerst een model.</string>
-    <string name="t_a2dc1b11" formatted="false">Opgeslagen audio verwijderen</string>
     <string name="t_a2e6cadf" formatted="false">Android vraagt je de update te bevestigen.</string>
     <string name="t_a34cb3ee" formatted="false">Meedoen met uitnodiging</string>
     <string name="t_a3554f14" formatted="false">Je OpenRouter-tegoed is hiervoor niet genoeg. Vul het aan op openrouter.ai en probeer het opnieuw.</string>
@@ -589,6 +591,7 @@
     <string name="t_a40ac5d0" formatted="false">%1$s is klaar. Tonen</string>
     <string name="t_a42608c9" formatted="false">onvoltooid</string>
     <string name="t_a43d1375" formatted="false">Bewaar teksten die je vaak gebruikt, zoals een reactie op een woning. Dicteer vervolgens welke je wilt en wat er dit keer anders is.</string>
+    <string name="t_a4b82328" formatted="false">Opschrijven terwijl je praat</string>
     <string name="t_a4c401e1" formatted="false">Niet verzonden of niet beantwoord</string>
     <string name="t_a52e44c6" formatted="false">Telefoongeluid kan niet opgenomen worden (%1$s). De microfoon gaat door.</string>
     <string name="t_a545b7e5" formatted="false">Assistenten</string>
@@ -600,7 +603,8 @@
     <string name="t_a6a5d215" formatted="false">Open Android-instellingen → Toegankelijkheid → Dictate &amp; Delegate.</string>
     <string name="t_a6ba3af2" formatted="false">Zeg iets. Het wordt hier opgeschreven.</string>
     <string name="t_a6dd9b86" formatted="false">jouw sleutel</string>
-    <string name="t_a72f83aa" formatted="false">Toegankelijkheidstoestemming vereist: zie Invoegen.</string>
+    <string name="t_a765eb3f" formatted="false">De dienst accepteerde je sleutel niet. Controleer deze in Instellingen → Diensten en sleutels.</string>
+    <string name="t_a8172604" formatted="false">Tik op de tegel boven aan het scherm</string>
     <string name="t_a83678c3" formatted="false">Samen met het resterende tegoed</string>
     <string name="t_a85cd08a" formatted="false">ingebouwde microfoon</string>
     <string name="t_a8dca956" formatted="false">Niet verzonden naar %1$s: %2$s, dus hij wacht op jou. Lees hem en tik dan op Verzenden of Niet verzenden.</string>
@@ -617,9 +621,6 @@
     <string name="t_ad6a7ed6" formatted="false">✓ Opgeslagen</string>
     <string name="t_ae0fa6f3" formatted="false">Gestopt. De opname is bewaard; probeer het daar opnieuw.</string>
     <string name="t_ae292a04" formatted="false">Volume omhoog</string>
-    <string name="t_ae368733" formatted="false">Starten en invoegen</string>
-    <string name="t_ae51a968" formatted="false">Opnamen, sjablonen, sleutels, de link van je assistent en instellingen</string>
-    <string name="t_ae60251c" formatted="false">Opgeslagen, versleuteld</string>
     <string name="t_ae754c67" formatted="false">Over jou</string>
     <string name="t_ae8c739c" formatted="false">Verbinden… het neemt al op.</string>
     <string name="t_aeedbd33" formatted="false">Opnieuw opschrijven, nauwkeuriger</string>
@@ -629,16 +630,16 @@
     <string name="t_afc8f31b" formatted="false">Deze telefoon heeft geen app om een bestand mee te kiezen.</string>
     <string name="t_b01f4f95" formatted="false">Klaar</string>
     <string name="t_b0ad5840" formatted="false">Nog geen sjablonen.</string>
-    <string name="t_b0bc3188" formatted="false">Woorden</string>
     <string name="t_b0c515f3" formatted="false">✓  Aan</string>
+    <string name="t_b1513f45" formatted="false">De stemmen lopen via OpenRouter met je sleutel; wat ze kosten staat in de details van elke opname en onder Kosten. De stem van Android werkt zonder internet en neemt het over als OpenRouter faalt. Als een stem faalt, zegt het venster waarom.</string>
     <string name="t_b214280c" formatted="false">Sjabloon verwijderen</string>
     <string name="t_b28b6f38" formatted="false">Account</string>
     <string name="t_b30347e8" formatted="false">niet uitgeschreven, en de audio is weg (%1$s).</string>
     <string name="t_b3122b82" formatted="false">Maak daar een sleutel, kopieer hem en plak hem hierboven. Zet ook een paar dollar tegoed op OpenRouter: een minuut opname kost meestal ruim minder dan een cent.</string>
     <string name="t_b35cde91" formatted="false">Zoeken</string>
     <string name="t_b3772c36" formatted="false">Deels voorgelezen</string>
+    <string name="t_b3c96125" formatted="false">Wat waarvoor wordt gebruikt</string>
     <string name="t_b4211199" formatted="false">Prijseenheid niet geverifieerd · zie bron</string>
-    <string name="t_b519b51e" formatted="false">Uit. Er wordt niets technisch vanzelf verstuurd.</string>
     <string name="t_b67d60c1" formatted="false">Kon het sjabloon niet opslaan</string>
     <string name="t_b6cac25b_one" formatted="false">%1$d bestand</string>
     <string name="t_b6cac25b_other" formatted="false">%1$d bestanden</string>
@@ -652,26 +653,29 @@
     <string name="t_b836ceb7" formatted="false">%1$s credits</string>
     <string name="t_b8663ec6" formatted="false">Medisch</string>
     <string name="t_b86773b2" formatted="false">Nog niet opgeschreven.</string>
-    <string name="t_b8d84684" formatted="false">Microfoon niet toegestaan</string>
     <string name="t_b8fe1634" formatted="false">%1$d s ervan kunnen niet uit de opslag worden gelezen en ontbreken.</string>
+    <string name="t_b9110580" formatted="false">De ingebouwde assistent</string>
     <string name="t_b92fed8d" formatted="false">Veeg omlaag vanaf de bovenkant van het scherm en tik op Dictate &amp; Delegate om te starten, tik nogmaals om te stoppen. Android plaatst nieuwe tegels achteraan: veeg naar links naar de laatste pagina, of tik op het potlood en sleep Dictate &amp; Delegate naar voren.</string>
     <string name="t_b93cda2e" formatted="false">OpenRouter · %1$s</string>
+    <string name="t_b95f3f58" formatted="false">Die van de telefoon, of van een Bluetooth-headset terwijl antwoorden worden voorgelezen</string>
     <string name="t_b99de9e8" formatted="false">Geen Anthropic-sleutel ingesteld.</string>
+    <string name="t_b9ab862c" formatted="false">Zoals bij bellen. Voor headsets.</string>
+    <string name="t_baa1f5e6" formatted="false">Je opnamen en gegevens</string>
     <string name="t_bb72c083" formatted="false">Verbinden</string>
     <string name="t_bbb4c248" formatted="false">Is er nog iets dat Dictate &amp; Delegate moet weten?</string>
     <string name="t_bc15ad0d" formatted="false">Het vervangt de tekst.</string>
     <string name="t_bc920590" formatted="false">het adres is niet gevonden</string>
+    <string name="t_bd15bda1" formatted="false">Ontbreekt: de microfoon</string>
     <string name="t_bd53582f" formatted="false">De ingebouwde assistent gaat weer via OpenRouter.</string>
     <string name="t_bd95512c" formatted="false">De ingebouwde assistent gebruikt het model dat je hier kiest, via OpenRouter. Voeg bij Account en kosten een Anthropic-sleutel toe om Claude op je Anthropic-tegoed te gebruiken.</string>
     <string name="t_bd9b3216" formatted="false">Details</string>
     <string name="t_bda8b07a" formatted="false">Kies een naam om mee in te loggen</string>
-    <string name="t_bdae2794" formatted="false">Gebruikt om namen en termen correct te spellen bij transcriptie en verwerking.</string>
+    <string name="t_bdac8893" formatted="false">Versleuteld op deze telefoon bewaard</string>
     <string name="t_bdea9e82" formatted="false">Tik op Versturen en het gaat naar %1$s</string>
     <string name="t_be627fe1" formatted="false">Nieuw wachtwoord, minimaal 8 tekens</string>
-    <string name="t_be6e9475" formatted="false">Netwerklogboek tonen</string>
+    <string name="t_bf11812c" formatted="false">Elke opname, stap voor stap: hoelang het duurde, wat mislukte</string>
     <string name="t_bf6e8dad" formatted="false">Een eerdere opname is opgeschreven. Die staat bij je opnamen.</string>
     <string name="t_c0253833" formatted="false">%1$s neemt het niet aan; eens per dag opnieuw geprobeerd.</string>
-    <string name="t_c0523171" formatted="false">Geluid van het apparaat, microfoon van de telefoon</string>
     <string name="t_c0e43103" formatted="false">de opname is afgebroken zonder Stop</string>
     <string name="t_c1829c8e_one" formatted="false">%1$d woord</string>
     <string name="t_c1829c8e_other" formatted="false">%1$d woorden</string>
@@ -685,9 +689,9 @@
     <string name="t_c34fa500" formatted="false">Geef het sjabloon een naam en een tekst</string>
     <string name="t_c37118a8" formatted="false">Dictate &amp; Delegate kon bestanden niet lezen of schrijven. Controleer de beschikbare opslag en probeer het opnieuw.</string>
     <string name="t_c37292d9" formatted="false">ongeveer %1$s</string>
-    <string name="t_c38dbe97" formatted="false">Invoegen aan</string>
     <string name="t_c3cd3265" formatted="false">(Anthropic-tegoed)</string>
     <string name="t_c3d36dc4" formatted="false">%1$s is niet bereikbaar: %2$s</string>
+    <string name="t_c415c08f" formatted="false">Tijden en fouten. Nooit wat je zei.</string>
     <string name="t_c54a3a55" formatted="false">%1$d van %2$d</string>
     <string name="t_c5573507" formatted="false">Toevoegen</string>
     <string name="t_c578ee5c" formatted="false">De versie ervoor</string>
@@ -709,6 +713,7 @@
     <string name="t_c99694b4" formatted="false">Verbinden…</string>
     <string name="t_c998a38e" formatted="false">Audio is verlopen of verwijderd. Tekst is nog bewaard.</string>
     <string name="t_ca997db3" formatted="false">%1$s: %2$s Tik om het opnieuw te proberen.</string>
+    <string name="t_cad0f8f2" formatted="false">Een opname starten</string>
     <string name="t_cb255396" formatted="false">Log in bij de cloud om de app te gebruiken</string>
     <string name="t_cb6060a2" formatted="false">Geen verbinding met %1$s: %2$s</string>
     <string name="t_cb6c3793" formatted="false">Je hebt het teruggenomen. Als het net verstuurd werd, kan het nog aankomen.</string>
@@ -720,22 +725,28 @@
     <string name="t_ccb64293" formatted="false">Geluid delen</string>
     <string name="t_ccd1bf1c" formatted="false">de download is beschadigd (controlesom)</string>
     <string name="t_ccf3e2bb" formatted="false">• Met je eigen sleutels gaat niets via een server van deze app. Om op te schrijven wat je zei, gaat je opname met jouw sleutel rechtstreeks naar OpenRouter en van daar naar de aanbieder van het spraakmodel. Heb je sjablonen, dan gaat de tekst op dezelfde manier naar Jev, een snel model dat het genoemde sjabloon kiest, met de namen van je sjablonen. Geef je de tekst aan de ingebouwde assistent, dan gaat die naar het tekstmodel, met wat je Dictate &amp; Delegate over jezelf hebt verteld, je woorden, het genoemde sjabloon en wat je hebt bijgevoegd.\n• Is er een assistent gekozen, dan gaat de tekst ook naar Jev als hij eindigt met je verzendwoord, om te zien of je het zo bedoelde.\n• Terwijl je opneemt gaat het geluid naar de livedienst: Soniox met jouw sleutel, of ElevenLabs via OpenRouter. Wat vertaald of voorgelezen wordt, gaat via OpenRouter naar de modellen die dat doen.\n• Met je eigen Anthropic-sleutel gaat de ingebouwde assistent rechtstreeks naar Anthropic.</string>
+    <string name="t_cd04c276" formatted="false">Alles op deze telefoon verwijderen</string>
     <string name="t_cd6b4cd0" formatted="false">je assistent</string>
     <string name="t_cd782109" formatted="false">Plak eerst je sleutel</string>
     <string name="t_cd93f1a0" formatted="false">Het geluid is te groot: %1$d MB, hoogstens %2$d MB.</string>
     <string name="t_cdbb0928" formatted="false">ongeveer %1$d min. vertalen</string>
+    <string name="t_cdd2242c" formatted="false">Je Anthropic-sleutel is niet geldig. Controleer hem in Instellingen → Diensten en sleutels.</string>
     <string name="t_cdfc6e09" formatted="false">Terug</string>
     <string name="t_cea295c0" formatted="false">Je account luistert al ergens anders. Beëindig dat gesprek en probeer het opnieuw.</string>
     <string name="t_cedd9d0a" formatted="false">Van elk verzoek: wanneer, hoe lang het duurde, hoeveel er verzonden werd, het soort netwerk, het model en de fout als het mislukte. Van elke opname: hoe lang die was, hoe lang het duurde en of het lukte.\n\nNooit wat je zei, opnamen, namen, sleutels of adressen. Het gaat alleen naar het adres van je link en wacht hier zolang er geen netwerk is.</string>
     <string name="t_cf0d8151" formatted="false">Je bent nu ingelogd als %1$s; deze telefoon schakelt dan over naar het andere account.</string>
     <string name="t_cf684db1" formatted="false">OpenRouter kon dit verzoek niet uitvoeren (HTTP %1$d): %2$s</string>
     <string name="t_cf8ea063" formatted="false">Het werd net verstuurd, dus het kan nog aankomen.</string>
+    <string name="t_cfda8ee5" formatted="false">Ontbreekt: Invoegen, dat de tekst zet waar je typt</string>
+    <string name="t_d004f557" formatted="false">Alleen de telefoon gebruiken</string>
     <string name="t_d097b346" formatted="false">%1$s wordt opgeschreven…</string>
     <string name="t_d0fac387" formatted="false">Verzonden naar %1$s om %2$s</string>
     <string name="t_d1e4a3ee" formatted="false">Start</string>
     <string name="t_d2be91b6" formatted="false">Wordt opgeschreven, dan gaat het naar %1$s</string>
     <string name="t_d2c0aec0" formatted="false">Sluiten</string>
+    <string name="t_d320ee21" formatted="false">Als je praat</string>
     <string name="t_d427e0ec" formatted="false">%1$d min</string>
+    <string name="t_d45dc655" formatted="false">Het bewaarde geluid verwijderen</string>
     <string name="t_d48a6961" formatted="false">Een oud transcript kon niet worden overgenomen</string>
     <string name="t_d4b03270" formatted="false">Meer zeggen</string>
     <string name="t_d4b2bfd0" formatted="false">Verbinden met %1$s?</string>
@@ -743,8 +754,8 @@
     <string name="t_d57e4374" formatted="false">Iets bijvoegen</string>
     <string name="t_d5bccd3f" formatted="false">Nog niet opgeschreven</string>
     <string name="t_d5e48512" formatted="false">Het geluid verwijderen</string>
-    <string name="t_d6178e12" formatted="false">Netwerklogboek</string>
-    <string name="t_d6bd063a" formatted="false">Tegel</string>
+    <string name="t_d66ff36f" formatted="false">Die van de telefoon, en niets via Bluetooth</string>
+    <string name="t_d69287e4" formatted="false">Houd volume omlaag ingedrukt, of tik op de tegel boven aan het scherm</string>
     <string name="t_d6d7613f" formatted="false">Je sjabloon</string>
     <string name="t_d736d92d" formatted="false">OK</string>
     <string name="t_d839c2bd" formatted="false">Android heeft de app rond %1$s gesloten. Wat tot dan gezegd is, is bewaard.</string>
@@ -754,13 +765,14 @@
     <string name="t_d8be3272" formatted="false">7 dagen bewaard.</string>
     <string name="t_d90fc528" formatted="false">Wijzig de taal via Android-instellingen → Apps → Dictate &amp; Delegate.</string>
     <string name="t_d96579b7" formatted="false">Bijvoegen</string>
-    <string name="t_daa53b53" formatted="false">Eigen sleutels</string>
-    <string name="t_db1ff917" formatted="false">Je tegoed is hiervoor niet genoeg. Vraag degene die je heeft uitgenodigd om meer, of gebruik je eigen sleutels (Instellingen → Cloud of eigen sleutels).</string>
+    <string name="t_da14a521" formatted="false">%1$s laten weten wanneer de app traag is of faalt</string>
+    <string name="t_daecf35d" formatted="false">Om te delen of opnieuw te laten opschrijven</string>
     <string name="t_db200455" formatted="false">Wat nog onderweg was, in beide richtingen, was bij het starten van de app niet te lezen. Bekijk de laatste berichten van je laatste gesprek bij je opnamen.</string>
     <string name="t_db812427" formatted="false">Verstuurd: %1$s.</string>
-    <string name="t_db81e989" formatted="false">Soniox is geselecteerd, maar er is geen sleutel voor. Voeg deze toe in Instellingen → Cloud of eigen sleutels.</string>
+    <string name="t_dcf37f2a" formatted="false">Opschrijven, antwoorden en voorlezen doen diensten op internet. Hier staat hoe de app ze bereikt en welke ze gebruikt.</string>
     <string name="t_dd1071c4" formatted="false">Op deze telefoon. Je opnamen blijven.</string>
     <string name="t_dd280f83" formatted="false">Niet voorgelezen</string>
+    <string name="t_ddcf127b" formatted="false">Alles op deze telefoon verwijderen?</string>
     <string name="t_de1c39ce" formatted="false">alleen stilte</string>
     <string name="t_de68fc3b" formatted="false">%1$s heeft geantwoord. Tonen</string>
     <string name="t_de6d63d9" formatted="false">ongeveer $%1$s per miljoen tekens</string>
@@ -769,30 +781,30 @@
     <string name="t_df0bf2ce" formatted="false">Ingedrukt houden kiest ook %1$s</string>
     <string name="t_df11ad98" formatted="false">Nog niet verstuurd naar %1$s: %2$s. Het gaat vanzelf zodra de verbinding terug is.</string>
     <string name="t_df3cd240" formatted="false">Plak de link die je voor dit apparaat hebt gekregen. Wat je hem geeft, met bestanden, zijn antwoorden en foutmeldingen gaan dan over één verbinding naar dat adres.</string>
+    <string name="t_df8d98f2" formatted="false">Gekopieerd, plak het door lang te drukken. Invoegen vraagt een toestemming: Instellingen → Toestemmingen.</string>
     <string name="t_dfa2aff1" formatted="false">Geen</string>
     <string name="t_dfc12e95" formatted="false">geen antwoord</string>
     <string name="t_e007d492" formatted="false">Het logboek openen</string>
     <string name="t_e00f0d67" formatted="false">Je laatste woorden in een gesprek hebben %1$s niet bereikt. Open de opname om ze te lezen en te verzenden.</string>
-    <string name="t_e0322008" formatted="false">Opgeslagen, versleuteld · de ingebouwde assistent gebruikt je Anthropic-tegoed</string>
     <string name="t_e0b75585" formatted="false">Heeft een nieuwe link nodig</string>
     <string name="t_e11ab899" formatted="false">OpenRouter heeft voor live-tekst ongeveer $ 1 vrij tegoed nodig.</string>
     <string name="t_e16301de" formatted="false">Anthropic · %1$s</string>
     <string name="t_e19165b0" formatted="false">Ik heb een account</string>
     <string name="t_e1a58ddc" formatted="false">Gaat nu naar %1$s.</string>
     <string name="t_e2a700c2" formatted="false">minder dan 1</string>
-    <string name="t_e2dcb9be" formatted="false">Geluid en microfoon van het apparaat</string>
     <string name="t_e35e00df" formatted="false">standaard</string>
     <string name="t_e3e3bdf6" formatted="false">Nog geen tekst</string>
     <string name="t_e3ee070f" formatted="false">Kon dit bestand niet lezen.</string>
     <string name="t_e48c652a" formatted="false">Met een uitnodiging. Geen sleutels nodig: alles loopt via de server waarvoor je bent uitgenodigd en gaat van je tegoed af.</string>
     <string name="t_e4b44b7c" formatted="false">Je andere apparaten worden uitgelogd.</string>
-    <string name="t_e4cc2b8c" formatted="false">Waarvoor een auto of headset wordt gebruikt</string>
+    <string name="t_e4e14c45" formatted="false">Toestemming voor de volumetoets en Invoegen</string>
     <string name="t_e4e46133" formatted="false">Geen livetekst: %1$s Het opnemen gaat door.</string>
     <string name="t_e5251fab" formatted="false">Voltooi configuratie om te starten met dicteren</string>
     <string name="t_e5322398" formatted="false">Een opname die niet is opgeschreven, of een bericht dat je assistent niet heeft bereikt.</string>
     <string name="t_e534f035" formatted="false">Code &amp; tech</string>
     <string name="t_e53d6024" formatted="false">verzenden</string>
     <string name="t_e5a8e366" formatted="false">Gesproken</string>
+    <string name="t_e607d124" formatted="false">Credits, apparaten, wachtwoord</string>
     <string name="t_e613edc6" formatted="false">Deze uitnodigingscode is al gebruikt. Log in met je naam en wachtwoord, of vraag om een nieuwe code.</string>
     <string name="t_e644f214" formatted="false">Chat met %1$s</string>
     <string name="t_e6483b67" formatted="false">je hebt hem gestopt</string>
@@ -815,9 +827,9 @@
     <string name="t_ea8fdc6b" formatted="false">Als tekst gebruiken</string>
     <string name="t_ea954889" formatted="false">Doorgaan</string>
     <string name="t_eb150f22" formatted="false">Kon actie niet voltooien. Controleer microfoontoegang, opslagruimte en je sleutel, en probeer opnieuw.</string>
-    <string name="t_eb352ca5" formatted="false">Instellingen importeren</string>
     <string name="t_eb89173a" formatted="false">Open Toegankelijkheidsinstellingen</string>
     <string name="t_ec384be0" formatted="false">Alleen stilte opgenomen, niet verstuurd naar %1$s</string>
+    <string name="t_ec6edbaa" formatted="false">Instellingen in een bestand opslaan</string>
     <string name="t_ec8ed595" formatted="false">Stop geeft het dan door. Uit: je kiest in het venster.</string>
     <string name="t_eccee576" formatted="false">Je opnamen konden niet worden opgeslagen.</string>
     <string name="t_ed0307bd" formatted="false">Geachte heer Weber, eh, de kraan in de keuken, nee, die in de badkamer, druppelt sinds maandag. Maak daar een nette e-mail van.</string>
@@ -830,9 +842,11 @@
     <string name="t_ed8814bc" formatted="false">Kopiëren</string>
     <string name="t_edd0c3d2" formatted="false">(als base64)</string>
     <string name="t_edd9ff2d" formatted="false">Sjablonen</string>
+    <string name="t_eddbe80e" formatted="false">Heeft de toestemming hieronder nodig.</string>
+    <string name="t_ee707554" formatted="false">Je eigen sleutels: %1$s</string>
     <string name="t_ee8ff9ee" formatted="false">Geen e-mailadres nodig. Vergeten wachtwoorden kunnen niet worden hersteld: vraag degene die je heeft uitgenodigd om een nieuwe link.</string>
     <string name="t_eead0b91" formatted="false">✓  Verbonden met %1$s.</string>
-    <string name="t_eec8ea51" formatted="false">Lokale gegevens verwijderen</string>
+    <string name="t_eeaf9f69" formatted="false">Geluid 7 dagen bewaren</string>
     <string name="t_ef2aaaf9" formatted="false">Wordt getoond waar iets naar hem gaat.</string>
     <string name="t_efb9f133" formatted="false">Alleen stilte opgenomen</string>
     <string name="t_efcb8ba3" formatted="false">de verbinding is verbroken</string>
@@ -852,33 +866,29 @@
     <string name="t_f1caf05c" formatted="false">Dit account is geblokkeerd. Vraag degene die je heeft uitgenodigd.</string>
     <string name="t_f1d71ab7" formatted="false">Woord- en snelheidsbolletjes zijn redactionele schattingen, geen metingen van je stem. Prijzen per minuut via %1$s.</string>
     <string name="t_f1eb4151" formatted="false">snelste</string>
-    <string name="t_f2132045" formatted="false">De link kan niet uit de opslag van deze telefoon gelezen worden: %1$s. Plak hem opnieuw in Instellingen → Assistent.</string>
     <string name="t_f23a5730" formatted="false">Voeg eerst je OpenRouter-sleutel toe in de instellingen van Dictate &amp; Delegate.</string>
     <string name="t_f23c50ef" formatted="false">Voorlezen werkt nu niet: de stem antwoordt niet en deze telefoon heeft geen eigen stem.</string>
     <string name="t_f2afb313" formatted="false">Terwijl je opneemt blijft een klein venster boven andere apps: stop daar, voeg dan de tekst in of geef hem aan een assistent. Om het toe te staan toont Android een lijst met apps: tik op Dictate &amp; Delegate, zet het aan en kom terug.</string>
     <string name="t_f31297cb" formatted="false">Je Soniox-sleutel</string>
     <string name="t_f31daf2d" formatted="false">Kosten tot nu toe %1$s</string>
+    <string name="t_f33f0653" formatted="false">Je tegoed is hiervoor niet genoeg. Vraag degene die je heeft uitgenodigd om meer, of gebruik je eigen sleutels (Instellingen → Diensten en sleutels).</string>
     <string name="t_f39d39d0" formatted="false">Cloud</string>
     <string name="t_f3a02ffa" formatted="false">Een deel ervan kan niet uit de opslag worden gelezen.</string>
     <string name="t_f3d1cc3c" formatted="false">Er is een gesprek op deze telefoon: Android geeft de microfoon aan het gesprek, dus deze opname krijgt alleen stilte tot het gesprek voorbij is. Het geluid ervan kan ook niet opgenomen worden.</string>
-    <string name="t_f3f8bd42" formatted="false">Niet ingesteld · vertaalt met ElevenLabs Scribe via OpenRouter</string>
     <string name="t_f43c716e" formatted="false">het geluid kan niet uit de opslag worden gelezen</string>
     <string name="t_f49e6d7a" formatted="false">Alleen stilte (%1$s), niet verstuurd. Microfoon uit in Snelle instellingen of in gebruik door een andere app?</string>
     <string name="t_f5053ffa" formatted="false">Deze opname gebruikte al het nauwkeurigste model.</string>
-    <string name="t_f54ea68b" formatted="false">Invoegen kopieert</string>
     <string name="t_f55495e0" formatted="false">Opslaan</string>
     <string name="t_f5e73ad1" formatted="false">De verbinding met OpenRouter is verbroken. Controleer je internetverbinding en probeer het opnieuw.</string>
-    <string name="t_f61c52dc" formatted="false">Gekopieerd, plak het door lang te drukken. Invoegen vraagt een toestemming: Instellingen → Starten.</string>
     <string name="t_f6a4c1d5" formatted="false">Je instellingen hier worden vervangen door die in het bestand. Sjablonen en woorden komen bij de jouwe. Sleutels, assistenten en opnamen blijven zoals ze zijn.</string>
-    <string name="t_f6a8c847" formatted="false">Alle opgeslagen audio verwijderen?</string>
     <string name="t_f73016bd" formatted="false">Met je Anthropic-sleutel gebruikt de ingebouwde assistent het Claude-model dat je hier kiest. Valt Anthropic uit, dan gaat het via OpenRouter, naar het OpenRouter-model.</string>
     <string name="t_f747e8fc" formatted="false">Uitgeschreven.</string>
     <string name="t_f7e960db" formatted="false">Niet verzonden naar %1$s</string>
     <string name="t_f8a28f83" formatted="false">Snelle instellingen-tegel</string>
-    <string name="t_f9257bf7" formatted="false">Voor een auto of luidspreker die goed klinkt maar je slecht hoort</string>
     <string name="t_f927dded" formatted="false">%1$s opgenomen</string>
     <string name="t_f9538cf1" formatted="false">Een deel van wat je in een gesprek zei, kon niet worden uitgeschreven.</string>
     <string name="t_f96ac9bf" formatted="false">%1$s (bestanden worden daar niet aangenomen)</string>
+    <string name="t_f9c633b1" formatted="false">Soniox is geselecteerd, maar er is geen sleutel voor. Voeg deze toe in Instellingen → Diensten en sleutels.</string>
     <string name="t_f9db5ec8" formatted="false">het is niet deze app</string>
     <string name="t_fabe887f" formatted="false">Uitgelogd op deze telefoon, maar de server kon niet worden bereikt: %1$s</string>
     <string name="t_fac75a8c" formatted="false">Tegoed en verbruik op openrouter.ai</string>
@@ -893,9 +903,10 @@
     <string name="t_fc4b6317" formatted="false">✓  Toegestaan</string>
     <string name="t_fd25c726" formatted="false">Sjabloon opgeslagen</string>
     <string name="t_fd52a233" formatted="false">bedrade headset</string>
-    <string name="t_fe0bc00f" formatted="false">Gegevens op deze telefoon</string>
     <string name="t_fe11d138" formatted="false">Naam</string>
-    <string name="t_ff5cff87" formatted="false">Alles versturen</string>
+    <string name="t_fe5fde56" formatted="false">Erdoor luisteren, in de telefoon praten</string>
+    <string name="t_fe626dae" formatted="false">de ene sleutel die voor alles genoeg is</string>
+    <string name="t_fec26ec0" formatted="false">Het bewaarde geluid is verwijderd</string>
     <string name="t_ffaa5e79" formatted="false">Verbonden met %1$s</string>
-    <string name="t_ffbf861c" formatted="false">Tijden, groottes, modellen, fouten. Nooit tekst of audio.</string>
+    <string name="t_ffd17b1e" formatted="false">Voor een andere telefoon of je Mac. Zonder sleutels, assistenten en opnamen.</string>
 </resources>

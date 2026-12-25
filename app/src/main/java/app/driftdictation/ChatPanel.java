@@ -542,7 +542,7 @@ final class ChatPanel implements ChatRow.Host {
               () -> {
                 if (done == null) {
                   DictationService.copy(context, text);
-                  say(a == null ? tr("Copied, paste it with a long press. Insert needs a permission: Settings → Start.") : tr("Copied, paste it with a long press: no text field has the cursor."), true);
+                  say(a == null ? tr("Copied, paste it with a long press. Insert needs a permission: Settings → Permissions.") : tr("Copied, paste it with a long press: no text field has the cursor."), true);
                   return;
                 }
                 inserted = done;

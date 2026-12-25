@@ -106,6 +106,45 @@ public class ScreensTest {
     }
   }
 
+  /** The long pages from top to bottom: with the cloud, then with keys of one's own and an assistant. */
+  @Test
+  public void settings() throws Exception {
+    cloud();
+    MainActivity a = main();
+    whole(a, "settings", "12-cloud-settings");
+    whole(a, "access", "12-cloud-access");
+    prefs.edit().putString("accessMode", "keys").putString(Link.HOST, "example.org").putString(Link.NAME, "Robin").commit();
+    whole(a, "settings", "12-keys-settings");
+    whole(a, "access", "12-keys-access");
+  }
+
+  @Test
+  @Config(sdk = 35, qualifiers = "de-w412dp-h892dp-notnight-420dpi")
+  public void settingsGerman() throws Exception {
+    prefs.edit().putString("accessMode", "keys").putString(Link.HOST, "example.org").putString(Link.NAME, "Robin").commit();
+    MainActivity a = main();
+    whole(a, "settings", "12-de-settings");
+    whole(a, "access", "12-de-access");
+    for (String p : new String[] {"sound", "voices", "service", "send", "words", "start", "setup", "netlog"}) {
+      a.show(p);
+      shoot(a.getWindow().getDecorView(), "12-de-" + p);
+    }
+  }
+
+  private static void whole(MainActivity a, String page, String name) throws Exception {
+    a.show(page);
+    idle(300);
+    View v = a.getWindow().getDecorView();
+    int w = v.getWidth(), h = v.getHeight();
+    for (int i = 0; i < 2; i++) {
+      v.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(5200, View.MeasureSpec.EXACTLY));
+      v.layout(0, 0, w, 5200);
+    }
+    shoot(v, name);
+    v.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
+    v.layout(0, 0, w, h);
+  }
+
   private String saved() throws Exception {
     String first = "";
     try (HistoryStore h = new HistoryStore(app)) {

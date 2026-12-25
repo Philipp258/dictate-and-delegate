@@ -683,7 +683,7 @@ final class ChatHub {
   static String words(String code, String detail) {
     return switch (code) {
       case "offline", "" -> tr("no internet, or the service can't be reached");
-      case "key_refused" -> tr("The service didn't accept your key. Check it in Settings → Cloud or own keys.");
+      case "key_refused" -> tr("The service didn't accept your key. Check it in Settings → Services and keys.");
       case "service_no_credit" -> tr("Your account at the service has no credit left. Add some there, then resume.");
       case "key_limit" -> tr("Your OpenRouter key has reached its spending limit. Raise it on openrouter.ai.");
       case SpeechLine.HELD -> tr("OpenRouter needs about $1 of credit that isn't in use for live text.");

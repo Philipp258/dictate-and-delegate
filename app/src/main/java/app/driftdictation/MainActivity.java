@@ -459,8 +459,8 @@ public final class MainActivity extends Activity {
   private void anthropicKeyPage() {
     boolean saved = Anthropic.hasKey(this);
     heading(
-        tr("Settings"),
-        tr("Anthropic key"),
+        tr("Back"),
+        tr("Your Anthropic key"),
         tr("Optional. With your own Anthropic key, the built-in assistant uses Claude directly, paid from your Anthropic credits. Speech and Jev stay on OpenRouter. If Anthropic fails, it goes through OpenRouter instead."));
     if (saved)
       ui.add(content, ui.text(tr("✓  A key is saved on this phone, encrypted."), 14, Ui.TEAL), 16);
@@ -571,8 +571,8 @@ public final class MainActivity extends Activity {
   private void wordsPage() {
     heading(
         tr("Settings"),
-        tr("Words"),
-        tr("Used to spell names and terms right, in transcription and processing."));
+        tr("Names and special words"),
+        tr("So that they are spelled right in your texts."));
     LinearLayout addRow = ui.horizontal();
     EditText input = ui.input("", tr("Add a word or name"), false);
     addRow.addView(input, new LinearLayout.LayoutParams(0, -2, 1));
@@ -624,21 +624,19 @@ public final class MainActivity extends Activity {
 
   /** Settings → Start and insert. */
   private void startSettingsPage() {
-    heading(tr("Settings"), tr("Start and insert"), tr("Start with the tile or a volume key; Insert puts the text where you type."));
+    heading(tr("Settings"), tr("Start a recording"), tr("From any app, in one of two ways."));
     tileCard(tr("Quick Settings tile"));
     volumeCard(tr("Hold a volume key"));
-    accessCard(tr("Insert · Accessibility permission"));
+    if (!TalkAccessibility.enabled(this)) accessCard(tr("Permission for the volume key and Insert"));
   }
 
   private String startLabel() {
     String key = prefs.getString(TalkAccessibility.VOLUME_KEY, TalkAccessibility.OFF);
-    String start =
-        switch (key) {
-          case TalkAccessibility.DOWN -> tr("Tile or hold volume down");
-          case TalkAccessibility.UP -> tr("Tile or hold volume up");
-          default -> tr("Tile");
-        };
-    return start + " · " + (TalkAccessibility.enabled(this) ? tr("Insert on") : tr("Insert copies"));
+    return switch (key) {
+      case TalkAccessibility.DOWN -> tr("Hold volume down, or tap the tile at the top of the screen");
+      case TalkAccessibility.UP -> tr("Hold volume up, or tap the tile at the top of the screen");
+      default -> tr("Tap the tile at the top of the screen");
+    };
   }
 
   void tileCard(String title) {
@@ -713,7 +711,7 @@ public final class MainActivity extends Activity {
                 show(page);
               }));
     if (!TalkAccessibility.enabled(this))
-      ui.add(card, ui.text(tr("Needs the Accessibility permission: see Insert."), 13, Ui.WARN), 10);
+      ui.add(card, ui.text(tr("Needs the permission below."), 13, Ui.WARN), 10);
   }
 
   /** The Accessibility permission: what it's for, what it doesn't do, and where to turn it on. */
@@ -798,7 +796,7 @@ public final class MainActivity extends Activity {
     heading(tr("Settings"), tr("Permissions"), null);
     microphoneCard();
     overlayCard(tr("Window over other apps"));
-    accessCard(tr("Insert · Accessibility permission"));
+    accessCard(tr("Insert, and the volume key"));
   }
 
   private void askMicrophone() {
@@ -1068,24 +1066,6 @@ public final class MainActivity extends Activity {
     connect(link, assistant, null, result);
   }
 
-  /**
-   * Copy network log: every request of the last days with its time, result and network, to paste
-   * where the problem is looked at. Never keys, tokens or message text.
-   */
-  private View copyNetworkLog() {
-    LinearLayout row = ui.horizontal();
-    row.addView(
-        ui.button(
-            tr("Copy network log"),
-            Ui.Kind.QUIET,
-            v -> {
-              DictationService.copy(this, NetLog.report(appName(), NetLog.read()).trim());
-              toast(tr("Copied. Paste it where you report the problem."));
-            }));
-    row.addView(ui.button(tr("Show network log"), Ui.Kind.QUIET, v -> open("netlog")));
-    return row;
-  }
-
   private static String appName() {
     return "Dictate & Delegate " + BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ") · Android " + android.os.Build.VERSION.RELEASE;
   }
@@ -1191,7 +1171,7 @@ public final class MainActivity extends Activity {
   /** The whole network log of the last days, newest last: selectable, with Copy. */
   private void netLogPage() {
     String log = NetLog.report(appName(), NetLog.read()).trim();
-    heading(tr("Settings"), tr("Network log"), tr("Every request of the last days: when, what, the result, how long, sizes, and the body of error answers. No keys or what you said."));
+    heading(tr("Settings"), tr("Connections"), tr("Every request of the last days: when, what, the result, how long, sizes, and the body of error answers. No keys or what you said."));
     ui.add(
         content,
         ui.button(
@@ -1215,8 +1195,8 @@ public final class MainActivity extends Activity {
   private void activityPage() {
     heading(
         tr("Settings"),
-        tr("Activity"),
-        tr("Every recording's steps: which model did what, how long it took and what it cost. Kept on this device with your recordings; times include the connection."));
+        tr("What the app did"),
+        tr("Each recording, step by step: what did it, how long it took and what it cost. Times include the connection. Kept only on this phone."));
     List<HistoryEntry> entries;
     try (HistoryStore h = new HistoryStore(this)) {
       entries = h.list(100, 0);
@@ -1501,13 +1481,15 @@ public final class MainActivity extends Activity {
 
   /** Settings → When something goes wrong: what goes to the assistant's address by itself, and everything on a tap. */
   private void problemsCard() {
-    // None set up: there's nobody to send it to.
-    if (Assistants.ready(this).isEmpty() && !Everything.waiting(this)) return;
-    ui.add(content, ui.label(tr("Problems and speed")), 22);
-    LinearLayout card = ui.add(content, ui.card(Ui.BG, 0), 8);
-    card.setPadding(0, 0, 0, 0);
+    LinearLayout card = group(tr("If something doesn't work"));
+    entry(card, tr("What the app did"), tr("Each recording, step by step: how long it took, what failed"), () -> open("activity"));
+    entry(card, tr("Connections"), tr("Each one over the internet: when, to whom, how long, what failed"), () -> open("netlog"));
+    entry(card, tr("Report a problem"), tr("In public, on GitHub"), () -> openUrl(SOURCE_URL + "/issues"));
+    if (!Link.ready(this, 0) && !Everything.waiting(this)) return;
+    String who = Assistants.name(this, 0);
+    card.addView(ui.divider());
     Switch on = ui.toggle(Telemetry.on(this));
-    LinearLayout auto = ui.row(tr("Send technical data"), Telemetry.line(this), on, null);
+    LinearLayout auto = ui.row(tr("Tell %1$s when the app is slow or fails", who), Telemetry.line(this), on, null);
     TextView line = (TextView) ((LinearLayout) auto.getChildAt(0)).getChildAt(1);
     line.setMaxLines(8); // An error is shown whole.
     on.setOnCheckedChangeListener(
@@ -1519,23 +1501,22 @@ public final class MainActivity extends Activity {
     card.addView(ui.divider());
     card.addView(
         ui.row(
-            tr("What is sent"),
-            tr("Times, sizes, models, errors. Never text or audio."),
+            tr("What %1$s is told", who),
+            tr("Times and errors. Never what you said."),
             null,
             v ->
                 new AlertDialog.Builder(this)
-                    .setTitle(tr("What is sent"))
+                    .setTitle(tr("What %1$s is told", who))
                     .setMessage(
                         tr("For each request: when, how long it took, how much was sent, the kind of network, the model, and the error if it failed. For each recording: how long it was, how long it took and whether it worked.\n\nNever what you said, recordings, names, keys or addresses. It goes only to the address of your link, and waits here while there's no network."))
                     .setPositiveButton(tr("OK"), null)
                     .show()));
     card.addView(ui.divider());
-    LinearLayout all = ui.row(tr("Send everything"), " ", null, v -> sendEverything());
+    LinearLayout all = ui.row(tr("Send %1$s a full report now", who), " ", null, v -> sendEverything());
     everythingLine = (TextView) ((LinearLayout) all.getChildAt(0)).getChildAt(1);
     everythingLine.setMaxLines(8);
     card.addView(all);
     renderEverything();
-    ui.add(content, copyNetworkLog(), 6);
   }
 
   private void renderEverything() {
@@ -1577,7 +1558,7 @@ public final class MainActivity extends Activity {
     boolean[] ticked = new boolean[choices.size()];
     ticked[0] = true;
     new AlertDialog.Builder(this)
-        .setTitle(tr("Send everything?"))
+        .setTitle(tr("Send a full report?"))
         .setMultiChoiceItems(
             choices.toArray(new String[0]),
             ticked,
@@ -1724,7 +1705,7 @@ public final class MainActivity extends Activity {
           }
         });
     return ui.row(
-        tr("Keep audio for 7 days"), tr("Needed to write a recording down again"), keep, null);
+        tr("Keep the sound for 7 days"), tr("To share it or have it written down again"), keep, null);
   }
 
   private void deleteAudio() {
@@ -1733,14 +1714,14 @@ public final class MainActivity extends Activity {
       return;
     }
     new AlertDialog.Builder(this)
-        .setTitle(tr("Delete all saved audio?"))
+        .setTitle(tr("Delete the kept sound?"))
         .setMessage(tr("Text and costs stay. Those recordings can no longer be written down again."))
         .setPositiveButton(
             tr("Delete"),
             (d, w) -> {
               try {
                 new AudioArchive(this).deleteAll();
-                toast(tr("Saved audio deleted"));
+                toast(tr("The kept sound is deleted"));
               } catch (Exception ex) {
                 toast(tr("Could not delete all audio"));
               }
@@ -1750,7 +1731,7 @@ public final class MainActivity extends Activity {
   }
 
   private void modelsPage() {
-    heading(tr("Back"), tr("When the live text is missing"), tr("This model writes down from the recording what the live service didn't get, and a whole recording when you ask for it there."));
+    heading(tr("Back"), tr("Writing down what was missed"), tr("What couldn't be written down while you talked, for example without internet, is written down from the recording afterwards. This is what does it; also for a whole recording, when you ask for it there."));
     Ui.Flow sorts = ui.add(content, ui.flow(), 14);
     String[][] options = {
       {"recommended", tr("Best overall")},
@@ -1861,15 +1842,15 @@ public final class MainActivity extends Activity {
 
   /** What a call uses a Bluetooth device for: one of three, the chosen one ticked. */
   private void bluetoothSetting() {
-    ui.add(content, ui.strong(tr("Bluetooth while answers are read aloud"), 15), 24);
-    ui.add(content, ui.text(tr("For a car, a speaker or a headset connected by Bluetooth. A change counts at once, also while recording."), 13, Ui.MUTED), 4);
+    ui.add(content, ui.strong(tr("With a car, speaker or headset over Bluetooth"), 15), 24);
+    ui.add(content, ui.text(tr("This counts while an assistant's answers are read aloud."), 13, Ui.MUTED), 4);
     LinearLayout card = ui.add(content, ui.card(Ui.BG, 0), 8);
     card.setPadding(0, 0, 0, 0);
     String current = CallAudio.bluetooth(prefs);
     String[][] choices = {
-      {CallAudio.BOTH, tr("Its sound and its microphone"), tr("As in a phone call, while answers are read aloud")},
-      {CallAudio.SOUND, tr("Its sound, the phone's microphone"), tr("For a car or speaker that plays well but hears you badly")},
-      {CallAudio.NONE, tr("Don't use it"), tr("The phone's speaker and microphone, or a wired headset")}
+      {CallAudio.BOTH, tr("Listen and speak through it"), tr("As in a phone call. For headsets.")},
+      {CallAudio.SOUND, tr("Listen through it, speak into the phone"), tr("For a car or a speaker that doesn't hear you well.")},
+      {CallAudio.NONE, tr("Use only the phone"), tr("Or a headset that is plugged in.")}
     };
     for (String[] c : choices) {
       if (card.getChildCount() > 0) card.addView(ui.divider());
@@ -1877,7 +1858,7 @@ public final class MainActivity extends Activity {
           ui.row(
               (c[0].equals(current) ? "✓  " : "") + c[1],
               c[2],
-              null,
+              noArrow(),
               v -> {
                 prefs.edit().putString(CallAudio.BLUETOOTH, c[0]).apply();
                 show(page);
@@ -1915,7 +1896,7 @@ public final class MainActivity extends Activity {
 
   /** Settings → Models & providers → Text-to-speech: the voice that reads the replies. */
   private void voicesPage() {
-    heading(tr("Back"), tr("Voice for reading aloud"), tr("Reads answers aloud when you switch that on in a recording. Made for English; German works too, other languages aren't tried. Android's own voice expects English."));
+    heading(tr("Back"), tr("Reading answers aloud"), tr("This voice reads answers aloud when you switch that on in a recording. Made for English; German works too, other languages aren't tried. Android's own voice expects English."));
     String current = Voice.choice(prefs.getString(SendWord.VOICE, Voice.DEFAULT.id())).id();
     LinearLayout card = ui.add(content, ui.card(Ui.BG, 0), 12);
     card.setPadding(0, 0, 0, 0);
@@ -1924,8 +1905,8 @@ public final class MainActivity extends Activity {
       card.addView(
           ui.row(
               (c.id().equals(current) ? "✓  " : "") + c.name(),
-              voiceNote(c) + (c.model().isEmpty() ? "" : " · " + c.model()),
-              null,
+              voiceNote(c),
+              noArrow(),
               v -> {
                 prefs.edit().putString(SendWord.VOICE, c.id()).apply();
                 show(page);
@@ -1933,7 +1914,7 @@ public final class MainActivity extends Activity {
     }
     ui.add(
         content,
-        ui.text(tr("The voice models run through OpenRouter with your key; what they cost shows in each recording's details and in Usage. Android's voice works offline, and takes over when OpenRouter fails. When a voice model fails, the window says why."), 13, Ui.MUTED),
+        ui.text(tr("The voice models run through OpenRouter with your key; what they cost shows in each recording's details and under Costs. Android's voice works offline, and takes over when OpenRouter fails. When a voice model fails, the window says why."), 13, Ui.MUTED),
         8);
   }
 
@@ -1951,7 +1932,7 @@ public final class MainActivity extends Activity {
       return;
     }
     new AlertDialog.Builder(this)
-        .setTitle(tr("Delete local data?"))
+        .setTitle(tr("Delete everything on this phone?"))
         .setMessage(
             tr("This deletes your recordings, their sound, templates, words, About you, your keys, your assistant's link and settings on this phone. It can't be undone. Your accounts at OpenRouter and the other services stay as they are.") + (Cloud.signedIn() ? "\n\n" + tr("It also signs this phone out of the cloud. The cloud account stays, with its credits; delete it on its own page.") : ""))
         .setPositiveButton(
@@ -2821,31 +2802,29 @@ public final class MainActivity extends Activity {
 
   private void settingsPage() {
     heading(tr("Home"), tr("Settings"), null);
-    LinearLayout text = group(tr("Writing down and reading aloud"));
+    // Each line is understood without knowing how the app works inside: what it is for you, then how it's set.
+    LinearLayout text = group(tr("When you talk"));
     Languages.Language mine = Languages.of(ChatHub.mine(prefs));
     entry(text, tr("Your language"), tr("%1$s · others are recognized by themselves", mine.name()), this::chooseLanguage);
-    entry(text, tr("Live text"), serviceLabel(), () -> open("service"));
-    entry(text, tr("When the live text is missing"), modelName(profile.fixedModel()), () -> open("models"));
-    entry(text, tr("Voice for reading aloud"), voiceLabel(), () -> open("voices"));
-    entry(text, tr("Send word"), String.join(", ", SendWord.words(prefs, SendWord.SEND_WORDS, SendWord.DEFAULT_SEND)), () -> open("send"));
-    entry(text, tr("Words"), I18n.plural(profile.words().size(), "%1$d word", "%1$d words"), () -> open("words"));
-    LinearLayout using = group(tr("In any app"));
-    entry(using, tr("Start"), startLabel(), () -> open("start"));
-    entry(using, tr("Microphone and window"), !microphone() ? tr("Microphone not allowed") : Settings.canDrawOverlays(this) ? tr("Allowed") : tr("The window over other apps isn't allowed"), () -> open("setup"));
-    entry(using, tr("Bluetooth"), tr("What a car or a headset is used for"), () -> open("sound"));
-    LinearLayout account = group(tr("Account and costs"));
-    entry(account, tr("Cloud or own keys"), Cloud.on() ? tr("Cloud") + " · " + CloudPages.line() : TalkAccess.sonioxKey(this).isEmpty() ? tr("Own keys") : tr("Own keys, with Soniox"), () -> open("access"));
-    if (!Cloud.on()) entry(account, tr("Anthropic key"), Anthropic.hasKey(this) ? tr("Saved, encrypted · the built-in assistant uses your Anthropic credits") : tr("Optional · the built-in assistant on your Anthropic credits"), () -> open("anthropic"));
-    if (Cloud.on()) entry(account, tr("Usage"), tr("Your credits, and what used them"), () -> open("cloud"));
-    else entry(account, tr("Usage"), tr("What each month cost"), () -> open("usage"));
-    entry(account, tr("Activity"), tr("Which model did what, how long it took, what it cost"), () -> open("activity"));
+    int words = profile.words().size();
+    entry(text, tr("Names and special words"), words == 0 ? tr("Add those that are often misspelled") : I18n.plural(words, "%1$d word", "%1$d words"), () -> open("words"));
+    entry(text, tr("Microphone"), microphoneLabel(), () -> open("sound"));
+    entry(text, tr("Send by voice"), tr("Say “%1$s” and your assistant gets what you said", SendWord.words(prefs, SendWord.SEND_WORDS, SendWord.DEFAULT_SEND).stream().findFirst().orElse("–")), () -> open("send"));
+    LinearLayout using = group(tr("In other apps"));
+    entry(using, tr("Start a recording"), startLabel(), () -> open("start"));
+    boolean mic = microphone(), window = Settings.canDrawOverlays(this), insert = TalkAccessibility.enabled(this);
+    entry(using, tr("Permissions"), !mic ? tr("Missing: the microphone") : !window ? tr("Missing: the small window over other apps") : !insert ? tr("Missing: Insert, which puts the text where you type") : tr("Everything is allowed"), () -> open("setup"));
+    LinearLayout account = group(tr("Services and costs"));
+    entry(account, tr("Services and keys"), servicesLabel(), () -> open("access"));
+    entry(account, tr("Costs"), Cloud.on() ? tr("Your credits, and what used them") : tr("What each month cost"), () -> open(Cloud.on() ? "cloud" : "usage"));
     problemsCard();
-    LinearLayout data = group(tr("Data on this phone"));
+    LinearLayout data = group(tr("Your recordings and data"));
     data.addView(keepAudioRow());
-    entry(data, tr("Export settings"), tr("All settings as a file, for another phone or Mac. Without keys, assistants or recordings."), () -> settingsFile(true));
-    entry(data, tr("Import settings"), tr("From a file exported on a phone or Mac"), () -> settingsFile(false));
-    entry(data, tr("Delete saved audio"), null, this::deleteAudio);
-    entry(data, tr("Delete local data"), tr("Recordings, templates, keys, your assistant's link and settings"), this::deleteLocalData);
+    entry(data, tr("Delete the kept sound"), tr("The texts stay"), this::deleteAudio);
+    entry(data, tr("Save settings to a file"), tr("For another phone or your Mac. Without keys, assistants and recordings."), () -> settingsFile(true));
+    entry(data, tr("Load settings from a file"), tr("One saved on another phone or your Mac"), () -> settingsFile(false));
+    entry(data, tr("What leaves your phone"), tr("Who gets your voice and your texts"), () -> new AlertDialog.Builder(this).setTitle(tr("What leaves your phone")).setMessage(CloudPages.facts()).setPositiveButton(tr("OK"), null).show());
+    entry(data, tr("Delete everything on this phone"), tr("Recordings, templates, keys, your assistants' links and settings"), this::deleteLocalData);
     // The title in warning colour: this one can't be undone.
     ((TextView) ((LinearLayout) ((LinearLayout) data.getChildAt(data.getChildCount() - 1)).getChildAt(0)).getChildAt(0)).setTextColor(Ui.WARN);
     LinearLayout about = group(tr("About"));
@@ -2858,9 +2837,7 @@ public final class MainActivity extends Activity {
       }
     });
     entry(about, tr("Check for updates"), updateState(), this::checkUpdates);
-    entry(about, tr("What leaves your phone"), null, () -> new AlertDialog.Builder(this).setTitle(tr("What leaves your phone")).setMessage(CloudPages.facts()).setPositiveButton(tr("OK"), null).show());
     entry(about, tr("Source code"), tr("Open source, MIT License · github.com/Philipp258/dictate-and-delegate"), () -> openUrl(SOURCE_URL));
-    entry(about, tr("Report a problem"), tr("On GitHub"), () -> openUrl(SOURCE_URL + "/issues"));
     TextView version = ui.text((BuildConfig.BETA ? getString(R.string.app_name) : "Dictate & Delegate") + " " + BuildConfig.VERSION_NAME, 12, Ui.MUTED);
     version.setGravity(Gravity.CENTER);
     ui.add(content, version, 18);
@@ -2884,17 +2861,47 @@ public final class MainActivity extends Activity {
         .show();
   }
 
-  private String serviceLabel() {
-    return TalkAccess.name(this);
+  /** Who works for you, in the settings' one line. */
+  private String servicesLabel() {
+    if (Cloud.on()) return tr("Cloud") + " · " + CloudPages.line();
+    List<String> keys = new ArrayList<>();
+    if (OpenRouter.hasKey(this)) keys.add("OpenRouter");
+    if (!TalkAccess.sonioxKey(this).isEmpty()) keys.add("Soniox");
+    if (Anthropic.hasKey(this)) keys.add("Anthropic");
+    return keys.isEmpty() ? tr("No key yet") : tr("Your own keys: %1$s", String.join(", ", keys));
+  }
+
+  /** What each service does for you, and which one it is: all in one place, below the keys. */
+  void whoDoesWhat(LinearLayout box) {
+    boolean noKey = !Cloud.on() && TalkAccess.soniox(this) && TalkAccess.sonioxKey(this).isEmpty();
+    entry(box, tr("Writing down while you talk"), noKey ? "Soniox · " + tr("needs a Soniox key") : TalkAccess.name(this), () -> open("service"));
+    entry(box, tr("Writing down what was missed"), modelName(profile.fixedModel()) + " · " + tr("from the recording, for example after a lost connection"), () -> open("models"));
+    entry(box, tr("The built-in assistant"), refineModelLabel(), () -> open("refineModel"));
+    entry(box, tr("Reading answers aloud"), voiceLabel(), () -> open("voices"));
+  }
+
+  /** For a row that is chosen on the spot and leads nowhere. */
+  private View noArrow() {
+    View v = new View(this);
+    v.setLayoutParams(new LinearLayout.LayoutParams(0, 0));
+    return v;
+  }
+
+  private String microphoneLabel() {
+    return switch (CallAudio.bluetooth(prefs)) {
+      case CallAudio.SOUND -> tr("Always the phone's; answers can play over Bluetooth");
+      case CallAudio.NONE -> tr("The phone's, and nothing over Bluetooth");
+      default -> tr("The phone's, or a Bluetooth headset's while answers are read aloud");
+    };
   }
 
   /** What writes down while you talk: one tap. */
   private void servicePage() {
-    heading(tr("Back"), tr("Live text"), tr("Writes down while you talk. It counts from the next recording on. This is the text you get. Only what it couldn't hear, without internet say, is written down from the recording afterwards."));
+    heading(tr("Back"), tr("Writing down while you talk"), tr("The text you see while you talk comes from one of these. A change counts from the next recording on."));
     LinearLayout box = group(null);
     boolean soniox = TalkAccess.soniox(this);
     boolean key = Cloud.on() || !TalkAccess.sonioxKey(this).isEmpty();
-    entry(box, (soniox ? "✓  " : "") + "Soniox", tr("Tells voices and languages apart and translates while someone is still speaking") + (Cloud.on() ? "" : key ? " · " + tr("your key") : " · " + tr("needs a Soniox key")), () -> {
+    entry(box, (soniox ? "✓  " : "") + "Soniox", (Cloud.on() ? "" : (key ? tr("your key") : tr("needs a Soniox key")) + " · ") + tr("Tells voices and languages apart and translates while someone is still speaking"), () -> {
       if (!key) {
         open("soniox");
         return;
@@ -2909,12 +2916,12 @@ public final class MainActivity extends Activity {
   }
 
   private void sendWordPage() {
-    heading(tr("Back"), tr("Send word"), tr("With an assistant chosen, say it at the end of what you want to send. A small model checks that you meant it. It only sends: the recording goes on. Separate several with commas."));
+    heading(tr("Back"), tr("Send by voice"), tr("With an assistant chosen, say this word at the end of what you want to send. A small model checks that you meant it. It only sends: the recording goes on. Separate several with commas."));
     wordsField(tr("Send word"), SendWord.SEND_WORDS, SendWord.DEFAULT_SEND);
   }
 
   private void soundPage() {
-    heading(tr("Settings"), tr("Bluetooth"), null);
+    heading(tr("Settings"), tr("Microphone"), tr("Recordings use the phone's microphone, or that of a headset that is plugged in."));
     bluetoothSetting();
   }
 
