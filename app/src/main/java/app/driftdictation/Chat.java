@@ -98,6 +98,7 @@ final class Chat {
       if (to >= 0) o.put("to", to);
       if (part > 0) o.put("part", part);
       if (job) o.put("job", true);
+      if (trWaits) o.put("trWaits", true);
       if (handedTo != NOBODY) o.put("handedTo", handedTo);
       if (sent != Sent.NO) o.put("sent", sent.name());
       if (insert) o.put("insert", true);
@@ -129,6 +130,7 @@ final class Chat {
       i.to = o.optLong("to", -1);
       i.part = o.optInt("part");
       i.job = o.optBoolean("job");
+      i.trWaits = o.optBoolean("trWaits");
       i.handedTo = o.optInt("handedTo", NOBODY);
       i.sent = value(Sent.class, o.optString("sent"), Sent.NO);
       i.insert = o.optBoolean("insert");
@@ -297,6 +299,21 @@ final class Chat {
     for (Item i : items) marked |= i.who == Who.ASSISTANT && i.insert;
     for (Item i : items) if (i.who == Who.ASSISTANT && (i.insert || !marked) && !i.text.isBlank()) out.add(i);
     return out;
+  }
+
+  /**
+   * The message you handed over last, as one bubble, while it has no answer (yet, or because it
+   * failed); null when it has one.
+   */
+  Item awaited() {
+    Item last = null;
+    for (Item i : items) if (i.person() && !i.request.isEmpty()) last = i;
+    if (last == null || last.sent == Sent.ANSWERED || last.sent == Sent.NO) return null;
+    List<Item> of = new ArrayList<>();
+    for (Item i : items) if (i.request.equals(last.request)) of.add(i);
+    Item all = last.copy();
+    all.text = said(of, Chat::english, false);
+    return all;
   }
 
   /** Everything said that wasn't handed to anyone yet. */

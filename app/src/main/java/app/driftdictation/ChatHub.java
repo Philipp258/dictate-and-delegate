@@ -317,16 +317,32 @@ final class ChatHub {
   /** You stopped, or it can't go on (why): what was said is kept either way. */
   void stop(String why) {
     Recording r = now;
-    if (r == null) return;
+    if (r == null || r.stopped) return;
     if (!why.isEmpty()) r.cut = why;
+    r.stopped = true;
     r.session.stop();
   }
 
-  /** The window was closed: a recording ends and is kept, and goes to nobody. */
+  /** On the main thread: the recording that was stopped comes to its end at once, then this runs. */
+  void next(Runnable then) {
+    Recording r = now;
+    if (r != null) r.session.hurry();
+    long until = System.nanoTime() + 5_000_000_000L;
+    main.post(
+        new Runnable() {
+          public void run() {
+            if (now == r && r != null && System.nanoTime() < until) main.postDelayed(this, 30);
+            else then.run();
+          }
+        });
+  }
+
+  /** The window was closed: a recording that goes on ends and is kept, and goes to nobody. After Stop it goes where it was meant to. */
   void close(String id) {
     Recording r = now;
     if (r != null && r.id.equals(id)) {
-      r.closed = true;
+      if (!r.stopped) r.closed = true;
+      r.stopped = true;
       r.session.stop();
     }
     if (shown.equals(id)) shown = "";
@@ -378,6 +394,8 @@ final class ChatHub {
     volatile String cut = "";
     /** The window was closed: it goes to nobody. */
     volatile boolean closed;
+    /** It is ending: by Stop, by closing the window, or because it couldn't go on. */
+    volatile boolean stopped;
     volatile boolean phoneSound;
     volatile String input = "";
     private volatile Speaker speaker;
@@ -543,8 +561,7 @@ final class ChatHub {
       if (s != null) s.stop();
     }
 
-    public void heard(long number) {
-      int a = session.view().assistant();
+    public void heard(int a, long number) {
       sends.execute(
           () -> {
             Link l = a < 0 ? null : Link.quietly(app, a);
@@ -632,7 +649,7 @@ final class ChatHub {
       if (callWith < 0) return;
       Link l = Link.quietly(app, callWith);
       List<LinkClient.Missed> missed = new ArrayList<>();
-      for (ChatSession.Missed m : new ArrayList<>(session.missed())) missed.add(new LinkClient.Missed(m.number(), m.upTo()));
+      for (ChatSession.Missed m : new ArrayList<>(session.missed())) if (m.from() == callWith) missed.add(new LinkClient.Missed(m.number(), m.upTo()));
       if (l != null) l.callEnded(call, System.currentTimeMillis(), missed);
       callWith = Chat.NOBODY;
       call = "";
@@ -743,6 +760,7 @@ final class ChatHub {
     } else {
       List<Integer> jobs = new ArrayList<>();
       boolean plain = own && !rest.isEmpty() && rest.get(0).from >= 0;
+      for (Chat.Item i : rest) plain &= i.who != Chat.Who.GAP; // Gaps are written down each by itself.
       if (plain) for (Chat.Item i : rest) if (i.person()) jobs.add(i.id);
       saved = finish(r, "complete", chat, jobs, to);
       if (saved) keepSound(r.id, r.part, r.pcm);
@@ -760,6 +778,7 @@ final class ChatHub {
       }
       release(r.id);
     } else if (saved) tail(r.id, r.part, r.ms());
+    if (saved) translateRest(r.id);
     changed();
   }
 
@@ -772,12 +791,12 @@ final class ChatHub {
         e -> {
           for (int j : jobs) chat.get(j).job = true;
           boolean any = false;
-          for (Chat.Item i : chat.items) any |= i.job || i.person() && i.request.isEmpty() && !i.text.isBlank();
+          for (Chat.Item i : chat.items) any |= i.job || i.request.isEmpty() && (i.person() && !i.text.isBlank() || i.who == Chat.Who.GAP && i.part == r.part);
           if (to != Chat.NOBODY && any) {
             String request = next(e.id(), chat);
             new Attachments(app).claimPending(request);
             e.json.put("chatAsk", new JSONObject().put("to", to).put("request", request).put("at", ended));
-            for (Chat.Item i : chat.items) if (i.request.isEmpty() && (i.person() || i.job)) hand(i, request, to);
+            for (Chat.Item i : chat.items) if (i.request.isEmpty() && (i.person() || i.job || i.who == Chat.Who.GAP && i.part == r.part)) hand(i, request, to);
           } else if (to != Chat.NOBODY) new Attachments(app).claimPending(r.id);
           put(e, chat);
           e.json.put("endedAt", ended);
@@ -952,6 +971,8 @@ final class ChatHub {
     int to = ask.optInt("to", Chat.NOBODY);
     String request = ask.optString("request");
     boolean late = System.currentTimeMillis() - ask.optLong("at") > NoteFlow.AUTO_MS;
+    // A part of it is still being written down: it goes when that's there too (fill).
+    if (!late) for (Chat.Item i : chat(e).items) if (i.who == Chat.Who.GAP && i.request.equals(request) && file(id, i.part).exists()) return;
     Chat[] now = {null};
     change(
         id,
@@ -1080,29 +1101,41 @@ final class ChatHub {
         () -> {
           Recording r = now;
           if (r != null && r.id.equals(id)) return; // Then choose() is meant.
+          HistoryEntry e = DictationService.load(app, id);
+          if (e == null) return;
+          // Its final text, or a part of it, is a moment away: it goes when that's there (ask).
+          boolean waits = e.json.optString("status").equals("pending");
+          for (Chat.Item i : chat(e).items) waits |= i.job || i.who == Chat.Who.GAP && filling(id, i);
+          JSONObject asked = e.json.optJSONObject("chatAsk");
+          boolean later = waits;
           String[] request = {""}, text = {""};
           long[] at = {0};
           change(
               id,
+              x -> {
+                x.json.remove("chatAsk"); // Another one was tapped before it went: only that one gets it.
+                if (later && !request[0].isEmpty()) x.json.put("chatAsk", new JSONObject().put("to", to).put("request", request[0]).put("at", System.currentTimeMillis()));
+              },
               c -> {
                 List<Chat.Item> of = c.unsent();
                 if (of.isEmpty()) for (Chat.Item i : c.items) if (i.person() && !i.text.isBlank()) of.add(i);
                 if (of.isEmpty()) return;
                 request[0] = next(id, c);
                 for (Chat.Item i : of) hand(i, request[0], to);
+                if (later) for (Chat.Item i : c.items) if ((i.job || i.who == Chat.Who.GAP) && (i.request.isEmpty() || asked != null && i.request.equals(asked.optString("request")))) hand(i, request[0], to);
                 text[0] = Chat.said(of, Chat::english, true);
                 at[0] = of.get(0).at;
               });
           if (request[0].isEmpty()) return;
           try {
             Attachments a = new Attachments(app);
-            if (a.pending().isEmpty()) a.share(id, request[0]);
+            if (a.pending().isEmpty()) a.share(asked == null ? id : asked.optString("request"), request[0]);
             else a.claimPending(request[0]);
           } catch (IOException ex) {
             run(() -> sent(id, request[0], Chat.Sent.FAILED, DictationService.friendly(ex)));
             return;
           }
-          hand(null, id, request[0], to, text[0], 0, at[0], List.of(), false);
+          if (!later) hand(null, id, request[0], to, text[0], 0, at[0], List.of(), false);
         });
   }
 
@@ -1243,30 +1276,52 @@ final class ChatHub {
         () -> {
           Shown s = of(id);
           Chat.Item i = s == null ? null : s.chat().get(item);
-          TalkText.Models models = TalkAccess.models(app);
-          if (i == null || models == null) return;
-          change(id, c -> {
-            c.get(item).trFailed = "";
-            c.get(item).trWaits = true;
-          });
-          work.execute(
-              () -> {
-                String tr = "", why = "";
-                try {
-                  tr = new TalkText(models).translate(i.text, i.lang, i.trLang, List.of());
-                } catch (Exception ex) {
-                  why = DictationService.friendly(ex);
-                }
-                String got = tr, failed = why;
-                run(() -> change(id, c -> {
-                  Chat.Item x = c.get(item);
-                  if (x == null) return;
-                  x.trWaits = false;
-                  x.tr = got;
-                  x.trFailed = failed;
-                }));
-              });
+          if (i != null) translate(id, i);
         });
+  }
+
+  /** Translations that were still on their way when the recording (or the app) ended. */
+  private void translateRest(String id) {
+    HistoryEntry e = DictationService.load(app, id);
+    if (e != null) for (Chat.Item i : chat(e).items) if (i.trWaits) translate(id, i);
+  }
+
+  private void translate(String id, Chat.Item i) {
+    TalkText.Models models = TalkAccess.models(app);
+    change(id, c -> {
+      Chat.Item x = same(c, i);
+      if (x == null) return;
+      x.trFailed = models == null ? tr("no key for translating") : "";
+      x.trWaits = models != null;
+    });
+    if (models == null) return;
+    hold(id);
+    work.execute(
+        () -> {
+          String tr = "", why = "";
+          try {
+            tr = new TalkText(models).translate(i.text, i.lang, i.trLang, List.of());
+          } catch (Exception ex) {
+            why = DictationService.friendly(ex);
+          }
+          String got = Words.of(tr).equals(Words.of(i.text)) ? "" : tr, failed = why;
+          run(() -> {
+            change(id, c -> {
+              Chat.Item x = same(c, i);
+              if (x == null) return;
+              x.trWaits = false;
+              if (failed.isEmpty()) x.tr = got;
+              x.trFailed = failed;
+            });
+            release(id);
+          });
+        });
+  }
+
+  /** The same bubble in another copy of the chat, whose IDs may differ. */
+  private static Chat.Item same(Chat c, Chat.Item i) {
+    for (Chat.Item x : c.items) if (x.who == i.who && x.at == i.at && x.from == i.from && x.part == i.part && x.text.equals(i.text)) return x;
+    return null;
   }
 
   /** You changed a bubble's words. */
@@ -1389,7 +1444,10 @@ final class ChatHub {
                         change(id, c -> {
                           for (Chat.Item i : new ArrayList<>(c.items)) {
                             if (i.who != Chat.Who.GAP || i.part != part || i.from != from) continue;
-                            if (got == null) i.why = failed;
+                            if (got == null) {
+                              i.why = failed;
+                              if (!i.request.isEmpty() && i.sent == Chat.Sent.SENDING) ChatSession.mark(c, i.request, Chat.Sent.SENDING, failed); // It waits for this.
+                            }
                             else if (got.isBlank()) c.items.remove(i);
                             else {
                               i.who = Chat.Who.ME;
@@ -1403,6 +1461,7 @@ final class ChatHub {
                         }
                         release(id);
                         settleSound(id);
+                        ask(id);
                         // The network changed while this was still trying over the old one.
                         if (got == null && networkAt - began > 0) fill(id);
                       });
@@ -1520,7 +1579,6 @@ final class ChatHub {
                   long heard = 0;
                   for (Chat.Item i : c.items) {
                     if (i.part == part) heard = Math.max(heard, i.to);
-                    i.trWaits = false;
                     i.open = false;
                   }
                   if (length - heard < 800) return;
@@ -1534,15 +1592,33 @@ final class ChatHub {
                 });
             problem(id, tr("A recording ended by itself"), tr("Android closed the app around %1$s. What was said until then is kept.", Words.clockTime(f.lastModified())));
           }
+          writeOn();
           settleMessages();
           fillAll();
         });
+  }
+
+  /** Recordings the app was closed in while their final text was being made: it goes on, or says that it waits for you. */
+  private void writeOn() {
+    for (String id : DictationService.markOrphans(app)) {
+      HistoryEntry e = DictationService.load(app, id);
+      if (e == null) continue;
+      try {
+        if (e.json.optBoolean("interrupted") || System.currentTimeMillis() - NoteFlow.recordedAt(e.json) > NoteFlow.AUTO_MS) throw new IllegalStateException("too old to go on by itself");
+        DictationService.write(app, id);
+      } catch (RuntimeException ex) {
+        log("chat: a recording whose writing down was cut off waits: " + ex.getMessage());
+        problem(id, tr("Not written down yet."), tr("The app was closed before it was done."));
+      }
+    }
+    changed();
   }
 
   /** What says it's on its way though nothing sends it any more (the app was closed): it's in your hands. */
   private void settleMessages() {
     for (HistoryEntry e : Outbox.recent(app)) {
       if (!e.json.has("chat")) continue;
+      if (now == null || !now.id.equals(e.id())) translateRest(e.id());
       String status = e.json.optString("status");
       if (status.equals("recording") && now == null) note(e.id(), x -> x.json.put("status", "complete")); // Its sound is gone.
       if (e.json.has("chatAsk")) {

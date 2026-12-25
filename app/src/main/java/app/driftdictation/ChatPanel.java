@@ -56,6 +56,8 @@ final class ChatPanel implements ChatRow.Host {
   private boolean messageBad;
   /** The answer you tapped "new" for. */
   private int peek;
+  /** What has come so far (answers, the final text): something new counts like a touch. */
+  private String had = "";
   private TalkAccessibility.Inserted inserted;
   private long touched = android.os.SystemClock.elapsedRealtime();
   private final Runnable idle = this::idle;
@@ -235,10 +237,21 @@ final class ChatPanel implements ChatRow.Host {
         return;
       }
     }
+    news(s);
     fill(s);
     if (inserting && !s.writing()) insertNow(s);
     main.removeCallbacks(idle);
     if (!s.live()) main.postDelayed(idle, 1000);
+  }
+
+  /** An answer, the final text or a failure came: from then on there is time to read it. */
+  private void news(ChatHub.Shown s) {
+    StringBuilder has = new StringBuilder(s.id()).append(s.writing());
+    for (Chat.Item i : s.chat().items)
+      if (i.who == Chat.Who.ASSISTANT) has.append(' ').append(i.id).append('.').append(i.text.length());
+      else if (i.sent == Chat.Sent.FAILED) has.append(" !").append(i.request);
+    if (!had.contentEquals(has)) touch();
+    had = has.toString();
   }
 
   /** What it looks like, for the tests' pictures. */
@@ -258,10 +271,22 @@ final class ChatPanel implements ChatRow.Host {
     problem.setVisibility(wrong.isEmpty() ? View.GONE : View.VISIBLE);
     problem.setTextColor(message.isEmpty() || messageBad ? ChatLook.over().bad() : ChatLook.TRANSLATION);
     problem.setOnClickListener(v -> {
+      touch();
       if (s.again() && s.live()) hub.now.session.again();
       else if (s.again()) hub.finalAgain(s.id());
       else open();
     });
+    // A message that failed is told also while you go on talking.
+    if (wrong.isEmpty() && s.live()) {
+      Chat.Item last = s.chat().awaited();
+      if (last != null && last.sent == Chat.Sent.FAILED) {
+        wrong = failed(last);
+        problem.setText(wrong);
+        problem.setVisibility(View.VISIBLE);
+        problem.setTextColor(ChatLook.over().bad());
+        problem.setOnClickListener(v -> hub.sendAgain(s.id(), last.request));
+      }
+    }
     bottom.setVisibility(expanded ? View.VISIBLE : View.GONE);
     int attached = new Attachments(context).pending().size();
     clip.setText(attached == 0 ? tr("Attach") : String.valueOf(attached));
@@ -314,6 +339,10 @@ final class ChatPanel implements ChatRow.Host {
     if (item != null && item.person() && !s.live() && message.isEmpty() && s.problem().isEmpty()) state(s, item);
   }
 
+  private String failed(Chat.Item i) {
+    return tr("%1$s: %2$s Tap to try again.", hub.name(i.handedTo), ChatView.sentence(i.why));
+  }
+
   private void state(ChatHub.Shown s, Chat.Item item) {
     String who = hub.name(item.handedTo), text = "";
     boolean bad = false;
@@ -321,7 +350,7 @@ final class ChatPanel implements ChatRow.Host {
       case SENDING -> text = s.writing() ? tr("Writing it down, then it goes to %1$s", who) : item.why.isEmpty() ? tr("On its way to %1$s…", who) : tr("Goes to %1$s by itself: %2$s", who, item.why);
       case THERE -> text = item.why.isEmpty() ? tr("%1$s is answering…", who) : tr("%1$s waits: %2$s", who, item.why);
       case FAILED -> {
-        text = tr("%1$s: %2$s Tap to try again.", who, ChatView.sentence(item.why));
+        text = failed(item);
         bad = true;
       }
       default -> {}
@@ -347,6 +376,7 @@ final class ChatPanel implements ChatRow.Host {
     if (!on || hub.shown.isEmpty()) return;
     ChatHub.Shown s = hub.of(hub.shown);
     if (s == null || s.live()) return;
+    news(s);
     boolean waits = s.writing() || inserting || !s.problem().isEmpty();
     for (Chat.Item i : s.chat().items) waits |= i.person() && (i.sent == Chat.Sent.SENDING || i.sent == Chat.Sent.THERE || i.sent == Chat.Sent.FAILED);
     long quiet = android.os.SystemClock.elapsedRealtime() - touched;
@@ -444,7 +474,8 @@ final class ChatPanel implements ChatRow.Host {
   public void insert() {
     ChatHub.Shown s = hub.of(of);
     if (s == null) return;
-    if (s.writing() && row.text(s) == null) {
+    Chat.Item shown = row.text(s);
+    if (s.writing() && (shown == null || shown.person())) {
       // The final text is a moment away; then it goes in, or the live one does.
       inserting = true;
       String id = of;

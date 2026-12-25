@@ -176,7 +176,8 @@ public final class TalkAccessibility extends AccessibilityService {
   }
 
   private boolean recording() {
-    return ChatHub.get(this).now != null;
+    ChatHub.Recording r = ChatHub.get(this).now;
+    return r != null && !r.stopped; // While the last one writes down its end, the key starts the next.
   }
 
   private void holdFired() {

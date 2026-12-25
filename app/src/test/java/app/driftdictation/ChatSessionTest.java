@@ -124,7 +124,7 @@ public class ChatSessionTest {
       s.accept(cutAt);
     }
 
-    public void heard(long number) {
+    public void heard(int from, long number) {
       heard.add(number);
     }
 
@@ -331,7 +331,7 @@ public class ChatSessionTest {
     s.partial("hm warte mal kurz", "de", "1.1", null);
     assertFalse(s.view().speaking());
     ask("Warte mal kurz.");
-    assertEquals(List.of(new ChatSession.Missed(7, "Also,")), w.handed.get(1).missed());
+    assertEquals(List.of(new ChatSession.Missed(0, 7, "Also,")), w.handed.get(1).missed());
     assertEquals(Chat.PART, items().stream().filter(i -> i.who == Chat.Who.ASSISTANT).findFirst().orElseThrow().heard);
     assertEquals("told once", List.of(), told("Danke."));
   }
@@ -354,7 +354,7 @@ public class ChatSessionTest {
     s.partial("", "", "", null);
     w.pass(5000);
     assertEquals(0, w.spoken.size());
-    assertEquals(List.of(new ChatSession.Missed(7, "")), told("Weiter."));
+    assertEquals(List.of(new ChatSession.Missed(0, 7, "")), told("Weiter."));
   }
 
   private void noise(int ms) {
@@ -530,5 +530,48 @@ public class ChatSessionTest {
     s.answer("rec-1", 1, 4, "Da.", true, false);
     String kept = s.view().chat().json().toString();
     assertEquals(kept, Chat.from(new org.json.JSONObject(kept)).json().toString());
+  }
+
+  // What a second look at 5.0.0 found.
+  private static ChatSession rs(World w, boolean tr) { return new ChatSession("r", 0, "en", List.of("over"), tr, new Chat(), w); }
+  private static LiveSpeech.Line rl(String t, String lang) { return new LiveSpeech.Line(t, lang, "", null, 0, 1000); }
+
+  @Test public void twoAssistantsCountTheirAnswersEachForItself() {
+    World w = new World(); ChatSession s = rs(w, false); s.start();
+    s.choose(0); s.line(rl("ask the first one something", "en")); s.send(); s.answer(w.handed.get(0).request(), 0, 5, "Answer of the first", false, false);
+    s.choose(Chat.NOBODY); s.choose(1); s.line(rl("ask the second one something", "en")); s.send();
+    s.answer(w.handed.get(1).request(), 1, 5, "Answer of the second", false, false);
+    String all = s.view().chat().text(Chat::english);
+    assertTrue(all, all.contains("Answer of the second"));
+  }
+
+  @Test public void withoutAConnectionAnySoundHoldsReadingAloud() {
+    World w = new World(); ChatSession s = rs(w, false); s.start();
+    s.choose(0); s.aloud(true); s.line(rl("what is the plan", "en")); s.send();
+    w.ear.state = SpeechLine.State.RETRYING; s.state(SpeechLine.State.RETRYING, "offline", "");
+    byte[] b = new byte[640]; long end = w.now + 15000; boolean told = false; long t0 = w.now;
+    while (w.now < end) {
+      s.audio(b, 640, true, false); w.now += 20;
+      while (!w.due.isEmpty() && w.due.peek().at() <= w.now) w.due.poll().run().run();
+      if (!told && w.now - t0 > 5000) { told = true; s.answer(w.handed.get(0).request(), 0, 1, "The plan is this.", false, false); }
+    }
+    assertEquals("reads aloud while someone talks without a pause", 0, w.spoken.size());
+  }
+
+  @Test public void theNewestAnswerIsTheLastWhenYouAskAgain() {
+    Chat c = new Chat();
+    Chat.Item me = new Chat.Item();
+    me.text = "Tell him I come at four";
+    me.request = "r-1";
+    me.sent = Chat.Sent.SENDING;
+    c.add(me);
+    assertEquals("Tell him I come at four", c.awaited().text);
+    ChatSession.put(c, "r-1", 0, 1, "First", false, false, 1);
+    assertNull(c.awaited());
+    me.request = "r-2";
+    ChatSession.put(c, "r-2", 1, 1, "Second", false, false, 2);
+    assertEquals("Second", c.last().text);
+    me.trWaits = true;
+    assertTrue("a translation on its way is still awaited after the app was closed", Chat.from(c.json()).items.get(0).trWaits);
   }
 }

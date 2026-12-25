@@ -557,7 +557,7 @@ public final class DictationService extends Service {
     synchronized (NOTES) {
       try (HistoryStore history = new HistoryStore(context)) {
         for (String id : ids) {
-          HistoryEntry e = history.get(id);
+          HistoryEntry e = JOBS.containsKey(id) ? null : history.get(id);
           if (e != null && e.json.optString("status").equals("pending")) {
             e.json.put("status", "needs attention");
             NoteFlow.event(e.json, System.currentTimeMillis(), "writing it down was cut off (the app was stopped)");

@@ -24,11 +24,11 @@ final class ChatSession implements SpeechLine.Events {
   /** Something handed to an assistant. auto: it went by itself, by the clock. missed: what of its answers wasn't heard. */
   record Turn(String request, int assistant, String text, boolean several, boolean auto, boolean aloud, long at, List<Missed> missed) {}
 
-  /** upTo: the words that were heard, "" none. */
-  record Missed(long number, String upTo) {}
+  /** from: whose answer; upTo: the words that were heard, "" none. */
+  record Missed(int from, long number, String upTo) {}
 
   /** A part of an answer to read aloud. */
-  record Piece(int item, String request, long number, String text, long since) {}
+  record Piece(int item, String request, int from, long number, String text, long since) {}
 
   interface Parts {
     long now();
@@ -57,7 +57,7 @@ final class ChatSession implements SpeechLine.Events {
     void stopSpeaking();
 
     /** Its answer was read aloud to the end. */
-    void heard(long number);
+    void heard(int from, long number);
 
     /** content: the chat itself changed, it's to be saved. */
     void changed(boolean content);
@@ -143,7 +143,8 @@ final class ChatSession implements SpeechLine.Events {
   private String justRead = "";
   private long readUntil;
   private final List<Missed> missed = new ArrayList<>();
-  private final Set<Long> numbers = new HashSet<>();
+  /** The parts of answers that are in: each assistant counts its own. */
+  private final Set<String> numbers = new HashSet<>();
   private boolean ticking, ended;
   private volatile View view;
 
@@ -271,6 +272,11 @@ final class ChatSession implements SpeechLine.Events {
             parts.later(END_MS, () -> finish(false));
           } else finish(false);
         });
+  }
+
+  /** After stop(): it doesn't wait for the last words any longer; they're written down from the recording. */
+  void hurry() {
+    parts.run(() -> finish(false));
   }
 
   /** As if it had never begun. */
@@ -776,7 +782,8 @@ final class ChatSession implements SpeechLine.Events {
     for (Chat.Item i : of) several |= i.who == Chat.Who.OTHER;
     String text = Chat.said(of, Chat::english, true);
     List<Missed> told = new ArrayList<>(missed);
-    missed.clear();
+    told.removeIf(m -> m.from() != to);
+    missed.removeAll(told);
     changed(true);
     parts.hand(new Turn(request, to, text, several, auto, aloud, of.isEmpty() ? parts.now() : of.get(0).at, told));
   }
@@ -785,10 +792,10 @@ final class ChatSession implements SpeechLine.Events {
 
   /** On its thread. A part of an answer (request "" news nobody asked for). insert: a text to insert. */
   void answer(String request, int from, long number, String text, boolean insert, boolean more) {
-    if (number > 0 && !numbers.add(number)) return;
+    if (number > 0 && !numbers.add(from + ":" + number)) return;
     Chat.Item i = put(chat, request, from, number, text, insert, more, parts.now());
     if (aloud && !insert && phase == Phase.RECORDING && !text.isBlank()) {
-      toSpeak.add(new Piece(i.id, request, number, text, parts.now()));
+      toSpeak.add(new Piece(i.id, request, from, number, text, parts.now()));
       tick();
     }
     changed(true);
@@ -815,6 +822,8 @@ final class ChatSession implements SpeechLine.Events {
       same.lastNumber = Math.max(same.lastNumber, number);
       return same;
     }
+    // What you said may have been answered before, by it or another one: the newest answer is the last.
+    for (int n = chat.index(after) + 1; after >= 0 && n < chat.items.size() && earlier(chat, chat.items.get(n), request); n++) after = chat.items.get(n).id;
     Chat.Item i = new Chat.Item();
     i.who = Chat.Who.ASSISTANT;
     i.number = from;
@@ -826,6 +835,14 @@ final class ChatSession implements SpeechLine.Events {
     i.at = now;
     i.lastNumber = number;
     return after < 0 ? chat.add(i) : chat.addAfter(after, i);
+  }
+
+  /** An answer to what has been handed over anew since. */
+  private static boolean earlier(Chat chat, Chat.Item a, String request) {
+    if (a.who != Chat.Who.ASSISTANT || a.request.equals(request)) return false;
+    if (a.request.isEmpty()) return a.lastNumber == 0; // Of a version before 5.0; news has a number.
+    for (Chat.Item i : chat.items) if (i.person() && i.request.equals(a.request)) return false;
+    return true;
   }
 
   private static String join(String a, String b) {
@@ -894,7 +911,8 @@ final class ChatSession implements SpeechLine.Events {
         continue;
       }
       // A sound holds it until it's clear whether words come of it (they show a while later); noise doesn't.
-      boolean sound = now - lastVoiceAt < QUIET_MS && lastVoiceAt - soundSince < NOISE_MS;
+      // Without a connection no words can come, so any sound may be somebody speaking.
+      boolean sound = now - lastVoiceAt < QUIET_MS && (lastVoiceAt - soundSince < NOISE_MS || hearing.state() != SpeechLine.State.OPEN);
       if (live != null || sound || now - lastWordAt < QUIET_MS) return;
       toSpeak.poll();
       speaking = p;
@@ -924,7 +942,7 @@ final class ChatSession implements SpeechLine.Events {
     Chat.Item i = chat.get(p.item());
     if (chars < 0 || chars >= p.text().length()) {
       if (i != null && i.heard.isEmpty()) i.heard = Chat.HEARD;
-      if (p.number() > 0) parts.heard(p.number());
+      if (p.number() > 0) parts.heard(p.from(), p.number());
     } else unheard(p, p.text().substring(0, Math.max(0, chars)));
     changed(true);
     speakNext();
@@ -934,7 +952,7 @@ final class ChatSession implements SpeechLine.Events {
   private void unheard(Piece p, String upTo) {
     Chat.Item i = chat.get(p.item());
     if (i != null) i.heard = upTo.isBlank() && !Chat.HEARD.equals(i.heard) && !Chat.PART.equals(i.heard) ? Chat.MISSED : Chat.PART;
-    if (p.number() > 0) missed.add(new Missed(p.number(), upTo));
+    if (p.number() > 0) missed.add(new Missed(p.from(), p.number(), upTo));
   }
 
   /** Stops reading. why "": you switched it off, so nothing counts as missed. */

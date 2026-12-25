@@ -41,11 +41,16 @@ public final class RecordActivity extends Activity {
     if (!focused || sent) return;
     sent = true;
     ChatHub hub = ChatHub.get(this);
-    if (hub.now != null) {
+    ChatHub.Recording r = hub.now;
+    if (r != null && !r.stopped) {
       hub.stop("");
       finishAndRemoveTask();
-      return;
-    }
+    } else if (r != null) hub.next(this::begin); // The last one is still writing down its end: this is the next one.
+    else begin();
+  }
+
+  private void begin() {
+    ChatHub hub = ChatHub.get(this);
     if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
       openApp(null, null);
       return;

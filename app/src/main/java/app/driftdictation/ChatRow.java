@@ -67,12 +67,19 @@ final class ChatRow extends LinearLayout {
     setGravity(Gravity.CENTER_VERTICAL);
   }
 
-  /** The text Insert and Copy take: an assistant's (⇄ the one before), else null for what was said. */
+  /** The text Insert and Copy take (⇄ the one before): an assistant's, or your last message while it has no answer; null: all that was said. */
   Chat.Item text(ChatHub.Shown s) {
-    List<Chat.Item> texts = s.chat().texts();
+    List<Chat.Item> texts = texts(s.chat());
     if (texts.isEmpty()) return null;
-    // Said more after the last text, and nobody was asked: what was said counts again.
     return texts.get(texts.size() - 1 - Math.floorMod(earlier, texts.size()));
+  }
+
+  /** What there is to insert, oldest first: the answers, and what you handed over since, until it's answered. */
+  private static List<Chat.Item> texts(Chat c) {
+    List<Chat.Item> texts = c.texts();
+    Chat.Item awaited = texts.isEmpty() ? null : c.awaited();
+    if (awaited != null) texts.add(awaited);
+    return texts;
   }
 
   void newest() {
@@ -107,7 +114,7 @@ final class ChatRow extends LinearLayout {
       if (timer != null) timer.setText(clock(s.recordedMs()));
       return;
     }
-    List<Chat.Item> texts = s.chat().texts();
+    List<Chat.Item> texts = texts(s.chat());
     int with = letGo ? Chat.NOBODY : with(s.chat());
     boolean any = s.chat().anyWords() || !texts.isEmpty();
     int attached = new Attachments(getContext()).pending().size() + new Attachments(getContext()).of(s.id()).size();
@@ -131,6 +138,7 @@ final class ChatRow extends LinearLayout {
     boolean chosen = v.assistant() != Chat.NOBODY;
     dot = new View(getContext());
     dot.setBackground(ui.shape(ChatLook.REC, 0, 5));
+    dot.setTag(SPARE);
     LayoutParams d = new LayoutParams(ui.dp(9), ui.dp(9));
     d.leftMargin = ui.dp(3);
     d.rightMargin = ui.dp(5);
@@ -290,6 +298,37 @@ final class ChatRow extends LinearLayout {
     round(R.drawable.i_close, tr("Close"), look.muted(), 0, v -> host.close());
   }
 
+  /** What goes first when the row is too narrow for all of it: the dot, the word beside a picture. */
+  private static final Object SPARE = new Object();
+
+  @Override
+  protected void onMeasure(int width, int height) {
+    int room = MeasureSpec.getSize(width) - getPaddingLeft() - getPaddingRight();
+    for (int i = 0; i < getChildCount(); i++) {
+      View spare = getChildAt(i).getTag() == SPARE ? getChildAt(i) : getChildAt(i).findViewWithTag(SPARE);
+      if (spare == null || spare.getVisibility() == GONE) continue;
+      if (MeasureSpec.getMode(width) == MeasureSpec.UNSPECIFIED || needed() <= room) break;
+      spare.setVisibility(GONE);
+    }
+    super.onMeasure(width, height);
+  }
+
+  private int needed() {
+    int sum = 0;
+    for (int i = 0; i < getChildCount(); i++) {
+      View v = getChildAt(i);
+      LayoutParams l = (LayoutParams) v.getLayoutParams();
+      if (v.getVisibility() == GONE || l.weight > 0) continue;
+      int w = l.width;
+      if (w < 0) {
+        v.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED);
+        w = v.getMeasuredWidth();
+      }
+      sum += w + l.leftMargin + l.rightMargin;
+    }
+    return sum;
+  }
+
   private void space() {
     addView(new View(getContext()), new LayoutParams(0, 1, 1));
   }
@@ -329,6 +368,7 @@ final class ChatRow extends LinearLayout {
     t.setTypeface(Ui.BOLD);
     t.setSingleLine(true);
     t.setPadding(ui.dp(5), 0, 0, 0);
+    if (image == R.drawable.i_aloud) t.setTag(SPARE);
     l.addView(t);
     l.setContentDescription(description);
     l.setTooltipText(description);
