@@ -1,0 +1,951 @@
+package app.driftdictation;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
+
+/**
+ * A recording while it goes on, as a chat: what the live service hears becomes bubbles, what you
+ * switch on (translation, an assistant, reading aloud, sending by itself) works on them. The rules:
+ * only you end your turn or the recording; reading aloud never interrupts anyone, and two words of
+ * anyone stop it; what wasn't heard is told to the assistant and never played later; sound that got
+ * to no live service is marked and written down afterwards. No Android, no network and no clock in
+ * here (Parts). Everything runs on one thread (Parts.run); view() is safe from anywhere.
+ */
+final class ChatSession implements SpeechLine.Events {
+  /** What the live service is asked for: a translation into a language ("" none), and of that into another ("" none). */
+  record Want(String into, String theirs) {}
+
+  /** Something handed to an assistant. auto: it went by itself, by the clock. missed: what of its answers wasn't heard. */
+  record Turn(String request, int assistant, String text, boolean several, boolean auto, boolean aloud, long at, List<Missed> missed) {}
+
+  /** upTo: the words that were heard, "" none. */
+  record Missed(long number, String upTo) {}
+
+  /** A part of an answer to read aloud. */
+  record Piece(int item, String request, long number, String text, long since) {}
+
+  interface Parts {
+    long now();
+
+    /** On the session's one thread, in order. */
+    void run(Runnable r);
+
+    void later(long ms, Runnable r);
+
+    Hearing hearing(SpeechLine.Events events, java.util.function.Supplier<Want> want);
+
+    /** Writes a stretch of the sound down with the accurate model, at most maxMs; null when that isn't possible (now). */
+    void writeDown(long from, long to, long maxMs, Consumer<String> then);
+
+    /** then: the translation, or null and why. */
+    void translate(String text, String from, String to, List<String> before, BiConsumer<String, String> then);
+
+    /** Was the last word meant to send? then: the verdict, or null and why there is none. */
+    void judge(String said, Jev.Ending ending, BiConsumer<Jev.Verdict, String> then);
+
+    void hand(Turn t);
+
+    /** ended: how many of its characters were heard, -1 all of them. */
+    void speak(Piece p, Consumer<Integer> ended);
+
+    void stopSpeaking();
+
+    /** Its answer was read aloud to the end. */
+    void heard(long number);
+
+    /** content: the chat itself changed, it's to be saved. */
+    void changed(boolean content);
+
+    /** It's over: everything that could be written down live is. */
+    void over();
+
+    void log(String line);
+  }
+
+  enum Phase {
+    RECORDING,
+    ENDING,
+    OVER
+  }
+
+  /** Words still being recognised. */
+  record Live(Chat.Who who, int number, String text, String lang, String tr) {}
+
+  /** What the window shows; its chat is a copy. */
+  record View(
+      Phase phase,
+      SpeechLine.State line,
+      String code,
+      String detail,
+      Chat chat,
+      Live live,
+      int assistant,
+      boolean aloud,
+      int every,
+      String into,
+      boolean speaking,
+      boolean sending,
+      String notice) {}
+
+  // Lowered by tests.
+  static long SEND_QUIET_MS = 1500, REPEATED_QUIET_MS = 700, FINISH_MS = 1500, POLISH_MS = 3500, QUIET_MS = 1100, NOISE_MS = 3000, WAIT_FOR_QUIET_MS = 30_000, END_MS = 6000;
+  /** A bubble goes on while the same person speaks: until this pause, or this many characters. */
+  static final long SAME_BUBBLE_MS = 8000;
+  static final int BUBBLE_CHARS = 600, TRANSLATED_CHARS = 160;
+  /** The longest turn that is written down once more before it goes. */
+  static final long POLISH_MAX_MS = 120_000;
+
+  private final Parts parts;
+  private final String mine, id;
+  /** Which recording of the chat this is: 0, and one more each time you went on. */
+  private final int part;
+  private final List<String> sendWords;
+  private final Hearing hearing;
+  private final Chat chat;
+
+  private Phase phase = Phase.RECORDING;
+  private String code = "", detail = "", notice = "";
+  private Live live;
+  private volatile Want want;
+  private int assistant = Chat.NOBODY;
+  private boolean aloud;
+  private int every;
+  private String theirs = "";
+  /** The last other language heard and how often in a row, before it counts. */
+  private String heardLang = "";
+  private int heardTimes;
+  private long lastWordAt, lastLineAt, lastHandAt;
+  /** Since when there has been sound without a pause, and when the last of it was: words, or only noise. */
+  private volatile long soundSince, lastVoiceAt;
+  /** The last sound while something was read: only words count then. */
+  private volatile long soundOver;
+  /** Counts what is said, so a check knows whether it's still about the end. */
+  private int version;
+  private int turns;
+  private boolean sendAsked, sendAuto, sendWord;
+  private long sendAskedAt;
+  private String newest = "";
+  private final Map<String, Integer> people = new HashMap<>();
+  private String myVoice = "";
+  private int others = 1;
+  private boolean phoneOn;
+  private final java.util.BitSet phoneSound = new java.util.BitSet();
+  private volatile long heardMs;
+
+  private final java.util.ArrayDeque<Piece> toSpeak = new java.util.ArrayDeque<>();
+  private volatile Piece speaking;
+  private String justRead = "";
+  private long readUntil;
+  private final List<Missed> missed = new ArrayList<>();
+  private final Set<Long> numbers = new HashSet<>();
+  private boolean ticking, ended;
+  private volatile View view;
+
+  /** mine: your language's code. chat: what was said before in it, when you go on. */
+  ChatSession(String id, int part, String mine, List<String> sendWords, boolean translate, Chat chat, Parts parts) {
+    this.id = id;
+    this.part = part;
+    this.mine = mine;
+    this.sendWords = sendWords;
+    this.chat = chat;
+    this.parts = parts;
+    want = new Want(translate ? mine : "", "");
+    for (Chat.Item i : chat.items) if (i.who == Chat.Who.OTHER) others = Math.max(others, i.number);
+    for (Chat.Item i : chat.items) if (!i.request.isEmpty()) turns++;
+    lastHandAt = lastVoiceAt = parts.now();
+    view = make();
+    hearing = parts.hearing(this, () -> want);
+  }
+
+  View view() {
+    return view;
+  }
+
+  void start() {
+    hearing.start();
+  }
+
+  private void changed(boolean content) {
+    view = make();
+    parts.changed(content);
+  }
+
+  private View make() {
+    return new View(phase, hearing == null ? SpeechLine.State.CONNECTING : hearing.state(), code, detail, chat.copy(), live, assistant, aloud, every, want.into(), speaking != null, sendAsked, notice);
+  }
+
+  // ------------------------------------------------------------------ what you do
+
+  /** From the microphone's thread. voice: someone speaks; phone: the phone itself is playing. */
+  void audio(byte[] pcm, int length, boolean voice, boolean phone) {
+    hearing.audio(pcm, length);
+    long at = heardMs += length / LiveSpeech.BYTES_PER_MS;
+    if (phone)
+      synchronized (phoneSound) {
+        phoneSound.set((int) (at / 100));
+      }
+    if (voice) {
+      long now = parts.now();
+      if (speaking != null) {
+        soundOver = now;
+        return;
+      }
+      if (now - lastVoiceAt > 700) soundSince = now;
+      lastVoiceAt = now;
+    }
+  }
+
+  /** The phone's sound is heard too, from now on, or no more. */
+  void phone(boolean on) {
+    parts.run(() -> phoneOn = on);
+  }
+
+  void translate(boolean on) {
+    parts.run(
+        () -> {
+          if (phase != Phase.RECORDING || on != want.into().isEmpty()) return;
+          want = new Want(on ? mine : "", on ? theirs : "");
+          hearing.renew();
+          changed(false);
+        });
+  }
+
+  /** NOBODY lets it go. */
+  void choose(int which) {
+    parts.run(
+        () -> {
+          if (phase != Phase.RECORDING || assistant == which) return;
+          assistant = which;
+          notice = "";
+          if (which == Chat.NOBODY) {
+            sendAsked = false;
+            every = 0;
+            quiet("");
+          }
+          lastHandAt = parts.now();
+          changed(true);
+          check();
+        });
+  }
+
+  void aloud(boolean on) {
+    parts.run(
+        () -> {
+          aloud = on;
+          if (!on) quiet("");
+          changed(true);
+        });
+  }
+
+  /** Sends by itself every so many minutes; 0: only on Send. */
+  void every(int minutes) {
+    parts.run(
+        () -> {
+          every = minutes;
+          lastHandAt = parts.now();
+          changed(true);
+          tick();
+        });
+  }
+
+  void send() {
+    parts.run(() -> ask(false, false));
+  }
+
+  void stop() {
+    parts.run(
+        () -> {
+          if (phase != Phase.RECORDING) return;
+          phase = Phase.ENDING;
+          quiet(Chat.MISSED);
+          SpeechLine.State s = hearing.state();
+          changed(false);
+          if (s == SpeechLine.State.OPEN || s == SpeechLine.State.CONNECTING || s == SpeechLine.State.CLOSED) {
+            hearing.drain();
+            parts.later(END_MS, () -> finish(false));
+          } else finish(false);
+        });
+  }
+
+  /** As if it had never begun. */
+  void drop() {
+    parts.run(
+        () -> {
+          ended = true;
+          phase = Phase.OVER;
+          hearing.close();
+        });
+  }
+
+  void networkChanged() {
+    hearing.networkChanged();
+  }
+
+  /** The live service refused; once more. */
+  void again() {
+    hearing.resume();
+  }
+
+  /** You have seen what's in it. */
+  void seen() {
+    parts.run(
+        () -> {
+          boolean any = false;
+          for (Chat.Item i : chat.items) {
+            any |= i.fresh;
+            i.fresh = false;
+          }
+          if (any) changed(false);
+        });
+  }
+
+  /** On its thread: the chat is changed from outside (sent again, edited). */
+  void change(Consumer<Chat> c) {
+    c.accept(chat);
+    changed(true);
+  }
+
+  // ------------------------------------------------------------------ what the live service says
+
+  @Override
+  public void partial(String text, String lang, String voice, String tr) {
+    parts.run(() -> heardPartial(text, lang, voice, tr == null ? "" : tr));
+  }
+
+  private void heardPartial(String text, String lang, String voice, String tr) {
+    if (phase == Phase.OVER) return;
+    if (text.isEmpty()) {
+      if (live == null) return;
+      live = null;
+      changed(false);
+      tryHand();
+      return;
+    }
+    if (reading() && Words.echo(text, justRead)) return;
+    boolean more = live == null || !live.text().equals(text);
+    int person = who(voice, lang, hearing.length() - 1000, hearing.length(), false);
+    live = new Live(person == 1 ? Chat.Who.ME : Chat.Who.OTHER, person == 1 ? 0 : person, text, lang, tr);
+    if (more) said(text);
+    changed(false);
+  }
+
+  /** Words came: a check of the end starts anew, and who speaks has the floor. */
+  private void said(String text) {
+    lastWordAt = parts.now();
+    version++;
+    if (speaking != null && Words.real(text) >= 2 && !Words.isReaction(text)) quiet(Chat.PART);
+    check();
+  }
+
+  @Override
+  public void line(LiveSpeech.Line l) {
+    parts.run(() -> heardLine(l));
+  }
+
+  private void heardLine(LiveSpeech.Line l) {
+    if (phase == Phase.OVER || l.text().isBlank()) return;
+    live = null;
+    if (reading() && Words.echo(l.text(), justRead)) {
+      parts.log("chat: what the phone read aloud was heard again and left out");
+      changed(false);
+      return;
+    }
+    long to = l.endMs() >= 0 ? l.endMs() : hearing.length(), from = l.startMs() >= 0 ? l.startMs() : -1;
+    int person = who(l.voice(), l.lang(), from, to, true);
+    Chat.Who who = person == 1 ? Chat.Who.ME : Chat.Who.OTHER;
+    String text = l.text().trim(), tr = l.tr() == null ? "" : l.tr().trim();
+    Chat.Item last = chat.last();
+    long now = parts.now();
+    boolean translating = !want.into().isEmpty();
+    boolean goesOn =
+        last != null && last.who == who && last.part == part && last.number == (person == 1 ? 0 : person) && last.request.isEmpty() && last.sent == Chat.Sent.NO && last.at > 0 && lastLineAt > 0
+            && (last.to < 0 || from < 0 || from - last.to < SAME_BUBBLE_MS)
+            && last.text.length() < (translating || !last.tr.isEmpty() ? TRANSLATED_CHARS : BUBBLE_CHARS)
+            && (!translating && last.tr.isEmpty() || last.lang.equals(l.lang()) && last.tr.isEmpty() == tr.isEmpty() && !last.trWaits && last.trFailed.isEmpty());
+    Chat.Item item;
+    if (goesOn) {
+      item = last;
+      item.text = item.text + " " + text;
+      if (!tr.isEmpty()) item.tr = item.tr + " " + tr;
+      item.to = to;
+    } else {
+      item = new Chat.Item();
+      item.who = who;
+      item.number = person == 1 ? 0 : person;
+      item.text = text;
+      item.lang = l.lang();
+      item.tr = tr;
+      item.at = now;
+      item.from = from;
+      item.part = part;
+      item.to = to;
+      chat.add(item);
+    }
+    lastLineAt = now;
+    if (translating) translated(item, l.lang(), text);
+    said(l.text());
+    changed(true);
+    tryHand();
+  }
+
+  @Override
+  public void moreTranslation(String text, String voice) {
+    parts.run(
+        () -> {
+          for (int i = chat.items.size() - 1; i >= 0; i--) {
+            Chat.Item x = chat.items.get(i);
+            if (!x.person()) continue;
+            if (!x.trWaits) {
+              x.tr = (x.tr + text).trim();
+              x.trLang = into(x.lang);
+              changed(true);
+            }
+            return;
+          }
+        });
+  }
+
+  @Override
+  public void nothing() {
+    parts.run(
+        () -> {
+          live = null;
+          changed(false);
+          tryHand();
+        });
+  }
+
+  @Override
+  public void state(SpeechLine.State s, String c, String d) {
+    parts.run(
+        () -> {
+          code = s == SpeechLine.State.RETRYING || s == SpeechLine.State.REFUSED ? c : "";
+          detail = code.isEmpty() ? "" : d;
+          if (s != SpeechLine.State.OPEN) live = null;
+          else if (sendAsked) {
+            hearing.finish();
+            sendAskedAt = parts.now();
+            parts.later(FINISH_MS + (hearing.length() - hearing.written()) / 2, this::tryHand);
+          }
+          if (s == SpeechLine.State.REFUSED && phase == Phase.ENDING) finish(false);
+          changed(false);
+        });
+  }
+
+  @Override
+  public void back(boolean again) {
+    parts.run(
+        () -> {
+          live = null;
+          changed(false);
+        });
+  }
+
+  /** No connection got this sound: it's marked, and written down in one go as soon as that works. */
+  @Override
+  public void lost(long from, long to) {
+    parts.run(
+        () -> {
+          Chat.Item g = new Chat.Item();
+          g.who = Chat.Who.GAP;
+          g.at = parts.now();
+          g.part = part;
+          g.from = from;
+          g.to = to;
+          chat.add(g);
+          changed(true);
+          parts.log("chat: " + (to - from) / 1000 + " s of sound had no live service; written down from the recording");
+          int gap = g.id;
+          parts.writeDown(from, to, 120_000, text -> parts.run(() -> filled(gap, text)));
+        });
+  }
+
+  private void filled(int gap, String text) {
+    Chat.Item g = chat.get(gap);
+    if (g == null || text == null || phase == Phase.OVER) return; // Left for the end of the recording.
+    if (text.isBlank()) chat.items.remove(g);
+    else {
+      g.who = Chat.Who.ME;
+      g.text = text.trim();
+    }
+    changed(true);
+  }
+
+  @Override
+  public void credits(long left, boolean low) {
+    Cloud.heard(left, low);
+  }
+
+  @Override
+  public void drained(boolean complete) {
+    parts.run(() -> finish(complete));
+  }
+
+  @Override
+  public void log(String line) {
+    parts.log(line);
+  }
+
+  private void finish(boolean complete) {
+    if (phase != Phase.ENDING || ended) return;
+    ended = true;
+    long written = hearing.written(), end = hearing.length();
+    hearing.close();
+    // Unfinished words and sound nobody heard: the recording holds them, they're written down from it.
+    if (!complete && end - written > 400) {
+      Chat.Item g = new Chat.Item();
+      g.who = Chat.Who.GAP;
+      g.at = parts.now();
+      g.part = part;
+      g.from = written;
+      g.to = end;
+      chat.add(g);
+    }
+    live = null;
+    phase = Phase.OVER;
+    changed(true);
+    parts.over();
+  }
+
+  // ------------------------------------------------------------------ who speaks
+
+  /** 1: you; else the number of another person. keep: it's certain enough to be remembered. */
+  private int who(String voice, String lang, long from, long to, boolean keep) {
+    if (phoneOn && phonePlays(from, to)) return other("phone:" + voice, keep);
+    if (!want.into().isEmpty() && !lang.isEmpty()) {
+      // In two languages the language says more than the voice does.
+      if (lang.equals(mine)) {
+        if (keep && !voice.isEmpty()) myVoice = voice;
+        return 1;
+      }
+      if (voice.isEmpty() || voice.equals(myVoice)) return Math.max(2, others);
+      return other(voice, keep);
+    }
+    if (voice.isEmpty() || voice.equals(myVoice)) return 1;
+    // A new connection counts its voices anew: the first one is taken for you again.
+    String connection = voice.substring(0, Math.max(0, voice.indexOf('.')));
+    if (myVoice.isEmpty() || !myVoice.startsWith(connection + ".")) {
+      if (keep) myVoice = voice;
+      return 1;
+    }
+    return other(voice, keep);
+  }
+
+  private int other(String voice, boolean keep) {
+    Integer n = people.get(voice);
+    if (n != null) return n;
+    // On a new connection the same voice number is taken for the same person: as good as can be told.
+    String bare = voice.substring(voice.indexOf('.') + 1);
+    for (Map.Entry<String, Integer> e : people.entrySet()) if (e.getKey().substring(e.getKey().indexOf('.') + 1).equals(bare) && e.getKey().startsWith("phone:") == voice.startsWith("phone:")) n = e.getValue();
+    if (n == null) n = others + 1;
+    if (keep) {
+      people.put(voice, n);
+      others = Math.max(others, n);
+    }
+    return n;
+  }
+
+  /** The phone itself made sound for most of this stretch. */
+  private boolean phonePlays(long from, long to) {
+    if (from < 0) from = Math.max(0, to - 1500);
+    int a = (int) (from / 100), b = (int) Math.max(a + 1, to / 100), n = 0;
+    synchronized (phoneSound) {
+      for (int i = a; i < b; i++) if (phoneSound.get(i)) n++;
+    }
+    return n * 2 >= b - a;
+  }
+
+  // ------------------------------------------------------------------ translating
+
+  private String into(String lang) {
+    return lang.equals(mine) ? theirs : mine;
+  }
+
+  /** The line's translation, when the live service brought none; and which language the other person speaks. */
+  private void translated(Chat.Item item, String lang, String text) {
+    if (!lang.isEmpty() && !lang.equals(mine) && !lang.equals(theirs) && Words.real(text) >= 2) {
+      heardTimes = lang.equals(heardLang) ? heardTimes + 1 : 1;
+      heardLang = lang;
+      if (theirs.isEmpty() || heardTimes >= 2) {
+        parts.log("chat: the other language is " + lang);
+        theirs = lang;
+      }
+    } else if (lang.equals(theirs)) heardTimes = 0;
+    // Both ways as soon as both languages are there: until then nobody could say what yours goes into.
+    if (!theirs.isEmpty() && !want.theirs().equals(theirs) && spoke(mine)) {
+      want = new Want(mine, theirs);
+      hearing.renew();
+    }
+    item.trLang = into(item.lang.isEmpty() ? lang : item.lang);
+    if (item.tr.isEmpty() && !item.trLang.isEmpty() && !item.trLang.equals(item.lang)) byModel(item);
+    // What you said before the other language was known.
+    if (!theirs.isEmpty())
+      for (Chat.Item i : chat.items)
+        if (i != item && i.person() && i.part == part && i.tr.isEmpty() && !i.trWaits && i.trFailed.isEmpty() && i.lang.equals(mine) && i.sent == Chat.Sent.NO) {
+          i.trLang = theirs;
+          byModel(i);
+        }
+  }
+
+  private boolean spoke(String lang) {
+    for (Chat.Item i : chat.items) if (i.person() && i.lang.equals(lang)) return true;
+    return false;
+  }
+
+  void translateAgain(int item) {
+    parts.run(
+        () -> {
+          Chat.Item i = chat.get(item);
+          if (i == null || i.trFailed.isEmpty()) return;
+          i.trFailed = "";
+          byModel(i);
+          changed(false);
+        });
+  }
+
+  private void byModel(Chat.Item item) {
+    item.trWaits = true;
+    int which = item.id;
+    String text = item.text;
+    List<String> before = new ArrayList<>();
+    for (int i = Math.max(0, chat.index(which) - 3); i < chat.index(which); i++) if (chat.items.get(i).person()) before.add(chat.items.get(i).text);
+    parts.translate(
+        text,
+        item.lang,
+        item.trLang,
+        before,
+        (tr, why) ->
+            parts.run(
+                () -> {
+                  Chat.Item i = chat.get(which);
+                  if (i == null) return;
+                  i.trWaits = false;
+                  if (tr == null) i.trFailed = why == null || why.isEmpty() ? "?" : why;
+                  // Said again unchanged: it was in that language already.
+                  else if (!Words.of(tr).equals(Words.of(text))) i.tr = tr;
+                  if (i.text.length() > text.length() && tr != null) byModel(i); // More was said meanwhile.
+                  changed(true);
+                }));
+  }
+
+  // ------------------------------------------------------------------ handing over
+
+  private String unsentText() {
+    StringBuilder b = new StringBuilder();
+    for (Chat.Item i : chat.unsent()) b.append(b.length() == 0 ? "" : " ").append(i.text);
+    if (live != null) b.append(b.length() == 0 ? "" : " ").append(live.text());
+    return b.toString();
+  }
+
+  /** Did what was said just now end with the send word? Asked once it's quiet; it only ever sends. */
+  private void check() {
+    if (assistant == Chat.NOBODY || phase != Phase.RECORDING || sendWords.isEmpty()) return;
+    String text = unsentText();
+    if (SendWord.endsWith(text, SendWord.sendCandidates(sendWords)) == null) return;
+    int asked = version;
+    boolean repeated = SendWord.endings(text, sendWords) >= 2;
+    parts.later(
+        repeated ? REPEATED_QUIET_MS : SEND_QUIET_MS,
+        () -> {
+          if (asked != version || assistant == Chat.NOBODY || phase != Phase.RECORDING || sendAsked) return;
+          if (repeated) {
+            ask(false, true);
+            return;
+          }
+          List<String> w = Words.of(text);
+          parts.judge(
+              text,
+              new Jev.Ending(w.isEmpty() ? "" : w.get(w.size() - 1), null, (double) SEND_QUIET_MS),
+              (v, why) ->
+                  parts.run(
+                      () -> {
+                        if (v == null) {
+                          notice = "send word: " + why;
+                          parts.log("chat: whether the send word was meant couldn't be asked: " + why);
+                          changed(false);
+                          return;
+                        }
+                        parts.log("chat: send word? " + v.choice() + " " + Math.round(v.send() * 100) + " %");
+                        if (asked == version && v.send() >= Jev.SEND_AT) ask(false, true);
+                      }));
+        });
+  }
+
+  /** The words still being recognised are finished first; without a connection it goes once it's back. */
+  private void ask(boolean auto, boolean word) {
+    if (assistant == Chat.NOBODY || phase != Phase.RECORDING) return;
+    notice = "";
+    sendAsked = true;
+    sendAuto = auto;
+    sendWord = word;
+    sendAskedAt = parts.now();
+    if (hearing.state() == SpeechLine.State.OPEN) {
+      if (live == null && hearing.length() - hearing.written() < 700) {
+        tryHand();
+        return;
+      }
+      hearing.finish();
+      parts.later(FINISH_MS, this::tryHand);
+    } else tryHand();
+    changed(false);
+  }
+
+  private void tryHand() {
+    if (!sendAsked || phase != Phase.RECORDING) return;
+    if (hearing.state() != SpeechLine.State.OPEN && hearing.length() - hearing.written() > 700) return; // Once it's back.
+    if (live != null && parts.now() - sendAskedAt < FINISH_MS) return;
+    if (live != null) { // It didn't finish them: they go as they were heard.
+      Live l = live;
+      heardLine(new LiveSpeech.Line(l.text(), l.lang(), "", l.tr().isEmpty() ? null : l.tr(), -1, hearing.length()));
+      if (!sendAsked) return;
+    }
+    sendAsked = false;
+    handOver(sendAuto);
+  }
+
+  private void handOver(boolean auto) {
+    lastHandAt = parts.now();
+    List<Chat.Item> of = chat.unsent();
+    boolean word = sendWord && !auto;
+    if (word && !of.isEmpty()) {
+      Chat.Item end = of.get(of.size() - 1);
+      end.text = withoutWord(end.text);
+      if (end.text.isBlank() || SendWord.onlySendWords(end.text, sendWords)) {
+        chat.items.remove(end);
+        of.remove(end);
+      }
+    }
+    if (of.isEmpty()) {
+      changed(true);
+      return;
+    }
+    String request = id + "-" + (++turns);
+    int to = assistant;
+    boolean plain = true;
+    for (Chat.Item i : of) {
+      i.request = request;
+      i.handedTo = to;
+      i.sent = Chat.Sent.SENDING;
+      plain &= i.who == Chat.Who.ME && i.tr.isEmpty() && !i.trWaits && i.from >= 0 && i.part == part;
+    }
+    newest = request;
+    changed(true);
+    List<Integer> ids = new ArrayList<>();
+    for (Chat.Item i : of) ids.add(i.id);
+    long from = Math.max(0, of.get(0).from - 300), until = Math.min(hearing.length(), of.get(of.size() - 1).to + 300);
+    if (plain && until - from <= POLISH_MAX_MS && hearing.state() == SpeechLine.State.OPEN)
+      parts.writeDown(from, until, POLISH_MS, text -> parts.run(() -> polished(request, to, ids, auto, word, text)));
+    else hand(request, to, ids, auto);
+  }
+
+  /** The send word, however it was heard, isn't part of the message. */
+  private String withoutWord(String text) {
+    String without = SendWord.endsWith(text, SendWord.sendCandidates(sendWords));
+    if (without == null) return text.trim();
+    // Said twice, both go; "it's over. Over." keeps its sentence.
+    return SendWord.onlySendWords(without, sendWords) ? "" : without;
+  }
+
+  private void polished(String request, int to, List<Integer> ids, boolean auto, boolean word, String text) {
+    if (text != null && !text.isBlank()) {
+      Chat.Item first = chat.get(ids.get(0));
+      String better = word ? withoutWord(text) : text.trim();
+      if (first != null && !better.isBlank()) {
+        first.text = better;
+        for (int i = 1; i < ids.size(); i++) {
+          Chat.Item more = chat.get(ids.get(i));
+          if (more == null) continue;
+          first.to = more.to;
+          chat.items.remove(more);
+        }
+      }
+    }
+    hand(request, to, ids, auto);
+  }
+
+  private void hand(String request, int to, List<Integer> ids, boolean auto) {
+    List<Chat.Item> of = new ArrayList<>();
+    for (int i : ids) if (chat.get(i) != null) of.add(chat.get(i));
+    boolean several = false;
+    for (Chat.Item i : of) several |= i.who == Chat.Who.OTHER;
+    String text = Chat.said(of, Chat::english, true);
+    List<Missed> told = new ArrayList<>(missed);
+    missed.clear();
+    changed(true);
+    parts.hand(new Turn(request, to, text, several, auto, aloud, of.isEmpty() ? parts.now() : of.get(0).at, told));
+  }
+
+  // ------------------------------------------------------------------ what comes back
+
+  /** On its thread. A part of an answer (request "" news nobody asked for). insert: a text to insert. */
+  void answer(String request, int from, long number, String text, boolean insert, boolean more) {
+    if (number > 0 && !numbers.add(number)) return;
+    Chat.Item i = put(chat, request, from, number, text, insert, more, parts.now());
+    if (aloud && !insert && phase == Phase.RECORDING && !text.isBlank()) {
+      toSpeak.add(new Piece(i.id, request, number, text, parts.now()));
+      tick();
+    }
+    changed(true);
+  }
+
+  /** Puts it behind what it answers, so what you're saying meanwhile stays the newest. */
+  static Chat.Item put(Chat chat, String request, int from, long number, String text, boolean insert, boolean more, long now) {
+    int after = -1;
+    Chat.Item same = null;
+    if (!request.isEmpty())
+      for (Chat.Item i : chat.items)
+        if (i.request.equals(request)) {
+          after = i.id;
+          if (i.who == Chat.Who.ASSISTANT) same = i;
+          else {
+            i.sent = Chat.Sent.ANSWERED;
+            i.why = "";
+          }
+        }
+    if (same != null && same.open && !same.insert && !insert) {
+      same.text = join(same.text, text);
+      same.open = more;
+      same.fresh = true;
+      same.lastNumber = Math.max(same.lastNumber, number);
+      return same;
+    }
+    Chat.Item i = new Chat.Item();
+    i.who = Chat.Who.ASSISTANT;
+    i.number = from;
+    i.request = request;
+    i.text = text.trim();
+    i.insert = insert;
+    i.open = more && !insert;
+    i.fresh = true;
+    i.at = now;
+    i.lastNumber = number;
+    return after < 0 ? chat.add(i) : chat.addAfter(after, i);
+  }
+
+  private static String join(String a, String b) {
+    if (a.isEmpty() || b.isEmpty()) return (a + b).trim();
+    return b.startsWith("\n") || a.endsWith("\n") ? (a + b).trim() : a + " " + b.trim();
+  }
+
+  /** On its thread. How far a message is; why: what it waits for, or why it failed. */
+  void sent(String request, Chat.Sent state, String why) {
+    if (mark(chat, request, state, why)) changed(true);
+  }
+
+  static boolean mark(Chat chat, String request, Chat.Sent state, String why) {
+    boolean any = false;
+    for (Chat.Item i : chat.items) {
+      if (!i.request.equals(request)) continue;
+      any = true;
+      if (i.who == Chat.Who.ASSISTANT) {
+        if (state == Chat.Sent.ANSWERED || state == Chat.Sent.FAILED) i.open = false;
+        continue;
+      }
+      // "There" can come after its first answer.
+      if (i.sent == Chat.Sent.ANSWERED && state != Chat.Sent.FAILED) continue;
+      i.sent = state;
+      i.why = why;
+    }
+    return any;
+  }
+
+  // ------------------------------------------------------------------ reading aloud
+
+  /** Something is being read, or was a moment ago: the microphone may hear it. */
+  private boolean reading() {
+    return speaking != null || parts.now() < readUntil;
+  }
+
+  private void tick() {
+    if (ticking) return;
+    ticking = true;
+    parts.later(200, this::ticked);
+  }
+
+  private void ticked() {
+    ticking = false;
+    if (phase != Phase.RECORDING) return;
+    speakNext();
+    if (every > 0 && assistant != Chat.NOBODY && !sendAsked && parts.now() - lastHandAt >= every * 60_000L) {
+      // In the middle of a sentence it waits a little for its end.
+      if (chat.unsent().isEmpty() && live == null) lastHandAt = parts.now();
+      else if (live == null || parts.now() - lastHandAt >= every * 60_000L + 10_000) ask(true, false);
+    }
+    if (every > 0 || !toSpeak.isEmpty() || speaking != null) tick();
+  }
+
+  /** Only into silence, only for your newest message, never later. */
+  private void speakNext() {
+    long now = parts.now();
+    while (speaking == null && !toSpeak.isEmpty()) {
+      Piece p = toSpeak.peek();
+      boolean older = !p.request().isEmpty() && !p.request().equals(newest);
+      boolean saidMore = every == 0 && wordsSince() >= 2;
+      if (older || saidMore || now - p.since() > WAIT_FOR_QUIET_MS) {
+        toSpeak.poll();
+        unheard(p, "");
+        changed(true);
+        continue;
+      }
+      // A sound holds it until it's clear whether words come of it (they show a while later); noise doesn't.
+      boolean sound = now - lastVoiceAt < QUIET_MS && lastVoiceAt - soundSince < NOISE_MS;
+      if (live != null || sound || now - lastWordAt < QUIET_MS) return;
+      toSpeak.poll();
+      speaking = p;
+      justRead = (justRead.length() > 600 ? justRead.substring(justRead.length() - 600) : justRead) + " " + p.text();
+      changed(false);
+      parts.speak(p, chars -> parts.run(() -> spoke(p, chars)));
+    }
+  }
+
+  /** Your words since you last handed something over. */
+  private int wordsSince() {
+    int n = 0;
+    for (Chat.Item i : chat.unsent()) if (i.who == Chat.Who.ME) n += Words.real(i.text);
+    if (live != null && live.who() == Chat.Who.ME) n += Words.real(live.text());
+    return n;
+  }
+
+  private void spoke(Piece p, int chars) {
+    if (speaking != p) return;
+    speaking = null;
+    readUntil = parts.now() + 1500;
+    // A sound still going on as one part ends doesn't hold the next.
+    if (parts.now() - soundOver < 700) {
+      soundSince = parts.now() - NOISE_MS;
+      lastVoiceAt = parts.now();
+    }
+    Chat.Item i = chat.get(p.item());
+    if (chars < 0 || chars >= p.text().length()) {
+      if (i != null && i.heard.isEmpty()) i.heard = Chat.HEARD;
+      if (p.number() > 0) parts.heard(p.number());
+    } else unheard(p, p.text().substring(0, Math.max(0, chars)));
+    changed(true);
+    speakNext();
+    tick();
+  }
+
+  private void unheard(Piece p, String upTo) {
+    Chat.Item i = chat.get(p.item());
+    if (i != null) i.heard = upTo.isBlank() && !Chat.HEARD.equals(i.heard) && !Chat.PART.equals(i.heard) ? Chat.MISSED : Chat.PART;
+    if (p.number() > 0) missed.add(new Missed(p.number(), upTo));
+  }
+
+  /** Stops reading. why "": you switched it off, so nothing counts as missed. */
+  private void quiet(String why) {
+    if (!why.isEmpty()) for (Piece p : toSpeak) unheard(p, "");
+    toSpeak.clear();
+    if (speaking != null) parts.stopSpeaking(); // It tells how far it got (spoke).
+  }
+
+  /** What wasn't heard by the end. After over(). */
+  List<Missed> missed() {
+    return missed;
+  }
+}

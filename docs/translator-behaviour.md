@@ -1,7 +1,7 @@
 # Translator: how a conversation behaves
 
-Phone (Java) and Mac (JavaScript) have the same logic; this is what it does. Numbers are the defaults. The cases in
-[translator-cases.json](translator-cases.json) are run by the tests of both.
+This is the conversation in the Mac app. (The Android app had the same until 4.2; since 5.0 a conversation is a chat like every recording, see [HOW-IT-WORKS.md](HOW-IT-WORKS.md).) Numbers are the defaults. The cases in
+[translator-cases.json](translator-cases.json) are run by its tests.
 
 ## Words
 

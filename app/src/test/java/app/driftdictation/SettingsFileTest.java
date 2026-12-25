@@ -23,8 +23,8 @@ public class SettingsFileTest {
   @Test
   public void itHoldsTheValueInEffectAndNothingThatBelongsToThisPhone() throws Exception {
     Map<String, Object> stored = new HashMap<>();
-    stored.put("hfGate", 1.6f);
-    stored.put("hfSounds", false);
+    stored.put("chatMinutes", 5);
+    stored.put("retainAudio", false);
     stored.put("bubbleMode", "always"); // Of an older version.
     for (String own : new String[] {"onboarded", "linkHost", "linkName", "assistantName", "a2.assistantName", "openrouterKey", "sessionId", "bubbleX", "historyRevision"}) stored.put(own, "x");
     JSONObject root = new JSONObject(SettingsFile.write(stored, "4.1.0", 0)), p = root.getJSONObject("prefs");
@@ -32,17 +32,16 @@ public class SettingsFileTest {
     assertEquals(1, root.getInt("format"));
     assertEquals("1970-01-01T00:00:00Z", root.getString("exported"));
     assertFalse(root.has("keys"));
-    assertEquals("as you typed it", "1.6", p.get("hfGate").toString());
-    assertFalse(p.getBoolean("hfSounds"));
+    assertEquals(5, p.getInt("chatMinutes"));
+    assertFalse(p.getBoolean("retainAudio"));
     assertEquals("never changed", "over", p.getString("hfSendWords"));
-    assertEquals(5000, p.getInt("hfEndOfTurnPauseMs"));
-    assertEquals("recording", p.getString("bubbleMode"));
-    for (String own : stored.keySet()) if (!List.of("hfGate", "hfSounds", "bubbleMode").contains(own)) assertFalse(own, p.has(own));
+    assertEquals(3000, p.getInt("hfVoiceWaitMs"));
+    for (String own : stored.keySet()) if (!List.of("chatMinutes", "retainAudio").contains(own)) assertFalse(own, p.has(own));
   }
 
   @Test
   public void whatIsExportedComesBackTheSame() throws Exception {
-    Map<String, Object> stored = new HashMap<>(Map.of("hfTakeMs", 700, "hfGate", 2.5f, "retainAudio", false, "profileWords", "[\"Kubernetes\"]", "volumeStart", "down", "templates", "[{\"id\":\"t1\",\"name\":\"Flat\",\"text\":\"Hello\"}]"));
+    Map<String, Object> stored = new HashMap<>(Map.of("hfVoiceWaitMs", 700, "keyChooses", true, "retainAudio", false, "profileWords", "[\"Kubernetes\"]", "volumeStart", "down", "templates", "[{\"id\":\"t1\",\"name\":\"Flat\",\"text\":\"Hello\"}]"));
     SettingsFile.Read r = SettingsFile.read(SettingsFile.write(stored, "4.1.0", 0));
     assertEquals(List.of(), r.skipped());
     for (String k : stored.keySet()) if (!k.equals("templates")) assertEquals(k, stored.get(k), r.values().get(k));
@@ -52,13 +51,13 @@ public class SettingsFileTest {
 
   @Test
   public void aFileOfTheMacIsTakenItsOwnSettingsPassedOverAndKeysLeftOut() throws Exception {
-    JSONObject p = new JSONObject().put("hotkey", "Alt+Space").put("micDevice", "abc").put("hfGate", 3).put("hfVoice", "android").put("onboarded", false).put("hfTakeMs", "fast").put("bubbleOpacity", 5).put("model", "gone/model");
+    JSONObject p = new JSONObject().put("hotkey", "Alt+Space").put("micDevice", "abc").put("hfGate", 3).put("chatMinutes", 9).put("hfVoice", "android").put("onboarded", false).put("hfVoiceWaitMs", "fast").put("bubbleOpacity", 5).put("model", "gone/model");
     // As the Mac wrote them before the shared format: no format, with keys.
     String old = new JSONObject().put("app", "dictate-and-delegate").put("version", "1.0.0").put("prefs", p).put("keys", new JSONObject().put("openrouterKey", "secret")).toString();
     SettingsFile.Read r = SettingsFile.read(old);
-    assertEquals(Map.of("hfGate", 3f, "hfVoice", "android"), r.values());
+    assertEquals(Map.of("chatMinutes", 9, "hfVoice", "android"), r.values());
     assertTrue("you may expect your keys", r.keys());
-    assertEquals("only those this app has", java.util.Set.of("model", "hfTakeMs", "bubbleOpacity"), java.util.Set.copyOf(r.skipped()));
+    assertEquals("only those this app has", java.util.Set.of("model", "hfVoiceWaitMs"), java.util.Set.copyOf(r.skipped()));
   }
 
   @Test
@@ -97,7 +96,7 @@ public class SettingsFileTest {
     StringBuilder t = new StringBuilder();
     for (Templates.Template x : SettingsFile.templates(out.get("templates"))) t.append(x.id()).append(":").append(x.name()).append(":").append(x.text()).append(" ");
     assertEquals("a:X (2):2 b:X:1 ", t.toString());
-    JSONObject types = new JSONObject().put("hfSounds", "true").put("hfTakeMs", "700").put("hfSendWords", 5).put("profileWords", new JSONArray());
+    JSONObject types = new JSONObject().put("keyChooses", "true").put("hfVoiceWaitMs", "700").put("hfSendWords", 5).put("profileWords", new JSONArray());
     assertEquals(4, SettingsFile.read(file(types)).skipped().size());
   }
 
@@ -110,7 +109,7 @@ public class SettingsFileTest {
     assertEquals(List.of(), r.skipped());
     assertEquals("every name is known", List.of(), r.unknown());
     assertFalse(r.keys());
-    assertTrue("all that both have", r.values().size() >= 24);
+    assertTrue("all that both have", r.values().size() >= 14);
   }
 
   @Test
@@ -120,6 +119,6 @@ public class SettingsFileTest {
     assertTrue(assertThrows(IOException.class, () -> SettingsFile.read("{\"app\":\"dictate-and-delegate\",\"format\":2,\"prefs\":{}}")).getMessage().contains("newer version"));
     assertTrue(assertThrows(IOException.class, () -> SettingsFile.read("{\"app\":\"dictate-and-delegate\",\"prefs\":5}")).getMessage().contains("damaged"));
     for (Object format : new Object[] {0, 1.5, "1", JSONObject.NULL}) assertTrue(assertThrows(IOException.class, () -> SettingsFile.read(new JSONObject().put("app", "dictate-and-delegate").put("format", format).put("prefs", new JSONObject()).toString())).getMessage().contains("damaged"));
-    assertEquals("a broken list doesn't stop the rest", List.of("profileWords", "templates"), SettingsFile.read(file(new JSONObject().put("templates", "{}").put("profileWords", "no").put("hfLive", true))).skipped());
+    assertEquals("a broken list doesn't stop the rest", List.of("profileWords", "templates"), SettingsFile.read(file(new JSONObject().put("templates", "{}").put("profileWords", "no").put("chatMinutes", 4))).skipped());
   }
 }

@@ -99,15 +99,23 @@ final class Anthropic {
    */
   static JSONObject body(String model, String system, Object user, int maxTokens) throws JSONException {
     Object content = user instanceof JSONArray parts ? parts(parts) : user;
+    return talk(model, system, new JSONArray().put(new JSONObject().put("role", "user").put("content", content)), maxTokens);
+  }
+
+  /** The same for a conversation (OpenRouter's messages, without the system's). */
+  static JSONObject talk(String model, String system, JSONArray conversation, int maxTokens) throws JSONException {
+    JSONArray messages = new JSONArray();
+    for (int i = 0; i < conversation.length(); i++) {
+      JSONObject m = conversation.getJSONObject(i);
+      messages.put(m.opt("content") instanceof JSONArray parts ? new JSONObject().put("role", m.getString("role")).put("content", parts(parts)) : m);
+    }
     JSONObject body =
         new JSONObject()
             .put("model", model)
             .put("max_tokens", maxTokens)
             .put("system", system)
             .put("output_config", new JSONObject().put("effort", "low"))
-            .put(
-                "messages",
-                new JSONArray().put(new JSONObject().put("role", "user").put("content", content)));
+            .put("messages", messages);
     if (model.equals("claude-sonnet-5-5")) body.put("thinking", new JSONObject().put("type", "between_tools"));
     return body;
   }
@@ -151,7 +159,7 @@ final class Anthropic {
   /** The answer's text (thinking blocks skipped) and its cost at the model's list price. */
   static OpenRouter.Result parse(JSONObject response, String model) throws IOException {
     if ("refusal".equals(response.optString("stop_reason")))
-      throw new Failure(Problem.OTHER, tr("Claude declined to refine this text."), null);
+      throw new Failure(Problem.OTHER, tr("Claude declined to work on this text."), null);
     StringBuilder text = new StringBuilder();
     JSONArray content = response.optJSONArray("content");
     for (int i = 0; content != null && i < content.length(); i++) {
@@ -255,7 +263,7 @@ final class Anthropic {
   static Failure failure(int status, String message) {
     String detail = message.length() > 300 ? message.substring(0, 300) + "…" : message;
     if (status == 401 || status == 403)
-      return new Failure(Problem.KEY, tr("Your Anthropic key isn't valid. Check it in Settings → Models & providers → Anthropic key."), null);
+      return new Failure(Problem.KEY, tr("Your Anthropic key isn't valid. Check it in Settings → Account and costs → Anthropic key."), null);
     if (status == 400 && message.toLowerCase(java.util.Locale.ROOT).contains("credit balance"))
       return new Failure(Problem.CREDITS, tr("Your Anthropic credits are used up."), null);
     if (status == 429 || status == 529) return new Failure(Problem.BUSY, tr("Anthropic is busy right now."), null);

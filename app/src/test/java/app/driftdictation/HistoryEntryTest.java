@@ -28,8 +28,6 @@ public class HistoryEntryTest {
     e.beginRequest();
     e.accept(new OpenRouter.Result("hi", null), 32);
     assertTrue(e.incompleteCost());
-    assertTrue(e.costLabel().contains("incomplete"));
-    assertFalse(e.costLabel().contains("actual"));
   }
 
   @Test

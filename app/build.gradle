@@ -9,8 +9,8 @@ android {
         applicationId beta ? 'app.driftdictation.beta' : 'app.driftdictation'
         minSdk 34
         targetSdk 36
-        versionCode((project.findProperty('versionCode') ?: '102') as int)
-        versionName project.findProperty('versionName') ?: '4.2.0'
+        versionCode((project.findProperty('versionCode') ?: '103') as int)
+        versionName project.findProperty('versionName') ?: '5.0.0'
         manifestPlaceholders = [linkScheme: beta ? 'dictate-delegate-beta' : 'dictate-delegate']
         buildConfigField 'boolean', 'BETA', "${beta}"
         buildConfigField 'String', 'SCHEME', "\"${beta ? 'dictate-delegate-beta' : 'dictate-delegate'}\""
@@ -23,9 +23,6 @@ android {
         buildConfigField 'String', 'OPENROUTER_URL', "\"${project.findProperty('openrouterUrl') ?: 'https://openrouter.ai/api/v1'}\""
         // Anthropic's API, for Refine with the user's own Anthropic key. Tests: -PanthropicUrl=http://127.0.0.1:8797
         buildConfigField 'String', 'ANTHROPIC_URL', "\"${project.findProperty('anthropicUrl') ?: 'https://api.anthropic.com'}\""
-        // Hands-free's live transcription. Tests: -PassemblyaiUrl=ws://127.0.0.1:8800/v3/ws -PelevenlabsUrl=ws://127.0.0.1:8800/v1/speech-to-text/realtime
-        buildConfigField 'String', 'ASSEMBLYAI_URL', "\"${project.findProperty('assemblyaiUrl') ?: 'wss://streaming.assemblyai.com/v3/ws'}\""
-        buildConfigField 'String', 'ELEVENLABS_URL', "\"${project.findProperty('elevenlabsUrl') ?: 'wss://api.elevenlabs.io/v1/speech-to-text/realtime'}\""
     }
     signingConfigs {
         release {

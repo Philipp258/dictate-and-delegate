@@ -37,8 +37,7 @@ final class NetState {
             public void onAvailable(Network n) {
               boolean other = last != null && !n.equals(last);
               last = n;
-              Transcripts.networkChanged();
-              TalkHub.networkChanged();
+              ChatHub.networkChanged();
               if (other) Link.networkChanged(); // Its connection was over the old one.
             }
 

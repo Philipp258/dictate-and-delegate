@@ -70,27 +70,22 @@ The app passes on what you say; your agent works on your computer or a server. Y
 </tr>
 </table>
 
-### Talk with your agent hands-free
+### Everything is one recording
 
-A hands-free call is for when you can't use your hands: you talk, pause as long as you like, and say "over" to send. The answers are read aloud, and you can talk over them; the assistant never talks over you. "End the call" ends it.
+On Android (from version 5.0) there are no modes. A recording is a chat: what you say, what others say, and an assistant's answers if you choose one. The rest is switched on in it:
 
-- **Made for English, and German works too.** The words that send and end are English at first; you can change them in the settings. Other languages aren't tried. Live words from ElevenLabs and the phone's own backup voice expect English.
-- **Live words need a key of your own** at [AssemblyAI](https://www.assemblyai.com) or [ElevenLabs](https://elevenlabs.io): with it, what you say appears while you say it, and "over" is noticed at once. Without one, calls work too, but what you said is written down only at your longer pauses.
-- It needs a connected agent, like the example above.
+- **Talk with your agent without your hands:** switch on reading aloud. Say "over" to send, pause as long as you like, and talk over an answer whenever you want; it never talks over you.
+- **Let your agent follow a discussion:** switch on the clock, and it gets what was said every few minutes.
+- **A conversation in two languages:** tap the globe. Your language is set once, the other is recognised, and both stand below each other while you speak.
+- **Subtitles:** add the phone's sound.
 
-### Live transcript
-
-Writes down a conversation or a meeting while it's going on and tells the speakers apart. On the phone it hears the microphone, on the Mac also what the Mac plays. It uses your own AssemblyAI key, or without one Soniox or your OpenRouter key.
-
-### Conversation in two languages
-
-Two people talk, each in their own language; everyone reads (and, if you like, hears) the other in theirs. It works with your OpenRouter key: each sentence is translated once it's finished. With a [Soniox](https://soniox.com) key you also read along while someone is still speaking.
+Live text comes from [Soniox](https://soniox.com) with your own key, or from ElevenLabs through your OpenRouter key. The Mac app still has calls, live transcripts and conversations as separate things ([how](macos/README.md)).
 
 ## How it works
 
 <img src="docs/images/how-it-works.svg" width="100%" alt="Your phone sends audio to a speech-to-text model; the transcript always comes back to insert. Then you decide: one text-model call that comes back in seconds to insert, or an independent agent on its own machine, whose answer comes minutes to hours later, aloud in a call or as text to insert.">
 
-Your words always come back to you first, a few seconds after you stop talking. From there, you decide with one tap whether the text goes on to a text model for a finished text, or to an agent of your own. Nothing goes on because of what you said.
+Your words always come back to you first, a few seconds after you stop talking. From there, you decide with one tap on a robot whether the text goes to the built-in assistant for a finished text, or to an agent of your own. Nothing goes on because of what you said.
 
 ### The floating panel
 
@@ -98,9 +93,9 @@ Hold a volume key or tap a Quick Settings tile (on the Mac: ⌃⇧Space) in any 
 
 <img src="docs/images/panel-still.png" width="240" alt="The floating panel recording over a web page, with a speech bubble of what you say">
 
-### Refine: one model call, any instruction
+### The built-in assistant: one model call, any instruction
 
-**✨ Refine** sends what you said through a single call to a text model. It makes the text you need, based on:
+**The built-in assistant** (on the Mac: ✨ Refine) sends what you said through a single call to a text model. It makes the text you need, based on:
 
 - a default prompt (roughly "find the intention of the text and improve it towards it"),
 - your own text templates (like a return request),
@@ -108,15 +103,15 @@ Hold a volume key or tap a Quick Settings tile (on the Mac: ⌃⇧Space) in any 
 
 ### Your own agent, over one link
 
-Without an agent, Dictate & Delegate is a dictation app, and everything above except the agent and the calls works.
+Without an agent, Dictate & Delegate is a dictation app, and everything above except the agent works.
 
-With one, it sends what you say to that agent, on your computer or a server. The app knows nothing about it but one link: an address and a key you paste once. Calls, dictations with their attachments, answers read aloud and text to insert all go over that one connection. On Android you can connect two, say one for personal things and one for work; the panel then has a button for each.
+With one, it sends what you say to that agent, on your computer or a server. The app knows nothing about it but one link: an address and a key you paste once. What you say with its attachments, its answers and text to insert all go over that one connection. On Android you can connect two, say one for personal things and one for work; each has its own robot.
 
 The link comes from a service that runs next to your agent and speaks the app's protocol. [dd-link](https://github.com/Philipp258/dd-link) is one: it connects Claude Code, a chat in [bb](https://getbb.app) or any program of yours. How it all fits together, with an inbox and tasks for your agents: [agent-system](https://github.com/Philipp258/agent-system).
 
 ### Models and cost
 
-Speech goes to MAI-Transcribe 2.5 by default (65 languages according to its provider, also mixed within a sentence), or to another model you pick. You pay the providers directly, per use. MAI-Transcribe 2.5 costs $0.10 per hour of audio at OpenRouter (December 2026), so half an hour of talking a day comes to about $1.50 a month. Refine and the voices in calls cost extra, live words $0.15 to $0.45 per hour depending on the model. Every note shows what it cost, as far as the provider reports it.
+Speech goes to MAI-Transcribe 2.5 by default (65 languages according to its provider, also mixed within a sentence), or to another model you pick. You pay the providers directly, per use. MAI-Transcribe 2.5 costs $0.10 per hour of audio at OpenRouter (December 2026), so half an hour of talking a day comes to about $1.50 a month. Live text, the built-in assistant and reading aloud cost extra. Every recording shows what it cost, as far as the provider reports it.
 
 ### Open source
 
@@ -128,7 +123,7 @@ How the app has to behave, each rule with its reason and how to check it, is in 
 
 ## Install
 
-**You need** an [OpenRouter](https://openrouter.ai) key with a few dollars of credit. Everything else is optional: an AssemblyAI or ElevenLabs key for live words, an Anthropic key for Refine, a Soniox key for conversations, a link to your own agent.
+**You need** an [OpenRouter](https://openrouter.ai) key with a few dollars of credit. Everything else is optional: a Soniox key for live text that tells voices apart and translates while someone speaks, an Anthropic key for the built-in assistant, a link to your own agent (on the Mac also an AssemblyAI or ElevenLabs key for live words in calls).
 
 Both apps are on one [Releases](https://github.com/Philipp258/dictate-and-delegate/releases) page. Versions with the tag **`v…`** (like `v4.1.1`) are for Android, those with **`mac-v…`** (like `mac-v1.1.0`) for the Mac. The one GitHub marks as "Latest" may be for the other platform, so go by the tag.
 
@@ -136,7 +131,7 @@ Both apps are on one [Releases](https://github.com/Philipp258/dictate-and-delega
 
 1. Download the `.apk` from the newest `v…` release and open it on your phone. Android asks you to allow installs from your browser.
 2. Open Dictate & Delegate and paste your OpenRouter key. Setup walks you through the microphone, the start key and Insert.
-3. Optional: paste your agent's link (Settings → **Assistant**), or open or scan it on the phone.
+3. Optional: paste your agent's link (**Assistants** → **Connect an assistant**), or open or scan it on the phone.
 
 ### Mac
 

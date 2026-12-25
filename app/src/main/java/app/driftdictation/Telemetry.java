@@ -476,7 +476,7 @@ final class Telemetry {
   static long deliver(Context c) {
     synchronized (DELIVERING) {
       if (!on(c)) return -1;
-      if (DictationService.busy() || !DictationService.JOBS.isEmpty()) return BUSY_MS;
+      if (ChatHub.get(c).working() || !DictationService.JOBS.isEmpty()) return BUSY_MS;
       alive(c);
       SharedPreferences p = prefs(c);
       if (!Link.ready(c, 0)) {

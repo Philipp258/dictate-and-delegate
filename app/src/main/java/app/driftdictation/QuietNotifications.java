@@ -23,7 +23,7 @@ final class QuietNotifications {
     manager.deleteNotificationChannel("problems");
     NotificationChannel channel =
         new NotificationChannel(
-            CHANNEL, tr("Background dictation"), NotificationManager.IMPORTANCE_LOW);
+            CHANNEL, tr("Recording in the background"), NotificationManager.IMPORTANCE_LOW);
     channel.setSound(null, null);
     channel.enableVibration(false);
     channel.setShowBadge(false);

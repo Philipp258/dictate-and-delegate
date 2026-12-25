@@ -152,8 +152,12 @@ public class SpeechLineTest {
           events.add("state " + state + (code.isEmpty() ? "" : " " + code));
         }
 
-        public void back(long lostMs, boolean again) {
-          events.add("back " + lostMs + " " + again);
+        public void back(boolean again) {
+          events.add("back " + again);
+        }
+
+        public void lost(long fromMs, long toMs) {
+          events.add("lost " + fromMs + "-" + toMs);
         }
 
         public void credits(long left, boolean low) {
@@ -253,7 +257,7 @@ public class SpeechLineTest {
     sound(40, 5);
     until("kept and new", () -> !b.pieces.isEmpty() && b.pieces.get(b.pieces.size() - 1) == 44);
     assertEquals("from the end of the last finished line on", range(19, 45), b.pieces);
-    assertTrue(events.toString(), events.contains("back 0 true"));
+    assertTrue(events.toString(), events.contains("back true"));
     b.say("{\"tokens\":[" + token("Ich komme.", true, 300, 900) + ",{\"text\":\"<end>\",\"is_final\":true}]}");
     until("times go on, the voice is a new one", () -> events.contains("line Ich komme. 2.1 2200-2800"));
     assertTrue(events.contains("line Guten Tag. 1.1 100-1900"));
@@ -273,7 +277,7 @@ public class SpeechLineTest {
     Got b = connection(2);
     until("sent", () -> b.pieces.size() == 900);
     assertEquals(110, (int) b.pieces.get(0));
-    assertTrue(events.toString(), events.stream().anyMatch(e -> e.startsWith("back 10000 ")));
+    assertTrue(events.toString(), events.stream().anyMatch(e -> e.startsWith("lost ")));
   }
 
   @Test
@@ -386,7 +390,7 @@ public class SpeechLineTest {
     assertEquals(81, (int) second.pieces.get(0));
     assertEquals("nothing twice, nothing missing", 20, second.pieces.size());
     assertTrue("no trouble is told: " + events, events.stream().noneMatch(e -> e.contains("RETRYING") || e.contains("REFUSED")));
-    assertTrue(events.contains("back 0 true"));
+    assertTrue(events.contains("back true"));
     assertTrue(first.pieces.contains(79));
   }
 

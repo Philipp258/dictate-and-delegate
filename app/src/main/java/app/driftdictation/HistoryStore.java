@@ -24,9 +24,9 @@ final class HistoryStore extends SQLiteOpenHelper {
   @Override
   public void onCreate(SQLiteDatabase db) {
     db.execSQL(
-        "CREATE TABLE history (id TEXT PRIMARY KEY, created INTEGER NOT NULL, payload TEXT NOT"
+        "CREATE TABLE IF NOT EXISTS history (id TEXT PRIMARY KEY, created INTEGER NOT NULL, payload TEXT NOT"
             + " NULL, recording TEXT)");
-    db.execSQL("CREATE INDEX history_recording ON history (recording)");
+    db.execSQL("CREATE INDEX IF NOT EXISTS history_recording ON history (recording)");
   }
 
   @Override
@@ -34,7 +34,7 @@ final class HistoryStore extends SQLiteOpenHelper {
     if (oldVersion < 2) {
       // Earlier rows get their recording when they are next read.
       db.execSQL("ALTER TABLE history ADD COLUMN recording TEXT");
-      db.execSQL("CREATE INDEX history_recording ON history (recording)");
+      db.execSQL("CREATE INDEX IF NOT EXISTS history_recording ON history (recording)");
     }
   }
 
@@ -84,7 +84,7 @@ final class HistoryStore extends SQLiteOpenHelper {
     values.put("payload", entry.json.toString());
     if (getWritableDatabase()
             .insertWithOnConflict("history", null, values, SQLiteDatabase.CONFLICT_REPLACE)
-        < 0) throw new java.io.IOException(tr("Could not save transcript history."));
+        < 0) throw new java.io.IOException(tr("Could not save your recordings."));
   }
 
   HistoryEntry get(String id) throws Exception {

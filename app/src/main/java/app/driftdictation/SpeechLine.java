@@ -17,7 +17,7 @@ import org.json.JSONObject;
  * last finished line on, so nothing said is lost and nothing comes twice. Times are ms of the sound
  * given to audio(). No Android in here.
  */
-final class SpeechLine {
+final class SpeechLine implements Hearing {
   enum State {
     CONNECTING,
     OPEN,
@@ -50,8 +50,11 @@ final class SpeechLine {
     /** code and detail say why (LiveSpeech.Out.problem, "offline" without a connection). */
     void state(State state, String code, String detail);
 
-    /** It's back. lostMs of sound couldn't be kept; again: the words left unfinished are heard again. */
-    void back(long lostMs, boolean again);
+    /** It's back, or connected anew (renew). again: the words left unfinished are heard again. */
+    void back(boolean again);
+
+    /** This stretch of the sound got to no connection and won't: it isn't written down. */
+    void lost(long fromMs, long toMs);
 
     void credits(long left, boolean low);
 
@@ -67,6 +70,8 @@ final class SpeechLine {
   static final int BEFORE_MS = 30_000;
   /** Without a voice for this long the connection is closed (it's billed by the minute); the next voice opens it again. */
   static volatile long QUIET_MS = 150_000;
+  /** The service is to be asked for something else (renew): what it was asked for last, and is to be. */
+  private int wanted, asked;
   /** Sent along from before that voice. */
   static final int LEAD_MS = 2000;
   static volatile long[] RETRY_MS = {1000, 2000, 4000, 8000};
@@ -93,7 +98,7 @@ final class SpeechLine {
 
   private final Service service;
   private final Events events;
-  private final LiveTranscript.Opener opener;
+  private final Opener opener;
   private final ScheduledExecutorService timer = Executors.newSingleThreadScheduledExecutor(r -> daemon(r, "speech-timer"));
 
   private final ArrayDeque<byte[]> kept = new ArrayDeque<>();
@@ -118,7 +123,7 @@ final class SpeechLine {
   /** How far a connection got before it broke, -1 while none is broken. */
   private long brokenAt = -1;
 
-  SpeechLine(Service service, Events events, LiveTranscript.Opener opener) {
+  SpeechLine(Service service, Events events, Opener opener) {
     this.service = service;
     this.events = events;
     this.opener = opener;
@@ -131,7 +136,7 @@ final class SpeechLine {
     return t;
   }
 
-  synchronized State state() {
+  public synchronized State state() {
     return state;
   }
 
@@ -141,12 +146,36 @@ final class SpeechLine {
     return closed || resting || lastVoice <= got ? 0 : end() - got;
   }
 
+  /** Every word up to here is in finished lines. */
+  public synchronized long written() {
+    return resting ? end() : done;
+  }
+
+  /** All the sound so far, ms. */
+  public synchronized long length() {
+    return end() + filled / LiveSpeech.BYTES_PER_MS;
+  }
+
+  /**
+   * The service is asked for something else from now on (Service.speech): a new connection, which
+   * hears again what isn't in a finished line, so no word is lost.
+   */
+  public void renew() {
+    Connection c;
+    synchronized (this) {
+      if (closed || draining) return;
+      wanted++;
+      c = now;
+    }
+    if (c != null && leave(c)) connect(); // Otherwise the next connection asks for it.
+  }
+
   private synchronized long end() {
     return keptFrom + (long) kept.size() * CHUNK_MS;
   }
 
   /** 16 kHz mono 16-bit sound, any length. */
-  void audio(byte[] pcm, int length) {
+  public void audio(byte[] pcm, int length) {
     boolean wake;
     synchronized (this) {
       if (closed || draining) return;
@@ -186,7 +215,7 @@ final class SpeechLine {
     notifyAll();
   }
 
-  void start() {
+  public void start() {
     synchronized (this) {
       if (closed || now != null || state == State.CONNECTING) return;
       draining = false;
@@ -196,7 +225,7 @@ final class SpeechLine {
   }
 
   /** Goes on after drain() or a refusal: a new connection, with what wasn't written down yet. */
-  void resume() {
+  public void resume() {
     Connection old;
     synchronized (this) {
       if (closed) return;
@@ -213,7 +242,7 @@ final class SpeechLine {
   }
 
   /** There's a network again, or another one: tried at once. */
-  void networkChanged() {
+  public void networkChanged() {
     synchronized (this) {
       if (closed) return;
       if (now != null) {
@@ -228,7 +257,7 @@ final class SpeechLine {
   }
 
   /** Has the service finish the words it has heard. */
-  synchronized void finish() {
+  public synchronized void finish() {
     if (now == null || now.ending) return;
     now.asks.add(now.speech.finish());
     notifyAll();
@@ -238,7 +267,7 @@ final class SpeechLine {
    * No more sound: what's there is still sent, also when the connection has to come back first, the
    * last words are waited for, then it closes and drained() is told.
    */
-  void drain() {
+  public void drain() {
     boolean nothing;
     synchronized (this) {
       if (closed || draining) return;
@@ -252,7 +281,7 @@ final class SpeechLine {
   }
 
   /** The end, whatever is still on its way. */
-  void close() {
+  public void close() {
     Connection c;
     synchronized (this) {
       closed = true;
@@ -286,6 +315,7 @@ final class SpeechLine {
   private void open() {
     Connection c;
     synchronized (this) {
+      asked = wanted;
       c = new Connection(++numbers, service.speech());
     }
     WebSocket socket;
@@ -312,8 +342,8 @@ final class SpeechLine {
       failed(ex);
       return;
     }
-    long lost = 0;
-    boolean back, again = true;
+    long lostFrom = 0, lostTo = 0;
+    boolean back, again = true, renew;
     synchronized (this) {
       if (closed || state != State.CONNECTING) {
         socket.close();
@@ -323,7 +353,10 @@ final class SpeechLine {
       if (brokenAt >= 0) {
         // Long quiet before the break: there's no need to hear all of it again.
         if (!open || brokenAt - from > BEFORE_MS) from = Math.max(from, Math.min(brokenAt, end) - (open ? BEFORE_MS : 2000));
-        lost = Math.max(0, keptFrom - brokenAt);
+        if (keptFrom > brokenAt) {
+          lostFrom = open ? done : brokenAt; // Words left open had begun after the last finished line.
+          lostTo = keptFrom;
+        }
       }
       again = !open || Math.max(from, keptFrom) <= done + CHUNK_MS;
       from = Math.min(end, Math.max(from, keptFrom)) / CHUNK_MS * CHUNK_MS;
@@ -334,12 +367,18 @@ final class SpeechLine {
       brokenAt = -1;
       now = c;
       state = State.OPEN;
+      renew = asked != wanted;
       if (end > c.at + CHUNK_MS) events.log("speech: sending " + (end - c.at) / 1000.0 + " s of kept sound");
     }
-    if (back) events.back(lost, again);
+    if (lostTo > lostFrom) events.lost(lostFrom, lostTo);
+    if (back) events.back(again);
     events.state(State.OPEN, "", "");
     if (!socket.open()) { // It ended before it was taken up.
       lost(c, "closed at once");
+      return;
+    }
+    if (renew && leave(c)) {
+      connect();
       return;
     }
     daemon(() -> send(c), "speech-send").start();
@@ -414,11 +453,14 @@ final class SpeechLine {
       while (true) {
         Object what = null;
         boolean ping = false;
+        long droppedFrom = 0, droppedTo = 0;
         synchronized (this) {
           if (c != now) return;
           int i = (int) ((c.at - keptFrom) / CHUNK_MS);
           if (i < 0) { // Slower than people talk, for over a minute: said as lost by whoever counts.
             events.log("speech: " + -i * CHUNK_MS + " ms of sound dropped, the connection is too slow");
+            droppedFrom = c.at;
+            droppedTo = keptFrom;
             c.from += keptFrom - c.at; // Times go on counting from what is really sent.
             c.at = keptFrom;
             i = 0;
@@ -446,6 +488,7 @@ final class SpeechLine {
           }
           if (ping) c.lastPing = t;
         }
+        if (droppedTo > droppedFrom) events.lost(droppedFrom, droppedTo);
         if (ping) c.socket.ping();
         else if (what instanceof byte[] b) c.socket.send(b, 0, b.length);
         else c.socket.send((String) what);
@@ -605,5 +648,10 @@ final class SpeechLine {
       wasOpen = false; // Going on after a pause isn't a break.
     }
     events.drained(complete);
+  }
+
+  /** How a connection is opened (tests open one to a fake service the same way). */
+  interface Opener {
+    WebSocket open(String url, java.util.Map<String, String> headers, WebSocket.Listener listener, int timeoutMs) throws java.io.IOException;
   }
 }

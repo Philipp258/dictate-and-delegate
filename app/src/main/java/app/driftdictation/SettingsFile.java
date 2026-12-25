@@ -34,11 +34,10 @@ final class SettingsFile {
   private static final Map<String, Def> SETTINGS = new LinkedHashMap<>();
 
   static {
-    List<String> models = new ArrayList<>(Profile.OFFERED), others = new ArrayList<>(Profile.OFFERED), claude = new ArrayList<>(), voices = new ArrayList<>(), live = new ArrayList<>();
+    List<String> models = new ArrayList<>(Profile.OFFERED), others = new ArrayList<>(Profile.OFFERED), claude = new ArrayList<>(), voices = new ArrayList<>();
     others.addAll(List.of("", "none"));
     for (Anthropic.Claude c : Anthropic.MODELS) claude.add(c.id());
     for (Voice.Choice c : Voice.CHOICES) voices.add(c.id());
-    for (StreamingSpeech.Choice c : StreamingSpeech.CHOICES) live.add(c.id());
     put("model", Profile.DEFAULT_MODEL, oneOf(models));
     put("fallbackModel", "", oneOf(others));
     put(TextModel.PREF_CLAUDE, Anthropic.MODELS.get(0).id(), oneOf(claude));
@@ -49,27 +48,19 @@ final class SettingsFile {
     put(WORDS, "[]", v -> list(v).toString());
     put("profileAbout", "", text(0, 100_000));
     put(TEMPLATES, "[]", v -> json(templates(v)));
-    put(HandsFree.VOICE, Voice.DEFAULT.id(), oneOf(voices));
-    put(HandsFree.SEND_WORDS, HandsFree.DEFAULT_SEND, text(0, 400));
-    put(HandsFree.END_WORDS, HandsFree.DEFAULT_END, text(0, 400));
-    put(HandsFree.PAUSE_MS, HandsFree.DEFAULT_PAUSE_MS, whole(0, 600_000));
-    put(HandsFree.GATE, (float) HandsFree.DEFAULT_GATE, v -> (float) number(v, 0, 100));
-    put(HandsFree.TAKE_MS, HandsFree.DEFAULT_TAKE_MS, whole(0, 60_000));
-    put(HandsFree.SOUNDS, true, SettingsFile::bool);
-    put(HandsFree.VOICE_WAIT_MS, HandsFree.DEFAULT_VOICE_WAIT_MS, whole(0, 600_000));
-    put(HandsFree.OPEN_AUDIO, true, SettingsFile::bool);
-    put(HandsFree.LIVE, true, SettingsFile::bool);
-    put(HandsFree.LIVE_MODEL, StreamingSpeech.DEFAULT.id(), oneOf(live));
+    put(SendWord.VOICE, Voice.DEFAULT.id(), oneOf(voices));
+    put(SendWord.SEND_WORDS, SendWord.DEFAULT_SEND, text(0, 400));
+    put(SendWord.VOICE_WAIT_MS, SendWord.DEFAULT_VOICE_WAIT_MS, whole(0, 600_000));
     put("retainAudio", true, SettingsFile::bool);
+    put(ChatHub.MINE, "", v -> Languages.known(String.valueOf(v)) || "".equals(v) ? v : bool(v));
+    put(TalkAccess.SERVICE, TalkAccess.AUTO, oneOf(List.of(TalkAccess.AUTO, TalkAccess.SONIOX, TalkAccess.SCRIBE)));
+    put(ChatHub.MINUTES, 3, whole(1, 60));
+    put(TalkAccessibility.KEY_CHOOSES, false, SettingsFile::bool);
     put(Telemetry.ON, true, SettingsFile::bool);
-    put("bubbleOpacity", 65, whole(20, 100));
     // Only on Android.
-    put("bubbleMode", "recording", oneOf(List.of("recording", "never")));
     put(TalkAccessibility.VOLUME_KEY, TalkAccessibility.OFF, oneOf(List.of(TalkAccessibility.OFF, TalkAccessibility.DOWN, TalkAccessibility.UP)));
     put(TalkAccessibility.HOLD_MS, TalkAccessibility.DEFAULT_HOLD_MS, whole(200, 2000));
-    put(Assistants.OTHER_KEY, true, SettingsFile::bool);
     put(CallAudio.BLUETOOTH, CallAudio.BOTH, oneOf(List.of(CallAudio.BOTH, CallAudio.SOUND, CallAudio.NONE)));
-    put(TranscriptActivity.PHONE_SOUND, true, SettingsFile::bool);
   }
 
   private static void put(String name, Object fallback, UnaryOperator<Object> check) {
@@ -178,7 +169,9 @@ final class SettingsFile {
   }
 
   /** Settings only the Mac's app has, or files of earlier versions did: passed over. */
-  private static final java.util.Set<String> NOT_HERE = java.util.Set.of("hotkey", "callHotkey", "insertMethod", "autoInsert", "windowLog", "macVoice", "onboarded", "micDevice");
+  private static final java.util.Set<String> NOT_HERE = java.util.Set.of("hotkey", "callHotkey", "insertMethod", "autoInsert", "windowLog", "macVoice", "onboarded", "micDevice",
+          // Of hands-free calls and the bubble, until 4.2.
+          "hfSounds", "hfGate", "hfOpenAudio", "hfEndOfTurnPauseMs", "hfLive", "hfLiveModel", "hfEndWords", "hfTakeMs", "bubbleOpacity", "bubbleMode");
 
   /**
    * What a file holds for this app; the settings whose value it can't use, or not all of it; names

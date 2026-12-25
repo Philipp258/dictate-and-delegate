@@ -499,14 +499,6 @@ final class LinkClient {
     return false;
   }
 
-  /** What was said in this meeting isn't sent any more, as far as it hasn't gone (that it began and is over still is). */
-  void forgetWords(String meeting) {
-    synchronized (this) {
-      if (frames.values().removeIf(f -> f.meeting().equals(meeting) && f.json.optString("t").equals("transcript"))) change();
-    }
-    writeNow();
-  }
-
   /** Something of this meeting is still on its way. */
   synchronized boolean going(String meeting) {
     for (Frame f : frames.values()) if (f.meeting().equals(meeting)) return true;

@@ -269,24 +269,4 @@ public class NetLogTest {
     now.addAndGet(NetLog.KEEP_MS + 1000);
     assertEquals("", NetLog.read());
   }
-
-  @Test
-  public void copyLastCallTakesTheEntriesSinceThatCallStarted() {
-    NetLog.append(NetLog.line(now.get(), "before", "", "GET", "h/p", "HTTP 200", 1, 0, "", -1, -1, ""));
-    NetLog.callStarted();
-    NetLog.append(NetLog.line(now.get(), "first call", "", "GET", "h/p", "HTTP 200", 1, 0, "", -1, -1, ""));
-    NetLog.callStarted();
-    NetLog.append(NetLog.line(now.get(), "second call", "", "GET", "h/p", "HTTP 200", 1, 0, "", -1, -1, ""));
-    String log = NetLog.read();
-    String last = NetLog.lastCalls(log, 1);
-    assertTrue(last, last.startsWith("2026-10-29T20:15:03.123+01:00 | ── hands-free call started ──\n"));
-    assertTrue(last.contains("second call") && !last.contains("first call"));
-    assertTrue(NetLog.lastCalls(log, 2).contains("first call") && !NetLog.lastCalls(log, 2).contains("before"));
-    assertEquals(log, NetLog.lastCalls(log, 5));
-    String report = NetLog.report("Dictate & Delegate 3.2.19", last);
-    assertTrue(report, report.startsWith("Network log · Dictate & Delegate 3.2.19 · copied 2026-10-29T20:15:03.123+01:00 · 2 entries\nTimes: local (Europe/Berlin, UTC+01:00)"));
-    NetLog.networkChanged("mobile");
-    NetLog.networkChanged("mobile");
-    assertEquals(1, NetLog.read().split("network now").length - 1);
-  }
 }

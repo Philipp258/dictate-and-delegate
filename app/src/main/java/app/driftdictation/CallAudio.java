@@ -15,7 +15,7 @@ import java.util.List;
  * earpiece; a headset that connects or goes away during the call takes over or hands back.
  *
  * <p>What a Bluetooth device is used for is the user's choice (BLUETOOTH, Settings → Hands-free):
- * many cars and speakers play well and hear badly. A change counts at once, also during a call.
+ * many cars and speakers play well and hear badly. A change counts at once, also while recording.
  */
 final class CallAudio {
   /** Communication devices in the order they're wanted; the earpiece isn't among them. */

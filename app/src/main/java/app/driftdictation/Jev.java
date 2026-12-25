@@ -64,7 +64,24 @@ final class Jev {
     return a.template();
   }
 
-  // ------------------------------------------------------------------ hands-free: is the turn done?
+  // ------------------------------------------------------------------ the send word: is the turn done?
+
+  /**
+   * What Jev hears about the end of what you said: the send-word candidate at the very end (as
+   * heard: "or" may be "over"; "" none), the silence before it and the quiet since (null: not known).
+   */
+  record Ending(String candidate, Double pauseBeforeMs, Double quietAfterMs) {
+    static final Ending NONE = new Ending("", null, null);
+  }
+
+  /**
+   * Jev's answer: where you are (over, question, request, end, unfinished, more), how sure it is that
+   * the turn is done and that you want to end, and what asking cost (null unknown).
+   */
+  record Verdict(String choice, double send, double end, BigDecimal cost) {}
+
+  /** At this probability a send word counts as one. */
+  static final double SEND_AT = 0.6;
 
   /**
    * The hands-free question: where the speaker is at a pause, one choice with its reason. The send
@@ -131,7 +148,7 @@ final class Jev {
   /** At this probability a word that only sounds like the send word counts as it. */
   static final double LAST_WORD_AT = 0.7;
 
-  /** The most a verdict says for sending below that: under the session's PHRASE_SEND_AT. */
+  /** The most a verdict says for sending below that: under SEND_AT. */
   static final double NOT_SENT = 0.5;
 
   private static String quoted(List<String> words, String fallback) {
@@ -144,11 +161,11 @@ final class Jev {
   static final int SAID_CHARS = 1500;
 
   static JSONObject turnBody(String said, List<String> sendWords, List<String> endWords) throws Exception {
-    return turnBody(said, sendWords, endWords, HandsFreeSession.Ending.NONE);
+    return turnBody(said, sendWords, endWords, Ending.NONE);
   }
 
   /** ending: the send-word candidate at the very end and the pauses around it (Ending.NONE: none). */
-  static JSONObject turnBody(String said, List<String> sendWords, List<String> endWords, HandsFreeSession.Ending ending) throws Exception {
+  static JSONObject turnBody(String said, List<String> sendWords, List<String> endWords, Ending ending) throws Exception {
     JSONObject criteria = new JSONObject();
     for (String c : TURN_CHOICES) criteria.put(c, turnCriterion(c, sendWords, endWords));
     String text = said.length() > SAID_CHARS ? "…" + said.substring(said.length() - SAID_CHARS) : said;
@@ -178,12 +195,12 @@ final class Jev {
   /** What was said doesn't end with a send word as such, only with what one may be misheard as. */
   static boolean misheard(String said, List<String> sendWords) {
     List<String> words = sendWords == null || sendWords.isEmpty() ? List.of("over") : sendWords;
-    return HandsFree.endsWith(said, words) == null && HandsFree.endsWith(said, HandsFree.sendCandidates(words)) != null;
+    return SendWord.endsWith(said, words) == null && SendWord.endsWith(said, SendWord.sendCandidates(words)) != null;
   }
 
   /** turnVerdict for a turn that ends in a misheard send word: done only if that's what it was. */
-  static HandsFreeSession.Verdict misheardVerdict(JSONObject response) {
-    HandsFreeSession.Verdict v = turnVerdict(response);
+  static Verdict misheardVerdict(JSONObject response) {
+    Verdict v = turnVerdict(response);
     JSONObject last = response.optJSONObject("answers").optJSONObject("last_word"); // turnVerdict threw without answers
     double send = 0;
     if (last != null) {
@@ -191,18 +208,18 @@ final class Jev {
       if (p != null) send = p.optDouble("send_word", 0);
       else if (last.optString("choice").equals("send_word")) send = last.optDouble("confidence", 1);
     }
-    if (send >= LAST_WORD_AT) return new HandsFreeSession.Verdict(v.choice(), Math.min(v.send(), send), v.end(), v.cost());
+    if (send >= LAST_WORD_AT) return new Verdict(v.choice(), Math.min(v.send(), send), v.end(), v.cost());
     // "own word": the sentence broke off or goes on, whatever the turn question made of it.
     boolean more = v.choice().equals("more") || v.choice().equals("end");
-    // Whatever the numbers: never enough to send (PHRASE_SEND_AT is lower than LAST_WORD_AT).
-    return new HandsFreeSession.Verdict(more ? v.choice() : "unfinished", Math.min(NOT_SENT, Math.min(v.send(), send)), v.end(), v.cost());
+    // Whatever the numbers: never enough to send (SEND_AT is lower than LAST_WORD_AT).
+    return new Verdict(more ? v.choice() : "unfinished", Math.min(NOT_SENT, Math.min(v.send(), send)), v.end(), v.cost());
   }
 
   /**
    * Jev's answer: its choice, the probability the turn is done (over, question and request
    * together) and that the call should end.
    */
-  static HandsFreeSession.Verdict turnVerdict(JSONObject response) {
+  static Verdict turnVerdict(JSONObject response) {
     JSONObject answers = response.optJSONObject("answers");
     JSONObject turn = answers == null ? null : answers.optJSONObject("turn");
     if (turn == null) throw new IllegalStateException("Jev gave no answer");
@@ -217,11 +234,11 @@ final class Jev {
       send = choice.equals("over") || choice.equals("question") || choice.equals("request") ? c : 0;
       end = choice.equals("end") ? c : 0;
     }
-    return new HandsFreeSession.Verdict(choice, Math.min(1, send), end, OpenRouter.cost(response));
+    return new Verdict(choice, Math.min(1, send), end, OpenRouter.cost(response));
   }
 
   /** Hands-free: asks Jev whether the turn is done; throws when it fails or is slower than TIMEOUT_MS. */
-  static HandsFreeSession.Verdict turn(Context context, String said, List<String> sendWords, List<String> endWords, HandsFreeSession.Ending ending)
+  static Verdict turn(Context context, String said, List<String> sendWords, List<String> endWords, Ending ending)
       throws Exception {
     JSONObject answer = new OpenRouter(context).decide(turnBody(said, sendWords, endWords, ending), TIMEOUT_MS);
     return ending != null && !ending.candidate().isEmpty() && misheard(said, sendWords) ? misheardVerdict(answer) : turnVerdict(answer);

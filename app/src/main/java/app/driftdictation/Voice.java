@@ -986,21 +986,6 @@ final class Voice {
 
   private volatile CallTrack callTrack;
 
-  /** Opens the call's audio for the whole call (Settings → Hands-free); replies then start at once. */
-  void openCall() {
-    if (callTrack != null) return;
-    try {
-      callTrack = new CallTrack();
-    } catch (Exception ex) {
-      android.util.Log.w("Voice", "no call track", ex);
-    }
-  }
-
-  /** Is the call's audio kept open? */
-  boolean callOpen() {
-    return callTrack != null;
-  }
-
   /** Is this playback still the one going on (not stopped)? */
   private synchronized boolean stillPlaying(Playback playback) {
     return current == playback;

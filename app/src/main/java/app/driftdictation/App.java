@@ -26,6 +26,8 @@ public final class App extends android.app.Application {
               CallLeftovers.adopt(this); // What a call left that the app was killed in.
               Link.started(this); // It tells that such a call is over.
               DictationService.settleNothing(this);
+              ChatHub.get(this).recover();
+              OldTranscripts.bring(this);
               Outbox.kick(this);
             },
             "outbox-start")

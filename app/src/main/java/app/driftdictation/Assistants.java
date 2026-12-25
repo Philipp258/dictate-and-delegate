@@ -22,8 +22,6 @@ final class Assistants {
   /** Settings, per assistant (key): its name. */
   static final String NAME = "assistantName";
 
-  /** Settings: the other volume key (the one not set for the first) starts a dictation for the second. */
-  static final String OTHER_KEY = "assistant2Key";
 
   /** The name of a setting or vault entry for an assistant: the first's as it always was. */
   static String key(int assistant, String name) {
@@ -35,10 +33,6 @@ final class Assistants {
 
   static int color(int assistant) {
     return COLOR[clamp(assistant)];
-  }
-
-  static int bright(int assistant) {
-    return BRIGHT[clamp(assistant)];
   }
 
   static int clamp(int assistant) {
@@ -68,24 +62,6 @@ final class Assistants {
 
   static void setName(Context context, int assistant, String name) {
     context.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putString(key(assistant, NAME), name.trim()).apply();
-  }
-
-  /**
-   * Each assistant's mark on the panel's button: the first letter of its name (P, W), or the first two
-   * when both start alike (Pe, Pr), or its number when even those match, so the two never look
-   * the same.
-   */
-  static String[] initials(String[] names) {
-    String[] one = new String[names.length], two = new String[names.length];
-    for (int i = 0; i < names.length; i++) {
-      String n = names[i] == null ? "" : names[i].trim();
-      java.text.BreakIterator letters = java.text.BreakIterator.getCharacterInstance();
-      letters.setText(n);
-      int a = letters.first(), b = letters.next(), c = b == java.text.BreakIterator.DONE ? b : letters.next();
-      one[i] = b == java.text.BreakIterator.DONE ? "" : n.substring(a, b).toUpperCase(java.util.Locale.ROOT);
-      two[i] = c == java.text.BreakIterator.DONE ? one[i] : one[i] + n.substring(b, c).toLowerCase(java.util.Locale.ROOT);
-    }
-    return distinct(one) ? one : distinct(two) ? two : numbers(names.length);
   }
 
   private static boolean distinct(String[] marks) {

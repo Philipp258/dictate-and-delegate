@@ -75,7 +75,6 @@ public class NoteFlowTest {
     assertEquals(NoteFlow.Delivery.NEEDS_TRANSCRIPT, NoteFlow.delivery(n, T + 20_000));
     written(n);
     assertEquals(NoteFlow.Delivery.DUE, NoteFlow.delivery(n, T + 20_000));
-    assertTrue(NoteFlow.maySend(n, T + 20_000, false));
   }
 
   @Test
@@ -97,8 +96,6 @@ public class NoteFlowTest {
     NoteFlow.wantSent(n, 0, T - 2 * 24 * 60 * MIN + 31_000);
     written(n);
     assertEquals(NoteFlow.Delivery.NEEDS_OK, NoteFlow.delivery(n, T));
-    assertFalse(NoteFlow.maySend(n, T, false));
-    assertTrue(NoteFlow.maySend(n, T, true));
     NoteFlow.Status s = NoteFlow.status(n, T, false, false, "Personal", BERLIN);
     assertTrue(s.problem());
     assertTrue(s.line(), s.line().contains("waits for you"));
@@ -149,7 +146,6 @@ public class NoteFlowTest {
     NoteFlow.sendDone(n, T + 12_000);
     assertEquals(NoteFlow.Delivery.SENT, NoteFlow.delivery(n, T + 13_000));
     assertFalse(NoteFlow.dropSend(n, T + 14_000));
-    assertFalse(NoteFlow.maySend(n, T + 14_000, true));
     assertTrue(NoteFlow.status(n, T + 14_000, false, false, "Work", BERLIN).line().contains("request abc123"));
   }
 

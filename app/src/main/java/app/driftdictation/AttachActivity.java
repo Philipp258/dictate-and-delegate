@@ -17,10 +17,9 @@ import android.widget.Toast;
 import java.util.List;
 
 /**
- * The 📎 of the floating button and of Home: add context to the dictation being recorded (or the
- * next one): paste what you copied, or attach a file. A small window over the app you are in, so
- * Android lets Dictate & Delegate read the clipboard; recording keeps going behind it. The clipboard is read
- * only when you tap Paste: Android announces every read.
+ * Add something to the recording going on (or the next one): paste what you copied, or attach a
+ * file. A small window over the app you are in, so Android lets the app read the clipboard; recording
+ * goes on behind it. The clipboard is read only when you tap Paste: Android announces every read.
  */
 public final class AttachActivity extends Activity {
   private static final int PICK = 1;
@@ -38,11 +37,11 @@ public final class AttachActivity extends Activity {
     LinearLayout root = ui.vertical();
     root.setPadding(ui.dp(22), ui.dp(20), ui.dp(22), ui.dp(16));
     root.setBackground(ui.shape(Ui.BG, 0, 24));
-    root.addView(ui.title(tr("Add to this dictation"), 22));
+    root.addView(ui.title(tr("Attach something"), 22));
     ui.add(
         root,
         ui.text(
-            tr("Give Dictate & Delegate what you're talking about, like the offer you're replying to. It's used when you ask for something."),
+            tr("What you're talking about, like the offer you're replying to. The assistant you choose gets it with what you say."),
             14,
             Ui.MUTED),
         6);
@@ -54,7 +53,7 @@ public final class AttachActivity extends Activity {
       ui.add(
           root,
           ui.text(
-              tr("Your assistant gets all of it: pasted text in the message, images and PDFs as files."),
+              tr("Your own assistant gets images and PDFs as files."),
               12,
               Ui.MUTED),
           4);
@@ -94,10 +93,10 @@ public final class AttachActivity extends Activity {
             .putExtra(Intent.EXTRA_MIME_TYPES, new String[] {"image/*", "application/pdf", "text/*"});
     try {
       // The floating panels go while the picker is open: some pickers take no taps under them.
-      DictationService.picking(true);
+      ChatService.picking(true);
       startActivityForResult(intent, PICK);
     } catch (Exception ex) {
-      DictationService.picking(false);
+      ChatService.picking(false);
       Toast.makeText(this, tr("No app to pick files with."), Toast.LENGTH_LONG).show();
     }
   }
@@ -105,12 +104,12 @@ public final class AttachActivity extends Activity {
   @Override
   protected void onResume() {
     super.onResume();
-    if (DictationService.picking) DictationService.picking(false); // Back from the picker.
+    if (ChatService.picking) ChatService.picking(false); // Back from the picker.
   }
 
   @Override
   protected void onDestroy() {
-    if (DictationService.picking) DictationService.picking(false);
+    if (ChatService.picking) ChatService.picking(false);
     super.onDestroy();
   }
 
@@ -159,6 +158,6 @@ public final class AttachActivity extends Activity {
       row.addView(remove);
       ui.add(list, row, 4);
     }
-    DictationTile.refresh(this);
+    ChatHub.get(this).changed();
   }
 }

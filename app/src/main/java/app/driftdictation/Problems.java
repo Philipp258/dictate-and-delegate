@@ -23,10 +23,14 @@ final class Problems {
     NotificationManager m = context.getSystemService(NotificationManager.class);
     if (m != null && m.getNotificationChannel(CHANNEL) == null) {
       NotificationChannel c = new NotificationChannel(CHANNEL, tr("Not written down or not sent"), NotificationManager.IMPORTANCE_DEFAULT);
-      c.setDescription(tr("A recording that wasn't written down, or a note that didn't reach your assistant."));
+      c.setDescription(tr("A recording that wasn't written down, or a message that didn't reach your assistant."));
       m.createNotificationChannel(c);
     }
     return m;
+  }
+
+  static void channel(Context context) {
+    manager(context);
   }
 
   private static int id(String noteId) {
@@ -45,7 +49,12 @@ final class Problems {
 
   /** Words of a call that never reached its assistant (all written down): the user reads and sends them. */
   static void callWords(Context context, HistoryEntry e) {
-    show(context, e, tr("Words from a call not sent"), tr("Your last words in a call didn't reach %1$s. Open the note to read and send them.", to(context, e)));
+    show(context, e, tr("Words from a call not sent"), tr("Your last words in a call didn't reach %1$s. Open the recording to read and send them.", to(context, e)));
+  }
+
+  /** A transcript from before 5.0 couldn't become a recording; its file stays. */
+  static void oldTranscript(Context context, String why) {
+    show(context, "old-transcripts", "", tr("An old transcript couldn't be taken over"), why, "");
   }
 
   /** What a call couldn't store before it ended: it's in no note (note: the rest is in one). */
@@ -82,7 +91,7 @@ final class Problems {
 
   /** What a link kept to send couldn't be read when the app started. */
   static void linkStateLost(Context context, int assistant) {
-    show(context, "link:" + assistant, "", tr("Something for %1$s may be lost", Assistants.name(context, assistant)), tr("What was still on its way, in either direction, couldn't be read when the app started. Look at the last messages of your last call in your notes."), "");
+    show(context, "link:" + assistant, "", tr("Something for %1$s may be lost", Assistants.name(context, assistant)), tr("What was still on its way, in either direction, couldn't be read when the app started. Look at the last messages of your last call in your recordings."), "");
   }
 
   /** Written down, meant for an assistant, but too old to go by itself: the user reads it and sends it. */

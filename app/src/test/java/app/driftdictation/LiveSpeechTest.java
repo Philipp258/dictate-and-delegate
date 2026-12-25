@@ -141,7 +141,7 @@ public class LiveSpeechTest {
     JSONObject two = new JSONObject(new LiveSpeech.Soniox("de", "es", 2000).hello());
     assertEquals("two_way", two.getJSONObject("translation").getString("type"));
     assertTrue(two.getBoolean("enable_speaker_diarization"));
-    assertEquals(List.of("de", "es"), TalkTest.list(two.getJSONArray("language_hints")));
+    assertEquals(List.of("de", "es"), list(two.getJSONArray("language_hints")));
     JSONObject listen = new JSONObject(new LiveSpeech.Soniox("de", null, 1000).hello());
     assertEquals("de", listen.getJSONObject("translation").getString("target_language"));
     assertFalse(listen.has("language_hints"));
@@ -151,5 +151,11 @@ public class LiveSpeechTest {
     assertFalse(written.has("translation"));
     assertTrue(written.getBoolean("enable_speaker_diarization"));
     for (JSONObject o : List.of(two, listen, same, written)) assertFalse("the key goes in the header, never in a message", o.has("api_key"));
+  }
+
+  private static List<Object> list(org.json.JSONArray a) throws org.json.JSONException {
+    List<Object> out = new java.util.ArrayList<>();
+    for (int i = 0; i < a.length(); i++) out.add(a.get(i));
+    return out;
   }
 }

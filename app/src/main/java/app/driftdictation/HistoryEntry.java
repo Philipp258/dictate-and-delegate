@@ -155,10 +155,4 @@ final class HistoryEntry {
     if (cost == null) json.put("unpriced", json.optInt("unpriced") + 1);
     else json.put("knownCost", cost().add(cost).toPlainString());
   }
-
-  String costLabel() {
-    return "$"
-        + cost().stripTrailingZeros().toPlainString()
-        + (incompleteCost() ? " reported · incomplete" : " actual");
-  }
 }

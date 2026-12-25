@@ -143,16 +143,6 @@ class CallSounds {
   }
 
   /**
-   * What the stretch going on has so far went with your turn: its file goes with the next keep(), in
-   * one step with the words that stand for it. What comes now gets a new one.
-   */
-  synchronized void goingTaken() {
-    if (going == null) return;
-    taken.add(going.number);
-    going = null;
-  }
-
-  /**
    * Your turn is now these parts and these words (words written down already, or in a message on its
    * way): every other part's sound goes.
    */
@@ -185,13 +175,6 @@ class CallSounds {
     stateDue = true; // It says how long it should be: the note then says what is missing.
     later(this::tidy);
     return true;
-  }
-
-  /** It couldn't be written down: your turn goes on without it, its sound stays for the call's note. False: it can't be stored now. */
-  synchronized boolean leaveForNote(Sound s) {
-    if (dir == null || !kept.contains(s)) return false;
-    aside.add(s);
-    return !failing;
   }
 
   /** Still kept (not gone with a message meanwhile). */
@@ -424,13 +407,6 @@ class CallSounds {
   /** Files can't be written right now. */
   synchronized boolean failing() {
     return failing;
-  }
-
-  /** The sound in memory, in bytes. */
-  synchronized long inMemory() {
-    long n = 0;
-    for (Sound s : kept) if (s.pcm != null) n += s.length;
-    return n;
   }
 
   /** Waits until everything so far is on disk (the call's end, tests); false: a file still hangs. */

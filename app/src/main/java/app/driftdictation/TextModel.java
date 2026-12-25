@@ -149,13 +149,17 @@ final class TextModel {
       for (int i = 0; i < attachments.length(); i++) parts.put(attachments.get(i));
       user = parts;
     }
-    String system = system(prompt, template, attachments.length() > 0, context);
+    return ask(app, system(prompt, template, attachments.length() > 0, context), new JSONArray().put(new JSONObject().put("role", "user").put("content", user)));
+  }
+
+  /** One answer to a conversation (roles user and assistant), from Anthropic with a key for it, else OpenRouter. */
+  static Refined ask(Context app, String system, JSONArray conversation) throws Exception {
     String fallback = null;
     boolean keyProblem = false;
     if (Anthropic.hasKey(app)) {
       try {
         String claude = claude(app).id();
-        OpenRouter.Result r = new Anthropic(app).messages(Anthropic.body(claude, system, user, MAX_TOKENS));
+        OpenRouter.Result r = new Anthropic(app).messages(Anthropic.talk(claude, system, conversation, MAX_TOKENS));
         return new Refined(r.text(), r.cost(), true, null, false, claude);
       } catch (Anthropic.Failure f) {
         fallback = f.getMessage();
@@ -164,10 +168,8 @@ final class TextModel {
         fallback = ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage();
       }
     }
-    JSONArray messages =
-        new JSONArray()
-            .put(new JSONObject().put("role", "system").put("content", system))
-            .put(new JSONObject().put("role", "user").put("content", user));
+    JSONArray messages = new JSONArray().put(new JSONObject().put("role", "system").put("content", system));
+    for (int i = 0; i < conversation.length(); i++) messages.put(conversation.get(i));
     String model = model(app);
     OpenRouter.Result r = new OpenRouter(app).chat(OpenRouter.chatBody(model, messages, MAX_TOKENS, false));
     return new Refined(r.text(), r.cost(), false, fallback, keyProblem, model);

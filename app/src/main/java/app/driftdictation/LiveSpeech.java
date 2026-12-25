@@ -136,7 +136,7 @@ abstract class LiveSpeech {
                 .put("enable_endpoint_detection", true)
                 .put("max_endpoint_delay_ms", Math.max(500, Math.min(3000, silenceMs)));
         if (h.length() > 0) config.put("language_hints", h);
-        if (theirs != null || mine == null) config.put("enable_speaker_diarization", true);
+        config.put("enable_speaker_diarization", true);
         if (mine != null && theirs == null) config.put("translation", new JSONObject().put("type", "one_way").put("target_language", mine));
         else if (mine != null && !mine.equals(theirs))
           config.put("translation", new JSONObject().put("type", "two_way").put("language_a", mine).put("language_b", theirs));
@@ -220,7 +220,7 @@ abstract class LiveSpeech {
       List<List<Token>> runs = runs(fixed);
       if (runs.size() < 2) return;
       List<Token> last = runs.get(runs.size() - 1);
-      if (Talk.realWords(words(last, false)) < 2) return;
+      if (Words.real(words(last, false)) < 2) return;
       List<Token> before = new ArrayList<>();
       for (List<Token> r : runs.subList(0, runs.size() - 1)) before.addAll(r);
       flush(before, out);
@@ -257,9 +257,9 @@ abstract class LiveSpeech {
       for (List<Token> r : cut) {
         String text = words(r, false);
         List<Token> last = out.isEmpty() ? null : out.get(out.size() - 1);
-        boolean stands = Talk.realWords(text) >= 2 || Talk.isReaction(text);
+        boolean stands = Words.real(text) >= 2 || Words.isReaction(text);
         if (last != null && (!stands || last.get(0).voice().equals(r.get(0).voice()))) last.addAll(r);
-        else if (last != null && out.size() == 1 && Talk.realWords(words(last, false)) < 2 && !Talk.isReaction(words(last, false))) {
+        else if (last != null && out.size() == 1 && Words.real(words(last, false)) < 2 && !Words.isReaction(words(last, false))) {
           // A stray first word belongs to what follows.
           last.addAll(r);
         } else out.add(new ArrayList<>(r));

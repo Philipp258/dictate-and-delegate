@@ -41,7 +41,7 @@ final class CloudPages {
 
   /** The setup pages, by what was chosen. */
   static List<String> setup(boolean cloud) {
-    return Cloud.on() || cloud ? List.of("access1", "cloud1", "allow1") : List.of("access1", "key1", "soniox1", "allow1");
+    return cloud ? List.of("access1", "cloud1", "allow1", "try1", "over1", "connect1") : List.of("access1", "key1", "soniox1", "allow1", "try1", "over1", "connect1");
   }
 
   static String number(double n) {
@@ -321,7 +321,7 @@ final class CloudPages {
     rows.addView(ui.divider());
     rows.addView(ui.row(tr("Change the password"), null, null, v -> password()));
     rows.addView(ui.divider());
-    rows.addView(ui.row(tr("Sign out"), tr("On this phone. Your notes and conversations stay."), null, v -> signOut()));
+    rows.addView(ui.row(tr("Sign out"), tr("On this phone. Your recordings stay."), null, v -> signOut()));
     rows.addView(ui.divider());
     LinearLayout gone = ui.row(tr("Delete the account"), tr("With what's left of its credits"), null, v -> delete());
     ((TextView) ((LinearLayout) gone.getChildAt(0)).getChildAt(0)).setTextColor(Ui.WARN);
@@ -374,11 +374,11 @@ final class CloudPages {
   static String kind(String k) {
     return switch (k) {
       case "translate" -> tr("Translating");
-      case "dictate" -> tr("Dictation");
-      case "refine" -> tr("Refine");
+      case "dictate" -> tr("Final text");
+      case "refine" -> tr("Built-in assistant");
       case "voice" -> tr("Reading aloud");
       case "notes" -> tr("Helper and decisions");
-      case "transcript" -> tr("Live transcript");
+      case "transcript" -> tr("Live text");
       default -> tr("Other");
     };
   }
@@ -519,7 +519,7 @@ final class CloudPages {
 
   /** Nothing changes over to another account or to other keys while something runs on them. */
   private boolean busy() {
-    if (TalkHub.get(a).session == null && !TranscriptService.running() && !HandsFreeService.inCall() && !DictationService.busy()) return false;
+    if (!ChatHub.get(a).working()) return false;
     a.toast(tr("Something is still recording or being written down. End it first."));
     return true;
   }
@@ -544,7 +544,7 @@ final class CloudPages {
     boolean keys = Cloud.on() && OpenRouter.savedKey(a);
     new AlertDialog.Builder(a)
         .setTitle(tr("Delete the account?"))
-        .setMessage(tr("Your name, devices, usage and remaining credits are deleted on the server. It can't be undone. Your notes and conversations on this phone stay.") + (keys ? "\n\n" + tr("The app then goes on with your own keys.") : ""))
+        .setMessage(tr("Your name, devices, usage and remaining credits are deleted on the server. It can't be undone. Your recordings on this phone stay.") + (keys ? "\n\n" + tr("The app then goes on with your own keys.") : ""))
         .setPositiveButton(tr("Delete"), (d, w) -> act(() -> {
           Cloud.deleteAccount();
           if (keys) Cloud.mode(Cloud.KEYS);
@@ -553,89 +553,18 @@ final class CloudPages {
         .show();
   }
 
-  /** The welcome page's picture: a question and its answer, each for the other. */
-  View art() {
-    LinearLayout box = ui.vertical();
-    box.setGravity(Gravity.CENTER_VERTICAL);
-    box.setPadding(ui.dp(18), ui.dp(18), ui.dp(18), ui.dp(18));
-    box.setBackground(ui.shape(Ui.PANEL, 0, 28));
-    box.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-    boolean english = java.util.Locale.getDefault().getLanguage().equals("en");
-    Talk.Config c = new Talk.Config(false, english ? "en" : "de", "es", Talk.Role.NONE, false, 2000);
-    TalkView v = new TalkView(a, true, id -> {});
-    List<Talk.Item> items = new ArrayList<>();
-    items.add(said(1, Talk.Who.ME, c.mine(), english ? "How do I get to the station?" : "Wie komme ich zum Bahnhof?", "es", "¿Cómo llego a la estación?"));
-    items.add(said(2, Talk.Who.THEM, "es", "Todo recto, cinco minutos.", c.mine(), english ? "Straight on, five minutes." : "Geradeaus, fünf Minuten."));
-    v.size(20);
-    v.show(new Talk.Snapshot(c, items, null, false, 0, false, false), false);
-    box.addView(v, new LinearLayout.LayoutParams(-1, -2));
-    return box;
-  }
-
-  private static Talk.Item said(int id, Talk.Who who, String lang, String text, String into, String translated) {
-    Talk.Item i = new Talk.Item();
-    i.id = i.turn = i.bubble = id;
-    i.who = who;
-    i.lang = lang;
-    i.text = text;
-    i.trLang = into;
-    i.tr = translated;
-    return i;
-  }
-
-  // ------------------------------------------------------------------ home
-
-  /** A conversation or subtitles going on now, or false. */
-  boolean running(LinearLayout c) {
-    TalkSession s = TalkHub.get(a).session;
-    if (s == null) return false;
-    boolean listen = s.config().listen();
-    LinearLayout card = ui.add(c, ui.card(Ui.TEAL_TINT, Ui.TEAL), 14);
-    card.addView(ui.strong(listen ? tr("Subtitles are on") : tr("A conversation is going on"), 17));
-    ui.add(card, ui.text(TalkHub.stateLine(s.view()) + " · " + TalkKeep.languages(s.config()), 14, Ui.BODY), 2);
-    card.setOnClickListener(v -> a.startActivity(new android.content.Intent(a, TalkActivity.class).putExtra(TalkActivity.LISTEN, listen)));
-    return true;
-  }
-
-  /** The two ways to translate, one line under the app's other ways to talk. */
-  void small(LinearLayout c) {
-    LinearLayout row = ui.horizontal();
-    for (boolean listen : new boolean[] {false, true})
-      ui.addWeighted(row, ui.button(listen ? "💬 " + tr("Subtitles") : "🗣 " + tr("Conversation"), Ui.Kind.OUTLINE, v -> a.startActivity(new android.content.Intent(a, TalkActivity.class).putExtra(TalkActivity.LISTEN, listen))), listen ? 8 : 0);
-    ui.add(c, row, 8);
-  }
-
-  /** The same, first on the beta's Home. */
-  void home(LinearLayout c) {
-    LinearLayout row = ui.horizontal();
-    big(row, "🗣", tr("Conversation"), tr("Two people, two languages"), false, 0);
-    big(row, "💬", tr("Subtitles"), tr("Understand what you hear"), true, 10);
-    ui.add(c, row, 14);
-  }
-
-  private void big(LinearLayout row, String glyph, String title, String text, boolean listen, int gap) {
-    LinearLayout card = ui.addWeighted(row, ui.card(listen ? Ui.PANEL : Ui.TEAL_SOFT, 0), gap);
-    ((LinearLayout.LayoutParams) card.getLayoutParams()).height = -1;
-    card.setMinimumHeight(ui.dp(128));
-    card.setGravity(Gravity.BOTTOM);
-    card.addView(ui.text(glyph, 28, Ui.INK));
-    ui.add(card, ui.title(title, 18), 8);
-    ui.add(card, ui.text(text, 13, Ui.BODY), 2);
-    card.setOnClickListener(v -> a.startActivity(new android.content.Intent(a, TalkActivity.class).putExtra(TalkActivity.LISTEN, listen)));
-  }
-
   /** What leaves the phone, as it is set up now. */
   static String facts() {
-    String here = tr("• Your notes, recordings, conversations, words and templates stay on this phone.");
+    String here = tr("• Your recordings, words and templates stay on this phone.");
     String own =
-        tr("• With your own keys nothing goes through a server of this app. To write down what you said, your recording goes straight to OpenRouter with your key, and on to the speech model's provider. If you have templates, the text goes the same way to Jev, a fast model that picks the template you named, with your template names. When you refine it, it goes to the text model, with what you told Dictate & Delegate about you, your words, the template you named and what you attached.\n• In calls, the text of what you say also goes to Jev the same way, to tell whether you're done.\n• A conversation or subtitles go, while they run, to Soniox with your key, or through OpenRouter to ElevenLabs, and their text through OpenRouter to the models that translate, help or read aloud.\n• With your own key for AssemblyAI, ElevenLabs or Anthropic, live transcription or Refine goes straight to that provider instead.");
+        tr("• With your own keys nothing goes through a server of this app. To write down what you said, your recording goes straight to OpenRouter with your key, and on to the speech model's provider. If you have templates, the text goes the same way to Jev, a fast model that picks the template you named, with your template names. When you give it to the built-in assistant, it goes to the text model, with what you told Dictate & Delegate about you, your words, the template you named and what you attached.\n• With an assistant chosen, the text also goes to Jev when it ends with your send word, to tell whether you meant it.\n• While you record, the sound goes to the live service: Soniox with your key, or ElevenLabs through OpenRouter. What is translated or read aloud goes through OpenRouter to the models that do it.\n• With your own Anthropic key, the built-in assistant goes straight to Anthropic instead.");
     String cloud =
-        tr("• In cloud mode, what you dictate, refine or say in a conversation goes through the server you were invited to, and from there to the same providers. The server keeps no speech and no text, only your name, your devices, and how many credits were used when and for what.\n• With your own key for AssemblyAI or ElevenLabs, live transcription in calls goes straight to that provider.");
+        tr("• In cloud mode, what you record and give to the built-in assistant goes through the server you were invited to, and from there to the same providers. The server keeps no speech and no text, only your name, your devices, and how many credits were used when and for what.");
     return here
         + "\n"
         + (Cloud.on() ? cloud : own)
         + "\n"
-        + tr("• If you connect an assistant, what you say to it goes to the address of its link: calls, dictations you send, with what you attached, and failure reports.")
+        + tr("• If you connect an assistant, what you say to it goes to the address of its link: what you hand to it, with what you attached, and failure reports.")
         + "\n"
         + (BuildConfig.BETA ? tr("• About once a day the app asks the beta's server whether there is a newer version, also with your own keys.") : tr("• About once a day the app asks GitHub whether there is a newer version."))
         + " "

@@ -180,12 +180,6 @@ final class NoteFlow {
     return Delivery.DUE;
   }
 
-  /** Whether a try may start now: by itself (confirmed false) only when DUE; the user's Send also when waiting or old. */
-  static boolean maySend(JSONObject n, long now, boolean confirmed) {
-    Delivery d = delivery(n, now);
-    return d == Delivery.DUE || confirmed && (d == Delivery.WAITING || d == Delivery.NEEDS_OK);
-  }
-
   /** A try starts: its request ID (the note's first one, kept for every try) is saved before anything goes out. */
   static void beginSend(JSONObject n, String request, int assistant, long now) throws Exception {
     n.remove("chiefUnanswered");
@@ -297,7 +291,8 @@ final class NoteFlow {
    */
   static final String[] OWNED = {
     "intent", "intentDropped", "chiefOkAt", "stoppedAt", "route", "assistant", "chiefRequest", "chiefSending", "chiefTries", "chiefFailed",
-    "chiefFailedAt", "chiefLastTry", "chiefQueued", "chiefNextTry", "chiefThread", "chiefSent", "chiefWaits", "chiefUnanswered", "chiefReply", "chiefReplyAt", "chiefReplyN", "chiefReplyTitle", "chiefReplyTaken"
+    "chiefFailedAt", "chiefLastTry", "chiefQueued", "chiefNextTry", "chiefThread", "chiefSent", "chiefWaits", "chiefUnanswered", "chiefReply", "chiefReplyAt", "chiefReplyN", "chiefReplyTitle", "chiefReplyTaken",
+    "chat", "chatAsk", "parts"
   };
 
   /** Takes over the OWNED fields (and log entries it lacks) from saved into mine. */
@@ -367,7 +362,7 @@ final class NoteFlow {
     }
     return switch (d) {
       case NONE -> new Status(tr("Written down."), false);
-      case NEEDS_TRANSCRIPT -> new Status(prefix + tr("waiting for the transcript."), false);
+      case NEEDS_TRANSCRIPT -> new Status(prefix + tr("waiting to be written down."), false);
       case SENDING -> new Status(tr("Sending to %1$s…", to), false);
       case DUE -> new Status(tr("Going to %1$s now.", to), false);
       case WAITING -> n.has("chiefWaits")

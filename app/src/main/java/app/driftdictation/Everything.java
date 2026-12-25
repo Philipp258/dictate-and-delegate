@@ -27,7 +27,7 @@ import org.json.JSONObject;
 final class Everything {
   private Everything() {}
 
-  static final String TECHNICAL = "dictate-and-delegate-technical.txt.gz", CALLS = "dictate-and-delegate-calls.txt.gz";
+  static final String TECHNICAL = "dictate-and-delegate-technical.txt.gz";
 
   /** Longer recordings stay here, unread: too big for the memory to encode them. */
   static final long LONGEST = AudioFiles.BYTES_PER_SECOND * 300L;
@@ -81,7 +81,7 @@ final class Everything {
   }
 
   /** Puts it together as it is now. Not on the main thread. */
-  static void prepare(Context c, boolean calls, boolean audio) throws Exception {
+  static void prepare(Context c, boolean audio) throws Exception {
     synchronized (Everything.class) {
       if (waiting(c)) throw new IOException(tr("One is still on its way."));
       File dir = folder(c);
@@ -89,12 +89,7 @@ final class Everything {
       if (!dir.mkdirs() && !dir.isDirectory()) throw new IOException(tr("Dictate & Delegate couldn't read or write its files. Check available storage, then retry."));
       List<String> about = new ArrayList<>(), left = new ArrayList<>();
       write(dir, TECHNICAL, gzip(technical(c)));
-      about.add(TECHNICAL + ": network log, the recent notes' steps without their text, technical data that hasn't gone yet, settings that matter");
-      if (calls) {
-        // The second assistant's calls are none of the first one's business.
-        write(dir, CALLS, gzip(HandsFreeLog.callsWith(HandsFreeService.log(c), 0, !Assistants.ready(c).contains(1))));
-        about.add(CALLS + ": what the calls heard and did, with what was said");
-      }
+      about.add(TECHNICAL + ": network log, the recent recordings' steps without their text, technical data that hasn't gone yet, settings that matter");
       int total = 0;
       if (audio)
         for (File f : recordings(c)) {

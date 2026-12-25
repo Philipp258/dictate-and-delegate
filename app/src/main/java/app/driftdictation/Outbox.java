@@ -309,20 +309,6 @@ final class Outbox {
     }
   }
 
-  /** A call message got through: earlier ones that failed went with it. */
-  static void callsArrive(Context context, int assistant) {
-    java.util.List<String> keys = new ArrayList<>();
-    synchronized (LOCK) {
-      JSONArray list = failures(context);
-      for (int i = 0; i < list.length(); i++) {
-        JSONObject f = list.optJSONObject(i);
-        if (f.optString("key").startsWith("call:") && !f.has("resolved") && f.optInt("assistant", NONE) == assistant) keys.add(f.optString("key"));
-      }
-    }
-    for (String key : keys) resolved(context, key);
-    if (assistant == 0) for (String key : Telemetry.open("call:")) Telemetry.settled(key, "call"); // Those that went as data already.
-  }
-
   /** What you asked to report still waits. */
   static boolean asked(Context context) {
     JSONArray list = failures(context);
@@ -615,7 +601,7 @@ final class Outbox {
     next = Math.min(next, Everything.next(context));
     // The longer the newest of it waits, the rarer: an assistant that's off overnight costs no battery all night.
     if (Link.pending(context)) next = Math.min(next, now + Math.max(60_000, Math.min(3600_000, Link.waiting(context) / 4)));
-    if (Link.visits(context)) next = Math.min(next, now + 15 * 60_000L);
+    if (Link.visits(context)) next = Math.min(next, now + Link.VISIT_EVERY_MS);
     if (next != Long.MAX_VALUE) schedule(context, Math.max(0, next - now));
   }
 

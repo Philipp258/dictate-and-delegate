@@ -17,9 +17,8 @@ import org.json.JSONObject;
 
 /**
  * An assistant's link on this phone: the one link the user pasted (in the Vault), the connection
- * over it (LinkClient, its state in a file), and where what comes over it goes: what is to be said
- * into the call going on, text to insert onto the note that asked for it, and what becomes of a
- * message onto its note. The app knows nothing of what is behind it but the name it gives itself
+ * over it (LinkClient, its state in a file), and where what comes over it goes: into the chat that
+ * asked (ChatHub), or, for notes from before there were chats, onto the note. The app knows nothing of what is behind it but the name it gives itself
  * and the page it offers to open.
  */
 final class Link implements LinkClient.Listener {
@@ -34,15 +33,6 @@ final class Link implements LinkClient.Listener {
   final Context context;
   final int assistant;
   final LinkClient client;
-
-  /** The call going on over this link: its session and ID. */
-  private volatile HandsFreeSession call;
-  private volatile String callId = "";
-
-  /** The panel that waits for the answer to a request. */
-  record Wanting(int assistant, String request, java.util.function.Consumer<String> text, java.util.function.Consumer<String> failed, java.util.function.Consumer<String> away) {}
-
-  private static volatile Wanting wanting;
 
   private Link(Context context, int assistant, LinkClient.Address address) throws IOException {
     this.context = context;
@@ -155,7 +145,7 @@ final class Link implements LinkClient.Listener {
     for (int other = 0; other < Assistants.COUNT; other++)
       if (other != assistant && ready(c, other) && link.equals(vault.get(Assistants.key(other, ADDRESS)))) throw new IOException(tr("%1$s uses this link already. Ask for one of its own.", Assistants.name(c, other)));
     if (ready(c, assistant) && link.equals(vault.get(Assistants.key(assistant, ADDRESS)))) return test(c, assistant);
-    if (HandsFreeService.callWith() == assistant) throw new IOException(tr("A call with %1$s is on. End it first.", Assistants.name(c, assistant)));
+    if (ChatHub.get(c).callWith() == assistant) throw new IOException(tr("%1$s is chosen in the recording going on. Stop it first.", Assistants.name(c, assistant)));
     String[] name = {null, "", ""}, key = {a.key()};
     LinkClient trial =
         client(
@@ -256,12 +246,12 @@ final class Link implements LinkClient.Listener {
 
   /** The link is used no more: what hasn't arrived becomes notes first. Throws when that isn't possible. */
   static void forget(Context c, int assistant) throws IOException {
-    if (HandsFreeService.callWith() == assistant) throw new IOException(tr("A call with %1$s is on. End it first.", Assistants.name(c, assistant)));
+    if (ChatHub.get(c).callWith() == assistant) throw new IOException(tr("%1$s is chosen in the recording going on. Stop it first.", Assistants.name(c, assistant)));
     synchronized (LINKS) {
       letGo(c, assistant);
       new Vault(c).remove(Assistants.key(assistant, ADDRESS));
       SharedPreferences.Editor e = settings(c).edit();
-      for (String k : new String[] {HOST, NAME, OPEN, ACCEPTS, SINCE, MEETING_OVER}) e.remove(Assistants.key(assistant, k));
+      for (String k : new String[] {HOST, NAME, OPEN, ACCEPTS, SINCE, "meetingOver"}) e.remove(Assistants.key(assistant, k));
       e.commit();
     }
     Outbox.forget(c, assistant);
@@ -301,7 +291,7 @@ final class Link implements LinkClient.Listener {
   private static void letGo(Context c, int assistant) throws IOException {
     Link l = quietly(c, assistant);
     if (l != null) {
-      if (!l.client.giveUp(tr("its link was changed before it went"), tr("its link was changed before the answer came"))) throw new IOException(tr("What hasn't been sent yet couldn't be kept as notes. Check available storage, then retry."));
+      if (!l.client.giveUp(tr("its link was changed before it went"), tr("its link was changed before the answer came"))) throw new IOException(tr("What hasn't been sent yet couldn't be kept as recordings. Check available storage, then retry."));
       l.client.stop();
     }
     LINKS[assistant] = null;
@@ -347,7 +337,7 @@ final class Link implements LinkClient.Listener {
   static void look(Context c) {
     settle(c);
     each(c, l -> {
-      if (l.client.awaits() || l.client.pending() || meetingOver(c, l.assistant, LOOK_MS)) l.client.hold("look", 60_000);
+      if (l.client.awaits() || l.client.pending()) l.client.hold("look", 60_000);
     });
   }
 
@@ -467,36 +457,17 @@ final class Link implements LinkClient.Listener {
 
   // ------------------------------------------------------------------ the call
 
-  /** A call begins: what comes for it goes to its session. */
-  void call(HandsFreeSession session, String id) throws IOException {
-    call = session;
-    callId = id;
-    try {
-      client.callStarted(id, System.currentTimeMillis());
-    } catch (IOException ex) {
-      call = null;
-      throw ex;
-    }
+  /** Reading aloud is on: the assistant is told it's in a call. */
+  void call(String id) throws IOException {
+    client.callStarted(id, System.currentTimeMillis());
   }
 
-  /** It ended at that time: told once, with what you didn't hear. Waits at most ms; what isn't there then goes by itself. */
-  void callEnded(HandsFreeSession session, String id, long at, List<LinkClient.Missed> missed, long ms) throws Exception {
-    try {
-      String frame = client.callEnded(id, at, missed);
-      if (!frame.isEmpty()) client.await(frame, Math.min(ms, 5_000), ms);
-    } finally {
-      if (call == session) {
-        call = null;
-        client.release(LinkClient.CALL);
-      }
-      if (client.pending()) Outbox.soon(context, 5_000);
-    }
-  }
-
-  /** It isn't tried by itself any more, only with your next message. */
-  boolean givenUp() {
-    LinkClient.Block b = client.block();
-    return b != LinkClient.Block.NONE && b != LinkClient.Block.KEY;
+  /** It's over: told once, with what you didn't hear. It goes by itself. */
+  void callEnded(String id, long at, List<LinkClient.Missed> missed) {
+    client.callEnded(id, at, missed);
+    client.hold("call over", 20_000);
+    client.release(LinkClient.CALL);
+    if (client.pending()) Outbox.soon(context, 5_000);
   }
 
   /** Why the call's connection is gone, "" while it's there or only just went. */
@@ -505,51 +476,6 @@ final class Link implements LinkClient.Listener {
       case NONE -> words(client.why());
       default -> why(client, host(context, assistant));
     } : "";
-  }
-
-  // ------------------------------------------------------------------ a meeting
-
-  /** When a meeting with this assistant was last over (wall clock). */
-  private static final String MEETING_OVER = "meetingOver";
-
-  /** Its last page, or that it isn't finished, may still come: looked for every 15 minutes this long, and for a day whenever the app is opened. */
-  private static final long VISIT_MS = 2 * 60 * 60_000L, LOOK_MS = 24 * 60 * 60_000L;
-
-  private static boolean meetingOver(Context c, int assistant, long within) {
-    long ago = System.currentTimeMillis() - settings(c).getLong(Assistants.key(assistant, MEETING_OVER), 0);
-    return ready(c, assistant) && ago >= 0 && ago < within;
-  }
-
-  static boolean visits(Context c) {
-    for (int a = 0; a < Assistants.COUNT; a++) if (meetingOver(c, a, VISIT_MS)) return true;
-    return false;
-  }
-
-  /** In the background after a meeting: connected for a moment, so what waits there comes. Takes up to 25 s. */
-  static void visit(Context c) {
-    for (int a = 0; a < Assistants.COUNT; a++) {
-      Link l = meetingOver(c, a, VISIT_MS) ? quietly(c, a) : null;
-      if (l == null || l.client.connected()) continue;
-      l.client.hold("visit", 30_000);
-      try {
-        for (int i = 0; i < 100 && !l.client.connected(); i++) Thread.sleep(200);
-        if (l.client.connected()) Thread.sleep(3_000);
-        for (int i = 0; i < 100 && Transcripts.get(c).fetching(); i++) Thread.sleep(200);
-      } catch (InterruptedException ex) {
-        return;
-      } finally {
-        l.client.release("visit");
-      }
-    }
-  }
-
-  /** Something of a meeting: kept here until it's there. The connection stays for the page that follows it. */
-  void meeting(JSONObject frame) throws IOException {
-    client.meeting(frame);
-    client.hold("meeting", Meeting.AFTER_MS);
-    if (!frame.optString("state").equals("ended")) return;
-    settings(context).edit().putLong(Assistants.key(assistant, MEETING_OVER), System.currentTimeMillis()).apply();
-    Outbox.soon(context, 5_000);
   }
 
   // ------------------------------------------------------------------ what goes
@@ -580,6 +506,66 @@ final class Link implements LinkClient.Listener {
       client.release("send");
     }
   }
+
+  /**
+   * A message of a chat with what belongs to it. It's kept until it's there and goes again by itself;
+   * waits a while for that. Throws Later when it isn't there yet, and why when it isn't taken.
+   */
+  void turn(String request, String ofCall, String text, long at, List<LinkClient.Missed> missed, JSONArray parts, List<String> pasted, List<Attachments.Binary> files) throws Exception {
+    client.hold("send", WAIT_MS * 3);
+    try {
+      JSONArray named = new JSONArray();
+      for (String p : pasted) parts.put(new JSONObject().put("kind", "pasted").put("text", p));
+      for (String f : upload(request, files, named)) parts.put(new JSONObject().put("kind", "context").put("from", "Dictate & Delegate").put("text", "Attached, but it couldn't be passed on: " + f));
+      client.said(request, ofCall.isEmpty() ? "dictation" : "call", ofCall, text, at, missed, parts, named, true);
+      try {
+        client.await(request, GONE_MS, WAIT_MS);
+      } catch (LinkClient.Refused no) {
+        client.back(request);
+        throw no;
+      }
+      client.hold("answer", ANSWER_MS);
+    } finally {
+      client.release("send");
+      settings(context).edit().putLong(Assistants.key(assistant, ASKED), System.currentTimeMillis()).apply();
+      Outbox.soon(context, client.pending() ? 60_000 : VISIT_EVERY_MS);
+    }
+  }
+
+  /** Setting: when it was last asked something. */
+  private static final String ASKED = "linkAsked";
+  /** An answer that takes long is looked for this often, for this long; later it comes when you open the app. */
+  static final long VISIT_EVERY_MS = 15 * 60_000, VISIT_MS = 6 * 3600_000;
+
+  private static boolean awaited(Context c, int assistant, Link l) {
+    long ago = System.currentTimeMillis() - settings(c).getLong(Assistants.key(assistant, ASKED), 0);
+    return l != null && l.client.awaits() && ago >= 0 && ago < VISIT_MS;
+  }
+
+  static boolean visits(Context c) {
+    for (int a = 0; a < Assistants.COUNT; a++) if (awaited(c, a, quietly(c, a))) return true;
+    return false;
+  }
+
+  /** In the background: connected for a moment, so an answer that waits there comes. Takes up to 25 s. */
+  static void visit(Context c) {
+    for (int a = 0; a < Assistants.COUNT; a++) {
+      Link l = quietly(c, a);
+      if (!awaited(c, a, l) || l.client.connected()) continue;
+      l.client.hold("visit", 30_000);
+      try {
+        for (int i = 0; i < 100 && !l.client.connected(); i++) Thread.sleep(200);
+        if (l.client.connected()) Thread.sleep(3_000);
+      } catch (InterruptedException ex) {
+        return;
+      } finally {
+        l.client.release("visit");
+      }
+    }
+  }
+
+  /** After a message the connection stays this long for its answer. */
+  private static final long ANSWER_MS = 10 * 60_000;
 
   /** A failure report, or the app's logs, for whoever looks after it. */
   Sent report(String id, String text, List<Attachments.Binary> files) throws Exception {
@@ -650,30 +636,28 @@ final class Link implements LinkClient.Listener {
         .putString(Assistants.key(assistant, OPEN), open)
         .putString(Assistants.key(assistant, ACCEPTS), String.join(" ", accepts))
         .apply();
-    HandsFreeSession s = call;
-    if (s != null) s.reaching(false);
     if (Outbox.waiting(context) || Outbox.failuresWaiting(context) > 0) Outbox.worked(context, assistant);
+  }
+
+  private ChatHub chats() {
+    return ChatHub.get(context);
   }
 
   @Override
   public void connection(boolean up, String why) {
-    if (up) Transcripts.get(context).online();
-    HandsFreeSession s = call;
-    if (s == null) return;
-    s.reaching(false);
-    s.connectionGone(up ? "" : trouble(), !givenUp());
+    chats().connection(assistant, up ? "" : trouble());
   }
 
   @Override
   public void say(long n, String to, String ofCall, String text, long at, boolean late) {
     if (!to.isEmpty()) Telemetry.answered(to, at);
-    HandsFreeSession s = call;
-    if (s != null && !ofCall.isEmpty() && ofCall.equals(callId)) s.reply(to, text, at, n, to.isEmpty(), late);
+    if (!chats().came(assistant, n, to, ofCall, text, false, true)) NetLog.event("link: an answer to nothing that is there", "", "", "", to);
   }
 
   @Override
   public boolean insert(long n, String to, String title, String text, long at) {
     if (!to.isEmpty()) Telemetry.answered(to, at);
+    if (chats().knows(to)) return chats().came(assistant, n, to, "", text, true, false);
     try {
       boolean[] onNote = {false};
       if (!to.isEmpty())
@@ -695,10 +679,6 @@ final class Link implements LinkClient.Listener {
       Problems.textNotStored(context, assistant, DictationService.friendly(ex));
       return false;
     }
-    HandsFreeSession s = call;
-    if (s != null) s.inserted(to);
-    Wanting w = wanting;
-    if (w != null && w.assistant() == assistant && w.request().equals(to)) w.text().accept(text);
     return true;
   }
 
@@ -713,73 +693,23 @@ final class Link implements LinkClient.Listener {
 
   @Override
   public void done(String to) {
-    HandsFreeSession s = call;
-    if (s != null) s.done(to);
+    if (chats().knows(to)) chats().sent(ChatHub.chatOf(to), to, Chat.Sent.ANSWERED, "");
   }
 
-  /** Messages of a call whose note is still to be written (from their first try on): what is to be noted on it meanwhile. */
-  private final java.util.Map<String, List<Runnable>> comes = new java.util.HashMap<>();
-
-  /** A message of a call is on its way; its note is written once it's known how it stands (noted). */
-  void comes(String request) {
-    synchronized (comes) {
-      comes.putIfAbsent(request, new ArrayList<>());
-    }
-  }
-
-  /** Its note is written, or none is: what came in meanwhile goes onto it now. */
-  void noted(String request) {
-    List<Runnable> then;
-    synchronized (comes) {
-      then = comes.remove(request);
-    }
-    if (then != null) for (Runnable r : then) r.run();
-  }
-
-  /** Runs it now, or once the message's note is there. */
-  private void onNote(String request, Runnable r) {
-    synchronized (comes) {
-      List<Runnable> then = comes.get(request);
-      if (then != null) {
-        then.add(r);
-        return;
-      }
-    }
-    r.run();
-  }
+  /** Frames of a meeting that an older version of the app left: nothing waits for them any more. */
+  @Override
+  public void meeting(String id, String cause) {}
 
   @Override
-  public void meeting(String id, String cause) {
-    String why = cause == null || !cause.isEmpty() ? cause : tr("it couldn't be sent for %1$d days", (int) (LinkClient.GONE_FOR_GOOD_MS / 86_400_000));
-    // Told only now that it's over (there was no connection): what comes last is looked for from now on.
-    String over = Assistants.key(assistant, MEETING_OVER);
-    if (why == null && settings(context).getLong(over, 0) > 0) settings(context).edit().putLong(over, System.currentTimeMillis()).apply();
-    Transcripts.get(context).came(feed -> {
-      if (why == null) feed.arrived(id);
-      else feed.lost(id, why);
-    });
-  }
-
-  @Override
-  public void page(String meeting, String file, String open) {
-    Transcripts.get(context).page(meeting, file, open);
-  }
+  public void page(String meeting, String file, String open) {}
 
   @Override
   public void failed(String to, String why, boolean again) {
-    if (!Meeting.transcriptOf(to).isEmpty()) {
-      meeting(to, why);
+    Telemetry.problem("chief:" + to, "message", "not answered");
+    if (chats().knows(to)) {
+      chats().sent(ChatHub.chatOf(to), to, Chat.Sent.FAILED, why);
       return;
     }
-    onNote(to, () -> noteFailed(to, why));
-    Telemetry.problem("chief:" + to, "message", "not answered");
-    HandsFreeSession s = call;
-    if (s != null) s.failed(to, why);
-    Wanting w = wanting;
-    if (w != null && w.assistant() == assistant && w.request().equals(to)) w.failed().accept(why);
-  }
-
-  private void noteFailed(String to, String why) {
     try {
       DictationService.changeByRequest(
           context,
@@ -797,31 +727,22 @@ final class Link implements LinkClient.Listener {
 
   @Override
   public void state(String to, String what, String why) {
-    if (!Meeting.transcriptOf(to).isEmpty()) {
-      if (what.equals("delivered")) Transcripts.get(context).came(feed -> feed.goesOn(to));
-      return;
-    }
-    settings(context).edit().putLong("historyRevision", System.nanoTime()).apply(); // Its note says that it waits.
     String away = what.equals("waiting") ? (why.isEmpty() ? tr("no answer") : why) : "";
-    HandsFreeSession s = call;
-    if (s != null && s.ours(to)) s.assistantAway(away);
-    Wanting w = wanting;
-    if (w != null && w.assistant() == assistant && w.request().equals(to)) w.away().accept(away);
+    if (chats().knows(to)) chats().sent(ChatHub.chatOf(to), to, Chat.Sent.THERE, away);
+    else settings(context).edit().putLong("historyRevision", System.nanoTime()).apply(); // Its note says that it waits.
   }
 
   @Override
   public void arrived(JSONObject said, long made) {
     String id = said.optString("id");
-    onNote(id, () -> noteArrived(said, made));
+    long now = System.currentTimeMillis();
+    if (chats().knows(id)) {
+      Telemetry.message(assistant, ChatHub.chatOf(id), id, now - made, now - made, 1, !said.optString("call").isEmpty(), null);
+      chats().sent(ChatHub.chatOf(id), id, Chat.Sent.THERE, "");
+      return;
+    }
     Outbox.resolved(context, "call:" + id);
-    HandsFreeSession s = call;
-    if (s != null) s.arrived(id);
-  }
-
-  private void noteArrived(JSONObject said, long made) {
-    String id = said.optString("id");
     try {
-      long now = System.currentTimeMillis();
       if (!DictationService.changeByRequest(context, id, e -> NoteFlow.sendDone(e.json, now))) {
         HistoryEntry e = note(said, made);
         NoteFlow.sendDone(e.json, now);
@@ -835,10 +756,11 @@ final class Link implements LinkClient.Listener {
   @Override
   public boolean stays(JSONObject said, long made, String why) {
     String id = said.optString("id"), reason = why.isEmpty() ? tr("it couldn't be sent for %1$d minutes", (int) (LinkClient.FRESH_MS / 60_000)) : why;
-    long now = System.currentTimeMillis();
-    synchronized (comes) {
-      if (comes.containsKey(id)) return false; // Its note is just being written: asked again in a moment.
+    if (chats().knows(id)) {
+      chats().sent(ChatHub.chatOf(id), id, Chat.Sent.FAILED, reason);
+      return true;
     }
+    long now = System.currentTimeMillis();
     try {
       HistoryEntry[] kept = {null};
       DictationService.Change change =
@@ -857,8 +779,6 @@ final class Link implements LinkClient.Listener {
       NetLog.event("link: an unsent message couldn't become a note", "", ex.getClass().getSimpleName(), "", id);
       return false;
     }
-    HandsFreeSession s = call;
-    if (s != null) s.stays(id, reason);
     return true;
   }
 
@@ -872,13 +792,6 @@ final class Link implements LinkClient.Listener {
     e.json.put("created", made).put("text", text).put("raw", text).put("original", text).put("status", "complete").put("requests", 1).put("handsFree", true)
         .put("call", call).put("route", "chief").put("assistant", assistant).put("chiefRequest", request);
     return e;
-  }
-
-  // ------------------------------------------------------------------ the panel and the notes
-
-  /** The panel waits for the answer to this request (null: no more). */
-  static void wanting(Wanting w) {
-    wanting = w;
   }
 
   /** You took a text (inserted, copied or opened it): told once. Not on the main thread's time. */

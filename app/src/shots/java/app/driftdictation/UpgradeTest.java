@@ -196,8 +196,6 @@ public class UpgradeTest {
     vault.put(OpenRouter.KEY, "sk-or-v1-made-up");
     if (Boolean.getBoolean("upgrade.more")) {
       vault.put(Anthropic.KEY, "sk-ant-made-up");
-      vault.put(StreamingSpeech.ASSEMBLYAI_KEY, "assembly-made-up");
-      vault.put(StreamingSpeech.ELEVENLABS_KEY, "eleven-made-up");
     }
     vault.put(Assistants.key(0, Link.ADDRESS), "http://127.0.0.1:9/#made-up-key");
     vault.put(Assistants.key(1, Link.ADDRESS), "http://127.0.0.1:9/second/#another-key");
@@ -210,13 +208,12 @@ public class UpgradeTest {
         .putString(TextModel.PREF_MODEL, "google/gemini-3.8-flash")
         .putString(TextModel.PREF_NAME, "Gemini 3.8 Flash")
         .putString("processingPrompt", "Write it short.")
-        .putString(HandsFree.SEND_WORDS, "over, send it")
-        .putInt(HandsFree.PAUSE_MS, 1700)
-        .putFloat(HandsFree.GATE, 0.02f)
+        .putString(SendWord.SEND_WORDS, "over, send it")
+        .putInt(ChatHub.MINUTES, 5)
         .putString(TalkAccessibility.VOLUME_KEY, TalkAccessibility.DOWN)
         .putInt(TalkAccessibility.HOLD_MS, 700)
-        .putString("bubbleMode", "recording")
-        .putInt("bubbleOpacity", 80)
+        .putString(Assistants.key(0, "linkHost"), "127.0.0.1")
+        .putString(Assistants.key(1, "linkHost"), "127.0.0.1")
         .putString(Assistants.key(0, Link.NAME), "Ada")
         .putString(Assistants.key(1, Link.NAME), "Bo")
         .commit();
@@ -226,8 +223,8 @@ public class UpgradeTest {
     p.setAbout("I live by the river and write short emails.");
     p.setTopics(List.of("Writing"));
     Templates t = new Templates(app);
-    t.save("", "Landlord email", "Dear …,\n\nkind regards");
-    t.save("", "Müsli „Rezept“", "Hafer, Nüsse, 'Milch' & <Honig>");
+    t.save("t1", "Landlord email", "Dear …,\n\nkind regards");
+    t.save("t2", "Müsli „Rezept“", "Hafer, Nüsse, 'Milch' & <Honig>");
     long at = 1_790_000_000_000L;
     try (HistoryStore h = new HistoryStore(app)) {
       for (int i = 0; i < 40; i++) {
@@ -246,14 +243,21 @@ public class UpgradeTest {
     Files.write(sound.toPath(), new byte[AudioFiles.BYTES_PER_SECOND]);
     new AudioArchive(app).retain("00000000-0000-4000-8000-000000000045", sound);
     new Attachments(app).addText("An offer to reply to");
-    LiveTranscript.Store store = new LiveTranscript.Store(new File(app.getFilesDir(), "transcripts"));
-    for (int i = 0; i < 3; i++) {
-      LiveTranscript.Transcript x = new LiveTranscript.Transcript("transcript-" + i, at + i * 86_400_000L);
-      x.add(new LiveTranscript.Turn("A", "Shall we meet at the river?", at + 1000));
-      x.add(new LiveTranscript.Turn("B", "Yes, at ten — „pünktlich“.", at + 2000));
-      x.endedAt = at + i * 86_400_000L + 600_000;
-      x.recordedMs = 590_000;
-      store.save(x);
+    try (HistoryStore h = new HistoryStore(app)) {
+      for (int i = 0; i < 3; i++) {
+        HistoryEntry e = HistoryEntry.create("10000000-0000-4000-8000-00000000001" + i, "openai/gpt-transcribe", 600);
+        Chat c = new Chat();
+        for (Chat.Who who : new Chat.Who[] {Chat.Who.ME, Chat.Who.OTHER, Chat.Who.ASSISTANT}) {
+          Chat.Item x = new Chat.Item();
+          x.who = who;
+          x.number = who == Chat.Who.OTHER ? 2 : 0;
+          x.text = who == Chat.Who.ME ? "Shall we meet at the river?" : who == Chat.Who.OTHER ? "Yes, at ten — „pünktlich“." : "It's in the calendar.";
+          x.at = at + i * 86_400_000L + 1000;
+          c.add(x);
+        }
+        e.json.put("created", at + i * 86_400_000L).put("chat", c.json()).put("text", c.text(Chat::english)).put("status", "complete");
+        h.save(e);
+      }
     }
     prefs.edit().putLong("historyRevision", 1).commit();
     look();
@@ -328,10 +332,9 @@ public class UpgradeTest {
     java.lang.reflect.Field page = MainActivity.class.getDeclaredField("page");
     page.setAccessible(true);
     s.append("The app opens on: ").append(page.get(a)).append('\n');
-    java.lang.reflect.Method show = MainActivity.class.getDeclaredMethod("show", String.class), note = MainActivity.class.getDeclaredMethod("openNote", String.class);
+    java.lang.reflect.Method show = MainActivity.class.getDeclaredMethod("show", String.class);
     show.setAccessible(true);
-    note.setAccessible(true);
-    for (String p : new String[] {"home", "settings", "notes", "key", "anthropic", "about", "words", "models", "refine", "refineModel", "decisions", "templates", "activity", "usage", "start", "handsfree", "hfsettings", "voices", "live", "connect", "setup"}) {
+    for (String p : new String[] {"home", "assistants", "builtin", "settings", "access", "soniox", "key", "anthropic", "about", "words", "models", "service", "send", "sound", "refine", "refineModel", "templates", "activity", "usage", "start", "voices", "connect", "setup"}) {
       show.invoke(a, p);
       for (int i = 0; i < 10; i++) {
         Thread.sleep(30);
@@ -340,36 +343,20 @@ public class UpgradeTest {
       View all = a.getWindow().getDecorView();
       s.append("\n== ").append(p).append('\n');
       texts(all, s);
-      if (List.of("home", "settings", "handsfree").contains(p)) shoot(all, p);
+      if (List.of("home", "settings", "assistants", "builtin").contains(p)) shoot(all, p);
     }
     for (String id : new String[] {"00000000-0000-4000-8000-000000000045", "00000000-0000-4000-8000-000000000017"}) {
-      note.invoke(a, id);
+      MainActivity b = Robolectric.buildActivity(MainActivity.class, new Intent().putExtra("open", "details").putExtra("note", id)).setup().get();
       Thread.sleep(200);
       idle(500);
-      s.append("\n== note ").append(id).append('\n');
-      texts(a.getWindow().getDecorView(), s);
+      s.append("\n== details ").append(id).append('\n');
+      texts(b.getWindow().getDecorView(), s);
     }
-    for (LiveTranscript.Summary x : Transcripts.get(app).store.list(new java.util.ArrayList<>())) {
-      s.append("\n== transcript ").append(x.id()).append(" (").append(x.words()).append(" words)\n");
-      s.append(LiveTranscript.toMarkdown(Transcripts.get(app).store.load(x.id()))).append('\n');
+    try (HistoryStore h = new HistoryStore(app)) {
+      for (HistoryEntry e : h.all()) {
+        s.append("\n== chat ").append(e.id()).append('\n').append(ChatHub.get(app).chat(e).text(Chat::english)).append('\n');
+      }
     }
-    TranscriptActivity l = Robolectric.buildActivity(TranscriptActivity.class).setup().get();
-    idle(300);
-    s.append("\n== live transcript\n");
-    texts(l.getWindow().getDecorView(), s);
-    java.lang.reflect.Field listing = TranscriptActivity.class.getDeclaredField("listing");
-    listing.setAccessible(true);
-    listing.set(l, true);
-    java.lang.reflect.Method render = TranscriptActivity.class.getDeclaredMethod("render");
-    render.setAccessible(true);
-    render.invoke(l);
-    for (int i = 0; i < 10; i++) {
-      Thread.sleep(30);
-      idle(200);
-    }
-    s.append("\n== the list of transcripts\n");
-    texts(l.getWindow().getDecorView(), s);
-    shoot(l.getWindow().getDecorView(), "list");
     return s.toString();
   }
 

@@ -8,7 +8,7 @@ separate reviewer reads each principle and says, for the change, whether it keep
 doesn't touch it. A change that breaks one isn't released. If a principle seems to be in the way,
 ask the maintainer; new principles are the maintainer's to add.
 
-## Calls (hands-free)
+## Talking with an assistant
 
 1. **You can interrupt the assistant; the assistant never interrupts you.**
    Why: you talk to think, with pauses, for as long as you like. A voice that comes in while you're
@@ -36,7 +36,7 @@ ask the maintainer; new principles are the maintainer's to add.
    Check: noise neither stops a reply nor cancels replies for good; your turn starts with 2 words of
    yours; outside your turn a waiting reply plays during noise; in your turn it waits.
    Live text shows your words only after a moment (about 2.2 s measured), so the app waits up to 3 s
-   at the start of a sound (`LIVE_LAG_MS`) before it plays a reply. Slower live text, or one word and
+   at the start of a sound (`NOISE_MS`) before it plays a reply. Slower live text, or one word and
    a pause, can still let a reply start.
    An answer comes in pieces: a sound still going on as one ends doesn't hold the next, only words stop
    the answer. If the next piece comes late, a sound that has just begun still gets its 3 s.
@@ -46,13 +46,14 @@ ask the maintainer; new principles are the maintainer's to add.
 5. **Your turn ends only when you clearly say so, and then fast.**
    Why: a pause isn't an end, however long, and a send word can also be an ordinary word in a
    sentence. So a pause never sends. Only the send word does ("over", or a likely mishearing of it,
-   checked by the decision model), or Send, or ending the call. "Over" acts after 1.5 s of quiet with
+   checked by the decision model), or Send, or ending the recording, or a clock you switched on
+   for it (every so many minutes). "Over" acts after 1.5 s of quiet with
    no word added: when it was meant mid-sentence, the next words usually come within a second.
    Check: no send on a timeout or a pause, however long; only the send word (checked by the decision
-   model), Send or the call's end send; "over" acts within about 2 seconds; a word inside a sentence
+   model), Send, Stop, or the clock you switched on send; "over" acts within about 2 seconds; a word inside a sentence
    doesn't cut you off.
 
-6. **Calls are for giving information and getting information back, not for conversation.**
+6. **Talking with an assistant is for giving information and getting information back, not for conversation.**
    Why: what counts is that everything you say arrives and every answer finds its way back. An
    answer may come later. Small talk to bridge the wait only takes the floor away from you.
    Check: a slow reply is no fault and is shown as waiting; nothing fills the silence.
@@ -82,7 +83,7 @@ ask the maintainer; new principles are the maintainer's to add.
 10. **You choose who you talk to; the app doesn't route by what you say.**
     Why: a button is certain, a guess from your words isn't, and a wrong guess sends something to the
     wrong place.
-    Check: nothing is refined or sent because of its content; the assistant gets the text as you said
+    Check: nothing is changed or sent because of its content; the assistant gets the text as you said
     it.
 
 ## How changes are made
@@ -108,9 +109,9 @@ ask the maintainer; new principles are the maintainer's to add.
 16. **Telling you something later isn't the app's job.**
     Why: it's a dictation app that can hand things to an agent. Reaching you when you aren't using it
     is something your agent can do in its own way, for every channel you have.
-    Check: the app records, sends, reads answers aloud in a call, and offers text to insert while it's
+    Check: the app records, sends, reads answers aloud when you want it, and offers text to insert while it's
     open; it sends no notifications about answers and doesn't read the assistant's conversation
-    otherwise. An answer that comes while you hang up isn't lost: the end of the call names the
+    otherwise. An answer that comes while you hang up isn't lost: the end of the recording names the
     messages whose answers weren't heard, so your agent can tell you.
 
 17. **Android and Mac work the same, unless decided otherwise.**

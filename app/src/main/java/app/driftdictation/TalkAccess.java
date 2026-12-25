@@ -12,8 +12,8 @@ import java.util.function.Supplier;
 import org.json.JSONObject;
 
 /**
- * What the translator (and the live transcript without an AssemblyAI key) connects to: Soniox or Scribe, with own
- * keys or through the cloud, and the text models behind it.
+ * What a recording's live text comes from: Soniox or ElevenLabs Scribe, with own keys or through the
+ * cloud, and the text models that translate beside it.
  */
 final class TalkAccess {
   private TalkAccess() {}
@@ -47,7 +47,7 @@ final class TalkAccess {
     return OpenRouter.hasKey(c) ? "" : tr("Add a key for OpenRouter or Soniox first, or use the cloud (Settings → Cloud or own keys).");
   }
 
-  /** Text models are there: translating Scribe's lines, notes, reading aloud. */
+  /** Text models are there: translating, the built-in assistant, reading aloud. */
   static boolean text(Context c) {
     return OpenRouter.ready(c);
   }
@@ -82,14 +82,10 @@ final class TalkAccess {
 
   static TalkText.Models models(Context context) {
     if (!text(context)) return null;
-    OpenRouter translate = new OpenRouter(context, "translate"), notes = new OpenRouter(context, "notes");
+    OpenRouter translate = new OpenRouter(context, "translate");
     return new TalkText.Models() {
       public JSONObject chat(JSONObject body, String kind) throws Exception {
-        return (kind.equals("notes") ? notes : translate).once(body, 12_000);
-      }
-
-      public JSONObject decide(JSONObject body) throws Exception {
-        return notes.decide(body, 6000);
+        return translate.once(body, 12_000);
       }
 
       public boolean pointless(Exception ex) {

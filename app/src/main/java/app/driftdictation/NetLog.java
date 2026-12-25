@@ -482,17 +482,6 @@ final class NetLog {
     }
   }
 
-  /** The lines since the start of the last calls hands-free calls; the whole log if it holds fewer. */
-  static String lastCalls(String log, int calls) {
-    int from = log.length();
-    for (int i = 0; i < calls; i++) {
-      int at = from == 0 ? -1 : log.lastIndexOf(CALL_STARTED, from - 1);
-      if (at < 0) return log;
-      from = log.lastIndexOf('\n', at) + 1;
-    }
-    return log.substring(from);
-  }
-
   /** What Copy network log copies: a header that says how to read the times, then the lines. */
   static String report(String app, String log) {
     long now = clock.getAsLong();

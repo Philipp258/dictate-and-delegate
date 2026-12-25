@@ -30,10 +30,10 @@ public class JevTest {
   @Test
   public void aWordThatOnlySoundsLikeOverIsAskedAbout() throws Exception {
     List<String> over = List.of("over");
-    JSONObject or = Jev.turnBody("Did it work? Or", over, List.of(), new HandsFreeSession.Ending("Or", 300.0, null)).getJSONObject("questions");
+    JSONObject or = Jev.turnBody("Did it work? Or", over, List.of(), new Jev.Ending("Or", 300.0, null)).getJSONObject("questions");
     assertEquals(Jev.LAST_WORD, or.getJSONObject("last_word").getString("instructions"));
     // "over" itself: as before.
-    assertFalse(Jev.turnBody("Did it work? Over", over, List.of(), new HandsFreeSession.Ending("Over", 300.0, null)).getJSONObject("questions").has("last_word"));
+    assertFalse(Jev.turnBody("Did it work? Over", over, List.of(), new Jev.Ending("Over", 300.0, null)).getJSONObject("questions").has("last_word"));
     assertTrue(Jev.misheard("Did it work? Or", over));
     assertFalse(Jev.misheard("Did it work? Over", over));
     assertFalse(Jev.misheard("Did it work?", over));
@@ -57,7 +57,7 @@ public class JevTest {
     // Not sure, or no answer to it: not sent.
     assertEquals("unfinished", Jev.misheardVerdict(turn("question", unsure)).choice());
     for (double p : new double[] {0.6, 0.65, 0.69})
-      assertTrue(Jev.misheardVerdict(turn("question", unsure.replace("0.6", String.valueOf(p)))).send() < HandsFreeSession.PHRASE_SEND_AT);
+      assertTrue(Jev.misheardVerdict(turn("question", unsure.replace("0.6", String.valueOf(p)))).send() < Jev.SEND_AT);
     assertEquals(0, Jev.misheardVerdict(turn("question", "")).send(), 1e-9);
   }
 

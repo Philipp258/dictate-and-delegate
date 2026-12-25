@@ -16,25 +16,9 @@ public class AssistantsTest {
     assertEquals(0, Assistants.clamp(-3));
     assertEquals(1, Assistants.clamp(7));
     assertNotEquals(Assistants.color(0), Assistants.color(1));
-    assertNotEquals(Assistants.bright(0), Assistants.bright(1));
     // Notes from before 3.7.0 went to the first.
     assertEquals(0, Assistants.of(new JSONObject()));
     assertEquals(1, Assistants.of(new JSONObject().put("assistant", 1)));
-  }
-
-  /** Each assistant's mark on the panel: never the same for both, whatever they're called. */
-  @Test
-  public void theTwoAssistantsNeverShareAMark() {
-    assertArrayEquals(new String[] {"P", "W"}, Assistants.initials(new String[] {"Personal", "Work"}));
-    assertArrayEquals(new String[] {"H", "U"}, Assistants.initials(new String[] {" home", "uptown"}));
-    // Both start alike: two letters, then numbers.
-    assertArrayEquals(new String[] {"Pe", "Pr"}, Assistants.initials(new String[] {"Personal", "Private"}));
-    assertArrayEquals(new String[] {"1", "2"}, Assistants.initials(new String[] {"Work", "Workshop"}));
-    assertArrayEquals(new String[] {"1", "2"}, Assistants.initials(new String[] {"", "Work"}));
-    // A letter made of several characters stays whole.
-    String[] emoji = Assistants.initials(new String[] {"🏠 Home", "💼 Work"});
-    assertEquals("🏠", emoji[0]);
-    assertEquals("💼", emoji[1]);
   }
 
   @Test

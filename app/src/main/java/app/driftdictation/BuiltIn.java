@@ -1,0 +1,120 @@
+package app.driftdictation;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import java.util.ArrayList;
+import java.util.List;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/**
+ * The app's own assistant: a text model that has the chat before it, does what you ask, and without
+ * a request cleans up what you said. It has no tools and keeps nothing between recordings.
+ */
+final class BuiltIn {
+  private BuiltIn() {}
+
+  private static final String ROLE =
+      "You are the assistant inside a voice recording app. A recording is a chat: a speech model writes down what is said (expect the odd misheard word), and the user hands it to you"
+          + " by choosing you. You get the whole chat so far, the newest part last.\n\n";
+
+  static final String TEXT =
+      ROLE
+          + "Usually the user dictated something and wants the finished text of it, to insert where they are writing. How to make it:\n\n"
+          + TextModel.DEFAULT_PROMPT
+          + "\n\nBeyond that:\n"
+          + "- If the user speaks to you instead (asks a question, wants something explained, summarised or worked out), just answer it, briefly, as text.\n"
+          + "- If you already gave a text in this chat and the user says more, give the complete new text with the change or the addition worked in, not only the new part.\n"
+          + "- What was said before you were chosen can be part of the text or only its background: tell from what it is. If several people speak (\"Me: …\", \"Person 2: …\"), it is a"
+          + " conversation: do with it what \"Me\" asks; when nobody asks for anything, summarise it in a few lines.";
+
+  static final String ALOUD =
+      ROLE
+          + "Right now you are being talked with: your answer is read aloud to the user while they keep listening. Answer in the language they speak to you, in short spoken sentences: no lists, no"
+          + " headings, no markdown, no emoji. Say the answer first. Do what is asked with what you know and with what was said in the chat; you have no tools and no internet, so say plainly when"
+          + " something would need them. If the user dictates a text and wants it cleaned up or written, give just that text.";
+
+  /** The conversation up to this message, as the text model gets it: you, and what it answered itself. */
+  static JSONArray messages(Chat chat, String request, Chat.Names names, JSONArray attached) throws JSONException {
+    int last = -1;
+    for (int i = 0; i < chat.items.size(); i++) if (chat.items.get(i).person() && chat.items.get(i).request.equals(request)) last = i;
+    JSONArray out = new JSONArray();
+    StringBuilder user = new StringBuilder();
+    List<Chat.Item> said = new ArrayList<>();
+    for (int i = 0; i <= last; i++) {
+      Chat.Item x = chat.items.get(i);
+      if (x.person()) {
+        said.add(x);
+        continue;
+      }
+      if (x.who != Chat.Who.ASSISTANT || x.text.isBlank()) continue;
+      flush(said, user);
+      if (x.number != Chat.BUILT_IN) paragraph(user, "[" + names.of(x) + ", another assistant, answered: " + x.text.trim() + "]");
+      else {
+        if (user.length() == 0) user.append("[Again, please: another version.]");
+        out.put(new JSONObject().put("role", "user").put("content", user.toString())).put(new JSONObject().put("role", "assistant").put("content", x.text.trim()));
+        user.setLength(0);
+      }
+    }
+    flush(said, user);
+    if (user.length() == 0) user.append("[Again, please: another version.]");
+    Object content = user.toString();
+    if (attached.length() > 0) {
+      JSONArray parts = new JSONArray().put(new JSONObject().put("type", "text").put("text", user.toString()));
+      for (int i = 0; i < attached.length(); i++) parts.put(attached.get(i));
+      content = parts;
+    }
+    return out.put(new JSONObject().put("role", "user").put("content", content));
+  }
+
+  private static void flush(List<Chat.Item> said, StringBuilder to) {
+    String text = Chat.said(said, Chat::english, true);
+    said.clear();
+    if (!text.isEmpty()) paragraph(to, text);
+  }
+
+  private static void paragraph(StringBuilder b, String text) {
+    b.append(b.length() == 0 ? "" : "\n\n").append(text);
+  }
+
+  static String system(boolean aloud, String instructions, String template, boolean attached, String about) {
+    return (aloud ? ALOUD : TEXT)
+        + (instructions.isBlank() ? "" : "\n\nThe user's own instructions, which come first:\n" + instructions)
+        + template
+        + (attached ? TextModel.ATTACHED : "")
+        + (about.isBlank() ? "" : "\n\nAbout the user:\n" + about);
+  }
+
+  /** The user's own instructions for texts, "" when they are the app's. */
+  static String instructions(SharedPreferences prefs) {
+    String p = new Profile(prefs).refinePrompt();
+    return p == null || p.equals(TextModel.DEFAULT_PROMPT) ? "" : p;
+  }
+
+  record Answer(String text, TextModel.Refined by, java.math.BigDecimal jev, String template) {}
+
+  /** One answer. Throws in words for you. */
+  static Answer ask(Context c, Chat chat, String request, boolean aloud, Chat.Names names) throws Exception {
+    SharedPreferences prefs = TalkAccess.prefs(c);
+    JSONArray attached = new Attachments(c).parts(request);
+    Templates templates = new Templates(c);
+    String template = "";
+    java.math.BigDecimal jev = null;
+    List<String> saved = templates.names();
+    if (!saved.isEmpty() && OpenRouter.ready(c)) {
+      List<Chat.Item> mine = new ArrayList<>();
+      for (Chat.Item i : chat.items) if (i.person() && i.request.equals(request)) mine.add(i);
+      try {
+        Jev.Answers a = Jev.ask(c, Chat.said(mine, Chat::english, false), saved);
+        template = a.template();
+        jev = a.cost();
+      } catch (Exception slow) {
+        NetLog.event("template: not asked", "", String.valueOf(slow.getMessage()), "", request);
+      }
+    }
+    String system = system(aloud, instructions(prefs), template.isEmpty() ? "" : templates.prompt(template), attached.length() > 0, new Profile(prefs).context());
+    TextModel.Refined r = TextModel.ask(c, system, messages(chat, request, names, attached));
+    return new Answer(r.text().trim(), r, jev, template);
+  }
+}

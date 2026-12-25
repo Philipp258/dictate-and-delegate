@@ -88,16 +88,6 @@ public class TelemetryTest {
     }
   }
 
-  @Test
-  public void aChiefGetsOnlyItsOwnCalls() {
-    String first = "── call started 10:00 ──\n10:00:01 " + HandsFreeLog.with(0) + "\n10:00:02 mine\n";
-    String second = "── call started 11:00 ──\n11:00:01 " + HandsFreeLog.with(1) + "\n11:00:02 work\n";
-    String old = "── call started 09:00 ──\n09:00:02 from before\n";
-    assertEquals(first, HandsFreeLog.callsWith(old + first + second, 0, false));
-    assertEquals(old + first, HandsFreeLog.callsWith(old + first + second, 0, true));
-    assertEquals("", HandsFreeLog.callsWith("", 0, false));
-  }
-
   private static File pcm(int bytes, int value) throws IOException {
     File f = File.createTempFile("pcm", ".pcm");
     f.deleteOnExit();

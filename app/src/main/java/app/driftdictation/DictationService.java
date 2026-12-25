@@ -2,140 +2,52 @@ package app.driftdictation;
 
 import static app.driftdictation.I18n.tr;
 
-import android.Manifest;
 import android.app.*;
 import android.content.*;
 import android.content.pm.*;
-import android.graphics.PixelFormat;
 import android.os.*;
-import android.provider.Settings;
-import android.view.*;
 import android.widget.*;
 import java.io.*;
 import java.util.concurrent.*;
 import org.json.JSONObject;
 
 /**
- * Recording, transcription and the floating panel. The transcript always comes first; then the
- * panel offers Insert, Refine and a button for each assistant set up. Nothing starts by itself and
- * nothing is routed by what was said: the user taps where it goes (the volume key that started
- * the dictation only puts its assistant first). Jev only says which template a tapped Refine uses,
- * when the dictation names one. Refine and an assistant can be chosen while recording; they run once the
- * transcript is ready.
+ * Writes recordings down with the accurate speech model once they're over: a chat's final text
+ * (ChatHub hands over the sound), a recording kept to retry, a redo with another model. In the
+ * background, each on its own, with its tries and errors on the note. What a note is for goes on
+ * from there: to its assistant (NoteFlow), or back to its chat (ChatHub.written). Also the home of
+ * the notes' common helpers.
  */
 public final class DictationService extends Service {
-  static final String ENABLE = "enable",
-      RECORD = "record",
-      STOP = "stop",
-      RETRY = "retry",
-      HIDE = "hide",
+  static final String RETRY = "retry",
       DISCARD = "discard",
-      CANCEL = "cancel",
-      CONFIGURE = "configure",
       COMPARE = "compare";
-  static final String READY = "ready",
-      RECORDING = "recording",
-      STOPPING = "stopping",
-      UPLOADING = "uploading",
-      COPIED = "copied",
-      ERROR = "error",
-      EMPTY = "empty",
-      /** The panel's recording wasn't written down: kept in the notes, ↻ tries again. */
-      UNFINISHED = "unfinished";
-
-  /** Extra of RECORD: the assistant the volume key that started it is for (RecordActivity.ASSISTANT). */
-  static final String ASSISTANT = RecordActivity.ASSISTANT;
-
-  /** Where Refine and the message to an assistant are for this dictation. */
-  static final String IDLE = "idle", QUEUED = "queued", RUNNING = "running", DONE = "done", FAILED = "failed";
-
-  /** The panel hides after this long without a tap; longer while something is under way. */
-  static final long PANEL_IDLE_MS = 60_000, PANEL_WAIT_MS = 5 * 60_000;
 
   /** Notes change from several threads (upload, Refine, the assistant, the app); one at a time. */
   static final Object NOTES = new Object();
 
-  /** One dictation as the panel sees it. Changed on the main thread only. */
-  static final class Session {
-    volatile String noteId = "", transcript = "", refined = "", reply = "";
-    volatile String refine = IDLE, send = IDLE, template = "", request = "";
-    volatile String message = "";
-    /** Jev answered or isn't asked; until then a queued Refine waits (a template may come). */
-    volatile boolean decided, redo;
-    /** The assistants set up when the dictation started. */
-    volatile java.util.List<Integer> assistants = java.util.List.of();
-    /** The assistant send is about; the one the key chose, -1 none. */
-    volatile int assistant, keyAssistant = -1;
-    volatile TalkAccessibility.Inserted inserted;
-    volatile String insertedKind = "";
-    /** Counts Refine runs; a run whose number is no longer current is ignored when it ends. */
-    volatile int refineRun;
-    /** The transcript is there: queued choices can run (also once it's no longer the panel's). */
-    volatile boolean ready;
-    /**
-     * Sending was queued by the note's own saved intent (a retry, the app starting again), not by a
-     * tap now: it goes only while the note is fresh (NoteFlow).
-     */
-    volatile boolean sendAuto;
-    /** The assistant button was tapped for this dictation (also taken back): the note must say so. */
-    volatile boolean sendTapped;
-  }
-
   static volatile DictationService instance;
   private final Handler main = new Handler(Looper.getMainLooper());
-  private final ExecutorService worker = Executors.newSingleThreadExecutor();
   private final ExecutorService actions = Executors.newFixedThreadPool(3);
-  private final ExecutorService inserter = Executors.newSingleThreadExecutor();
   /** Recordings being written down, each on its own thread: none waits for another. */
   private final ExecutorService transcribers = Executors.newCachedThreadPool();
   /** Jobs done whose result the main thread hasn't taken yet: the service waits for them too. */
   private final java.util.concurrent.atomic.AtomicInteger reporting = new java.util.concurrent.atomic.AtomicInteger();
-  private String state = READY, detail = tr("Tap the bubble to record");
   private volatile boolean alive;
-  private long started;
-  private PcmRecorder recorder;
-  private PowerManager.WakeLock wake;
-  private FloatingPanel bubble;
-  private WindowManager windows;
-  private WindowManager.LayoutParams layout;
   private Vault vault;
   private SharedPreferences prefs;
-  private Session session = new Session();
-  /** Refine, Jev and the message running in the background; the service waits for them. */
+  /** Messages on their way; the service waits for them. */
   private int working;
-  private boolean closing;
-  private int lastWidth;
 
   static File audio(Context context) {
     return new File(context.getNoBackupFilesDir(), "pending.pcm");
   }
 
-  static boolean busy() {
-    return instance != null && instance.isBusy();
-  }
-
-  /** The current dictation's session, for tests and the app; null without a running service. */
-  static Session session() {
-    DictationService s = instance;
-    return s == null ? null : s.session;
-  }
-
-  String state() {
-    return state;
-  }
-
-  /**
-   * The microphone is in use (recording, or saving what was recorded). Writing a recording down
-   * isn't busy: it runs in the background, and a new recording can start meanwhile.
-   */
-  private boolean isBusy() {
-    return RECORDING.equals(state) || STOPPING.equals(state);
-  }
-
-  static void send(Context c, String action) {
-    Intent intent = new Intent(c, DictationService.class).setAction(action);
-    if (instance == null) c.startForegroundService(intent);
-    else c.startService(intent);
+  /** Writes a kept recording down (again), in the background. */
+  static void write(Context c, String noteId) {
+    Intent i = new Intent(c, DictationService.class).setAction(RETRY).putExtra("noteId", noteId);
+    if (instance == null) c.startForegroundService(i);
+    else c.startService(i);
   }
 
   @Override
@@ -147,16 +59,10 @@ public final class DictationService extends Service {
     vault = new Vault(this);
     prefs = getSharedPreferences("settings", MODE_PRIVATE);
     QuietNotifications.initialize(this);
-    // Left from before: a recording the app stopped during (or an older version kept after a
-    // failure) and ones whose writing down was cut off become notes to retry; none blocks.
+    // Left from before: a recording an older version of the app was stopped in, and ones whose
+    // writing down was cut off become notes to retry; none blocks.
     adoptLeftover();
-    java.util.List<String> cutOff = markOrphans(this);
-    windows = getSystemService(WindowManager.class);
-    wake =
-        getSystemService(PowerManager.class)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Dictate & Delegate:dictation");
-    wake.setReferenceCounted(false);
-    resume(cutOff);
+    resume(markOrphans(this));
   }
 
   /**
@@ -181,15 +87,9 @@ public final class DictationService extends Service {
   @Override
   public int onStartCommand(Intent intent, int flags, int startId) {
     try {
-      foreground(RECORDING.equals(state) || STOPPING.equals(state));
-      String action = intent == null ? ENABLE : intent.getAction();
-      if (ENABLE.equals(action)) {
-        prefs.edit().putString("bubbleMode", "always").apply();
-        update();
-      } else if (RECORD.equals(action)) startRecording(intent.getIntExtra(ASSISTANT, -1));
-      else if (STOP.equals(action)) stopRecording(true);
-      else if (CANCEL.equals(action)) cancelRecording();
-      else if (COMPARE.equals(action)) {
+      foreground();
+      String action = intent == null ? "" : String.valueOf(intent.getAction());
+      if (COMPARE.equals(action)) {
         String id = intent.getStringExtra("recordingId"), model = intent.getStringExtra("model");
         if (model == null || model.isBlank()) throw new IOException(tr("Choose a model first."));
         requireKey(this);
@@ -218,742 +118,41 @@ public final class DictationService extends Service {
         retryNote(id);
       } else if (DISCARD.equals(action)) {
         String id = intent.getStringExtra("noteId");
-        boolean all = id == null || id.isEmpty();
-        if (all && !isBusy()) clearPending(); // also a recording left from before
-        for (String i : all ? unfinished(this) : java.util.List.of(id)) discard(this, i);
-        if (UNFINISHED.equals(state) && (id == null || id.isEmpty() || id.equals(session.noteId))) closePanel();
-      } else if (HIDE.equals(action)) {
-        prefs.edit().putString("bubbleMode", "never").apply();
-        update();
-        if (!isBusy()) finishIdle();
-      } else if (CONFIGURE.equals(action)) {
-        update();
-        if (!isBusy() && !"always".equals(mode()) && !done(state) && !UPLOADING.equals(state) && !UNFINISHED.equals(state))
-          finishIdle();
+        for (String i : id == null || id.isEmpty() ? unfinished(this) : java.util.List.of(id)) discard(this, i);
       }
     } catch (Exception ex) {
-      transition(ERROR, friendly(ex));
-    } finally {
-      ResultReceiver callback =
-          intent == null ? null : intent.getParcelableExtra("started", ResultReceiver.class);
-      if (callback != null) callback.send(0, Bundle.EMPTY);
+      Toast.makeText(this, friendly(ex), Toast.LENGTH_LONG).show();
+      String id = intent == null ? null : intent.getStringExtra("noteId");
+      if (id != null) ChatHub.get(this).written(id, friendly(ex));
     }
-    return START_NOT_STICKY; // Never silently restart capture after force-stop, crash or reboot.
+    finishIdle();
+    return START_NOT_STICKY; // Never silently started again after a force-stop, crash or reboot.
   }
 
-  private void foreground(boolean microphone) {
-    startForeground(
-        1,
-        notification(),
-        ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-            | (microphone ? ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE : 0));
+  private void foreground() {
+    startForeground(1, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
   }
 
   private Notification notification() {
-    // Android requires a foreground-service notification object even without posting permission.
     return new Notification.Builder(this, QuietNotifications.CHANNEL)
         .setSmallIcon(app.driftdictation.R.drawable.ic_mic)
-        .setContentTitle(tr("Dictate & Delegate is running"))
-        .setContentText(tr("Use the bubble or open Dictate & Delegate to control dictation."))
+        .setContentTitle(tr("Writing down a recording"))
         .setOngoing(true)
         .setOnlyAlertOnce(true)
         .build();
   }
 
-  /** A new dictation: the panel forgets the last one. */
-  private void newSession() {
-    newSession(-1);
-  }
-
-  /** The same, for a dictation the volume key of an assistant started (-1: none). */
-  private void newSession(int keyAssistant) {
-    stopListening();
-    session = new Session();
-    session.assistants = Assistants.offered(this);
-    session.keyAssistant = session.assistants.contains(keyAssistant) ? keyAssistant : -1;
-    session.assistant = session.keyAssistant >= 0 ? session.keyAssistant : session.assistants.isEmpty() ? 0 : session.assistants.get(0);
-    closing = false;
-  }
-
-  /** Without the panel, a toast says where the user is what the panel would show. */
-  private void transition(String next, String message) {
-    transition(next, message, false);
-  }
-
-  /** The EMPTY state being shown is a recording of only silence (it stays longer). */
-  private boolean silentShown;
-
-  private void transition(String next, String message, boolean alsoToast) {
-    main.removeCallbacks(finishFeedback);
-    state = next;
-    detail = message;
-    update();
-    if ((bubble == null || alsoToast)
-        && (done(next) || ERROR.equals(next) || EMPTY.equals(next)))
-      Toast.makeText(this, message, Toast.LENGTH_LONG).show();
-    if (done(next)) touch();
-    else if (UNFINISHED.equals(next)) main.postDelayed(finishFeedback, PANEL_IDLE_MS);
-    // Only silence: its cause and fix take a moment to read (and act on).
-    else if (EMPTY.equals(next) && silentShown) main.postDelayed(finishFeedback, PANEL_IDLE_MS);
-    else if (ERROR.equals(next) || EMPTY.equals(next)) main.postDelayed(finishFeedback, 3500);
-    else if (READY.equals(next) && !"always".equals(mode())) finishIdle();
-  }
-
-  private void update() {
-    if (!alive) return;
-    prefs.edit().putString("state", state).putString("detail", detail).apply();
-    syncBubble();
-    DictationTile.refresh(this);
-  }
-
-  /** The transcript is ready: the panel offers Insert, Refine and the assistant. */
-  static boolean done(String state) {
-    return COPIED.equals(state);
-  }
-
-  private String mode() {
-    return prefs.getString("bubbleMode", "recording");
-  }
-
-  private final Runnable finishFeedback =
-      () -> {
-        if (ERROR.equals(state)) {
-          finishIdle();
-          return;
-        }
-        if (done(state) || EMPTY.equals(state) || UNFINISHED.equals(state)) {
-          if ("always".equals(mode())) transition(READY, tr("Tap the microphone to record"));
-          else finishIdle();
-        }
-      };
-
-  /**
-   * The panel stays while it's used: it hides after a minute without a tap, or five while Refine
-   * runs or the assistant's text is awaited. Without the panel, the service ends soon after.
-   */
-  private void touch() {
-    main.removeCallbacks(finishFeedback);
-    if (!done(state)) return;
-    boolean waiting =
-        session.refine.equals(RUNNING)
-            || session.send.equals(RUNNING)
-            || (session.send.equals(DONE) && session.reply.isEmpty());
-    main.postDelayed(finishFeedback, bubble == null ? 6000 : waiting ? PANEL_WAIT_MS : PANEL_IDLE_MS);
-  }
-
+  /** Nothing is left to do: it ends by itself. */
   private void finishIdle() {
-    if (isBusy()) return;
-    removeBubble();
-    if (working > 0 || !JOBS.isEmpty() || reporting.get() > 0) {
-      closing = true; // Refine, the assistant or a transcription are still running; their results are saved.
-      return;
-    }
-    stopListening();
+    if (working > 0 || !JOBS.isEmpty() || reporting.get() > 0) return;
     stopForeground(STOP_FOREGROUND_REMOVE);
     stopSelf();
-  }
-
-  private void removeBubble() {
-    if (bubble != null) {
-      windows.removeView(bubble);
-      bubble = null;
-    }
-  }
-
-  /**
-   * A file picker is open (the 📎's Attach a file). Pickers such as Android's photo picker ignore
-   * every tap while another app's window lies over the screen (tapjacking protection), so the
-   * floating panels are taken off until it closes.
-   */
-  static volatile boolean picking;
-
-  static void picking(boolean open) {
-    picking = open;
-    DictationService s = instance;
-    if (s != null) s.main.post(s::syncBubble);
-    HandsFreeService.panelHidden(open);
-  }
-
-  private void syncBubble() {
-    boolean visible =
-        !closing
-            && !picking
-            && ("always".equals(mode()) || ("recording".equals(mode()) && !READY.equals(state)));
-    if (visible && Settings.canDrawOverlays(this)) showBubble();
-    else removeBubble();
-    renderBubble();
-  }
-
-  private final Runnable ticker =
-      new Runnable() {
-        public void run() {
-          if (!alive || !RECORDING.equals(state)) return;
-          renderBubble();
-          main.postDelayed(this, 1000);
-        }
-      };
-
-  private void showBubble() {
-    if (bubble != null || !Settings.canDrawOverlays(this)) return;
-    int[] from = new int[2];
-    bubble =
-        new FloatingPanel(
-            this,
-            new FloatingPanel.Actions() {
-              public void close() {
-                if (RECORDING.equals(state)) cancelRecording();
-                else if (UPLOADING.equals(state)) stopTrying(session);
-                else closePanel();
-              }
-
-              public void record() {
-                if (isBusy()) return;
-                startActivity(
-                    new Intent(DictationService.this, RecordActivity.class)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-              }
-
-              public void retry() {
-                if (!UNFINISHED.equals(state)) return;
-                try {
-                  requireKey(DictationService.this);
-                  retryNote(session.noteId);
-                } catch (Exception ex) {
-                  say(friendly(ex));
-                }
-              }
-
-              public void stop() {
-                if (RECORDING.equals(state)) stopRecording(true);
-              }
-
-              public void call(int assistant) {
-                callAssistant(assistant);
-              }
-
-              public void attach() {
-                // The 📎: add context while recording goes on.
-                startActivity(
-                    new Intent(DictationService.this, AttachActivity.class)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP));
-              }
-
-              public void insert() {
-                if (done(state)) insertText("transcript", session.transcript);
-              }
-
-              public void refine() {
-                tapRefine();
-              }
-
-              public void send(int assistant) {
-                tapAssistant(assistant);
-              }
-
-              public void insertReceived() {
-                if (!session.reply.isEmpty()) insertText("chief", session.reply);
-                tookReply(session);
-              }
-
-              public void tapIcon() {
-                if (isBusy()) return;
-                if (ERROR.equals(state)) {
-                  finishIdle();
-                  startActivity(
-                      new Intent(DictationService.this, MainActivity.class)
-                          .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-                } else
-                  startActivity(
-                      new Intent(DictationService.this, RecordActivity.class)
-                          .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-              }
-            },
-            new FloatingPanel.Drag() {
-              public void start() {
-                from[0] = layout.x;
-                from[1] = layout.y;
-                touch();
-              }
-
-              public void move(float dx, float dy) {
-                if (bubble == null) return;
-                layout.x = from[0] + (int) dx;
-                layout.y = from[1] + (int) dy;
-                clampPosition();
-                windows.updateViewLayout(bubble, layout);
-              }
-
-              public void end() {
-                prefs.edit().putInt("bubbleX", layout.x).putInt("bubbleY", layout.y).apply();
-              }
-            });
-    layout =
-        new WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            // Never focusable: the cursor stays in the app you're in, so Insert lands there.
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
-            PixelFormat.TRANSLUCENT);
-    layout.gravity = Gravity.TOP | Gravity.LEFT;
-    lastWidth = 0;
-    layout.x = prefs.getInt("bubbleX", 16);
-    layout.y = prefs.getInt("bubbleY", 220);
-    clampPosition();
-    windows.addView(bubble, layout);
-    renderBubble();
-  }
-
-  private int dp(int n) {
-    return Math.round(n * getResources().getDisplayMetrics().density);
-  }
-
-  private void clampPosition() {
-    android.graphics.Rect bounds = windows.getCurrentWindowMetrics().getBounds();
-    int width = layout.width > 0 ? layout.width : dp(48);
-    layout.x = Math.max(0, Math.min(layout.x, bounds.width() - width));
-    layout.y = Math.max(dp(32), Math.min(layout.y, bounds.height() - dp(80)));
   }
 
   @Override
   public void onConfigurationChanged(android.content.res.Configuration config) {
     super.onConfigurationChanged(config);
     I18n.init(this); // The language may have changed while the service runs.
-    if (bubble != null) {
-      clampPosition();
-      windows.updateViewLayout(bubble, layout);
-      renderBubble();
-    }
-  }
-
-  private void renderBubble() {
-    if (bubble == null) return;
-    Session s = session;
-    java.util.List<Integer> assistants = new java.util.ArrayList<>(s.assistants);
-    if (!s.send.equals(IDLE) && !assistants.contains(s.assistant)) assistants.add(s.assistant);
-    String[] names = new String[Assistants.COUNT];
-    for (int a = 0; a < names.length; a++) names[a] = Assistants.name(prefs, a);
-    bubble.render(
-        new FloatingPanel.Model(
-            state,
-            RECORDING.equals(state) ? SystemClock.elapsedRealtime() - started : 0,
-            RECORDING.equals(state) ? new Attachments(this).pending().size() : 0,
-            s.refine,
-            s.send,
-            s.assistant,
-            assistants,
-            names,
-            s.keyAssistant,
-            !s.reply.isEmpty(),
-            s.message,
-            prefs.getInt("bubbleOpacity", 65)));
-    // The panel grows and shrinks with its buttons. Android would squeeze a wrap-content overlay
-    // to dialog width, so the window gets the width its buttons need, and stays on screen.
-    int screen = windows.getCurrentWindowMetrics().getBounds().width();
-    bubble.measure(
-        View.MeasureSpec.makeMeasureSpec(screen - dp(16), View.MeasureSpec.AT_MOST),
-        View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
-    int width = bubble.getMeasuredWidth(), x = layout.x;
-    layout.width = width;
-    clampPosition();
-    if (width != lastWidth || x != layout.x) {
-      lastWidth = width;
-      windows.updateViewLayout(bubble, layout);
-    }
-  }
-
-  static boolean bubbleVisible() {
-    return instance != null && instance.bubble != null;
-  }
-
-  /** Where the floating panel is (x, y), or null without one (for the device tests). */
-  static int[] panelPosition() {
-    DictationService s = instance;
-    return s == null || s.bubble == null ? null : new int[] {s.layout.x, s.layout.y};
-  }
-
-  /** Whether the panel shows every button whole and on screen (for the device tests). */
-  static boolean panelFits() {
-    DictationService s = instance;
-    return s != null && s.bubble != null && s.bubble.fits();
-  }
-
-  private void closePanel() {
-    if ("always".equals(mode())) {
-      newSession();
-      transition(READY, tr("Tap the microphone to record"));
-    } else finishIdle();
-  }
-
-  private void say(String message) {
-    session.message = message;
-    renderBubble();
-    touch();
-  }
-
-  // ------------------------------------------------------------------ the panel's choices
-
-  /** Refine: chosen ahead while recording, started once the transcript is ready, then inserted. */
-  private void tapRefine() {
-    Session s = session;
-    switch (s.refine) {
-      case QUEUED -> s.refine = IDLE;
-      case RUNNING -> {}
-      case DONE -> insertText("refined", s.refined);
-      default -> {
-        s.refine = QUEUED;
-        startQueued(s);
-      }
-    }
-    renderBubble();
-    touch();
-  }
-
-  /**
-   * An assistant's button: chosen ahead while recording, sent once the transcript is ready; then
-   * opens the chat. A dictation goes to one assistant: tapping the other's while it's only chosen
-   * moves it there; once it's on its way the other's button is gone.
-   */
-  private void tapAssistant(int assistant) {
-    Session s = session;
-    boolean same = s.assistant == assistant;
-    switch (s.send) {
-      case QUEUED -> {
-        s.sendTapped = true;
-        if (same) {
-          s.send = IDLE;
-          keepIntent(s, -1);
-        } else if (Link.ready(this, assistant) || Assistants.needsLink(this, assistant)) {
-          s.assistant = assistant;
-          keepIntent(s, assistant);
-        } else say(tr("%1$s isn't set up: Settings → Assistant.", Assistants.name(this, assistant)));
-      }
-      case RUNNING -> {}
-      case DONE -> {
-        if (!same) {}
-        else if (Link.open(this, assistant).isEmpty()) say(tr("%1$s offers no page to open.", Assistants.name(this, assistant)));
-        else
-          try {
-            startActivity(
-                Link.view(Link.open(this, assistant)));
-          } catch (ActivityNotFoundException ex) {
-            say(tr("No browser available"));
-          }
-      }
-      default -> {
-        if (s.send.equals(FAILED) && !same) return; // Kept for its own assistant, which sends it again by itself.
-        if (Assistants.needsLink(this, assistant)) {
-          // Your words are kept, meant for it: they go once it has its link, or on your Send.
-          if (RECORDING.equals(state)) s.message = needsLinkText();
-          else openForLink(assistant);
-        } else if (!Link.ready(this, assistant)) {
-          say(tr("%1$s isn't set up: Settings → Assistant.", Assistants.name(this, assistant)));
-          return;
-        }
-        s.assistant = assistant;
-        s.send = QUEUED;
-        s.sendAuto = false;
-        s.sendTapped = true;
-        keepIntent(s, assistant);
-        startQueued(s);
-      }
-    }
-    renderBubble();
-    touch();
-  }
-
-  private static String needsLinkText() {
-    return tr("Your assistant needs a new link. What you said is kept as a note.");
-  }
-
-  /** The page where the link is pasted, saying why it's there. */
-  private void openForLink(int assistant) {
-    MainActivity.handoffMessage = needsLinkText();
-    startActivity(
-        new Intent(this, MainActivity.class)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            .putExtra("open", "connect")
-            .putExtra(RecordActivity.ASSISTANT, assistant));
-  }
-
-  /** Saves intents in the order they're tapped. */
-  private final ExecutorService intents = Executors.newSingleThreadExecutor();
-
-  /**
-   * The assistant button's choice (-1: taken back) is saved at once: on the note once there is
-   * one, else (still recording) for the recording, which hands it to its note. So ✕, a retry, or
-   * Android stopping the app can't lose it.
-   */
-  private void keepIntent(Session s, int assistant) {
-    String id = s.noteId;
-    long now = System.currentTimeMillis();
-    if (id.isEmpty()) {
-      if (assistant < 0) prefs.edit().remove("sessionIntent").commit();
-      else prefs.edit().putString("sessionIntent", "{\"assistant\":" + assistant + ",\"at\":" + now + "}").commit();
-      return;
-    }
-    intents.execute(
-        () -> {
-          try {
-            update(
-                this,
-                id,
-                e -> {
-                  if (assistant < 0) {
-                    if (NoteFlow.dropSend(e.json, now)) NoteFlow.event(e.json, now, "you took back sending it");
-                  } else {
-                    NoteFlow.wantSent(e.json, assistant, now);
-                    NoteFlow.event(e.json, now, "you chose to send it to assistant " + (assistant + 1));
-                  }
-                });
-            prefs.edit().putLong("historyRevision", System.nanoTime()).apply();
-          } catch (Exception ex) {
-            main.post(() -> say(tr("Couldn't save your choice on the note: %1$s", friendly(ex))));
-          }
-        });
-  }
-
-  /**
-   * Runs what's queued, once the transcript is there (Refine also waits for Jev's template, if it's
-   * asked); also for a dictation the panel has moved on from (a recording written down after the
-   * next began).
-   */
-  private void startQueued(Session s) {
-    if (!s.ready || s.noteId.isEmpty()) return;
-    if (s.refine.equals(QUEUED) && s.decided) {
-      s.refine = RUNNING;
-      String template = s.template;
-      int run = ++s.refineRun;
-      work(() -> refined(s, run, refineNote(this, s.noteId, new Profile(prefs), template)));
-    }
-    if (s.send.equals(QUEUED)) {
-      s.send = RUNNING;
-      int assistant = s.assistant;
-      Send mode = s.sendAuto ? Send.AUTO : Send.USER;
-      work(() -> sent(s, sendNote(this, s.noteId, assistant, mode)));
-    }
-    if (session != s) return;
-    renderBubble();
-    touch();
-  }
-
-  private void work(Runnable task) {
-    working++;
-    actions.execute(
-        () -> {
-          try {
-            task.run();
-          } finally {
-            main.post(
-                () -> {
-                  working--;
-                  if (working == 0 && closing) finishIdle();
-                });
-          }
-        });
-  }
-
-  /**
-   * Jev, right after the transcript, only with saved templates: the template the dictation names,
-   * for a tapped Refine. Nothing starts by itself.
-   */
-  private void decide(Session s) {
-    java.util.List<String> templates = new Templates(this).names();
-    String said = s.transcript;
-    if (s.redo || templates.isEmpty()) {
-      s.decided = true;
-      startQueued(s);
-      return;
-    }
-    String id = s.noteId;
-    work(
-        () -> {
-          Jev.Answers a = null;
-          String failed = null;
-          long asked = SystemClock.elapsedRealtime();
-          try {
-            a = Jev.ask(this, said, templates);
-          } catch (Exception ex) {
-            failed = friendly(ex);
-          }
-          Jev.Answers answers = a;
-          String why = failed;
-          long ms = SystemClock.elapsedRealtime() - asked;
-          try {
-            update(
-                this,
-                id,
-                e -> {
-                  JSONObject step = e.step("jev", Jev.MODEL, ms, answers == null ? null : answers.cost(), why);
-                  if (answers != null) {
-                    step.put("answer", Jev.detail(answers));
-                    e.charge(answers.cost());
-                    e.addCost("jevCost", answers.cost());
-                  }
-                });
-          } catch (Exception ignored) {
-            /* The note keeps the transcript; Activity just lacks this step. */
-          }
-          String template = answers == null ? "" : answers.template();
-          main.post(
-              () -> {
-                s.decided = true;
-                s.template = template;
-                startQueued(s);
-                if (session == s) renderBubble();
-              });
-        });
-  }
-
-  /** Refine finished (failure: why, else null). */
-  private void refined(Session s, int run, String failed) {
-    String text = failed == null ? text(this, s.noteId) : "";
-    main.post(
-        () -> {
-          prefs.edit().putLong("historyRevision", System.nanoTime()).apply();
-          if (run != s.refineRun) return; // An older run.
-          if (failed != null) {
-            s.refine = FAILED;
-            s.message = tr("Couldn't refine: %1$s", failed);
-          } else {
-            s.refine = DONE;
-            s.refined = text;
-            try {
-              vault.put("transcript", text);
-            } catch (Exception ignored) {
-              /* Only the last-transcript shortcut. */
-            }
-            // Never on the clipboard by itself: Insert refined, or Copy on the note.
-            s.message = bubble == null ? "" : tr("Refined");
-            if (bubble == null && session == s)
-              Toast.makeText(this, tr("Refined. The text is in Dictate & Delegate."), Toast.LENGTH_LONG).show();
-          }
-          if (session == s) {
-            renderBubble();
-            touch();
-          }
-        });
-  }
-
-  /** The assistant got it (failure: why, else null): the button opens the chat; its text may follow. */
-  private void sent(Session s, String failed) {
-    HistoryEntry e = load(this, s.noteId);
-    main.post(
-        () -> {
-          prefs.edit().putLong("historyRevision", System.nanoTime()).apply();
-          if (failed != null || e == null) {
-            s.send = FAILED;
-            s.message =
-                e != null && e.json.optBoolean("chiefQueued")
-                    ? tr("Not sent yet: %1$s It's tried again by itself for a few minutes; the note says how it stands.", failed == null ? "" : failed)
-                    : tr("Not sent to %1$s: %2$s", Assistants.name(prefs, s.assistant), failed == null ? "" : failed);
-          } else {
-            s.send = DONE;
-            s.request = e.json.optString("chiefRequest");
-            s.message = tr("Sent to %1$s", Assistants.name(prefs, s.assistant));
-            if (bubble == null && session == s) Toast.makeText(this, s.message, Toast.LENGTH_LONG).show();
-            if (session == s && bubble != null) listen(s);
-          }
-          if (session == s) {
-            renderBubble();
-            touch();
-          }
-        });
-  }
-
-  /** While the panel is open: the text for this request goes to it; one that is here already at once. */
-  private void listen(Session s) {
-    Link.wanting(new Link.Wanting(s.assistant, s.request, text -> main.post(() -> offer(s, text)), why -> main.post(() -> unanswered(s, why)), why -> main.post(() -> away(s, why))));
-    HistoryEntry e = load(this, s.noteId);
-    if (e == null) return;
-    if (e.json.has("chiefReply")) offer(s, e.json.optString("chiefReply"));
-    else if (e.json.has("chiefUnanswered")) unanswered(s, e.json.optString("chiefFailed"));
-  }
-
-  private void unanswered(Session s, String why) {
-    if (session != s) return;
-    s.send = FAILED;
-    s.message = tr("No answer to your message: %1$s", why);
-    renderBubble();
-    touch();
-  }
-
-  /** The assistant can't be reached just now or pauses (why), "" when it goes on. */
-  private void away(Session s, String why) {
-    if (session != s || !s.send.equals(DONE) || !s.reply.isEmpty()) return;
-    s.message = why.isEmpty() ? tr("Sent to %1$s", Assistants.name(prefs, s.assistant)) : tr("Waiting for %1$s: %2$s", Assistants.name(prefs, s.assistant), why);
-    renderBubble();
-  }
-
-  private void offer(Session s, String text) {
-    if (session != s) return;
-    s.reply = text;
-    s.message = tr("%1$s sent text to insert", Assistants.name(prefs, s.assistant));
-    prefs.edit().putLong("historyRevision", System.nanoTime()).apply();
-    renderBubble();
-    touch();
-  }
-
-  /** The text it sent was inserted: the assistant is told once. */
-  private void tookReply(Session s) {
-    if (s.reply.isEmpty()) return;
-    HistoryEntry e = load(this, s.noteId);
-    if (e != null) Link.took(this, e);
-  }
-
-  private void stopListening() {
-    Link.wanting(null);
-  }
-
-  /**
-   * Insert: at the cursor of the field in the app you're in, through the Accessibility service.
-   * The refined text replaces the transcript it follows if the field still holds that unchanged.
-   * Without the service, or when the app refuses, the text is copied instead.
-   */
-  private void insertText(String kind, String text) {
-    if (text.isEmpty()) return;
-    Session s = session;
-    TalkAccessibility.Inserted earlier = "transcript".equals(s.insertedKind) ? s.inserted : null;
-    touch();
-    inserter.execute(
-        () -> {
-          TalkAccessibility a = TalkAccessibility.instance;
-          TalkAccessibility.Inserted r = null;
-          boolean replaced = false;
-          try {
-            if (a != null && kind.equals("refined") && earlier != null) {
-              r = a.replace(this, earlier, text);
-              replaced = r != null;
-            }
-            if (a != null && r == null) r = a.insert(this, text);
-          } catch (RuntimeException ex) {
-            r = null; // The app went away mid-way: copy instead.
-          }
-          TalkAccessibility.Inserted done = r;
-          boolean swapped = replaced;
-          main.post(
-              () -> {
-                if (done == null) {
-                  // Insert couldn't: the clipboard instead, and the panel says so.
-                  copy(this, text);
-                  s.message =
-                      a == null
-                          ? tr("Copied instead, paste with a long press. Insert needs the Accessibility permission (Settings → Start).")
-                          : tr("Copied instead, paste with a long press");
-                } else {
-                  s.inserted = done;
-                  s.insertedKind = kind;
-                  s.message =
-                      (swapped ? tr("Replaced with the refined text") : tr("Inserted"))
-                          + (done.clipboard() ? " · " + tr("it's on the clipboard too") : "");
-                }
-                if (session == s) {
-                  renderBubble();
-                  touch();
-                }
-              });
-        });
   }
 
   // ------------------------------------------------------------------ notes
@@ -967,7 +166,7 @@ public final class DictationService extends Service {
     synchronized (NOTES) {
       try (HistoryStore h = new HistoryStore(context)) {
         HistoryEntry e = h.get(id);
-        if (e == null) throw new IOException(tr("This note was deleted."));
+        if (e == null) throw new IOException(tr("This recording was deleted."));
         change.apply(e);
         h.save(e);
       }
@@ -1027,72 +226,6 @@ public final class DictationService extends Service {
   static void requireKey(Context context) throws IOException {
     if (!OpenRouter.ready(context))
       throw new IOException(Cloud.on() ? Cloud.words("signed_out", "") : tr("Add your OpenRouter key in Dictate & Delegate's Settings first."));
-  }
-
-  /**
-   * Refine: what was said, with the template named and the attachments, through the text model.
-   * The note gets the refined version (what was said stays); on failure it records why. Returns
-   * null, or why it failed.
-   */
-  static String refineNote(Context context, String id, Profile profile, String template) {
-    HistoryEntry entry = load(context, id);
-    if (entry == null) return tr("This note was deleted.");
-    String said = entry.json.optString("original", entry.text());
-    long asked = SystemClock.elapsedRealtime();
-    TextModel.Refined r = null;
-    String failed = null;
-    try {
-      r =
-          TextModel.process(
-              context,
-              said,
-              new Attachments(context).parts(entry.recordingId()),
-              profile.refinePrompt(),
-              new Templates(context).prompt(template),
-              profile.context());
-    } catch (Exception ex) {
-      failed = friendly(ex);
-    }
-    TextModel.Refined result = r;
-    String why = failed;
-    long ms = SystemClock.elapsedRealtime() - asked;
-    try {
-      update(
-          context,
-          id,
-          e -> {
-            if (result == null) {
-              e.json.put("processingFailed", why);
-              e.step("refine", TextModel.model(context), ms, null, why);
-              return;
-            }
-            if (result.anthropic()) {
-              // Anthropic credits: kept apart, never in the note's or the month's cost.
-              e.addCost("anthropicCost", result.cost());
-              e.step("refine", result.model(), ms, result.cost(), null)
-                  .put("provider", "anthropic")
-                  .put("approx", true);
-            } else {
-              e.charge(result.cost());
-              e.addCost("textCost", result.cost());
-              JSONObject step = e.step("refine", result.model(), ms, result.cost(), null).put("provider", "openrouter");
-              if (result.fallback() != null) step.put("fallback", result.fallback());
-            }
-            if (result.keyProblem()) e.json.put("anthropicWarning", result.fallback());
-            else e.json.remove("anthropicWarning");
-            e.json
-                .put("processed", result.text())
-                .put("text", result.text())
-                .put("version", "processed")
-                .put("textModel", result.model())
-                .remove("processingFailed");
-            if (template == null || template.isEmpty()) e.json.remove("template");
-            else e.json.put("template", template);
-          });
-    } catch (Exception ex) {
-      return friendly(ex);
-    }
-    return why;
   }
 
   /** What the activity log calls sending it to an assistant, and its target. */
@@ -1176,7 +309,7 @@ public final class DictationService extends Service {
                       ? tr("It isn't written down yet.")
                       : d == NoteFlow.Delivery.SENDING
                           ? tr("It's being sent already.")
-                          : d == NoteFlow.Delivery.NONE ? tr("It isn't meant for an assistant.") : tr("It waits for you: open the note to read it, then Send.");
+                          : d == NoteFlow.Delivery.NONE ? tr("It isn't meant for an assistant.") : tr("It waits for you: open the recording to read it, then send it.");
               return;
             }
             String request = e.json.optString("chiefRequest");
@@ -1194,7 +327,7 @@ public final class DictationService extends Service {
     boolean again = claim[1] != null;
     int assistant = target[0];
     HistoryEntry entry = load(context, id);
-    if (entry == null) return tr("This note was deleted.");
+    if (entry == null) return tr("This recording was deleted.");
     // chiefText: the user sent it from a redo's version, whose words go.
     String said = entry.json.optString("chiefText", entry.json.optString("original", entry.text()));
     long asked = SystemClock.elapsedRealtime();
@@ -1267,185 +400,6 @@ public final class DictationService extends Service {
     return NoteFlow.sent(entry.json);
   }
 
-  // ------------------------------------------------------------------ recording
-
-  /** keyAssistant: the assistant whose volume key started it (-1: the tile, the bubble). */
-  private void startRecording(int keyAssistant) throws Exception {
-    if (isBusy()) return;
-    adoptLeftover(); // never blocks: an old recording becomes a note to retry
-    if (audio(this).exists()) throw new IOException(tr("Could not delete saved audio. Try again after restarting Dictate & Delegate."));
-    if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
-      throw new IOException(tr("Allow microphone access in Dictate & Delegate first."));
-    requireKey(this);
-    foreground(true);
-    newSession(keyAssistant);
-    Link.warm(this);
-    vault.remove("progress");
-    prefs.edit().remove("recordingId").remove("sessionIntent").commit();
-    prefs.edit().putString("sessionModel", new Profile(prefs).fixedModel()).commit();
-    prefs
-        .edit()
-        .putString("sessionId", java.util.UUID.randomUUID().toString())
-        .putLong("sessionCreated", System.currentTimeMillis())
-        .commit();
-    recorder = new PcmRecorder();
-    try {
-      recorder.start(
-          audio(this),
-          () ->
-              main.post(
-                  () -> {
-                    if (RECORDING.equals(state)) stopRecording(false);
-                  }));
-    } catch (Exception ex) {
-      recorder = null;
-      Link.cool(this);
-      foreground(false);
-      throw ex;
-    }
-    prefs.edit().putString("sessionInput", recorder.inputName()).commit();
-    // User controls the lifetime. No timeout or voice-activity/silence detector ends recording.
-    wake.acquire();
-    started = SystemClock.elapsedRealtime();
-    transition(RECORDING, tr("Recording until you tap Stop. Switch apps freely."));
-    main.post(ticker);
-  }
-
-  private void stopRecording(boolean transcribe) {
-    Link.cool(this);
-    if (!RECORDING.equals(state)) return;
-    transition(STOPPING, tr("Saving recording…"));
-    main.removeCallbacks(ticker);
-    PcmRecorder current = recorder;
-    recorder = null;
-    worker.execute(
-        () -> {
-          Exception failure = current.stop();
-          // The recording becomes a note of its own at once, so the next one can start.
-          String id = "";
-          Exception kept = null;
-          try {
-            boolean go = failure == null && transcribe;
-            if (audio(this).length() >= 2) id = go ? handOver("pending", session) : handOver("needs attention");
-          } catch (Exception ex) {
-            kept = ex;
-          }
-          String note = id;
-          Exception handOverFailed = kept;
-          main.post(
-              () -> {
-                if (!alive) {
-                  if (!note.isEmpty()) JOBS.remove(note); // never started: it stays to retry
-                  return;
-                }
-                if (wake.isHeld()) wake.release();
-                foreground(false);
-                if (handOverFailed != null) {
-                  transition(ERROR, friendly(handOverFailed));
-                  return;
-                }
-                if (note.isEmpty()) {
-                  try {
-                    clearPending();
-                    transition(EMPTY, tr("No audio captured. Ready to try again."));
-                  } catch (IOException ex) {
-                    transition(ERROR, friendly(ex));
-                  }
-                  return;
-                }
-                session.noteId = note;
-                // A choice tapped (or taken back) while the recording was being saved: on the note now too.
-                if (session.sendTapped) keepIntent(session, session.send.equals(QUEUED) ? session.assistant : -1);
-                if (failure != null || !transcribe) {
-                  String why = failure == null ? tr("Recording interrupted.") : friendly(failure);
-                  session.message = tr("%1$s It's kept in your notes; ↻ writes it down.", why);
-                  transition(UNFINISHED, why);
-                } else startJob(JOBS.get(note), true);
-              });
-        });
-  }
-
-  /**
-   * An assistant's 📞 while recording: the recording so far becomes the start of a hands-free call
-   * with that assistant. The audio goes to hands-free mode (through RecordActivity, which
-   * may start the microphone service), this dictation ends without a note, and listening goes on
-   * there.
-   */
-  private void callAssistant(int assistant) {
-    if (!RECORDING.equals(state)) return;
-    if (Assistants.needsLink(this, assistant)) {
-      stopRecording(true); // No call: a note.
-      openForLink(assistant);
-      return;
-    }
-    Link.cool(this);
-    transition(STOPPING, tr("Starting the call…"));
-    main.removeCallbacks(ticker);
-    // The call panel takes the dictation panel's place.
-    int atX = bubble != null ? layout.x : -1, atY = bubble != null ? layout.y : -1;
-    PcmRecorder current = recorder;
-    recorder = null;
-    worker.execute(
-        () -> {
-          current.stop();
-          File seed = new File(getCacheDir(), "handsfree-seed.pcm");
-          try {
-            java.nio.file.Files.copy(audio(this).toPath(), seed.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-          } catch (IOException ex) {
-            seed.delete();
-          }
-          main.post(
-              () -> {
-                if (!alive) return;
-                if (wake.isHeld()) wake.release();
-                foreground(false);
-                new Attachments(this).clearPending();
-                try {
-                  clearPending();
-                } catch (IOException ignored) {
-                  /* The seed copy is what matters now. */
-                }
-                startActivity(
-                    new Intent(this, RecordActivity.class)
-                        .putExtra(RecordActivity.HANDS_FREE_SEED, seed.exists() ? seed.getPath() : "")
-                        .putExtra(HandsFreeService.AT_X, atX)
-                        .putExtra(HandsFreeService.AT_Y, atY)
-                        .putExtra(RecordActivity.ASSISTANT, assistant)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP));
-                transition(READY, tr("Tap the bubble to record"));
-              });
-        });
-  }
-
-  /** ✕ while recording: the audio is thrown away, nothing is transcribed or sent, so it costs nothing. */
-  private void cancelRecording() {
-    if (!RECORDING.equals(state)) return;
-    Link.cool(this);
-    transition(STOPPING, tr("Cancelling…"));
-    main.removeCallbacks(ticker);
-    PcmRecorder current = recorder;
-    recorder = null;
-    worker.execute(
-        () -> {
-          current.stop();
-          main.post(
-              () -> {
-                if (!alive) return;
-                if (wake.isHeld()) wake.release();
-                foreground(false);
-                new Attachments(this).clearPending();
-                try {
-                  clearPending();
-                } catch (IOException ex) {
-                  transition(ERROR, friendly(ex));
-                  return;
-                }
-                Toast.makeText(this, tr("Cancelled. Nothing was transcribed or sent."), Toast.LENGTH_SHORT).show();
-                transition(READY, tr("Tap the bubble to record"));
-              });
-        });
-  }
-
   // ------------------------------------------------------------------ writing it down
 
   /**
@@ -1457,8 +411,6 @@ public final class DictationService extends Service {
     /** Why it was only silence (shown instead of "no speech"), or null. */
     volatile String silent;
     final OpenRouter.Control control = new OpenRouter.Control(OpenRouter.RETRY_BUDGET_MS);
-    /** The dictation it belongs to; the panel shows it while that is the panel's. */
-    final Session session;
     /** Discard while it ran: the audio goes once it stopped. */
     volatile boolean discard;
     /** Stop trying was tapped: an answer that still comes is kept, but nothing more is started. */
@@ -1471,10 +423,9 @@ public final class DictationService extends Service {
     volatile int parts, tries;
     volatile String used = "";
 
-    Job(String id, String recordingId, Session session) {
+    Job(String id, String recordingId) {
       this.id = id;
       this.recordingId = recordingId;
-      this.session = session;
     }
   }
 
@@ -1499,55 +450,6 @@ public final class DictationService extends Service {
     return false;
   }
 
-  /**
-   * For a report from the Home box: each kept recording as its note says it (when, how long, its
-   * status, why writing it down stopped, its last log line), not the app's last status line.
-   */
-  static String keptReport(Context context) {
-    java.util.List<String> ids = unfinished(context);
-    if (ids.isEmpty()) return "no recording is kept any more";
-    StringBuilder out = new StringBuilder(ids.size() + " recording(s) kept, not written down:");
-    java.time.format.DateTimeFormatter at = java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm:ss");
-    synchronized (NOTES) {
-      try (HistoryStore history = new HistoryStore(context)) {
-        for (String id : ids) {
-          File f = recording(context, id);
-          out.append("\n- ").append(id.length() > 8 ? id.substring(0, 8) : id).append(": audio ")
-              .append(f.length() / AudioFiles.BYTES_PER_SECOND).append(" s, kept since ")
-              .append(at.format(java.time.Instant.ofEpochMilli(f.lastModified()).atZone(java.time.ZoneId.systemDefault())));
-          HistoryEntry e;
-          try {
-            e = history.get(id);
-          } catch (Exception ex) {
-            out.append("; its note couldn't be read: ").append(ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage());
-            continue;
-          }
-          if (e == null) {
-            out.append("; no note for it");
-            continue;
-          }
-          out.append("; note from ").append(at.format(java.time.Instant.ofEpochMilli(e.created()).atZone(java.time.ZoneId.systemDefault())))
-              .append(", status ").append(e.json.optString("status", "?"));
-          String why = e.json.optString("transcribeFailed");
-          if (!why.isEmpty()) out.append(", stopped: ").append(why);
-          org.json.JSONArray log = e.json.optJSONArray("log");
-          if (log != null && log.length() > 0) {
-            org.json.JSONObject last = log.optJSONObject(log.length() - 1);
-            if (last != null) {
-              out.append("; last log: ").append(at.format(java.time.Instant.ofEpochMilli(last.optLong("at")).atZone(java.time.ZoneId.systemDefault())))
-                  .append(" ").append(last.optString("step"));
-              String what = last.has("what") ? last.optString("what") : last.optBoolean("ok") ? "ok" : last.optString("error");
-              if (!what.isEmpty()) out.append(": ").append(what);
-            }
-          }
-        }
-      } catch (Exception ex) {
-        out.append("\n(the notes couldn't be read: ").append(ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage()).append(")");
-      }
-    }
-    return out.toString();
-  }
-
   /** The recordings kept to retry: audio waiting, nothing writing it down. Newest first. */
   static java.util.List<String> unfinished(Context context) {
     File[] files = recordings(context).listFiles();
@@ -1566,23 +468,10 @@ public final class DictationService extends Service {
    * is free for the next recording at once. What was attached while recording belongs to it.
    */
   private String handOver(String status) throws Exception {
-    return handOver(status, null);
-  }
-
-  /** The same; with a session, its job is registered before the file moves (nothing else takes it). */
-  private String handOver(String status, Session s) throws Exception {
-    File pcm = audio(this);
     String id = prefs.getString("sessionId", "");
     if (id.isEmpty()) id = java.util.UUID.randomUUID().toString();
     String recordingId = prefs.getString("recordingId", "");
-    if (recordingId.isEmpty()) recordingId = id;
-    if (s != null) JOBS.put(id, new Job(id, recordingId, s));
-    try {
-      return handOver(status, id, recordingId);
-    } catch (Exception ex) {
-      if (s != null) JOBS.remove(id);
-      throw ex;
-    }
+    return handOver(status, id, recordingId.isEmpty() ? id : recordingId);
   }
 
   private String handOver(String status, String id, String recordingId) throws Exception {
@@ -1648,7 +537,6 @@ public final class DictationService extends Service {
 
   /** A recording left in pending.pcm while nothing records becomes a note to retry. */
   private void adoptLeftover() {
-    if (recorder != null || isBusy()) return;
     File pcm = audio(this);
     if (!pcm.exists()) return;
     try {
@@ -1685,79 +573,32 @@ public final class DictationService extends Service {
   }
 
   /**
-   * Retry: writes a kept recording down again. On the panel only when the panel shows that very
-   * recording (its ↻); from anywhere else it runs in the background and never takes the panel, so
-   * the panel's buttons always act on the recording you just made. What the note is meant for
-   * (NoteFlow) goes on once it's written down.
+   * Writes a kept recording down (again). What the note is meant for (NoteFlow) goes on once it's
+   * written down.
    */
   private void retryNote(String id) throws IOException {
     if (JOBS.containsKey(id)) return;
-    if (!recording(this, id).exists()) throw new IOException(tr("The audio of this recording is gone. Its text so far is in your notes."));
+    if (!recording(this, id).exists()) throw new IOException(tr("The audio of this recording is gone. Its text so far is in your recordings."));
     HistoryEntry e = load(this, id);
-    if (e == null) throw new IOException(tr("This note was deleted."));
-    boolean panel = !isBusy() && UNFINISHED.equals(state) && id.equals(session.noteId);
-    Session s;
-    if (panel) s = session; // ↻: choices made stay
-    else {
-      s = new Session();
-      s.noteId = id;
-      s.assistants = Assistants.offered(this);
-    }
+    if (e == null) throw new IOException(tr("This recording was deleted."));
     long now = System.currentTimeMillis();
-    try {
-      update(
-          this,
-          id,
-          n -> {
-            n.json.remove("stoppedAt"); // Retry goes on from a Stop trying
-            NoteFlow.event(n.json, now, panel ? "you tapped ↻ on the panel" : "retry");
-          });
-    } catch (Exception ignored) {
-      /* The retry still runs. */
-    }
-    Job job = new Job(id, e.recordingId(), s);
-    job.again = true;
+    boolean again = e.json.has("transcribeFailed") || e.json.has("stoppedAt");
+    if (again)
+      try {
+        update(
+            this,
+            id,
+            n -> {
+              n.json.remove("stoppedAt"); // Retry goes on from a Stop trying
+              NoteFlow.event(n.json, now, "retry");
+            });
+      } catch (Exception ignored) {
+        /* The retry still runs. */
+      }
+    Job job = new Job(id, e.recordingId());
+    job.again = again;
     if (JOBS.putIfAbsent(id, job) != null) return;
-    startJob(job, panel);
-  }
-
-  /**
-   * Stop trying: the panel is free at once and the recording stays in the notes, to retry. If it
-   * went out whole already, its answer is still taken when it comes (the model may be charging).
-   */
-  private void stopTrying(Session s) {
-    stopTrying(this, s.noteId);
-    Toast.makeText(this, tr("Stopped. The recording is kept in your notes; retry it there."), Toast.LENGTH_LONG).show();
-    newSession();
-    transition(READY, tr("Tap the bubble to record"));
-  }
-
-  /**
-   * Stop trying (the panel's ✕, the note's Stop trying): no new try starts, and nothing goes on by
-   * itself afterwards (stoppedAt, saved before this returns, so a Retry right after wins).
-   */
-  static void stopTrying(Context context, String id) {
-    if (id == null || id.isEmpty()) return;
-    Job j = JOBS.get(id);
-    if (j != null) {
-      j.stopped = true;
-      j.control.cancel();
-    }
-    long now = System.currentTimeMillis();
-    try {
-      update(context, id, n -> {
-        n.json.put("stoppedAt", now);
-        NoteFlow.event(n.json, now, "you tapped stop trying; nothing goes on by itself");
-      });
-    } catch (Exception ignored) {
-      /* Deleted meanwhile. */
-    }
-  }
-
-  /** A redo with a smarter model is being written down for this note (its recording ID). */
-  static boolean redoing(String noteId) {
-    for (Job j : JOBS.values()) if (j.recordingId.equals(noteId) && !j.id.equals(j.recordingId)) return true;
-    return false;
+    startJob(job);
   }
 
   /** Throws a kept recording's audio away (once it stopped, if it's being written down). */
@@ -1788,42 +629,15 @@ public final class DictationService extends Service {
     context.getSharedPreferences("settings", MODE_PRIVATE).edit().putLong("historyRevision", System.nanoTime()).apply();
   }
 
-  /** What the panel says while it tries again. */
-  static String retryLine(int attempt, long waitMs, String why) {
-    long seconds = (waitMs + 999) / 1000;
-    return seconds <= 0
-        ? tr("Transcribing… %1$s, trying again now (try %2$d).", why, attempt + 1)
-        : tr("Transcribing… %1$s, trying again in %2$d s (try %3$d).", why, seconds, attempt + 1);
-  }
-
-  /** Starts a job registered in JOBS; show: the panel shows it. */
-  private void startJob(Job job, boolean show) {
-    if (job == null) {
-      // Never registered (the service went away meanwhile): kept in the notes to retry.
-      session.message = tr("Not written down: %1$s It's kept in your notes; ↻ tries again.", tr("Recording interrupted."));
-      transition(UNFINISHED, tr("Recording interrupted."));
-      return;
-    }
+  /** Starts a job registered in JOBS. */
+  private void startJob(Job job) {
     job.started = true;
-    String id = job.id;
-    Session s = job.session;
-    job.control.onRetry(
-        (attempt, waitMs, why) ->
-            main.post(
-                () -> {
-                  if (session != s || !UPLOADING.equals(state)) return;
-                  s.message = retryLine(attempt, waitMs, why);
-                  renderBubble();
-                }));
-    if (show) {
-      s.message = "";
-      transition(UPLOADING, tr("Transcribing… You can keep using other apps, or record something new."));
-    }
+    job.control.onRetry((attempt, waitMs, why) -> ChatHub.get(this).writing(job.id, why));
     prefs.edit().putLong("historyRevision", System.nanoTime()).apply();
     try {
       transcribers.execute(() -> transcribe(job));
     } catch (RejectedExecutionException ex) {
-      JOBS.remove(id); // The service is going away; the note stays to retry.
+      JOBS.remove(job.id); // The service is going away; the note stays to retry.
     }
   }
 
@@ -1877,14 +691,14 @@ public final class DictationService extends Service {
       synchronized (NOTES) {
         entry = history.get(id);
       }
-      if (entry == null) throw new IOException(tr("This note was deleted."));
+      if (entry == null) throw new IOException(tr("This recording was deleted."));
       if (entry.offset() == 0 && nothingRecorded(pcm)) {
         // A tap, or stopped before the microphone gave anything: like "no speech", also when Stop
         // trying came right after. Nothing to retry, so nothing "needs attention".
         NoteFlow.event(entry.json, System.currentTimeMillis(), "nothing recorded (" + pcm.length() * 1000 / AudioFiles.BYTES_PER_SECOND + " ms): not sent to the speech model");
         entry.json.put("offset", pcm.length() & ~1L);
       } else if (job.control.cancelled()) throw new OpenRouter.Cancelled(null);
-      if (!pcm.exists()) throw new IOException(tr("The audio of this recording is gone. Its text so far is in your notes."));
+      if (!pcm.exists()) throw new IOException(tr("The audio of this recording is gone. Its text so far is in your recordings."));
       // Only silence (digital zeros, as from a muted or blocked microphone): not sent to the speech
       // model, which would only say "no speech" (a headphone jack's input once recorded zeros, and
       // every note said "No speech recognized"). A final result, like no speech: nothing to retry.
@@ -1984,13 +798,12 @@ public final class DictationService extends Service {
       redo = !entry.recordingId().equals(entry.id());
       synchronized (NOTES) {
         // Deleted right after the last save: nothing of it is kept.
-        if (history.get(id) == null) throw new IOException(tr("This note was deleted."));
+        if (history.get(id) == null) throw new IOException(tr("This recording was deleted."));
         if (!empty && redo) history.prefer(entry);
         new AudioArchive(this).retain(entry.recordingId(), pcm);
       }
       pcm.delete();
       transcript = entry.text();
-      if (!empty) vault.put("transcript", transcript);
     } catch (Exception ex) {
       cancelled = ex instanceof OpenRouter.Cancelled || job.control.cancelled() || job.discard;
       // The service went away (Android, an update): cut off, not stopped by the user. It stays
@@ -2040,7 +853,7 @@ public final class DictationService extends Service {
   private static void save(HistoryStore history, HistoryEntry entry) throws Exception {
     synchronized (NOTES) {
       HistoryEntry saved = history.get(entry.id());
-      if (saved == null) throw new IOException(tr("This note was deleted."));
+      if (saved == null) throw new IOException(tr("This recording was deleted."));
       NoteFlow.merge(entry.json, saved.json);
       history.save(entry);
     }
@@ -2058,70 +871,25 @@ public final class DictationService extends Service {
     return slash < 0 ? id : id.substring(slash + 1);
   }
 
-  /** A recording is written down (or not): on the panel if it's still the panel's, else a toast. */
+  /** A recording is written down (or not): its chat hears of it, and what it's for goes on. */
   private void finished(Job job, String failed, boolean cancelled, boolean empty, String transcript, boolean redo) {
     reporting.decrementAndGet();
     if (!alive) return;
-    Session s = job.session;
-    boolean shown = session == s && UPLOADING.equals(state);
+    boolean shown = !redo && ChatHub.get(this).written(job.id, failed);
     if (failed == null && !empty) {
-      s.noteId = job.id;
-      s.transcript = transcript;
-      s.redo = redo;
-      s.ready = true;
-      if (shown) {
-        s.message = "";
-        // The transcript comes first, on the panel to insert; never on the clipboard by itself.
-        transition(COPIED, tr("Your text is ready to insert"));
-      } else if (!redo) Toast.makeText(this, tr("An earlier recording is written down. It's in your notes."), Toast.LENGTH_LONG).show();
-      // After Stop trying the text is kept (it was paid for), but nothing starts by itself.
-      if (!job.stopped) {
-        // What the note is for comes from the note, not from the panel: a retry from anywhere, or
-        // after the app was stopped, goes on to the assistant it was meant for.
-        HistoryEntry e = load(this, job.id);
-        long now = System.currentTimeMillis();
-        NoteFlow.Delivery d = e == null ? NoteFlow.Delivery.NONE : NoteFlow.delivery(e.json, now);
-        // Don't send tapped on the note meanwhile: the panel's old choice doesn't bring it back.
-        if (s.send.equals(QUEUED) && e != null && !NoteFlow.meantForAssistant(e.json) && e.json.has("intentDropped")) s.send = IDLE;
-        if (!s.send.equals(QUEUED) && !s.send.equals(RUNNING) && !s.send.equals(DONE)) {
-          if (d == NoteFlow.Delivery.DUE) {
-            s.send = QUEUED;
-            s.sendAuto = true;
-            s.assistant = NoteFlow.assistant(e.json);
-          } else if (d == NoteFlow.Delivery.NEEDS_OK) {
-            s.send = FAILED;
-            s.message = tr("Written down. It doesn't go to %1$s by itself (%2$s): read it in the note, then Send.", Assistants.name(prefs, NoteFlow.assistant(e.json)), NoteFlow.waitReason(e.json, now, java.time.ZoneId.systemDefault()));
-            Problems.waitsForYou(this, e);
-          }
-        }
-        decide(s);
-      }
+      if (!shown && !redo) Toast.makeText(this, tr("An earlier recording is written down. It's in your recordings."), Toast.LENGTH_LONG).show();
+      // After Stop trying the text is kept (it was paid for), but nothing starts by itself. What
+      // the note is for comes from the note: a retry from anywhere, or after the app was stopped,
+      // goes on to the assistant it was meant for.
+      HistoryEntry e = job.stopped ? null : load(this, job.id);
+      long now = System.currentTimeMillis();
+      NoteFlow.Delivery d = e == null ? NoteFlow.Delivery.NONE : NoteFlow.delivery(e.json, now);
+      if (d == NoteFlow.Delivery.DUE) deliver(job.id, Send.AUTO);
+      else if (d == NoteFlow.Delivery.NEEDS_OK) Problems.waitsForYou(this, e);
     } else if (failed == null) {
-      silentShown = job.silent != null;
-      if (shown) transition(EMPTY, job.silent != null ? job.silent : tr("No speech recognized. Ready to record again."));
-      silentShown = false;
-      // The panel shows only its small icon for this: a notification says it (it stays until
-      // dismissed, with the whole text), and a toast at once.
-      if (job.silent != null) {
-        Problems.silent(this, job.id, job.silent);
-        if (shown && bubble != null) Toast.makeText(this, job.silent, Toast.LENGTH_LONG).show();
-      }
-    } else if (cancelled || job.discard) {
-      if (shown) {
-        if (!job.discard) Toast.makeText(this, failed, Toast.LENGTH_LONG).show();
-        closePanel();
-      }
-    } else {
+      if (job.silent != null) Problems.silent(this, job.id, job.silent);
+    } else if (!cancelled && !job.discard) {
       HistoryEntry e = load(this, job.id);
-      boolean forAssistant = e != null && NoteFlow.meantForAssistant(e.json);
-      if (shown) {
-        s.message =
-            forAssistant
-                ? tr("Not written down, so not sent to %1$s: %2$s It's kept in your notes; ↻ tries again and then sends it.", Assistants.name(prefs, NoteFlow.assistant(e.json)), failed)
-                : tr("Not written down: %1$s It's kept in your notes; ↻ tries again.", failed);
-        transition(UNFINISHED, failed);
-      } else if (!redo)
-        Toast.makeText(this, tr("An earlier recording wasn't written down: %1$s It's kept in your notes to retry.", failed), Toast.LENGTH_LONG).show();
       if (redo) {
         // A redo that failed: the note stays as it was, its audio is still in the archive, so the
         // copy goes and Redo can be tapped again. Said on the note page and here.
@@ -2131,10 +899,26 @@ public final class DictationService extends Service {
         } catch (Exception ignored) {
           /* Deleted meanwhile. */
         }
-        Toast.makeText(this, tr("Redo failed: %1$s The note is unchanged; you can redo it again.", failed), Toast.LENGTH_LONG).show();
-      } else if (e != null && (forAssistant || !shown)) Problems.notWritten(this, e, failed); // Fail loudly, until it's written down or discarded.
+        Toast.makeText(this, tr("Redo failed: %1$s The text is unchanged; you can try again.", failed), Toast.LENGTH_LONG).show();
+      } else if (e != null) Problems.notWritten(this, e, failed); // Fail loudly, until it's written down or discarded.
     }
-    if (closing && working == 0 && JOBS.isEmpty()) finishIdle();
+    finishIdle();
+  }
+
+  private void deliver(String id, Send mode) {
+    working++;
+    actions.execute(
+        () -> {
+          try {
+            sendNote(this, id, -1, mode);
+          } finally {
+            main.post(
+                () -> {
+                  working--;
+                  finishIdle();
+                });
+          }
+        });
   }
 
   static void copy(Context context, String text) {
@@ -2197,28 +981,14 @@ public final class DictationService extends Service {
   public void onDestroy() {
     alive = false;
     main.removeCallbacksAndMessages(null);
-    if (recorder != null) {
-      Link.cool(this);
-      recorder.stop();
-    }
-    stopListening();
-    worker.shutdownNow();
     // What's being written down stops and stays in the notes, to retry.
     for (Job j : JOBS.values()) {
       j.control.kill();
       if (!j.started) JOBS.remove(j.id); // registered, never run: kept in the notes to retry
     }
     transcribers.shutdownNow();
-    intents.shutdown(); // choices still being saved are saved
-    actions.shutdownNow();
-    inserter.shutdownNow();
-    if (wake.isHeld()) wake.release();
-    if (bubble != null) {
-      windows.removeView(bubble);
-      bubble = null;
-    }
+    actions.shutdown(); // A message on its way still goes.
     instance = null;
-    DictationTile.refresh(this);
     super.onDestroy();
   }
 

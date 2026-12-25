@@ -49,6 +49,22 @@ final class AudioArchive {
     }
   }
 
+  /** More of the same recording: behind what is kept of it (alone, when that expired already). */
+  void append(String id, File more) throws IOException {
+    synchronized (AudioArchive.class) {
+      File target = path(id);
+      if (!target.exists()) {
+        retain(id, more);
+        return;
+      }
+      if (target.length() + more.length() > MAX_BYTES) return;
+      try (var out = new java.io.FileOutputStream(target, true)) {
+        Files.copy(more.toPath(), out);
+      }
+      prune();
+    }
+  }
+
   void delete(String id) throws IOException {
     synchronized (AudioArchive.class) {
       Files.deleteIfExists(path(id).toPath());

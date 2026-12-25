@@ -90,7 +90,7 @@ final class OpenRouter {
     }
   }
 
-  /** OpenRouter's model catalog (GET /models), for the Refine model picker. */
+  /** OpenRouter's model catalog (GET /models), for the Text model picker. */
   static JSONObject models() throws Exception {
     try {
       return send("GET", base() + "/models", null, Cloud.on() ? Cloud.token() : "", 20000, 60000);
@@ -496,7 +496,7 @@ final class OpenRouter {
   /** Stopped with Cancel. */
   static final class Cancelled extends IOException {
     Cancelled(Throwable cause) {
-      super(tr("Stopped. The recording is kept in your notes; retry it there."), cause);
+      super(tr("Stopped. The recording is kept; try it again there."), cause);
     }
   }
 
@@ -670,15 +670,6 @@ final class OpenRouter {
     if (url.endsWith("/key")) return "OpenRouter key check";
     if (url.endsWith("/models")) return "OpenRouter models";
     return "OpenRouter";
-  }
-
-  /**
-   * TLS sockets with a small send buffer (SEND_BUFFER), so writing lasts as long as the upload.
-   * One per upload: the upload gets a connection of its own (never one the network may have
-   * forgotten while it was idle), and close() breaks it off even in the middle of a write.
-   */
-  static javax.net.ssl.SSLSocketFactory ownSockets() {
-    return new SmallSendBuffer(new Control(0));
   }
 
   private static final class SmallSendBuffer extends javax.net.ssl.SSLSocketFactory {

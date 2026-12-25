@@ -84,6 +84,8 @@ Team ID). The first start of 0.5.9 moves them out of the Keychain once: macOS as
 
 ## Differences from Android
 
+**Since Android 5.0** everything there is one kind of recording, a chat that an assistant, a translation and reading aloud are switched on in ([guide](../docs/GUIDE.md)). The Mac comes later; until then it works as Android did up to 4.2, and the rest of this list compares it with that.
+
 - **Start**: a global shortcut (toggle) instead of holding a volume key; no Quick Settings tile.
 - **Insert** pastes with ⌘V and then puts back everything that was on the clipboard (all types),
   unless something else changed it meanwhile; the text is marked transient so clipboard managers

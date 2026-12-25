@@ -103,9 +103,9 @@ public final class TalkAccessibility extends AccessibilityService {
     return secondKey(startKey(prefs), secondOn(prefs));
   }
 
-  /** A second assistant is set up, and its key isn't switched off. */
+  /** Each assistant has its key, and a second one is set up. */
   private static boolean secondOn(SharedPreferences prefs) {
-    return prefs.getBoolean(Assistants.OTHER_KEY, true) && (!prefs.getString(Assistants.key(1, Link.HOST), "").isEmpty() || Assistants.needsLink(prefs, 1));
+    return prefs.getBoolean(KEY_CHOOSES, false) && (!prefs.getString(Assistants.key(1, Link.HOST), "").isEmpty() || Assistants.needsLink(prefs, 1));
   }
 
   /** The other volume key than first (0 when first is 0 or the second assistant's is off). */
@@ -139,10 +139,6 @@ public final class TalkAccessibility extends AccessibilityService {
     int key = e.getKeyCode();
     int assistant = prefs == null ? -1 : assistantFor(prefs, key);
     if (holding ? key != heldKey : assistant < 0) return false;
-    // During a hands-free call the volume keys are the volume, nothing else: a call doesn't start
-    // dictations, and Android sends them to the call's media session (the replies' stream).
-    // A call that ended (still telling its assistant so) doesn't count: the key works again at once.
-    if (HandsFreeService.inCall() && !holding) return false;
     if (e.getAction() == KeyEvent.ACTION_DOWN) {
       if (e.getRepeatCount() > 0) return holding;
       if (holding || !available()) return false;
@@ -158,7 +154,7 @@ public final class TalkAccessibility extends AccessibilityService {
     main.removeCallbacks(held);
     if (!fired) {
       // A short press while recording stops; otherwise it's the volume, as if we weren't here.
-      if (recording()) DictationService.send(this, DictationService.STOP);
+      if (recording()) ChatHub.get(this).stop("");
       else
         getSystemService(AudioManager.class)
             .adjustSuggestedStreamVolume(
@@ -169,7 +165,7 @@ public final class TalkAccessibility extends AccessibilityService {
     return true;
   }
 
-  /** Screen on and unlocked, and no call going on. */
+  /** Screen on and unlocked, and no call going on. While answers are read aloud the key is the volume. */
   private boolean available() {
     if (!getSystemService(PowerManager.class).isInteractive()) return false;
     if (getSystemService(android.app.KeyguardManager.class).isKeyguardLocked()) return false;
@@ -179,22 +175,20 @@ public final class TalkAccessibility extends AccessibilityService {
         && mode != AudioManager.MODE_RINGTONE;
   }
 
-  private static boolean recording() {
-    return DictationService.instance != null
-        && DictationService.RECORDING.equals(DictationService.instance.state());
+  private boolean recording() {
+    return ChatHub.get(this).now != null;
   }
 
   private void holdFired() {
-    if (recording()) {
-      DictationService.send(this, DictationService.STOP);
-      return;
-    }
-    if (DictationService.busy()) return;
-    // The same short-lived window as the tile: Android lets a visible app start the microphone.
-    startActivity(
-        new Intent(this, RecordActivity.class)
-            .putExtra(RecordActivity.ASSISTANT, heldAssistant)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP));
+    if (recording()) ChatHub.get(this).stop("");
+    else RecordActivity.start(this, chosen(prefs, heldAssistant), "");
+  }
+
+  /** Setting: a volume key also chooses its assistant, so Stop hands it over. Off: you choose in the window. */
+  static final String KEY_CHOOSES = "keyChooses";
+
+  static int chosen(SharedPreferences prefs, int assistant) {
+    return prefs.getBoolean(KEY_CHOOSES, false) ? assistant : Chat.NOBODY;
   }
 
   // ------------------------------------------------------------------ insert

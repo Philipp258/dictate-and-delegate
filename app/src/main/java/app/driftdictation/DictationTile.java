@@ -32,20 +32,11 @@ public final class DictationTile extends TileService {
     I18n.init(this);
     Tile tile = getQsTile();
     if (tile == null) return;
-    String state =
-        DictationService.instance == null
-            ? ""
-            : getSharedPreferences("settings", 0).getString("state", "");
-    boolean recording = DictationService.RECORDING.equals(state);
-    boolean working = DictationService.busy() && !recording;
+    boolean recording = ChatHub.get(this).now != null;
     tile.setLabel(tr("Dictate & Delegate"));
-    tile.setSubtitle(
-        recording
-            ? tr("Tap to stop")
-            : working ? tr("Saving recording…") : tr("Tap to record"));
-    tile.setState(
-        working ? Tile.STATE_UNAVAILABLE : recording ? Tile.STATE_ACTIVE : Tile.STATE_INACTIVE);
-    tile.setContentDescription(recording ? tr("Stop dictation") : tr("Start dictation"));
+    tile.setSubtitle(recording ? tr("Tap to stop") : tr("Tap to record"));
+    tile.setState(recording ? Tile.STATE_ACTIVE : Tile.STATE_INACTIVE);
+    tile.setContentDescription(recording ? tr("Stop recording") : tr("Start recording"));
     tile.updateTile();
   }
 
@@ -53,9 +44,6 @@ public final class DictationTile extends TileService {
   public void onClick() {
     super.onClick();
     I18n.init(this);
-    if (DictationService.busy()
-        && !DictationService.RECORDING.equals(
-            getSharedPreferences("settings", 0).getString("state", ""))) return;
     Runnable open =
         () ->
             startActivityAndCollapse(

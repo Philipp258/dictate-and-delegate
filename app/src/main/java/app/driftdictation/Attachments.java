@@ -114,8 +114,19 @@ final class Attachments {
     if (!from.renameTo(to)) delete(from);
   }
 
+  /** What was attached to a recording goes along with a message of it, too. */
+  void share(String note, String with) throws IOException {
+    File from = folder(note), to = folder(with);
+    File[] files = from.listFiles();
+    if (files == null || read(from).isEmpty()) return;
+    delete(to);
+    to.mkdirs();
+    for (File f : files) java.nio.file.Files.copy(f.toPath(), new File(to, f.getName()).toPath());
+  }
+
   void deleteNote(String note) {
-    delete(folder(note));
+    File[] all = root().listFiles();
+    if (all != null) for (File f : all) if (f.getName().equals(note) || f.getName().startsWith(note + "-")) delete(f); // Its messages' too.
   }
 
   void deleteAll() {
@@ -250,7 +261,7 @@ final class Attachments {
     if (data.length > MAX_FILE) throw new IOException(tr("This file is too large (at most 10 MB)."));
     File f = folder("pending");
     List<Item> list = read(f);
-    if (list.size() >= MAX_ITEMS) throw new IOException(tr("At most %1$d attachments per dictation.", MAX_ITEMS));
+    if (list.size() >= MAX_ITEMS) throw new IOException(tr("At most %1$d attachments per recording.", MAX_ITEMS));
     f.mkdirs();
     String file = System.currentTimeMillis() + "-" + list.size() + suffix;
     try (FileOutputStream out = new FileOutputStream(new File(f, file))) {
