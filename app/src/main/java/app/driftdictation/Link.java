@@ -654,13 +654,13 @@ final class Link implements LinkClient.Listener {
   @Override
   public void say(long n, String to, String ofCall, String text, long at, boolean late) {
     if (!to.isEmpty()) Telemetry.answered(to, at);
-    if (!chats().came(assistant, n, to, ofCall, text, false, true)) NetLog.event("link: an answer to nothing that is there", "", "", "", to);
+    if (!chats().came(assistant, n, to, ofCall, text, false, "", true)) NetLog.event("link: an answer to nothing that is there", "", "", "", to);
   }
 
   @Override
   public boolean insert(long n, String to, String title, String text, long at) {
     if (!to.isEmpty()) Telemetry.answered(to, at);
-    if (chats().knows(to)) return chats().came(assistant, n, to, "", text, true, false);
+    if (chats().knows(to)) return chats().came(assistant, n, to, "", text, true, title, false);
     try {
       boolean[] onNote = {false};
       if (!to.isEmpty())

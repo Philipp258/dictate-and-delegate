@@ -157,6 +157,11 @@ final class ChatHub {
     boolean live() {
       return view != null;
     }
+
+    /** The same recording, showing this instead of its chat. */
+    Shown with(Chat c, ChatSession.Live l) {
+      return new Shown(id, c, view == null ? null : view.with(c, l), writing, waits, problem, again, recordedMs, entry);
+    }
   }
 
   /** null when there is none (deleted). */
@@ -225,7 +230,11 @@ final class ChatHub {
     String made = e.json.optString("processed");
     if (!made.isBlank() && !made.equals(said)) c.add(old(Chat.BUILT_IN, made, e.created(), true));
     String reply = e.json.optString("chiefReply");
-    if (!reply.isBlank()) c.add(old(Assistants.of(e.json), reply, e.json.optLong("chiefReplyAt"), true));
+    if (!reply.isBlank()) {
+      Chat.Item i = old(Assistants.of(e.json), reply, e.json.optLong("chiefReplyAt"), true);
+      i.title = e.json.optString("chiefReplyTitle");
+      c.add(i);
+    }
     JSONArray replies = e.json.optJSONArray("replies");
     for (int i = 0; replies != null && i < replies.length(); i++) {
       JSONObject r = replies.optJSONObject(i);
@@ -256,7 +265,7 @@ final class ChatHub {
   }
 
   String name(int assistant) {
-    return assistant == Chat.BUILT_IN ? tr("Built-in assistant") : Assistants.name(app, assistant);
+    return assistant == Chat.YOU ? tr("Changed by you") : assistant == Chat.BUILT_IN ? tr("Built-in assistant") : Assistants.name(app, assistant);
   }
 
   // ------------------------------------------------------------------ recording
@@ -1008,7 +1017,9 @@ final class ChatHub {
               Shown s = of(id);
               BuiltIn.Answer a = BuiltIn.ask(app, s.chat(), request, aloud, this::name);
               record(id, a);
-              run(() -> answer(id, request, Chat.BUILT_IN, 0, a.text(), !aloud, false));
+              run(() -> {
+                for (BuiltIn.Part p : a.parts()) answer(id, request, Chat.BUILT_IN, 0, p.text(), p.insert(), p.title(), false);
+              });
             } catch (Exception ex) {
               String why = DictationService.withDetail(DictationService.friendly(ex), ex);
               log("chat: the built-in assistant failed: " + why);
@@ -1243,29 +1254,29 @@ final class ChatHub {
   }
 
   /** From a link: a part of an answer (request "": news in the call), or a text to insert. Returns whether it's kept. */
-  boolean came(int from, long number, String request, String ofCall, String text, boolean insert, boolean more) {
+  boolean came(int from, long number, String request, String ofCall, String text, boolean insert, String title, boolean more) {
     Recording r = now;
     if (request.isEmpty()) {
       if (r == null || !ofCall.equals(r.call) || r.call.isEmpty()) return false;
-      run(() -> answer(r.id, "", from, number, text, insert, false));
+      run(() -> answer(r.id, "", from, number, text, insert, title, false));
       return true;
     }
     if (!knows(request)) return false;
     String id = chatOf(request);
-    if (Thread.currentThread() == lineThread) return answer(id, request, from, number, text, insert, more);
+    if (Thread.currentThread() == lineThread) return answer(id, request, from, number, text, insert, title, more);
     // Waited for: only what is kept is taken from the link.
     try {
-      return line.submit(() -> answer(id, request, from, number, text, insert, more)).get(20, TimeUnit.SECONDS);
+      return line.submit(() -> answer(id, request, from, number, text, insert, title, more)).get(20, TimeUnit.SECONDS);
     } catch (Exception ex) {
       log("chat: an answer couldn't be kept: " + ex);
       return false;
     }
   }
 
-  private boolean answer(String id, String request, int from, long number, String text, boolean insert, boolean more) {
+  private boolean answer(String id, String request, int from, long number, String text, boolean insert, String title, boolean more) {
     Recording r = now;
     if (r != null && r.id.equals(id) && !r.over) {
-      r.session.answer(request, from, number, text, insert, more);
+      r.session.answer(request, from, number, text, insert, title, more);
       return true;
     }
     boolean ok =
@@ -1273,7 +1284,7 @@ final class ChatHub {
             id,
             c -> {
               for (Chat.Item i : c.items) if (number > 0 && i.who == Chat.Who.ASSISTANT && i.lastNumber == number && i.number == from) return; // Again.
-              ChatSession.put(c, request, from, number, text, insert, more, System.currentTimeMillis());
+              ChatSession.put(c, request, from, number, text, insert, title, more, System.currentTimeMillis());
             });
     return ok;
   }
@@ -1388,6 +1399,11 @@ final class ChatHub {
   }
 
   /** You changed a bubble's words. */
+  /** Puts a text into the text's own place: from a bubble, or changed by you. What was there stays as another version. */
+  void text(String id, int from, String title, String text, int over) {
+    run(() -> change(id, c -> c.text(from, title, text, over, System.currentTimeMillis())));
+  }
+
   void edit(String id, int item, String text) {
     run(() -> change(id, c -> {
       Chat.Item i = c.get(item);

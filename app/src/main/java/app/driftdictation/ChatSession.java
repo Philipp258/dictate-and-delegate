@@ -94,7 +94,12 @@ final class ChatSession implements SpeechLine.Events {
       String into,
       boolean speaking,
       boolean sending,
-      String notice) {}
+      String notice) {
+    /** The same, showing this instead. */
+    View with(Chat c, Live l) {
+      return new View(phase, line, code, detail, c, l, assistant, aloud, every, into, speaking, sending, notice);
+    }
+  }
 
   // Lowered by tests.
   static long SEND_QUIET_MS = 1500, REPEATED_QUIET_MS = 700, FINISH_MS = 1500, QUIET_MS = 1100, NOISE_MS = 3000, WAIT_FOR_QUIET_MS = 30_000, END_MS = 6000;
@@ -790,8 +795,12 @@ final class ChatSession implements SpeechLine.Events {
 
   /** On its thread. A part of an answer (request "" news nobody asked for). insert: a text to insert. */
   void answer(String request, int from, long number, String text, boolean insert, boolean more) {
+    answer(request, from, number, text, insert, "", more);
+  }
+
+  void answer(String request, int from, long number, String text, boolean insert, String title, boolean more) {
     if (number > 0 && !numbers.add(from + ":" + number)) return;
-    Chat.Item i = put(chat, request, from, number, text, insert, more, parts.now());
+    Chat.Item i = put(chat, request, from, number, text, insert, title, more, parts.now());
     if (aloud && !insert && phase == Phase.RECORDING && !text.isBlank()) {
       toSpeak.add(new Piece(i.id, request, from, number, text, parts.now()));
       soon();
@@ -801,7 +810,7 @@ final class ChatSession implements SpeechLine.Events {
   }
 
   /** Puts it behind what it answers, so what you're saying meanwhile stays the newest. */
-  static Chat.Item put(Chat chat, String request, int from, long number, String text, boolean insert, boolean more, long now) {
+  static Chat.Item put(Chat chat, String request, int from, long number, String text, boolean insert, String title, boolean more, long now) {
     int after = -1;
     Chat.Item same = null;
     if (!request.isEmpty())
@@ -829,6 +838,7 @@ final class ChatSession implements SpeechLine.Events {
     i.request = request;
     i.text = insert ? text.trim() : text.stripTrailing();
     i.insert = insert;
+    i.title = title == null ? "" : title.trim();
     i.open = more && !insert;
     i.fresh = true;
     i.at = now;

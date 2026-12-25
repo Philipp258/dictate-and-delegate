@@ -304,7 +304,7 @@ final class HomePages {
       boolean fresh = false;
       if (c != null)
         for (Chat.Item i : c.items) {
-          if (i.who == Chat.Who.ASSISTANT) with.add(i.number);
+          if (i.who == Chat.Who.ASSISTANT && i.number != Chat.YOU) with.add(i.number);
           else if (i.handedTo != Chat.NOBODY) with.add(i.handedTo);
           fresh |= i.fresh;
         }

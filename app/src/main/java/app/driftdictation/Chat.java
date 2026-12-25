@@ -24,6 +24,8 @@ final class Chat {
 
   /** The assistants: none, the app's own, and the connected ones (Assistants). */
   static final int NOBODY = -2, BUILT_IN = -1;
+  /** Not an assistant: a text you changed by hand. */
+  static final int YOU = -3;
 
   /** How far a bubble handed to an assistant is. */
   enum Sent {
@@ -62,8 +64,9 @@ final class Chat {
     String why = "";
 
     // An assistant's
-    /** It's a text to insert, not talk. */
+    /** It's a text to insert, not talk: it stands in the text's own place. title: what it is, "" unknown. */
     boolean insert;
+    String title = "";
     /** More of it is coming. */
     boolean open;
     /** Reading it aloud was wanted: "" isn't known yet or not wanted, else HEARD, PART or MISSED. */
@@ -96,6 +99,7 @@ final class Chat {
       put(o, "request", request);
       put(o, "why", why);
       put(o, "heard", heard);
+      put(o, "title", title);
       if (from >= 0) o.put("from", from);
       if (to >= 0) o.put("to", to);
       if (part > 0) o.put("part", part);
@@ -129,6 +133,7 @@ final class Chat {
       i.request = o.optString("request");
       i.why = o.optString("why");
       i.heard = o.optString("heard");
+      i.title = o.optString("title");
       i.from = o.optLong("from", -1);
       i.to = o.optLong("to", -1);
       i.part = o.optInt("part");
@@ -289,20 +294,74 @@ final class Chat {
     for (Item i : items) {
       if (i.who == Who.GAP || i.text.isBlank()) continue;
       if (b.length() > 0) b.append("\n\n");
-      if (labels) b.append(names.of(i)).append(": ");
+      if (labels) b.append(names.of(i)).append(i.title.isEmpty() ? ": " : " (" + i.title + "): ");
       b.append(i.text.trim());
       if (!i.tr.isEmpty()) b.append("\n[").append(i.tr.trim()).append("]");
     }
     return b.toString();
   }
 
-  /** The bubbles whose text Insert can take, oldest first: an assistant's, and yours when there is none. */
+  // The text's own place: what Insert and Copy take. Its first version is what was said, the others are
+  // what an assistant, or you, put there. Nothing in it replaces what was said.
+
+  /** The texts that were put there, oldest first. */
   List<Item> texts() {
     List<Item> out = new ArrayList<>();
-    boolean marked = false;
-    for (Item i : items) marked |= i.who == Who.ASSISTANT && i.insert;
-    for (Item i : items) if (i.who == Who.ASSISTANT && (i.insert || !marked) && !i.text.isBlank()) out.add(i);
+    for (Item i : items) if (i.who == Who.ASSISTANT && i.insert && !i.text.isBlank()) out.add(i);
     return out;
+  }
+
+  /** What was said, as the text: with who said it only when several people really spoke. */
+  String mine(Names names) {
+    if (several()) return said(items, names, false);
+    StringBuilder b = new StringBuilder();
+    for (Item i : items) if (i.person() && !i.sound && !i.text.isBlank()) b.append(b.length() == 0 ? "" : " ").append(i.text.trim());
+    return b.toString();
+  }
+
+  /** What was said as one running text, with the stretches that aren't written down in their places: for showing it. */
+  Chat sheet(Names names) {
+    Chat c = new Chat();
+    if (several()) {
+      Item all = new Item();
+      all.text = mine(names);
+      c.add(all);
+      return c;
+    }
+    Item on = null;
+    for (Item i : items) {
+      if (i.who == Who.GAP) {
+        c.add(i.copy());
+        on = null;
+      } else if (i.person() && !i.sound && !i.text.isBlank()) {
+        if (on == null) c.add(on = new Item());
+        on.text += (on.text.isEmpty() ? "" : " ") + i.text.trim();
+      }
+    }
+    return c;
+  }
+
+  /** Somebody else is in it: an assistant, other people, another language. Without that a recording is only a text. */
+  boolean talk() {
+    for (Item i : items) if (i.person() && i.handedTo != NOBODY || i.who == Who.ASSISTANT && i.number != YOU) return true;
+    return several() || translated();
+  }
+
+  /** Puts a text there. over: the version it was made from; one that was yours already goes on in it. */
+  Item text(int from, String title, String text, int over, long now) {
+    Item old = from == YOU ? get(over) : null;
+    if (old != null && old.number == YOU) {
+      old.text = text;
+      return old;
+    }
+    Item i = new Item();
+    i.who = Who.ASSISTANT;
+    i.number = from;
+    i.insert = true;
+    i.title = title;
+    i.text = text;
+    i.at = now;
+    return add(i);
   }
 
   /**

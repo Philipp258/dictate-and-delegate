@@ -4,7 +4,12 @@ This guide is for the Android app, from version 5.0. The Mac app has its own pag
 
 ## The idea
 
-You start a recording and what is said is written down while you talk. **Every recording is a chat**: what you say, what others say, and an assistant's answers when you choose one. There are no separate modes. Dictating, tidying up a text, talking with an assistant, a conversation in two languages and subtitles are the same recording with different things switched on.
+You start a recording and what is said is written down while you talk. It has two places:
+
+- **The text**, on a light sheet: exactly what Insert and Copy take. At first it is what you said. An assistant can put another text there, and so can you by changing it.
+- **The chat**, with bubbles: what you and an assistant say to each other, and what other people say. It is only there when somebody else is in the recording.
+
+There are no separate modes. Dictating, tidying up a text, talking with an assistant, a conversation in two languages and subtitles are the same recording with different things switched on.
 
 ## Set up
 
@@ -30,7 +35,7 @@ The window has one row of buttons, and below it what was said last. Its size nev
 | **Robots** | Your assistants. Tap one and it joins the chat. |
 | **✕** | Ends the recording. It stays in Recordings and goes to nobody. |
 
-**After Stop** the text you saw while talking is the text, and the window offers **Insert** and **Copy**. Tap a robot to hand the text to it.
+**After Stop** the text you saw while talking is the text, and the window offers **Insert** and **Copy**. Tap **Clean up**, or one of your own assistants, to hand it over.
 
 Only you end a recording. If the app or the phone goes down, what was recorded is written down at the next start.
 
@@ -51,11 +56,14 @@ Once an assistant is in the chat, the row changes:
 - **The speech bubble** reads its answers aloud. It waits for silence and never interrupts anyone. Two words of yours stop it; what you didn't hear isn't played later, the assistant is told how far you heard.
 - **Stop** hands over the rest and ends. Tap the robot again to let the assistant go first.
 
-Answers always appear in the chat. While you're talking, your words stay in view and a small mark says that there's something new.
+Answers appear in the chat. A text an assistant made for you is on the sheet instead, and the chat only has a sign with its name; tap it to see the text. While you're talking, your words stay in view and a line says that there's something new.
 
 ### Afterwards
 
-**Insert** takes the text shown; the arrows go to earlier ones. The small microphone lets you say more, in the same chat. An answer that comes later is in the recording when you open it; the app sends no notifications about answers.
+**Text** and **Chat** in the small window switch between the two; made larger, and in the full screen, you see both. The window shows the text when an answer brought one, and the chat when the answer is talk.
+
+**Insert** and **Copy** take what stands on the sheet. Beside it stands what it is, for example "Email to Mr. Weber · 2 of 2"; the arrows go to the versions before it, and the first is always what you said. A second Insert replaces the first, as long as that still stands where it was put. In the full screen the pencil changes the text, which makes another version, and holding an answer offers **Use as the text**.
+ The small microphone lets you say more, in the same chat. An answer that comes later is in the recording when you open it; the app sends no notifications about answers.
 
 If a message can't be sent, the chat says why. It goes by itself for 15 minutes; after that it waits for your tap. It never arrives twice.
 

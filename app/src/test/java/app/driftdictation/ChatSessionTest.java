@@ -657,10 +657,10 @@ public class ChatSessionTest {
     me.sent = Chat.Sent.SENDING;
     c.add(me);
     assertEquals("Tell him I come at four", c.awaited().text);
-    ChatSession.put(c, "r-1", 0, 1, "First", false, false, 1);
+    ChatSession.put(c, "r-1", 0, 1, "First", false, "", false, 1);
     assertNull(c.awaited());
     me.request = "r-2";
-    ChatSession.put(c, "r-2", 1, 1, "Second", false, false, 2);
+    ChatSession.put(c, "r-2", 1, 1, "Second", false, "", false, 2);
     assertEquals("Second", c.last().text);
     me.trWaits = true;
     assertTrue("a translation on its way is still awaited after the app was closed", Chat.from(c.json()).items.get(0).trWaits);

@@ -87,7 +87,7 @@ final class ChatView extends FrameLayout {
     });
     addView(scroll, new LayoutParams(-1, -1));
     empty = ui.text("", 14, look.muted());
-    empty.setPadding(ui.dp(4), ui.dp(6), ui.dp(4), 0);
+    empty.setPadding(ui.dp(look.sheet() ? 0 : 4), ui.dp(look.sheet() ? 1 : 6), ui.dp(4), 0);
     addView(empty, new LayoutParams(-1, -1));
     empty.setVisibility(GONE);
   }
@@ -112,6 +112,7 @@ final class ChatView extends FrameLayout {
     ChatSession.Live live = s.view() == null ? null : s.view().live();
     List<Integer> order = new ArrayList<>();
     for (Chat.Item i : s.chat().items) {
+      if (i.number == Chat.YOU) continue; // Only a version of the text.
       order.add(i.id);
       // The words that were still being recognised are this bubble now.
       if (rows.containsKey(LIVE) && !rows.containsKey(i.id) && i == s.chat().last() && i.person() && (live == null || live.on() == i.id)) rows.put(i.id, rows.remove(LIVE));
@@ -141,13 +142,24 @@ final class ChatView extends FrameLayout {
       list.removeView(v);
       list.addView(v, at);
     }
-    Chat.Item last = first != null ? first : live == null ? s.chat().last() : null;
+    Chat.Item last = first != null ? first : live == null ? answer(s.chat()) : null;
     Row begin = last == null || first == null && last.who != Chat.Who.ASSISTANT ? null : rows.get(last.id);
     View was = from;
     from = begin == null ? null : begin.view;
     if (from != was && (atEnd || few)) toEnd();
     empty.setText(hint);
     empty.setVisibility(order.isEmpty() && !hint.isEmpty() ? VISIBLE : GONE);
+  }
+
+  /** The last bubble; of an answer in several the first of them. */
+  private static Chat.Item answer(Chat c) {
+    Chat.Item last = null;
+    for (Chat.Item i : c.items) if (i.number != Chat.YOU && (last == null || !sameAnswer(last, i))) last = i;
+    return last;
+  }
+
+  private static boolean sameAnswer(Chat.Item a, Chat.Item b) {
+    return a.who == Chat.Who.ASSISTANT && b.who == Chat.Who.ASSISTANT && a.number == b.number && a.request.equals(b.request);
   }
 
   void toEnd() {
@@ -221,8 +233,53 @@ final class ChatView extends FrameLayout {
   /** Everything about it but its words. */
   private String key(ChatHub.Shown s, Chat.Item i) {
     boolean last = lastOf(s.chat(), i);
-    return i.who + "|" + i.number + "|" + !i.tr.isEmpty() + "|" + i.trWaits + "|" + i.trFailed + "|" + i.sent + "|" + i.why + "|" + i.heard + "|" + i.insert + "|" + small + s.live() + "|" + last + "|" + (last ? along(i) : "") + "|"
+    return i.who + "|" + i.number + "|" + !i.tr.isEmpty() + "|" + i.trWaits + "|" + i.trFailed + "|" + i.sent + "|" + i.why + "|" + i.heard + "|" + i.insert + (i.insert ? i.title + follows(s.chat(), i) : "") + "|" + small + s.live() + "|" + last + "|" + (last ? along(i) : "") + "|"
         + (i.who == Chat.Who.GAP ? hub.filling(s.id(), i) + "." + s.writing() + "." + i.from + "." + i.to : "") + "|" + (i.who == Chat.Who.ASSISTANT ? Robots.image(getContext(), i.number) + "." + Robots.color(getContext(), i.number) : "");
+  }
+
+  /** It goes on an answer: the robot stands beside the first of it only. */
+  private static boolean follows(Chat c, Chat.Item i) {
+    int at = c.index(i.id);
+    return at > 0 && sameAnswer(c.items.get(at - 1), i);
+  }
+
+  /** A text an assistant made isn't in the chat: only a sign that it's there, and a tap shows it. */
+  private View chip(ChatHub.Shown s, Chat.Item i) {
+    LinearLayout line = ui.horizontal();
+    line.setGravity(Gravity.TOP);
+    line.setPadding(0, ui.dp(2), 0, ui.dp(small ? 2 : 4));
+    if (!follows(s.chat(), i)) line.addView(robot(i.number), badge());
+    ChatLook paper = ChatLook.paper();
+    TextView t = ui.text(i.title.isEmpty() ? tr("Text") : i.title, size - 1.5f, paper.text());
+    t.setTypeface(Ui.BOLD);
+    t.setSingleLine(true);
+    t.setEllipsize(TextUtils.TruncateAt.END);
+    t.setGravity(Gravity.CENTER_VERTICAL);
+    t.setPadding(ui.dp(9), 0, ui.dp(12), 0);
+    t.setMinHeight(ui.dp(small ? 28 : 36));
+    t.setBackground(ui.shape(paper.back(), paper.line(), 9));
+    android.graphics.drawable.Drawable d = getContext().getDrawable(R.drawable.i_text).mutate();
+    d.setTint(paper.muted());
+    d.setBounds(0, 0, ui.dp(16), ui.dp(16));
+    t.setCompoundDrawables(d, null, null, null);
+    t.setCompoundDrawablePadding(ui.dp(6));
+    t.setContentDescription(tr("Show the text: %1$s", i.title.isEmpty() ? tr("Text") : i.title));
+    t.setOnClickListener(v -> actions.bubble(i, v));
+    LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-2, -2);
+    if (follows(s.chat(), i)) l.leftMargin = ui.dp(31);
+    line.addView(t, l);
+    return line;
+  }
+
+  /** The text on its sheet: only words, from edge to edge. */
+  private Row page(Row w) {
+    w.text = still(ui.text("", size, look.text()));
+    w.text.setLineSpacing(0, small ? 1.05f : 1.15f);
+    w.text.setPadding(0, 0, 0, ui.dp(2));
+    w.text.setOnClickListener(v -> actions.bubble(w.item, v));
+    w.view = w.text;
+    w.view.setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
+    return w;
   }
 
   /** The names of what went along with this message. */
@@ -254,6 +311,11 @@ final class ChatView extends FrameLayout {
     w.item = i;
     if (i.who == Chat.Who.GAP) {
       w.view = gap(s, i);
+      return w;
+    }
+    if (look.sheet()) return page(w);
+    if (i.insert) {
+      w.view = chip(s, i);
       return w;
     }
     boolean me = i.who == Chat.Who.ME, robot = i.who == Chat.Who.ASSISTANT;

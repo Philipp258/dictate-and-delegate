@@ -46,7 +46,7 @@ public final class ChatActivity extends Activity implements ChatRow.Host {
   private Ui ui;
   private ChatHub hub;
   private ChatRow row;
-  private ChatView chat;
+  private ChatPlaces places;
   private TextView title, under, problem, empty;
   private LinearLayout bar;
   private String id = "";
@@ -87,7 +87,7 @@ public final class ChatActivity extends Activity implements ChatRow.Host {
     empty = ui.text("", 15, Ui.MUTED);
     empty.setPadding(ui.dp(20), ui.dp(20), ui.dp(20), 0);
     root.addView(empty);
-    chat = new ChatView(this, look, new ChatView.Actions() {
+    places = new ChatPlaces(this, look, false, new ChatPlaces.Actions() {
       public void bubble(Chat.Item i, View v) {
         onBubble(i, v);
       }
@@ -95,10 +95,12 @@ public final class ChatActivity extends Activity implements ChatRow.Host {
       public void again(Chat.Item i) {
         ChatPanel.again(hub, id, i);
       }
+
+      public void sheet() {}
     });
-    chat.size(16);
-    chat.setPadding(ui.dp(12), 0, ui.dp(12), 0);
-    root.addView(chat, new LinearLayout.LayoutParams(-1, 0, 1));
+    places.size(16);
+    places.setPadding(ui.dp(12), 0, ui.dp(12), 0);
+    root.addView(places, new LinearLayout.LayoutParams(-1, 0, 1));
     bar = ui.vertical();
     bar.setBackgroundColor(Ui.SOFT_BG);
     bar.setPadding(ui.dp(8), ui.dp(9), ui.dp(8), ui.dp(9));
@@ -140,8 +142,8 @@ public final class ChatActivity extends Activity implements ChatRow.Host {
     String asked = intent.getStringExtra(CHAT);
     id = asked == null ? "" : asked;
     waited = 0;
-    if (!id.isEmpty()) row.newest();
-    chat.toEnd();
+    if (!id.isEmpty()) places.newest();
+    places.toEnd();
   }
 
   @Override
@@ -169,6 +171,7 @@ public final class ChatActivity extends Activity implements ChatRow.Host {
       title.setText(tr("Recording"));
       under.setText("");
       problem.setVisibility(View.GONE);
+      places.setVisibility(View.GONE);
       empty.setVisibility(View.VISIBLE);
       empty.setText(id.isEmpty() ? tr("Starting…") : tr("This recording was deleted."));
       if (!id.isEmpty()) return;
@@ -192,10 +195,9 @@ public final class ChatActivity extends Activity implements ChatRow.Host {
       if (s.live()) hub.now.session.again();
       else hub.finalAgain(id);
     });
-    boolean nothing = s.chat().items.isEmpty() && (s.view() == null || s.view().live() == null);
-    empty.setVisibility(nothing ? View.VISIBLE : View.GONE);
-    empty.setText(s.live() ? tr("Say something. It's written down here.\n\nTap a robot to have it do something with what you say: it gets it when you tap Send or Stop.") : s.writing() ? tr("Writing it down…") : tr("No speech recognized."));
-    chat.show(s);
+    empty.setVisibility(View.GONE);
+    places.setVisibility(View.VISIBLE);
+    places.show(s, true, null, s.live() ? tr("Say something. It's written down here.\n\nTap a robot to have it do something with what you say: it gets it when you tap Send or Stop.") : ChatPanel.hint(s));
     row.show(s);
     if (s.live()) main.postDelayed(tick, 1000);
   }
@@ -230,6 +232,11 @@ public final class ChatActivity extends Activity implements ChatRow.Host {
   public void close() {}
 
   @Override
+  public boolean text() {
+    return places.text();
+  }
+
+  @Override
   public void insert() {}
 
   @Override
@@ -241,10 +248,21 @@ public final class ChatActivity extends Activity implements ChatRow.Host {
   public void copy() {
     ChatHub.Shown s = hub.of(id);
     if (s == null) return;
-    Chat.Item i = row.text(s);
+    Chat.Item i = places.shown(s);
     DictationService.copy(this, ChatPanel.text(hub, s, i));
     hub.took(i);
     Toast.makeText(this, tr("Copied"), Toast.LENGTH_SHORT).show();
+  }
+
+  /** What stands on the sheet, changed by hand: another version, what was there stays. */
+  void change() {
+    ChatHub.Shown s = hub.of(id);
+    if (s == null) return;
+    Chat.Item shown = places.shown(s);
+    ask(tr("Change the text"), ChatPanel.text(hub, s, shown), t -> {
+      hub.text(id, Chat.YOU, "", t, shown == null ? 0 : shown.id);
+      if (shown == null || shown.number != Chat.YOU) places.newest();
+    });
   }
 
   @Override
@@ -262,7 +280,7 @@ public final class ChatActivity extends Activity implements ChatRow.Host {
     }
     try {
       ChatService.start(this, ChatRow.with(s.chat()), id);
-      chat.toEnd();
+      places.toEnd();
     } catch (RuntimeException ex) {
       Toast.makeText(this, tr("Android didn't let the recording start: %1$s", String.valueOf(ex.getMessage())), Toast.LENGTH_LONG).show();
     }
@@ -281,9 +299,13 @@ public final class ChatActivity extends Activity implements ChatRow.Host {
     PopupMenu m = new PopupMenu(this, at, i.who == Chat.Who.ME ? Gravity.END : Gravity.START);
     m.getMenu().add(0, 1, 0, tr("Copy"));
     if (!s.live() && !s.writing()) m.getMenu().add(0, 2, 1, tr("Edit"));
+    if (i.who == Chat.Who.ASSISTANT && !i.open && !s.live()) m.getMenu().add(0, 3, 2, tr("Use as the text"));
     m.setOnMenuItemClickListener(
         x -> {
-          if (x.getItemId() == 1) {
+          if (x.getItemId() == 3) {
+            hub.text(id, i.number, "", i.text, 0);
+            places.newest();
+          } else if (x.getItemId() == 1) {
             DictationService.copy(this, i.text + (i.tr.isEmpty() ? "" : "\n" + i.tr));
             hub.took(i);
             Toast.makeText(this, tr("Copied"), Toast.LENGTH_SHORT).show();
@@ -294,14 +316,21 @@ public final class ChatActivity extends Activity implements ChatRow.Host {
   }
 
   private void edit(Chat.Item i) {
-    EditText t = ui.input(i.text, "", true);
+    ask(tr("Edit"), i.text, t -> hub.edit(id, i.id, t));
+  }
+
+  private void ask(String title, String text, java.util.function.Consumer<String> then) {
+    EditText t = ui.input(text, "", true);
     LinearLayout box = ui.vertical();
     box.setPadding(ui.dp(20), ui.dp(12), ui.dp(20), 0);
     box.addView(t);
     new AlertDialog.Builder(this)
-        .setTitle(tr("Edit"))
+        .setTitle(title)
         .setView(box)
-        .setPositiveButton(tr("Save"), (d, w) -> hub.edit(id, i.id, t.getText().toString().trim()))
+        .setPositiveButton(tr("Save"), (d, w) -> {
+          String now = t.getText().toString().trim();
+          if (!now.isEmpty()) then.accept(now);
+        })
         .setNegativeButton(tr("Cancel"), null)
         .show();
   }

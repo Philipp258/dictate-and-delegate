@@ -149,4 +149,137 @@ public class ScreensTest {
       shoot(a.getWindow().getDecorView(), "20-chat-" + x.charAt(x.length() - 1));
     }
   }
+
+  // ------------------------------------------------------------------ the text's place and the chat
+
+  private static final String TAP = "The tap in the kitchen, no, uh, the one in the bathroom has been dripping since Monday. Make that a polite email to Mr. Weber.",
+      MAIL = "Dear Mr. Weber,\n\nthe tap in the bathroom has been dripping since Monday. Could you please send someone to repair it?\n\nKind regards", LATE = "I'll be ten minutes late, sorry. Please order a coffee for me, and maybe one of those little almond things.";
+
+  private static Chat.Item said(Chat c, String text, int to, String request) {
+    Chat.Item i = add(c, Chat.Who.ME, 0, text, "", 0);
+    i.handedTo = to;
+    i.request = request;
+    i.sent = to == Chat.NOBODY ? Chat.Sent.NO : Chat.Sent.ANSWERED;
+    return i;
+  }
+
+  private static Chat.Item made(Chat c, int from, String request, String title, String text) {
+    Chat.Item i = add(c, Chat.Who.ASSISTANT, from, text, "", 0);
+    i.request = request;
+    i.insert = !title.isEmpty();
+    i.title = title;
+    return i;
+  }
+
+  private static ChatHub.Shown over(Chat c) throws Exception {
+    return new ChatHub.Shown("x", c, null, false, "", "", false, 14_000, HistoryEntry.create("10000000-0000-4000-8000-000000000019", "m", 14));
+  }
+
+  private static ChatHub.Shown live(Chat c, String words, int on, int with) {
+    ChatSession.Live l = words.isEmpty() ? null : new ChatSession.Live(Chat.Who.ME, 0, words, "en", "", on);
+    return new ChatHub.Shown("x", c, new ChatSession.View(ChatSession.Phase.RECORDING, SpeechLine.State.OPEN, "", "", c, l, with, false, 0, "", false, false, ""), false, "", "", false, 14_000, null);
+  }
+
+  private Activity stage;
+
+  private void window(ChatPanel p, ChatHub.Shown s, boolean whole, String name) throws Exception {
+    for (int n = 0; n < 2; n++) {
+      View v = p.look(s, whole);
+      if (n == 0) {
+        android.widget.FrameLayout under = new android.widget.FrameLayout(stage);
+        under.addView(v, new android.widget.FrameLayout.LayoutParams(Math.round(400 * 2.625f), Math.round((whole ? 380 : 158) * 2.625f)));
+        stage.setContentView(under);
+      }
+      idle(700);
+      if (n == 1) shoot(v, name);
+    }
+  }
+
+  private static ChatPlaces places(ChatPanel p) throws Exception {
+    java.lang.reflect.Field f = ChatPanel.class.getDeclaredField("places");
+    f.setAccessible(true);
+    return (ChatPlaces) f.get(p);
+  }
+
+  @Test
+  public void places() throws Exception {
+    cloud();
+    stage = Robolectric.buildActivity(Activity.class).setup().get();
+    String[] cases = {"live", "said", "mail", "saidOfMail", "chatOfMail", "ask", "ready", "waits", "talk", "shorter", "whole", "wholeTalk", "wholeSaid"};
+    for (String x : cases) {
+      ChatPanel p = new ChatPanel(app, ChatHub.get(app));
+      Chat c = new Chat();
+      switch (x) {
+        case "live" -> window(p, live(c, LATE.substring(0, 88), 0, Chat.NOBODY), false, "30-live");
+        case "said", "wholeSaid" -> {
+          said(c, LATE, Chat.NOBODY, "");
+          window(p, over(c), x.equals("wholeSaid"), "30-" + x);
+        }
+        case "ask" -> {
+          said(c, "Write Tom that Saturday works for me, and", Chat.BUILT_IN, "").sent = Chat.Sent.NO;
+          c.items.get(0).handedTo = Chat.NOBODY;
+          window(p, live(c, "ask him what I should bring.", 1, Chat.BUILT_IN), false, "30-ask");
+        }
+        case "ready" -> {
+          said(c, "Write Tom that Saturday works for me, and ask him what I should bring.", Chat.BUILT_IN, "a");
+          made(c, Chat.BUILT_IN, "a", "", "Here's the message. Shall I also write one to Anna?");
+          made(c, Chat.BUILT_IN, "a", "Message to Tom", "Hi Tom, Saturday works for me! What should I bring?").fresh = true;
+          window(p, live(c, "", 0, Chat.BUILT_IN), false, "30-ready");
+        }
+        case "waits" -> {
+          said(c, TAP, Chat.BUILT_IN, "a").sent = Chat.Sent.THERE;
+          window(p, over(c), false, "30-waits");
+        }
+        case "talk" -> {
+          said(c, "How long do I boil eggs so the yolk stays soft?", Chat.BUILT_IN, "a");
+          made(c, Chat.BUILT_IN, "a", "", "About six minutes from the moment the water boils, seven for large eggs.");
+          window(p, over(c), false, "30-talk");
+        }
+        default -> {
+          said(c, TAP, Chat.BUILT_IN, "a");
+          made(c, Chat.BUILT_IN, "a", "", "It's a polite email now.");
+          made(c, Chat.BUILT_IN, "a", "Email to Mr. Weber", MAIL);
+          if (x.equals("shorter") || x.equals("wholeTalk")) {
+            said(c, "Please make it shorter.", Chat.BUILT_IN, "b");
+            made(c, Chat.BUILT_IN, "b", "", "I shortened it.");
+            made(c, Chat.BUILT_IN, "b", "Shorter email", "Dear Mr. Weber,\n\nthe bathroom tap has been dripping since Monday. Could someone repair it?");
+          }
+          boolean whole = x.startsWith("whole");
+          p.look(over(c), whole);
+          if (x.equals("saidOfMail")) places(p).version(-1);
+          if (x.equals("chatOfMail")) places(p).toChat();
+          window(p, over(c), whole, "30-" + x);
+        }
+      }
+    }
+  }
+
+  @Test
+  @Config(qualifiers = "w412dp-h892dp-night-420dpi")
+  public void whole() throws Exception {
+    cloud();
+    for (String x : new String[] {"mail", "said", "talk"}) {
+      Chat c = new Chat();
+      if (x.equals("said")) said(c, LATE, Chat.NOBODY, "");
+      else said(c, x.equals("mail") ? TAP : "How long do I boil eggs so the yolk stays soft?", Chat.BUILT_IN, "a");
+      if (x.equals("talk")) made(c, Chat.BUILT_IN, "a", "", "About six minutes from the moment the water boils, seven for large eggs.");
+      if (x.equals("mail")) {
+        made(c, Chat.BUILT_IN, "a", "", "It's a polite email now.");
+        made(c, Chat.BUILT_IN, "a", "Email to Mr. Weber", MAIL);
+      }
+      String id = "10000000-0000-4000-8000-00000000003" + x.length();
+      if (x.equals("talk")) id = id.replace("3" + x.length(), "39");
+      HistoryEntry e = HistoryEntry.create(id, "m", 40);
+      e.json.put("created", System.currentTimeMillis()).put("chat", c.json()).put("text", c.text(Chat::english)).put("status", "complete");
+      try (HistoryStore h = new HistoryStore(app)) {
+        h.save(e);
+      }
+      ChatActivity a = Robolectric.buildActivity(ChatActivity.class, ChatActivity.open(app, id)).setup().get();
+      for (int i = 0; i < 10; i++) {
+        Thread.sleep(30);
+        idle(100);
+      }
+      shoot(a.getWindow().getDecorView(), "31-" + x);
+    }
+  }
 }

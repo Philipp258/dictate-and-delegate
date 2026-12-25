@@ -10,7 +10,6 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.PopupWindow;
 import android.widget.TextView;
-import java.util.List;
 
 /**
  * The row of buttons to a chat, the same in the window over other apps and full screen. While it's
@@ -29,6 +28,9 @@ final class ChatRow extends LinearLayout {
     void close();
 
     void insert();
+
+    /** The text is in view: what Insert takes can be read. */
+    boolean text();
 
     /** Insert was tapped before the final text was there. */
     boolean inserting();
@@ -53,8 +55,6 @@ final class ChatRow extends LinearLayout {
   private String built = "";
   private TextView timer;
   private View dot;
-  /** Which of the texts is shown, counted from the newest. */
-  private int earlier;
   /** The assistant used before was let go of: all of them are offered again. */
   private boolean letGo;
   private String of = "";
@@ -68,25 +68,6 @@ final class ChatRow extends LinearLayout {
     setGravity(Gravity.CENTER_VERTICAL);
   }
 
-  /** The text Insert and Copy take (⇄ the one before): an assistant's, or your last message while it has no answer; null: all that was said. */
-  Chat.Item text(ChatHub.Shown s) {
-    List<Chat.Item> texts = texts(s.chat());
-    if (texts.isEmpty()) return null;
-    return texts.get(texts.size() - 1 - Math.floorMod(earlier, texts.size()));
-  }
-
-  /** What there is to insert, oldest first: the answers, and what you handed over since, until it's answered. */
-  private static List<Chat.Item> texts(Chat c) {
-    List<Chat.Item> texts = c.texts();
-    Chat.Item awaited = texts.isEmpty() ? null : c.awaited();
-    if (awaited != null) texts.add(awaited);
-    return texts;
-  }
-
-  void newest() {
-    earlier = 0;
-  }
-
   /** The assistant a stopped chat is with: the one last asked. NOBODY without one. */
   static int with(Chat c) {
     int with = Chat.NOBODY;
@@ -97,7 +78,6 @@ final class ChatRow extends LinearLayout {
   void show(ChatHub.Shown s) {
     if (!s.id().equals(of)) {
       of = s.id();
-      earlier = 0;
       letGo = false;
     }
     if (s.live()) {
@@ -115,17 +95,16 @@ final class ChatRow extends LinearLayout {
       if (timer != null) timer.setText(clock(s.recordedMs()));
       return;
     }
-    List<Chat.Item> texts = texts(s.chat());
     int with = letGo ? Chat.NOBODY : with(s.chat());
-    boolean any = s.chat().anyWords() || !texts.isEmpty();
+    boolean any = s.chat().anyWords() || !s.chat().texts().isEmpty(), text = any && host.text();
     int attached = new Attachments(getContext()).pending().size() + new Attachments(getContext()).of(s.id()).size();
-    String key = "over" + with + any + texts.size() + s.writing() + host.expanded() + host.inserting() + attached + Robots.offered(getContext()) + s.again();
+    String key = "over" + with + any + text + s.writing() + host.expanded() + host.inserting() + attached + Robots.offered(getContext()) + s.again();
     if (key.equals(built)) return;
     built = key;
     removeAllViews();
     timer = null;
     dot = null;
-    stopped(with, any, texts.size(), attached);
+    stopped(with, any, text, attached);
   }
 
   static String clock(long ms) {
@@ -165,10 +144,10 @@ final class ChatRow extends LinearLayout {
     }
     if (!host.over()) attach(attached);
     space();
-    if (!chosen) robots(a -> hub.choose(a));
+    if (!chosen) robots(false, a -> hub.choose(a));
     else {
       int color = Robots.color(getContext(), v.assistant());
-      robot(v.assistant(), true, tr("%1$s is in the chat. Tap to let go", hub.name(v.assistant())), x -> hub.choose(Chat.NOBODY));
+      robot(v.assistant(), true, false, tr("%1$s is in the chat. Tap to let go", hub.name(v.assistant())), x -> hub.choose(Chat.NOBODY));
       if (v.aloud()) pill(R.drawable.i_aloud, tr("Aloud"), tr("Answers are read aloud. Switch it off"), color, x -> hub.aloud(false));
       else round(R.drawable.i_aloud, tr("Read answers aloud"), color, 0, x -> hub.aloud(true));
       if (v.every() > 0) pill(R.drawable.i_clock, every(v.every()), tr("Sent by itself every %1$s. Change it or switch it off", every(v.every())), color, x -> often(x, v.every()));
@@ -266,25 +245,19 @@ final class ChatRow extends LinearLayout {
 
   // ------------------------------------------------------------------ after Stop
 
-  private void stopped(int with, boolean any, int texts, int attached) {
-    if (any) {
-      if (host.over()) pill(R.drawable.i_insert, host.inserting() ? tr("One moment…") : tr("Insert"), tr("Insert the text where the cursor is"), ChatLook.YOU, x -> host.insert());
-      if (host.over()) round(R.drawable.i_copy, tr("Copy"), look.text(), 0, x -> host.copy());
-      else pill(R.drawable.i_copy, tr("Copy"), tr("Copy the text"), ChatLook.YOU, x -> host.copy());
-      if (texts > 1) round(R.drawable.i_swap, tr("Show the text before"), look.text(), 0, x -> {
-        earlier++;
-        hub.changed();
-      });
+  private void stopped(int with, boolean any, boolean text, int attached) {
+    if (text && host.over()) {
+      pill(R.drawable.i_insert, host.inserting() ? tr("One moment…") : tr("Insert"), tr("Insert the text where the cursor is"), ChatLook.YOU, x -> host.insert());
+      round(R.drawable.i_copy, tr("Copy"), look.text(), 0, x -> host.copy());
     }
     if (!host.over()) attach(attached);
     space();
     if (any)
-      if (with == Chat.NOBODY) robots(a -> {
+      if (with == Chat.NOBODY) robots(true, a -> {
         letGo = false;
-        earlier = 0;
-        hub.give(of, a);
+          hub.give(of, a);
       });
-      else robot(with, true, tr("%1$s is in the chat. Tap to choose another", hub.name(with)), x -> {
+      else robot(with, true, false, tr("%1$s is in the chat. Tap to choose another", hub.name(with)), x -> {
         letGo = true;
         hub.changed();
       });
@@ -298,17 +271,35 @@ final class ChatRow extends LinearLayout {
     void chosen(int assistant);
   }
 
-  private void robots(Pick then) {
-    for (int a : Robots.offered(getContext())) robot(a, false, tr("Hand it to %1$s", hub.name(a)), v -> then.chosen(a));
+  /** words: with what each is called, as far as there's room. */
+  private void robots(boolean words, Pick then) {
+    for (int a : Robots.offered(getContext())) robot(a, false, words, tr("Hand it to %1$s", hub.name(a)), v -> then.chosen(a));
   }
 
-  private void robot(int a, boolean on, String description, View.OnClickListener click) {
+  private void robot(int a, boolean on, boolean word, String description, View.OnClickListener click) {
     int color = Robots.color(getContext(), a);
     ImageView v = new ImageView(getContext());
     v.setImageDrawable(Robots.drawable(getContext(), a, on ? ChatLook.ON : look.over(color)));
     v.setPadding(ui.dp(6), ui.dp(6), ui.dp(6), ui.dp(6));
-    v.setBackground(ui.shape(on ? color : look.soft(), on ? 0 : Robots.mix(color, look.soft(), 0.6f), 17));
-    button(v, description, click);
+    android.graphics.drawable.GradientDrawable back = ui.shape(on ? color : look.soft(), on ? 0 : Robots.mix(color, look.soft(), 0.6f), 17);
+    if (!word) {
+      v.setBackground(back);
+      button(v, description, click);
+      return;
+    }
+    LinearLayout l = ui.horizontal();
+    l.setBackground(back);
+    l.addView(v, new LayoutParams(ui.dp(34), ui.dp(34)));
+    TextView t = ui.text(a == Chat.BUILT_IN ? tr("Clean up") : hub.name(a), 13, look.over(color));
+    t.setTypeface(Ui.BOLD);
+    t.setSingleLine(true);
+    t.setPadding(0, 0, ui.dp(11), 0);
+    t.setTag(a == Chat.BUILT_IN ? LAST : NAME);
+    l.addView(t);
+    l.setContentDescription(description);
+    l.setTooltipText(description);
+    l.setOnClickListener(click);
+    addView(l, gap(new LayoutParams(-2, ui.dp(34))));
   }
 
   private void attach(int attached) {
@@ -322,18 +313,18 @@ final class ChatRow extends LinearLayout {
     round(R.drawable.i_close, tr("Close"), look.muted(), 0, v -> host.close());
   }
 
-  /** What goes first when the row is too narrow for all of it: the dot, the word beside a picture. */
-  private static final Object SPARE = new Object();
+  /** What goes first when the row is too narrow for all of it: the dot, the word beside a picture; then the assistants' names. */
+  private static final Integer SPARE = 1, NAME = 2, LAST = 3;
 
   @Override
   protected void onMeasure(int width, int height) {
     int room = MeasureSpec.getSize(width) - getPaddingLeft() - getPaddingRight();
-    for (int i = 0; i < getChildCount(); i++) {
-      View spare = getChildAt(i).getTag() == SPARE ? getChildAt(i) : getChildAt(i).findViewWithTag(SPARE);
-      if (spare == null || spare.getVisibility() == GONE) continue;
-      if (MeasureSpec.getMode(width) == MeasureSpec.UNSPECIFIED || needed() <= room) break;
-      spare.setVisibility(GONE);
-    }
+    if (MeasureSpec.getMode(width) != MeasureSpec.UNSPECIFIED)
+      for (Integer which : new Integer[] {SPARE, NAME, LAST})
+        for (int i = 0; i < getChildCount() && needed() > room; i++) {
+          View spare = which.equals(getChildAt(i).getTag()) ? getChildAt(i) : getChildAt(i).findViewWithTag(which);
+          if (spare != null) spare.setVisibility(GONE);
+        }
     super.onMeasure(width, height);
   }
 

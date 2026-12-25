@@ -35,8 +35,8 @@ final class ChatPanel implements ChatRow.Host {
   static final long IDLE_MS = 60_000, WAIT_MS = 5 * 60_000, INSERTED_MS = 8_000;
   /** Insert waits this long for the final text, then takes the live one. */
   static final long FINAL_MS = 4000;
-  /** The row, and three lines of what is said. */
-  private static final int WHOLE = 138;
+  /** The row, a line about how it stands, and three lines of the text or the chat with their head. */
+  private static final int WHOLE = 158;
   private static final String LEFT = "chatX", TOP = "chatY", HEIGHT = "chatHeight";
 
   private final Context context;
@@ -48,7 +48,7 @@ final class ChatPanel implements ChatRow.Host {
   private final WindowManager.LayoutParams at;
   private final Drag box;
   private final ChatRow row;
-  private final ChatView chat;
+  private final ChatPlaces places;
   private final TextView problem;
   private final LinearLayout bottom;
   private final TextView clip;
@@ -83,7 +83,7 @@ final class ChatPanel implements ChatRow.Host {
     problem.setPadding(ui.dp(4), 0, ui.dp(4), 0);
     problem.setGravity(Gravity.CENTER_VERTICAL);
     box.addView(problem, new LinearLayout.LayoutParams(-1, ui.dp(20)));
-    chat = new ChatView(context, look, new ChatView.Actions() {
+    places = new ChatPlaces(context, look, true, new ChatPlaces.Actions() {
       public void bubble(Chat.Item i, View v) {
         if (!expanded) open();
       }
@@ -91,9 +91,13 @@ final class ChatPanel implements ChatRow.Host {
       public void again(Chat.Item i) {
         ChatPanel.again(ChatPanel.this.hub, of, i);
       }
+
+      public void sheet() {
+        if (!expanded) open();
+      }
     });
-    chat.size(14.5f);
-    box.addView(chat, new LinearLayout.LayoutParams(-1, 0, 1));
+    places.size(14.5f);
+    box.addView(places, new LinearLayout.LayoutParams(-1, 0, 1));
     bottom = ui.horizontal();
     clip = ui.text("", 12.5f, look.muted());
     clip.setCompoundDrawablePadding(ui.dp(4));
@@ -266,7 +270,6 @@ final class ChatPanel implements ChatRow.Host {
   }
 
   private void fill(ChatHub.Shown s) {
-    row.show(s);
     String wrong = message.isEmpty() ? s.problem() : message;
     if (wrong.isEmpty() && s.writing() && !s.waits().isEmpty()) wrong = tr("Trying again: %1$s", s.waits());
     problem.setText(wrong);
@@ -293,33 +296,62 @@ final class ChatPanel implements ChatRow.Host {
     int attached = new Attachments(context).pending().size();
     clip.setText(attached == 0 ? tr("Attach") : String.valueOf(attached));
     if (expanded) {
-      chat.show(s);
+      places.show(s, true, null, hint(s));
+      row.show(s);
       hub.seen(s.id());
       hub.seenNow.add(s.id());
       return;
     }
     hub.seenNow.add(s.id());
     few(s, wrong.isEmpty());
+    row.show(s);
   }
 
-  /** The last lines, as they grow; an answer from its beginning. free: nothing is wrong, so there is room to say how it stands. */
+  static String hint(ChatHub.Shown s) {
+    return s.live() ? s.view().line() == SpeechLine.State.CONNECTING ? tr("Connecting… it's recording already.") : tr("Say something. It's written down here.")
+        : s.writing() ? tr("Writing it down…") : tr("No speech recognized.");
+  }
+
+  /** The text or the chat, a few lines of it. free: nothing is wrong, so there is room to say how it stands. */
   private void few(ChatHub.Shown s, boolean free) {
     ChatSession.Live live = s.view() == null ? null : s.view().live();
     Chat c = s.chat();
     Chat.Item first = peek != 0 ? c.get(peek) : null, last = c.last();
-    if (first == null && !s.live()) first = row.text(s);
-    Chat.Item seen = first != null ? first : live == null ? last : null;
+    places.show(s, false, first, hint(s));
+    Chat.Item text = places.text() ? places.shown(s) : null, said = ChatPlaces.along(c, text);
+    Chat.Item seen = places.text() ? text : first != null ? first : live == null ? last : null;
     List<Chat.Item> fresh = new ArrayList<>();
-    for (Chat.Item i : c.items) if (i.who == Chat.Who.ASSISTANT && i.fresh) fresh.add(i);
-    if (seen != null && seen.fresh) {
+    Chat.Item ready = null;
+    for (Chat.Item i : c.items)
+      if (i.who == Chat.Who.ASSISTANT && i.fresh)
+        if (i.insert) ready = i;
+        else fresh.add(i);
+    if (seen != null && seen.fresh && (places.text() || !seen.insert)) {
       fresh.clear();
+      ready = null;
       hub.seen(s.id());
     }
-    String hint =
-        s.live() ? s.view().line() == SpeechLine.State.CONNECTING ? tr("Connecting… it's recording already.") : tr("Say something. It's written down here.")
-            : s.writing() ? tr("Writing it down…") : tr("No speech recognized.");
-    chat.show(s, true, first, hint);
     if (!free) return;
+    if (ready != null && !places.text()) {
+      int id = ready.id;
+      line(ready.title.isEmpty() ? tr("A text is ready. Show it") : tr("%1$s is ready. Show it", ready.title), ChatLook.YOU, v -> {
+        touch();
+        places.version(id);
+      });
+      return;
+    }
+    Chat.Item awaited = s.live() ? null : c.awaited();
+    if (awaited != null) {
+      state(s, awaited);
+      return;
+    }
+    if (said != null) {
+      line(Markdown.plain(said.text).replaceAll("\\s+", " "), look.over(Robots.color(context, said.number)), v -> {
+        touch();
+        places.toChat();
+      });
+      return;
+    }
     if (!fresh.isEmpty()) {
       int newest = fresh.get(fresh.size() - 1).id;
       line(tr("%1$s answered. Show it", hub.name(fresh.get(fresh.size() - 1))), look.over(Robots.color(context, fresh.get(fresh.size() - 1).number)), v -> {
@@ -334,7 +366,7 @@ final class ChatPanel implements ChatRow.Host {
     } else if (s.live()) {
       String how = ChatRow.how(hub, s);
       if (!how.isEmpty()) line(how, look.muted(), null);
-    } else if (last != null && last.person()) state(s, last);
+    }
   }
 
   /** What stands between the row and the chat. */
@@ -408,7 +440,7 @@ final class ChatPanel implements ChatRow.Host {
     expanded = !expanded;
     peek = 0;
     place();
-    if (expanded) chat.toEnd();
+    if (expanded) places.toEnd();
     hub.changed();
   }
 
@@ -439,20 +471,25 @@ final class ChatPanel implements ChatRow.Host {
   }
 
   @Override
+  public boolean text() {
+    return places.text();
+  }
+
+  @Override
   public boolean inserting() {
     return inserting;
   }
 
-  /** What Insert and Copy take: the assistant's text you see, else everything said. */
+  /** What Insert and Copy take: exactly what stands on the sheet. */
   static String text(ChatHub hub, ChatHub.Shown s, Chat.Item shown) {
-    return shown != null ? shown.text.trim() : Chat.said(s.chat().items, hub::name, false);
+    return shown != null ? shown.text.trim() : s.chat().mine(hub::name);
   }
 
   @Override
   public void copy() {
     ChatHub.Shown s = hub.of(of);
     if (s == null) return;
-    Chat.Item i = row.text(s);
+    Chat.Item i = places.shown(s);
     DictationService.copy(context, text(hub, s, i));
     hub.took(i);
     say(tr("Copied"), false);
@@ -462,8 +499,8 @@ final class ChatPanel implements ChatRow.Host {
   public void insert() {
     ChatHub.Shown s = hub.of(of);
     if (s == null) return;
-    Chat.Item shown = row.text(s);
-    if (s.writing() && (shown == null || shown.person())) {
+    Chat.Item shown = places.shown(s);
+    if (s.writing() && shown == null) {
       // The final text is a moment away; then it goes in, or the live one does.
       inserting = true;
       String id = of;
@@ -479,7 +516,7 @@ final class ChatPanel implements ChatRow.Host {
 
   private void insertNow(ChatHub.Shown s) {
     inserting = false;
-    Chat.Item i = row.text(s);
+    Chat.Item i = places.shown(s);
     String text = text(hub, s, i);
     boolean live = s.writing();
     if (text.isBlank()) return;

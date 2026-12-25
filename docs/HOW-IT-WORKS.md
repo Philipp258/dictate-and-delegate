@@ -7,12 +7,16 @@ The short version is in the [README](../README.md), how to use it in the [guide]
 ```mermaid
 flowchart LR
     rec["🎙️ You talk<br/>(and others, or the phone's sound)"] --> live["Live service<br/>Soniox, or ElevenLabs Scribe"]
-    live --> chat["The chat<br/>a bubble for each voice"]
+    live --> text["📄 The text<br/>what you said"]
+    live --> chat["💬 The chat<br/>a bubble for each voice"]
     chat -. "🌐 on" .-> tr["The other language<br/>below the words"]
     chat -. "🤖 chosen: Send, the send word,<br/>the clock, or Stop" .-> a["An assistant<br/>built in, or your own agent"]
-    a --> chat
-    chat --> ins["📥 Insert or copy"]
+    a -- "talk" --> chat
+    a -- "a text to use" --> text
+    text --> ins["📥 Insert or copy"]
 ```
+
+The text and the chat are kept apart: Insert and Copy only ever take the text. Its first version is what was said, and an assistant's text, or your own change, is another version next to it; nothing takes the place of what was said. A connected assistant puts a text there with `<insert title="…">…</insert>`, the built-in one does it by itself. Everything else they write is talk and stays in the chat. Without an assistant, other people or a translation there is no chat, only the text.
 
 What used to be separate modes are switches on it:
 

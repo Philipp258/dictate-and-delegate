@@ -22,18 +22,28 @@ final class BuiltIn {
   static final String TEXT =
       ROLE
           + "Usually the user dictated something and wants the finished text of it, to insert where they are writing. How to make it:\n\n"
-          + TextModel.DEFAULT_PROMPT
+          + TextModel.DEFAULT_PROMPT.replaceAll("(?s)\\n\\nReply with the finished text only.*", "")
           + "\n\nBeyond that:\n"
-          + "- If the user speaks to you instead (asks a question, wants something explained, summarised or worked out), just answer it, briefly, as text.\n"
           + "- If you already gave a text in this chat and the user says more, give the complete new text with the change or the addition worked in, not only the new part.\n"
           + "- What was said before you were chosen can be part of the text or only its background: tell from what it is. If several people speak (\"Me: …\", \"Person 2: …\"), it is a"
-          + " conversation: do with it what \"Me\" asks; when nobody asks for anything, summarise it in a few lines.";
+          + " conversation: do with it what \"Me\" asks; when nobody asks for anything, summarise it in a few lines.\n\n"
+          + "How you answer: the app has two places. The text is a sheet whose content the user puts into the app they are writing in. The chat is where you two talk.\n"
+          + "- The text goes between <insert title=\"…\"> and </insert>: exactly the finished text, whole, ready to paste, and nothing else. The title is two to four words, in the user's"
+          + " language, that say what it is (\"Email to Mr. Weber\", \"Shorter version\").\n"
+          + "- Outside of it, for the chat, one short sentence in the language the user speaks: what you did with it (\"I cleaned it up.\", \"It's a polite email now.\"), and anything they"
+          + " have to know, such as a name you couldn't make out. Don't repeat the text there.\n"
+          + "- If the user speaks to you instead (asks a question, wants something explained or worked out), just answer it there, briefly, without <insert>. Whatever they will use somewhere"
+          + " else (a message, a translation, a summary, a list) is a text.";
 
   static final String ALOUD =
       ROLE
           + "Right now you are being talked with: your answer is read aloud to the user while they keep listening. Answer in the language they speak to you, in short spoken sentences: no lists, no"
           + " headings, no markdown, no emoji. Say the answer first. Do what is asked with what you know and with what was said in the chat; you have no tools and no internet, so say plainly when"
-          + " something would need them. If the user dictates a text and wants it cleaned up or written, give just that text.";
+          + " something would need them. If the user dictates a text and wants it cleaned up or written, put exactly that text between <insert title=\"two to four words that say what it is\"> and"
+          + " </insert>: it isn't read aloud, it is put where they can take it. It holds nothing they didn't say. Say outside of it in one short sentence that it's there.";
+
+  /** After the user's own instructions, which may be from a time when an answer was only the text. */
+  static final String PLACES = "\n\nWhatever these say about a text: the text itself stands between <insert title=\"…\"> and </insert>, and one short sentence for the chat outside of it.";
 
   /** The conversation up to this message, as the text model gets it: you, and what it answered itself. */
   static JSONArray messages(Chat chat, String request, Chat.Names names, JSONArray attached) throws JSONException {
@@ -42,6 +52,7 @@ final class BuiltIn {
     JSONArray out = new JSONArray();
     StringBuilder user = new StringBuilder();
     List<Chat.Item> said = new ArrayList<>();
+    String answered = null; // The message its last answer was for: a sentence and a text are one answer.
     for (int i = 0; i <= last; i++) {
       Chat.Item x = chat.items.get(i);
       if (x.person()) {
@@ -50,10 +61,16 @@ final class BuiltIn {
       }
       if (x.who != Chat.Who.ASSISTANT || x.text.isBlank()) continue;
       flush(said, user);
-      if (x.number != Chat.BUILT_IN) paragraph(user, "[" + names.of(x) + ", another assistant, answered: " + x.text.trim() + "]");
-      else {
+      String own = x.insert ? "<insert title=\"" + x.title.replace("\"", "'") + "\">" + x.text.trim() + "</insert>" : x.text.trim();
+      if (x.number == Chat.YOU) paragraph(user, "[The user changed the text by hand. It is now:\n" + x.text.trim() + "]");
+      else if (x.number != Chat.BUILT_IN) paragraph(user, "[" + names.of(x) + ", another assistant, answered: " + x.text.trim() + "]");
+      else if (user.length() == 0 && x.request.equals(answered)) {
+        JSONObject before = out.getJSONObject(out.length() - 1);
+        before.put("content", before.getString("content") + "\n" + own);
+      } else {
+        answered = x.request;
         if (user.length() == 0) user.append("[Again, please: another version.]");
-        out.put(new JSONObject().put("role", "user").put("content", user.toString())).put(new JSONObject().put("role", "assistant").put("content", x.text.trim()));
+        out.put(new JSONObject().put("role", "user").put("content", user.toString())).put(new JSONObject().put("role", "assistant").put("content", own));
         user.setLength(0);
       }
     }
@@ -80,7 +97,7 @@ final class BuiltIn {
 
   static String system(boolean aloud, String instructions, String template, boolean attached, String about) {
     return (aloud ? ALOUD : TEXT)
-        + (instructions.isBlank() ? "" : "\n\nThe user's own instructions, which come first:\n" + instructions)
+        + (instructions.isBlank() ? "" : "\n\nThe user's own instructions, which come first:\n" + instructions + PLACES)
         + template
         + (attached ? TextModel.ATTACHED : "")
         + (about.isBlank() ? "" : "\n\nAbout the user:\n" + about);
@@ -92,7 +109,37 @@ final class BuiltIn {
     return p == null || p.equals(TextModel.DEFAULT_PROMPT) ? "" : p;
   }
 
-  record Answer(String text, TextModel.Refined by, java.math.BigDecimal jev, String template) {}
+  /** A part of an answer: talk for the chat, or a text for its own place. */
+  record Part(boolean insert, String title, String text) {}
+
+  private static final java.util.regex.Pattern INSERT = java.util.regex.Pattern.compile("(?si)<insert(?:\\s([^>]*))?>(.*?)(?:</insert>|$)"),
+      TITLE = java.util.regex.Pattern.compile("(?si)title\\s*=\\s*[\"'“„](.*)[\"'”“]");
+
+  /** The talk first, then the texts. said: what the chat says when the model gave only a text. */
+  static List<Part> parts(String answer, String said) {
+    List<Part> texts = new ArrayList<>();
+    java.util.regex.Matcher m = INSERT.matcher(answer);
+    StringBuilder talk = new StringBuilder();
+    int at = 0;
+    while (m.find()) {
+      talk.append(answer, at, m.start()).append(' ');
+      at = m.end();
+      if (!m.group(2).isBlank()) texts.add(new Part(true, title(m.group(1)), m.group(2).strip()));
+    }
+    String rest = (talk + answer.substring(at)).strip();
+    if (rest.isEmpty() && !texts.isEmpty()) rest = said;
+    List<Part> out = new ArrayList<>();
+    if (!rest.isEmpty()) out.add(new Part(false, "", rest));
+    out.addAll(texts);
+    return out;
+  }
+
+  private static String title(String of) {
+    java.util.regex.Matcher m = TITLE.matcher(of == null ? "" : of);
+    return m.find() ? m.group(1).trim() : "";
+  }
+
+  record Answer(List<Part> parts, TextModel.Refined by, java.math.BigDecimal jev, String template) {}
 
   /** One answer. Throws in words for you. */
   static Answer ask(Context c, Chat chat, String request, boolean aloud, Chat.Names names) throws Exception {
@@ -115,6 +162,6 @@ final class BuiltIn {
     }
     String system = system(aloud, instructions(prefs), template.isEmpty() ? "" : templates.prompt(template), attached.length() > 0, new Profile(prefs).context());
     TextModel.Refined r = TextModel.ask(c, system, messages(chat, request, names, attached));
-    return new Answer(r.text().trim(), r, jev, template);
+    return new Answer(parts(r.text().trim(), I18n.tr("Here is the text.")), r, jev, template);
   }
 }

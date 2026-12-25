@@ -22,6 +22,7 @@
     <string name="t_039fff92" formatted="false">it isn\'t signed with this app\'s key</string>
     <string name="t_03c09783" formatted="false">no key for translating</string>
     <string name="t_04528f67" formatted="false">Android gave no file to write to.</string>
+    <string name="t_04b3ad39" formatted="false">Here is the text.</string>
     <string name="t_04bb15b6" formatted="false">Saved audio deleted</string>
     <string name="t_05d759ec" formatted="false">The service behind the cloud doesn\'t answer right now.</string>
     <string name="t_05db04e6" formatted="false">Price unavailable · see source</string>
@@ -63,6 +64,7 @@
     <string name="t_0f3c6ed4" formatted="false">The cloud doesn\'t offer this (%1$s).</string>
     <string name="t_0fbe06c1" formatted="false">Your name, devices, usage and remaining credits are deleted on the server. It can\'t be undone. Your recordings on this phone stay.</string>
     <string name="t_111e611c" formatted="false">The service behind the cloud had a problem.</string>
+    <string name="t_11291bb3" formatted="false">the assistant</string>
     <string name="t_112a7174" formatted="false">Usage</string>
     <string name="t_115acf0a" formatted="false">Allow the microphone first</string>
     <string name="t_115f8e33" formatted="false">No words yet.</string>
@@ -126,6 +128,7 @@
     <string name="t_22a3ef54" formatted="false">Legal</string>
     <string name="t_230cee95" formatted="false">No live text: OpenRouter needs about $1 of credit that isn\'t in use. It goes on recording and keeps trying; what\'s missing is written down after Stop.</string>
     <string name="t_232b7928" formatted="false">This phone</string>
+    <string name="t_236a5def" formatted="false">What you said</string>
     <string name="t_237de5f1" formatted="false">no secure connection</string>
     <string name="t_2396b7c6" formatted="false">When the live text is missing</string>
     <string name="t_23ee1c01" formatted="false">Android didn\'t let it be written down now: %1$s</string>
@@ -209,6 +212,7 @@
     <string name="t_394fec80" formatted="false">Sound</string>
     <string name="t_39873da2" formatted="false">Window over other apps</string>
     <string name="t_39a2a9f0" formatted="false">Recording</string>
+    <string name="t_39a8cb63" formatted="false">Show the text: %1$s</string>
     <string name="t_39d6b660" formatted="false">Me</string>
     <string name="t_3a4cd0f3" formatted="false">Through OpenRouter. Doesn\'t tell voices apart; translates line by line</string>
     <string name="t_3a98665a" formatted="false">For example: I build an app called Dictate &amp; Delegate. Jana is a colleague. Write numbers as digits.</string>
@@ -233,6 +237,7 @@
     <string name="t_3f96e9c6" formatted="false">Go on</string>
     <string name="t_3fa7f659" formatted="false">Hear what the phone plays, too</string>
     <string name="t_3fe74576" formatted="false">%1$s waits: %2$s</string>
+    <string name="t_3ff3516d" formatted="false">Changed by you</string>
     <string name="t_400b4b63" formatted="false">You say</string>
     <string name="t_4023ddf0" formatted="false">Without the live text, which Soniox bills on its own.</string>
     <string name="t_40848737" formatted="false">One moment…</string>
@@ -454,9 +459,11 @@
     <string name="t_7d6b813e" formatted="false">Getting the sound ready…</string>
     <string name="t_7db61362" formatted="false">a recording of %1$s</string>
     <string name="t_7dc52de7" formatted="false">It was interrupted. Try again.</string>
+    <string name="t_7de7d851" formatted="false">The version after</string>
     <string name="t_7e3cebf7" formatted="false">For %1$s: </string>
     <string name="t_7e4994d8" formatted="false">Sign out on this phone?</string>
     <string name="t_7e6590fe" formatted="false">Part of a call is lost</string>
+    <string name="t_7e73a5c3" formatted="false">Change the text</string>
     <string name="t_7e8a0f6d" formatted="false">Dear Mr. Weber,\n\nThe bathroom tap has been dripping since Monday. Could someone take a look at it?</string>
     <string name="t_7f528ab8" formatted="false">%1$s is in the chat. Tap to let go</string>
     <string name="t_7f819dcb" formatted="false">Every step and try of this recording, with what went wrong. Copy it to send it on.</string>
@@ -526,6 +533,7 @@
     <string name="t_92dca809" formatted="false">Signed out</string>
     <string name="t_9396e48b" formatted="false">Paste the link</string>
     <string name="t_939996ca" formatted="false">Recording in the background</string>
+    <string name="t_93b4c6bd" formatted="false">Clean up</string>
     <string name="t_93e8b41b" formatted="false">Don\'t send by itself any more</string>
     <string name="t_9462ddeb" formatted="false">Used in 30 days</string>
     <string name="t_9466b840" formatted="false">The app may not use the microphone yet: allow it</string>
@@ -562,6 +570,7 @@
     <string name="t_9ea68bf4" formatted="false">Talk. It\'s written down.</string>
     <string name="t_9f536a40" formatted="false">It can\'t be reached right now. The report goes by itself once it can.</string>
     <string name="t_9f89304e" formatted="false">Update</string>
+    <string name="t_9fa5c669" formatted="false">A text is ready. Show it</string>
     <string name="t_9fb0fa74" formatted="false">something else answers there (%1$s)</string>
     <string name="t_9fba2d66" formatted="false">• About once a day the app asks GitHub whether there is a newer version.</string>
     <string name="t_9feb71c0" formatted="false">Remove your OpenRouter key?</string>
@@ -581,6 +590,7 @@
     <string name="t_a3630a70" formatted="false">Pictures or files</string>
     <string name="t_a385a418" formatted="false">Your own</string>
     <string name="t_a3c82a2d" formatted="false">offline, free</string>
+    <string name="t_a40ac5d0" formatted="false">%1$s is ready. Show it</string>
     <string name="t_a42608c9" formatted="false">unfinished</string>
     <string name="t_a43d1375" formatted="false">Keep texts you write again and again, like an application for an apartment. Then dictate which one you want and what\'s different this time.</string>
     <string name="t_a4c401e1" formatted="false">Not sent or not answered</string>
@@ -686,9 +696,12 @@
     <string name="t_c38dbe97" formatted="false">Insert on</string>
     <string name="t_c3cd3265" formatted="false">(Anthropic credits)</string>
     <string name="t_c3d36dc4" formatted="false">%1$s can\'t be reached: %2$s</string>
+    <string name="t_c54a3a55" formatted="false">%1$d of %2$d</string>
     <string name="t_c5573507" formatted="false">Add</string>
+    <string name="t_c578ee5c" formatted="false">The version before</string>
     <string name="t_c592b2f7" formatted="false">Delete the account</string>
     <string name="t_c5aac69c" formatted="false">Answers are read aloud. Switch it off</string>
+    <string name="t_c5af5d94" formatted="false">Chat</string>
     <string name="t_c5b163b0" formatted="false">• Your recordings, words and templates stay on this phone.</string>
     <string name="t_c5cf792a" formatted="false">Not set</string>
     <string name="t_c705b630" formatted="false">This key isn\'t valid. Check that you copied all of it.</string>
@@ -727,7 +740,6 @@
     <string name="t_cf8ea063" formatted="false">It was just being sent, so it may still arrive.</string>
     <string name="t_d097b346" formatted="false">%1$s is being written down…</string>
     <string name="t_d0fac387" formatted="false">Sent to %1$s at %2$s</string>
-    <string name="t_d19bb6a6" formatted="false">Show the text before</string>
     <string name="t_d1e4a3ee" formatted="false">Home</string>
     <string name="t_d2be91b6" formatted="false">Writing it down, then it goes to %1$s</string>
     <string name="t_d2c0aec0" formatted="false">Close</string>
@@ -790,6 +802,7 @@
     <string name="t_e53d6024" formatted="false">sending</string>
     <string name="t_e5a8e366" formatted="false">Talked</string>
     <string name="t_e613edc6" formatted="false">This invite code was used already. Sign in with your name and password, or ask for a new code.</string>
+    <string name="t_e644f214" formatted="false">Chat with %1$s</string>
     <string name="t_e6483b67" formatted="false">you stopped it</string>
     <string name="t_e693fa27" formatted="false">This is too large for the cloud.</string>
     <string name="t_e6ace73a" formatted="false">Your templates stay on this device. Only the one you ask for is sent to the AI, together with what you said.</string>
@@ -807,6 +820,7 @@
     <string name="t_e939503f" formatted="false">Add a word or name</string>
     <string name="t_e9848d68" formatted="false">Cloud account</string>
     <string name="t_ea870ce5" formatted="false">Android stopped the recording.</string>
+    <string name="t_ea8fdc6b" formatted="false">Use as the text</string>
     <string name="t_ea954889" formatted="false">Continue</string>
     <string name="t_eb150f22" formatted="false">Could not complete this action. Check microphone permission, available storage and your saved key, then retry.</string>
     <string name="t_eb352ca5" formatted="false">Import settings</string>
