@@ -604,8 +604,8 @@ public class MeetingTest {
     until("all told", () -> t.meeting.again.equals("it stopped"));
     until("two reasons, two notices", () -> problems.size() == 2);
     server.state(end, "delivered", null);
-    until("the first is left", () -> t.meeting.again.equals("never got there"));
-    assertEquals("Ada couldn't finish the meeting: never got there.", feed.error(ID));
+    until("the first is left", () -> t.meeting.again.equals("never got there")
+        && feed.error(ID).equals("Ada couldn't finish the meeting: never got there."));
     feed.again(ID);
     until("again", () -> server.taken("meeting").size() == 3);
     assertEquals("only what is missing", "part 3: Speaker A, 14:01: One.", parts().get(2));
