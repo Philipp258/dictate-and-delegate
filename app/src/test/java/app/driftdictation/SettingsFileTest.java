@@ -23,7 +23,7 @@ public class SettingsFileTest {
   @Test
   public void itHoldsTheValueInEffectAndNothingThatBelongsToThisPhone() throws Exception {
     Map<String, Object> stored = new HashMap<>();
-    stored.put("chatMinutes", 5);
+    stored.put("hfVoiceWaitMs", 5000);
     stored.put("retainAudio", false);
     stored.put("bubbleMode", "always"); // Of an older version.
     for (String own : new String[] {"onboarded", "linkHost", "linkName", "assistantName", "a2.assistantName", "openrouterKey", "sessionId", "bubbleX", "historyRevision"}) stored.put(own, "x");
@@ -32,11 +32,11 @@ public class SettingsFileTest {
     assertEquals(1, root.getInt("format"));
     assertEquals("1970-01-01T00:00:00Z", root.getString("exported"));
     assertFalse(root.has("keys"));
-    assertEquals(5, p.getInt("chatMinutes"));
+    assertEquals(5000, p.getInt("hfVoiceWaitMs"));
     assertFalse(p.getBoolean("retainAudio"));
     assertEquals("never changed", "over", p.getString("hfSendWords"));
-    assertEquals(3000, p.getInt("hfVoiceWaitMs"));
-    for (String own : stored.keySet()) if (!List.of("chatMinutes", "retainAudio").contains(own)) assertFalse(own, p.has(own));
+    assertEquals("never changed", "", p.getString("talkService"));
+    for (String own : stored.keySet()) if (!List.of("hfVoiceWaitMs", "retainAudio").contains(own)) assertFalse(own, p.has(own));
   }
 
   @Test
@@ -55,7 +55,7 @@ public class SettingsFileTest {
     // As the Mac wrote them before the shared format: no format, with keys.
     String old = new JSONObject().put("app", "dictate-and-delegate").put("version", "1.0.0").put("prefs", p).put("keys", new JSONObject().put("openrouterKey", "secret")).toString();
     SettingsFile.Read r = SettingsFile.read(old);
-    assertEquals(Map.of("chatMinutes", 9, "hfVoice", "android"), r.values());
+    assertEquals("the clock's minutes, of an older version, are nothing any more", Map.of("hfVoice", "android"), r.values());
     assertTrue("you may expect your keys", r.keys());
     assertEquals("only those this app has", java.util.Set.of("model", "hfVoiceWaitMs"), java.util.Set.copyOf(r.skipped()));
   }

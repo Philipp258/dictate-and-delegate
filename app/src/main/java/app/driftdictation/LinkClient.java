@@ -1023,7 +1023,7 @@ final class LinkClient {
     }
     boolean kept = true;
     switch (t) {
-      case "say" -> listener.say(n, to, of, m.optString("text"), m.optLong("at"), late);
+      case "say" -> listener.say(n, to, of, m.optString("text") + m.optString("sep"), m.optLong("at"), late);
       case "insert" -> kept = insert(m);
       case "done" -> listener.done(to);
       case "page" -> listener.page(str(m, "meeting"), str(m, "file"), str(m, "open"));
@@ -1383,6 +1383,10 @@ final class LinkClient {
 
   /** Stores a file on the other side, for a message that names it. */
   void upload(String id, byte[] data, String type) throws IOException {
+    upload(id, new java.io.ByteArrayInputStream(data), data.length, type);
+  }
+
+  void upload(String id, java.io.InputStream data, long size, String type) throws IOException {
     NetLog.request(
         "link file", "PUT", address.file(id),
         net -> {
@@ -1418,12 +1422,13 @@ final class LinkClient {
             c.setDoOutput(true);
             c.setRequestProperty("Authorization", "Bearer " + address.key());
             c.setRequestProperty("Content-Type", type);
-            c.setFixedLengthStreamingMode(data.length);
-            net.sent(data.length);
+            c.setFixedLengthStreamingMode(size);
+            net.sent(size);
             watch.start();
             try (java.io.OutputStream out = c.getOutputStream()) {
-              for (int i = 0; i < data.length; i += 16_384) {
-                out.write(data, i, Math.min(16_384, data.length - i));
+              byte[] piece = new byte[16_384];
+              for (int n; (n = data.read(piece)) > 0; ) {
+                out.write(piece, 0, n);
                 synchronized (moved) {
                   moved[0] = System.nanoTime();
                 }

@@ -43,7 +43,8 @@ final class ChatRow extends LinearLayout {
     void phoneSound(boolean on);
   }
 
-  private static final int[] MINUTES = {1, 3, 5, 10};
+  /** Seconds. */
+  private static final int[] EVERY = {10, 30, 60, 180};
 
   private final Ui ui;
   private final ChatLook look;
@@ -170,8 +171,8 @@ final class ChatRow extends LinearLayout {
       robot(v.assistant(), true, tr("%1$s is in the chat. Tap to let go", hub.name(v.assistant())), x -> hub.choose(Chat.NOBODY));
       if (v.aloud()) pill(R.drawable.i_aloud, tr("Aloud"), tr("Answers are read aloud. Switch it off"), color, x -> hub.aloud(false));
       else round(R.drawable.i_aloud, tr("Read answers aloud"), color, 0, x -> hub.aloud(true));
-      if (v.every() > 0) pill(R.drawable.i_clock, tr("%1$d min", v.every()), tr("Sent by itself every %1$d minutes. Change it", v.every()), color, x -> minutes(x, v.every()));
-      else round(R.drawable.i_clock, tr("Send by itself every few minutes"), color, 0, x -> hub.every(TalkAccess.prefs(getContext()).getInt(ChatHub.MINUTES, 3)));
+      if (v.every() > 0) pill(R.drawable.i_clock, every(v.every()), tr("Sent by itself every %1$s. Change it or switch it off", every(v.every())), color, x -> often(x, v.every()));
+      else round(R.drawable.i_clock, tr("Send by itself again and again"), color, 0, x -> often(x, 0));
       round(R.drawable.i_send, v.sending() ? tr("Sending…") : tr("Send to %1$s", hub.name(v.assistant())), v.sending() ? look.dim() : look.text(), 0, x -> {
         ChatHub.Recording r = hub.now;
         if (r != null) r.session.send();
@@ -187,6 +188,17 @@ final class ChatRow extends LinearLayout {
     t.setPadding(ui.dp(6), 0, 0, 0);
     addView(t, new LayoutParams(0, -2, 1));
     window();
+  }
+
+  /** How what you say gets to the assistant that is chosen, while something is there to send; "" else. */
+  static String how(ChatHub hub, ChatHub.Shown s) {
+    ChatSession.View v = s.view();
+    if (v == null || v.assistant() == Chat.NOBODY || v.phase() != ChatSession.Phase.RECORDING) return "";
+    if (v.sending()) return tr("Sending…");
+    if (v.live() == null && s.chat().unsent().isEmpty()) return "";
+    java.util.List<String> words = SendWord.words(hub.prefs, SendWord.SEND_WORDS, SendWord.DEFAULT_SEND);
+    String who = hub.name(v.assistant());
+    return words.isEmpty() ? tr("Tap Send and it goes to %1$s", who) : tr("Say “%1$s” or tap Send: it goes to %2$s", words.get(0), who);
   }
 
   /** What it hears is one thing with two sides: the microphone, always, and the phone's own sound. */
@@ -205,27 +217,39 @@ final class ChatRow extends LinearLayout {
     addView(pill, gap(new LayoutParams(-2, ui.dp(34))));
   }
 
-  /** The interval: another one, or only on Send. */
-  private void minutes(View at, int now) {
+  private static String every(int seconds) {
+    return seconds % 60 == 0 ? tr("%1$d min", seconds / 60) : tr("%1$d s", seconds);
+  }
+
+  /** How often it goes by itself; the ✕ switches it off. */
+  private void often(View at, int now) {
     LinearLayout list = ui.horizontal();
     list.setPadding(ui.dp(6), ui.dp(6), ui.dp(6), ui.dp(6));
     list.setBackground(ui.shape(0xff000000 | look.card(), look.line(), 20));
     PopupWindow w = new PopupWindow(list, -2, -2, true);
-    for (int i = 0; i <= MINUTES.length; i++) {
-      int m = i < MINUTES.length ? MINUTES[i] : 0;
-      TextView t = ui.text(m == 0 ? tr("only on Send") : tr("%1$d min", m), 14, m == now ? ChatLook.ON : look.text());
+    for (int m : EVERY) {
+      TextView t = ui.text(every(m), 14, m == now ? ChatLook.ON : look.text());
       t.setTypeface(Ui.MEDIUM);
       t.setGravity(Gravity.CENTER);
       t.setMinHeight(ui.dp(40));
-      t.setPadding(ui.dp(10), 0, ui.dp(10), 0);
+      t.setPadding(ui.dp(11), 0, ui.dp(11), 0);
       if (m == now) t.setBackground(ui.shape(ChatLook.YOU, 0, 15));
       t.setOnClickListener(
           v -> {
             w.dismiss();
-            if (m > 0) TalkAccess.prefs(getContext()).edit().putInt(ChatHub.MINUTES, m).apply();
             hub.every(m);
           });
       list.addView(t);
+    }
+    if (now > 0) {
+      ImageView off = icon(R.drawable.i_close, look.text());
+      off.setContentDescription(tr("Don't send by itself any more"));
+      off.setOnClickListener(
+          v -> {
+            w.dismiss();
+            hub.every(0);
+          });
+      list.addView(off, new LinearLayout.LayoutParams(ui.dp(44), ui.dp(40)));
     }
     w.setOutsideTouchable(true);
     try {
@@ -233,9 +257,9 @@ final class ChatRow extends LinearLayout {
       // The window over other apps is small and a popup can't leave it on some phones: above the row when there's room.
       w.showAsDropDown(at, at.getWidth() - list.getMeasuredWidth(), ui.dp(4));
     } catch (RuntimeException ex) {
-      // No popup there: the next interval instead.
-      int next = 0;
-      for (int i = 0; i < MINUTES.length; i++) if (MINUTES[i] == now) next = i + 1 < MINUTES.length ? MINUTES[i + 1] : 0;
+      // No popup there: the next one instead, and off after the last.
+      int next = EVERY[0];
+      for (int i = 0; i < EVERY.length; i++) if (EVERY[i] == now) next = i + 1 < EVERY.length ? EVERY[i + 1] : 0;
       hub.every(next);
     }
   }

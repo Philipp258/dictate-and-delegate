@@ -565,7 +565,9 @@ final class OpenRouter {
 
     Busy(int status, String detail, long retryAfterMs) {
       super(
-          status == 429
+          status == 402
+              ? tr("OpenRouter has set your credit aside for other requests that are still running (%1$s).", detail)
+              : status == 429
               ? tr("The model is busy or rate-limited (%1$s).", detail)
               : tr("The model provider had a problem (%1$s).", detail));
       this.status = status;
@@ -575,7 +577,7 @@ final class OpenRouter {
 
     /** For the panel's "trying again" line. */
     String shortWhy() {
-      return status == 429 ? tr("the model is busy (HTTP 429)") : tr("the model provider had a problem (HTTP %1$d)", status);
+      return status == 402 ? tr("OpenRouter has set your credit aside for a moment") : status == 429 ? tr("the model is busy (HTTP 429)") : tr("the model provider had a problem (HTTP %1$d)", status);
     }
   }
 
@@ -599,7 +601,7 @@ final class OpenRouter {
 
   /** A busy answer that says the request wasn't run, so nothing was charged. */
   static boolean notRun(int status) {
-    return status == 429 || status == 503;
+    return status == 402 || status == 429 || status == 503;
   }
 
   /**
@@ -833,6 +835,9 @@ final class OpenRouter {
       String refused = cloud && status >= 400 ? Cloud.codeOf(text) : "";
       if (Cloud.fatal(refused)) throw new Cloud.Refused(refused, new JSONObject(text).getJSONObject("error").optString("message"));
       if (status == 401) throw new Unauthorized();
+      // Not an empty account: other requests still running, or just done, take up what it lets run at once.
+      if (status == 402 && text.contains("in_flight_budget")) throw new Busy(status, describe(status, text), Math.max(5000, retryAfter(c.getHeaderField("retry-after"), System.currentTimeMillis())));
+      if (status == 402 && text.contains("openrouter_key_limit")) throw new IOException(tr("Your OpenRouter key has reached its spending limit. Raise it on openrouter.ai."));
       if (busyStatus(status)) throw new Busy(status, describe(status, text), retryAfter(c.getHeaderField("retry-after"), System.currentTimeMillis()));
       JSONObject json;
       try {
@@ -923,7 +928,7 @@ final class OpenRouter {
     String detail = message.length() > 300 ? message.substring(0, 300) + "…" : message;
     return switch (status) {
       case 402 ->
-          tr("Your OpenRouter credits are used up. Add credits on openrouter.ai, then try again.");
+          tr("Your OpenRouter credit isn't enough for this. Add some on openrouter.ai, then try again.");
       case 400, 404, 413, 422 ->
           detail.isBlank()
               ? tr("OpenRouter couldn't run this request (HTTP %1$d).", status)

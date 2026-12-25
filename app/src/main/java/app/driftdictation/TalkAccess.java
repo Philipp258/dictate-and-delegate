@@ -40,6 +40,11 @@ final class TalkAccess {
     return s.equals(SONIOX) || Cloud.on() || !sonioxKey(c).isEmpty();
   }
 
+  /** Which one writes down now, and through what. */
+  static String name(Context c) {
+    return (soniox(c) ? "Soniox" : "ElevenLabs Scribe") + " · " + (Cloud.on() ? tr("cloud") : tr("your key"));
+  }
+
   /** Why nothing can listen, "" when something can. */
   static String missing(Context c) {
     if (Cloud.on()) return Cloud.signedIn() ? "" : Cloud.words("signed_out", "");
@@ -62,7 +67,7 @@ final class TalkAccess {
       }
 
       public String url() {
-        String query = soniox ? "" : LiveSpeech.Scribe.query();
+        String query = speech.get().query();
         if (cloud) return Cloud.live(soniox ? "soniox" : "openrouter", query);
         return soniox ? BuildConfig.SONIOX_URL : BuildConfig.SCRIBE_URL + query;
       }

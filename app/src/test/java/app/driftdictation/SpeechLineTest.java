@@ -298,6 +298,42 @@ public class SpeechLineTest {
     until("refused in the middle", () -> events.contains("state REFUSED cloud_limit") && events.contains("credits 12"));
   }
 
+  private void hold(String source) {
+    String body = "{\"error\":{\"code\":402,\"message\":\"Not enough\",\"metadata\":{\"limit_source\":\"" + source + "\"}}}";
+    server.refuse = "HTTP/1.1 402 Payment Required\r\nContent-Length: " + body.length() + "\r\n\r\n" + body;
+  }
+
+  /** OpenRouter sets credit aside for each connection: a refusal for that passes, and nothing said meanwhile is lost. */
+  @Test
+  public void creditThatIsSetAsideIsTriedAgain() throws Exception {
+    SpeechLine.HELD_MS = new long[] {100};
+    hold("openrouter_credits");
+    line.start();
+    until("held", () -> events.contains("state RETRYING credit_held"));
+    sound(0, 5);
+    server.refuse = null;
+    Got a = connection(1);
+    until("what was said meanwhile", () -> a.pieces.size() == 5);
+  }
+
+  @Test
+  public void aStopDoesntWaitForCreditThatIsSetAside() throws Exception {
+    SpeechLine.HELD_MS = new long[] {60_000};
+    hold("openrouter_credits");
+    line.start();
+    until("held", () -> events.contains("state RETRYING credit_held"));
+    sound(0, 5);
+    line.drain();
+    until("the end", () -> events.contains("drained false"));
+  }
+
+  @Test
+  public void aKeysSpendingLimitIsNotTriedAgain() throws Exception {
+    hold("openrouter_key_limit");
+    line.start();
+    until("refused", () -> events.contains("state REFUSED key_limit"));
+  }
+
   @Test
   public void theLastWordsAreWaitedFor() throws Exception {
     line.start();

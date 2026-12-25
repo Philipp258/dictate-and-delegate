@@ -73,6 +73,8 @@ public class ChatSessionTest {
     int cutAt = 0;
     /** What the accurate model writes; null: it can't be asked. */
     String better;
+    int written;
+    final List<List<String>> soon = new ArrayList<>();
     Jev.Verdict verdict = new Jev.Verdict("over", 0.9, 0, null);
     String noVerdict;
     String translation = "translated";
@@ -96,6 +98,7 @@ public class ChatSessionTest {
     }
 
     public void writeDown(long from, long to, long maxMs, Consumer<String> then) {
+      written++;
       then.accept(better);
     }
 
@@ -111,6 +114,10 @@ public class ChatSessionTest {
 
     public void hand(ChatSession.Turn t) {
       handed.add(t);
+    }
+
+    public void soon(List<ChatSession.Piece> next) {
+      soon.add(next.stream().map(ChatSession.Piece::text).toList());
     }
 
     public void speak(ChatSession.Piece p, Consumer<Integer> ended) {
@@ -181,7 +188,7 @@ public class ChatSessionTest {
     say("Das ist nur für mich, over.");
     w.pass(60_000);
     s.send();
-    s.every(1);
+    s.every(60);
     w.pass(200_000);
     s.stop();
     s.drained(true);
@@ -212,19 +219,65 @@ public class ChatSessionTest {
   }
 
   @Test
-  public void theAccurateModelsWordsGoWhenItAnswersElseTheLiveOnes() {
+  public void whatTheLiveServiceWroteGoesAtOnceAndNothingIsWrittenDownTwice() {
     s.choose(0);
-    w.better = "Treffen wir uns am Rudolfplatz?";
-    say("Treffen wir uns am Rudolf Platz?");
+    w.better = "Something else.";
+    say("Treffen wir uns am Rudolfplatz?");
     s.send();
-    w.pass(2000);
     assertEquals("Treffen wir uns am Rudolfplatz?", w.handed.get(0).text());
-    assertEquals("Treffen wir uns am Rudolfplatz?", items().get(0).text);
-    w.better = null;
-    say("Ja.");
+    assertEquals(0, w.written);
+  }
+
+  /** On which bubble the words being recognised are shown: 0 one of their own. */
+  private int on() {
+    return s.view().live().on();
+  }
+
+  @Test
+  public void whatYouSayGrowsInItsBubbleAndStaysWhereItWasShown() {
+    s.partial("Wir", "de", "1.1", null);
+    assertEquals(0, on());
+    say("Wir fahren morgen.");
+    int first = items().get(0).id;
+    w.pass(5000);
+    s.partial("Erst", "de", "1.1", null);
+    assertEquals("after a short pause it goes on in the same one from its first word", first, on());
+    s.partial("Erst nach Hamburg", "de", "1.1", null);
+    say("Erst nach Hamburg.");
+    assertEquals("Wir fahren morgen. Erst nach Hamburg.", items().get(0).text);
+    w.pass(ChatSession.SAME_BUBBLE_MS + 500);
+    s.partial("Und", "de", "1.1", null);
+    assertEquals("after a long one in a new one", 0, on());
+    say("Und dann heim.");
+    assertEquals(2, items().size());
+    s.partial("Hello", "en", "1.2", null);
+    assertEquals("somebody else has their own", 0, on());
+  }
+
+  @Test
+  public void aBubbleThatWasSentTakesNothingMore() {
+    s.choose(0);
+    say("Das geht raus.");
+    s.partial("Und noch", "de", "1.1", null);
+    assertEquals(items().get(0).id, on());
+    s.partial("", "", "", null);
     s.send();
     w.pass(2000);
-    assertEquals("Ja.", w.handed.get(1).text());
+    s.partial("Und noch was", "de", "1.1", null);
+    assertEquals(0, on());
+    say("Und noch was.");
+    assertEquals(2, items().size());
+  }
+
+  @Test
+  public void wordsTheServiceTakesBackForAMomentStay() {
+    s.partial("We need four tables for the", "en", "1.1", null);
+    s.partial("We need four tab", "en", "1.1", null);
+    assertEquals("We need four tables for the", s.view().live().text());
+    s.partial("We need five tables", "en", "1.1", null);
+    assertEquals("other words count", "We need five tables", s.view().live().text());
+    s.partial("", "", "", null);
+    assertNull(s.view().live());
   }
 
   @Test
@@ -269,7 +322,7 @@ public class ChatSessionTest {
   @Test
   public void byItselfEverySoManyMinutesAndNothingWithoutWords() {
     s.choose(0);
-    s.every(1);
+    s.every(60);
     say("Die Besprechung beginnt.");
     w.pass(61_000);
     assertEquals(1, w.handed.size());
@@ -281,6 +334,44 @@ public class ChatSessionTest {
     w.pass(300_000);
     assertEquals("with nobody chosen it's off", 1, w.handed.size());
     assertEquals(0, s.view().every());
+  }
+
+  @Test
+  public void everyTenSecondsEachPartGoesOnceAndTheAnswersInBetweenAreReadAll() {
+    s.choose(0);
+    s.aloud(true);
+    s.every(10);
+    say("Erstens.");
+    w.pass(10_500);
+    say("Zweitens.");
+    w.pass(10_500);
+    assertEquals(List.of("Erstens.", "Zweitens."), w.handed.stream().map(ChatSession.Turn::text).toList());
+    answer("rec-1", 1, "Zum ersten.");
+    answer("rec-2", 2, "Zum zweiten.");
+    w.pass(3000);
+    w.speaking.accept(-1);
+    w.pass(3000);
+    assertEquals(List.of("Zum ersten.", "Zum zweiten."), w.spoken.stream().map(ChatSession.Piece::text).toList());
+    assertEquals(List.of("rec-1", "ANSWER", "rec-2", "ANSWER"), items().stream().map(i -> i.who == Chat.Who.ASSISTANT ? "ANSWER" : i.request).toList());
+    // In the middle of a sentence it waits a little for its end.
+    s.partial("Und drittens", "de", "1.1", null);
+    w.pass(6000);
+    assertEquals(2, w.handed.size());
+    w.pass(8_000);
+    assertEquals("Und drittens", w.handed.get(2).text());
+  }
+
+  @Test
+  public void whatComesNextIsFetchedWhileTheSentenceBeforeIsRead() {
+    s.choose(0);
+    s.aloud(true);
+    ask("Und?");
+    for (int i = 1; i <= 4; i++) answer("rec-1", i, "Satz " + i + ".");
+    w.pass(3000);
+    assertEquals(List.of("Satz 2.", "Satz 3."), w.soon.get(w.soon.size() - 1));
+    w.speaking.accept(-1);
+    assertEquals("the next one follows at once", 2, w.spoken.size());
+    assertEquals(List.of("Satz 3.", "Satz 4."), w.soon.get(w.soon.size() - 1));
   }
 
   private void answer(String request, long n, String text) {

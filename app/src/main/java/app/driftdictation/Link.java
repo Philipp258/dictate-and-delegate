@@ -517,6 +517,7 @@ final class Link implements LinkClient.Listener {
       JSONArray named = new JSONArray();
       for (String p : pasted) parts.put(new JSONObject().put("kind", "pasted").put("text", p));
       for (String f : upload(request, files, named)) parts.put(new JSONObject().put("kind", "context").put("from", "Dictate & Delegate").put("text", "Attached, but it couldn't be passed on: " + f));
+      client.hold("send", WAIT_MS * 3); // A large file took a while.
       client.said(request, ofCall.isEmpty() ? "dictation" : "call", ofCall, text, at, missed, parts, named, true);
       try {
         client.await(request, GONE_MS, WAIT_MS);
@@ -600,7 +601,9 @@ final class Link implements LinkClient.Listener {
       // The same file of the same message has the same ID: sent again it's no second one.
       String id = "f" + java.util.UUID.nameUUIDFromBytes((message + "/" + i++ + "/" + f.name()).getBytes(StandardCharsets.UTF_8));
       try {
-        client.upload(id, f.data(), f.mimeType());
+        try (java.io.InputStream in = f.open()) {
+          client.upload(id, in, f.size(), f.mimeType());
+        }
       } catch (LinkClient.FileRefused no) {
         if (no.status != 413 && no.status != 415 && no.status != 422) throw new IOException(tr("%1$s wasn't taken: HTTP %2$d", f.name(), no.status));
         failed.add(f.name() + " (HTTP " + no.status + ")");

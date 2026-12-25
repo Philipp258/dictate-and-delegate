@@ -182,7 +182,8 @@ public final class ChatActivity extends Activity implements ChatRow.Host {
     hub.seen(id);
     if (!was) hub.changed();
     title.setText(s.live() ? tr("Recording") : title(s.chat(), s.entry()));
-    under.setText(s.live() ? tr("What is said is written down here") : DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(new Date(s.entry().created())) + (s.recordedMs() > 0 ? " · " + ChatRow.clock(s.recordedMs()) : ""));
+    String how = ChatRow.how(hub, s);
+    under.setText(s.live() ? how.isEmpty() ? tr("Written down by %1$s", TalkAccess.name(this)) : how : DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(new Date(s.entry().created())) + (s.recordedMs() > 0 ? " · " + ChatRow.clock(s.recordedMs()) : ""));
     String wrong = s.problem();
     if (s.writing()) wrong = s.waits().isEmpty() ? "" : tr("Trying again: %1$s", s.waits());
     problem.setText(s.again() ? wrong + " " + tr("Tap to try again.") : wrong);
@@ -309,11 +310,12 @@ public final class ChatActivity extends Activity implements ChatRow.Host {
     ChatHub.Shown s = id.isEmpty() ? null : hub.of(id);
     if (s == null) return;
     PopupMenu m = new PopupMenu(this, at, Gravity.END);
-    m.getMenu().add(0, 1, 0, tr("Share"));
+    m.getMenu().add(0, 1, 0, tr("Share the text"));
     if (!s.live()) {
       int with = ChatRow.with(s.chat());
       if (with >= 0 && !Link.open(this, with).isEmpty()) m.getMenu().add(0, 2, 1, tr("Open %1$s's page", hub.name(with)));
       if (OldTranscripts.page(this, s.entry()) != null) m.getMenu().add(0, 5, 1, tr("The meeting's page"));
+      if (SoundFile.kept(this, s.entry().recordingId())) m.getMenu().add(0, 6, 0, tr("Share the sound"));
       m.getMenu().add(0, 3, 2, tr("Sound, costs and log"));
       m.getMenu().add(0, 4, 3, tr("Delete"));
     }
@@ -323,6 +325,7 @@ public final class ChatActivity extends Activity implements ChatRow.Host {
             case 1 -> startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, s.chat().text(hub::name)), null));
             case 2 -> page(ChatRow.with(s.chat()));
             case 3 -> startActivity(new Intent(this, MainActivity.class).putExtra("open", "details").putExtra("note", s.entry().recordingId()).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+            case 6 -> SoundFile.choose(this, id, () -> {});
             case 5 -> startActivity(new Intent(this, PageActivity.class).putExtra(PageActivity.NOTE, id));
             default -> delete();
           }

@@ -67,6 +67,7 @@ final class WebSocket implements AutoCloseable {
     Socket raw = s;
     try {
       s.connect(new InetSocketAddress(host, port), timeoutMs);
+      s.setTcpNoDelay(true); // Sound goes out as it's spoken, not once the last of it was acknowledged.
       s.setSoTimeout(timeoutMs); // Also for the TLS handshake: a stalled one gives up.
       if (tls) {
         javax.net.ssl.SSLSocket ssl = (javax.net.ssl.SSLSocket) ((javax.net.ssl.SSLSocketFactory) javax.net.ssl.SSLSocketFactory.getDefault()).createSocket(s, host, port, true);
@@ -108,8 +109,13 @@ final class WebSocket implements AutoCloseable {
         // What the provider said, for the log (its body may say why: a bad key, no credit).
         s.setSoTimeout(1000);
         try {
-          byte[] b = new byte[512];
-          int n = i.read(b);
+          byte[] b = new byte[4096];
+          int n = 0;
+          do {
+            int more = i.read(b, n, b.length - n);
+            if (more <= 0) break;
+            n += more;
+          } while (n < b.length && i.available() > 0);
           if (n > 0) said.append(new String(b, 0, n, StandardCharsets.UTF_8).trim());
         } catch (IOException ignored) {
           /* The status says enough. */

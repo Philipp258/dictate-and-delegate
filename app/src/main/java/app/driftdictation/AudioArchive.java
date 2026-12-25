@@ -9,7 +9,8 @@ import java.util.*;
 
 /** Device-private PCM archives. Expiry is enforced before every access and on app launch. */
 final class AudioArchive {
-  static final long MAX_BYTES = 100L * 1024 * 1024;
+  /** Nine hours. On a full phone less: never more than half of what is free. */
+  static final long MAX_BYTES = 1000L * 1024 * 1024;
   static final long WEEK = 7L * 24 * 60 * 60 * 1000;
   private final Context context;
   private final File directory;
@@ -18,6 +19,13 @@ final class AudioArchive {
     this.context = context;
     directory = new File(context.getNoBackupFilesDir(), "recordings");
     directory.mkdirs();
+  }
+
+  private long most() {
+    long kept = 0;
+    File[] files = directory.listFiles();
+    if (files != null) for (File f : files) kept += f.length();
+    return Math.min(MAX_BYTES, kept + directory.getUsableSpace() / 2);
   }
 
   private File path(String id) {
@@ -34,11 +42,12 @@ final class AudioArchive {
     }
   }
 
-  void retain(String id, File source) throws IOException {
+  /** False: there isn't room for it. */
+  boolean retain(String id, File source) throws IOException {
     synchronized (AudioArchive.class) {
       prune();
-      if (!context.getSharedPreferences("settings", 0).getBoolean("retainAudio", true)
-          || source.length() > MAX_BYTES) return;
+      if (!context.getSharedPreferences("settings", 0).getBoolean("retainAudio", true)) return true;
+      if (source.length() > most()) return false;
       File target = path(id);
       if (!target.exists()) {
         File temporary = new File(directory, id + ".tmp");
@@ -46,22 +55,23 @@ final class AudioArchive {
         Files.move(temporary.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
       }
       prune();
+      return true;
     }
   }
 
   /** More of the same recording: behind what is kept of it (alone, when that expired already). */
-  void append(String id, File more) throws IOException {
+  boolean append(String id, File more) throws IOException {
     synchronized (AudioArchive.class) {
       File target = path(id);
       if (!target.exists()) {
-        retain(id, more);
-        return;
+        return retain(id, more);
       }
-      if (target.length() + more.length() > MAX_BYTES) return;
+      if (more.length() > most() || target.length() + more.length() > MAX_BYTES) return false;
       try (var out = new java.io.FileOutputStream(target, true)) {
         Files.copy(more.toPath(), out);
       }
       prune();
+      return true;
     }
   }
 

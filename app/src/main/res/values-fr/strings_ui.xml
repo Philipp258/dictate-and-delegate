@@ -23,7 +23,6 @@
     <string name="t_03c09783" formatted="false">pas de clé pour traduire</string>
     <string name="t_04528f67" formatted="false">Android n\'a fourni aucun fichier où écrire.</string>
     <string name="t_04bb15b6" formatted="false">Audio sauvegardé supprimé</string>
-    <string name="t_04fc2b5b" formatted="false">Image</string>
     <string name="t_05d759ec" formatted="false">Le service derrière le cloud ne répond pas actuellement.</string>
     <string name="t_05db04e6" formatted="false">Prix indisponible · voir source</string>
     <string name="t_05ff3c07" formatted="false">Rien à coller : copie d\'abord du texte.</string>
@@ -43,7 +42,6 @@
     <string name="t_098821db" formatted="false">Copier le journal réseau</string>
     <string name="t_09d59b20" formatted="false">Plus petit</string>
     <string name="t_09ea3edd" formatted="false">L\'appli a été arrêtée pendant la transcription.</string>
-    <string name="t_09fbaa5a" formatted="false">Ouvrir l\'enregistrement</string>
     <string name="t_0a02afc6" formatted="false">Chaque requête des derniers jours : quand, quoi, le résultat, la durée, les tailles et le contenu des réponses d\'erreur. Ni clés ni ce que tu as dit.</string>
     <string name="t_0a12cd86" formatted="false">Problèmes et vitesse</string>
     <string name="t_0a7ebfef" formatted="false">Ajouté</string>
@@ -108,11 +106,11 @@
     <string name="t_1ca48dd6" formatted="false">Échec de la vérification, conservé tel quel</string>
     <string name="t_1cf132d9" formatted="false">Rien ne va plus à %1$s tant que tu ne colles pas de nouveau un lien. Tes enregistrements restent.</string>
     <string name="t_1d492b6a" formatted="false">%1$s est dans la discussion. Touche pour en choisir un autre</string>
+    <string name="t_1d79e1af" formatted="false">Ce modèle transcrit à partir de l’enregistrement ce que le service en direct n’a pas reçu, et un enregistrement entier quand vous le demandez là.</string>
     <string name="t_1d84730a" formatted="false">Texte en direct</string>
     <string name="t_1dab1890" formatted="false">Plus de 5 minutes, reste ici : %1$d</string>
     <string name="t_1dba215a" formatted="false">Téléchargement de la mise à jour…</string>
     <string name="t_1e4c91af" formatted="false">Il n\'y a pas de cloud pour cette application à %1$s.</string>
-    <string name="t_1ebfb979" formatted="false">%1$d de plus</string>
     <string name="t_1f0c41b6" formatted="false">Pas envoyé à %1$s (%2$d× essayé, dernier à %3$s) : %4$s Il ne part plus tout seul : lis-le, puis Envoyer.</string>
     <string name="t_1f4189ef" formatted="false">Aide Dictate &amp; Delegate à bien écrire les noms et à adapter les textes à leur but.</string>
     <string name="t_1f79c5d2" formatted="false">Ne pas envoyer</string>
@@ -126,8 +124,10 @@
     <string name="t_2262717e" formatted="false">Le son ne peut pas être conservé : %1$s</string>
     <string name="t_22747cc0" formatted="false">Messages</string>
     <string name="t_22a3ef54" formatted="false">Juridique</string>
+    <string name="t_230cee95" formatted="false">Pas de texte en direct : OpenRouter exige environ 1 $ de crédit libre. L’enregistrement continue et les essais aussi ; ce qui manque est transcrit après l’arrêt.</string>
     <string name="t_232b7928" formatted="false">Ce téléphone</string>
     <string name="t_237de5f1" formatted="false">pas de connexion sécurisée</string>
+    <string name="t_2396b7c6" formatted="false">Quand le texte en direct manque</string>
     <string name="t_23ee1c01" formatted="false">Android n\'a pas permis de le transcrire maintenant : %1$s</string>
     <string name="t_244d0dc6" formatted="false">« Utilise ma candidature de logement pour le deux-pièces rue Principale, la visite est samedi, et précise que je télétravaille. »</string>
     <string name="t_24c7367a" formatted="false">Coller ce qui a été copié</string>
@@ -159,14 +159,13 @@
     <string name="t_2b605d42" formatted="false">Plus</string>
     <string name="t_2beb4bcb" formatted="false">échec : transcription</string>
     <string name="t_2c467e9e" formatted="false">Appuie pour arrêter</string>
-    <string name="t_2cad992e" formatted="false">Fichier</string>
     <string name="t_2ce33943" formatted="false">Par défaut</string>
+    <string name="t_2d16ce2c" formatted="false">Transcrit pendant que vous parlez. Valable dès le prochain enregistrement. C’est le texte que vous recevez. Seul ce qu’il n’a pas pu entendre, sans internet par exemple, est transcrit ensuite à partir de l’enregistrement.</string>
     <string name="t_2d8e320f" formatted="false">Envoi du rapport…</string>
     <string name="t_2dc29d4d" formatted="false">Plus tard</string>
     <string name="t_2dcbc0b2" formatted="false">Quand un assistant est choisi, dis-le à la fin de ce que tu veux envoyer. Un petit modèle vérifie que tu le pensais. Cela envoie seulement : l\'enregistrement continue. Sépare plusieurs mots par des virgules.</string>
     <string name="t_2dd159ed" formatted="false">Aucun navigateur disponible</string>
     <string name="t_2e5c65fd" formatted="false">via OpenRouter : %1$s</string>
-    <string name="t_2ec7b25e" formatted="false">Partager</string>
     <string name="t_2ee54e8b" formatted="false">Lire les réponses à voix haute</string>
     <string name="t_2eea8f6f" formatted="false">Un enregistrement ou une transcription est en cours. Termine d\'abord.</string>
     <string name="t_2fa2161a" formatted="false">Autorisez Dictate &amp; Delegate à installer des mises à jour, puis touchez à nouveau Mettre à jour.</string>
@@ -181,13 +180,16 @@
     <string name="t_30d70682" formatted="false">%1$s n\'accepte pas ce lien. Il a peut-être été retiré : demandes-en un nouveau.</string>
     <string name="t_315f5fe4" formatted="false">Peaufiné</string>
     <string name="t_31dbec22" formatted="false">Obtenir une clé sur soniox.com</string>
+    <string name="t_31ed5382" formatted="false">Le son de cet enregistrement n’est plus gardé.</string>
     <string name="t_31f16cfc" formatted="false">Supprimer cet enregistrement ?</string>
     <string name="t_323ffbb3" formatted="false">Montrer toute la discussion</string>
     <string name="t_324be3eb" formatted="false">Impossible de supprimer le modèle</string>
+    <string name="t_325c16d4" formatted="false">cloud</string>
     <string name="t_327b5f6c" formatted="false">en attente de %1$s : %2$s</string>
     <string name="t_329362bb" formatted="false">Cet enregistrement a été supprimé.</string>
     <string name="t_339c2181" formatted="false">Dictate &amp; Delegate rédige ta candidature avec ces détails, prête à être collée.</string>
     <string name="t_33b89e9d" formatted="false">Pas encore envoyé : %1$s L\'envoi se fera tout seul dès que possible.</string>
+    <string name="t_33f35b0f" formatted="false">Enregistrement en cours. Ouvrir</string>
     <string name="t_34087440" formatted="false">Modèle de texte</string>
     <string name="t_340da5fb" formatted="false">Soniox est injoignable. Vérifie ta connexion Internet, puis réessaie.</string>
     <string name="t_34c685f5" formatted="false">Facultatif : un assistant à toi, sur ton ordinateur ou un serveur.</string>
@@ -198,6 +200,7 @@
     <string name="t_36a1e64d" formatted="false">Essayer maintenant</string>
     <string name="t_36ab2407" formatted="false">audio perdu</string>
     <string name="t_36e67eda" formatted="false">Personne n\'a parlé pendant un moment.</string>
+    <string name="t_3750a1e7" formatted="false">Envoyer tout seul, encore et encore</string>
     <string name="t_383e423f" formatted="false">Maintiens la touche pour démarrer, encore une fois pour arrêter. Un appui court change toujours le volume. Marche avec l\'écran allumé et déverrouillé, pas pendant les appels.</string>
     <string name="t_38d108df" formatted="false">Ajoute d\'abord une clé pour OpenRouter ou Soniox, ou utilise le cloud (Paramètres → Cloud ou clés propres).</string>
     <string name="t_38f75207" formatted="false">Une touche par assistant</string>
@@ -224,7 +227,6 @@
     <string name="t_3dc0bb4c" formatted="false">Ton solde auprès du service est épuisé. Recharge-le là-bas, puis reprends.</string>
     <string name="t_3de28b99" formatted="false">Touche Dictate &amp; Delegate et active-le. Si Android indique que le paramètre est restreint, ouvre Infos sur l\'appli → ⋮ → Autoriser les paramètres restreints, puis réessaie.</string>
     <string name="t_3de81731" formatted="false">Mot de passe actuel</string>
-    <string name="t_3e12df1c" formatted="false">Joindre un fichier</string>
     <string name="t_3e15b1f4" formatted="false">%1$s $ entrée / %2$s $ sortie par million de tokens</string>
     <string name="t_3e5678cd" formatted="false">Le plus rapide</string>
     <string name="t_3f96e9c6" formatted="false">Continuer</string>
@@ -238,7 +240,6 @@
     <string name="t_41014822" formatted="false">Tous les réglages en un fichier, pour un autre téléphone ou un Mac. Sans clés, assistants ni enregistrements.</string>
     <string name="t_41265b45" formatted="false">Maintenir pour</string>
     <string name="t_41660de1" formatted="false">Nouvel essai : %1$s</string>
-    <string name="t_4166e4aa" formatted="false">Envoyer tout seul toutes les quelques minutes</string>
     <string name="t_41b9441d" formatted="false">rapide, économique</string>
     <string name="t_41e74ef0" formatted="false">Arrêté. C\'est dans tes enregistrements.</string>
     <string name="t_421f0793" formatted="false">Impossible de supprimer l\'audio. Réessaie après avoir redémarré Dictate &amp; Delegate.</string>
@@ -295,12 +296,14 @@
     <string name="t_503970b4" formatted="false">Sans titre</string>
     <string name="t_506714de" formatted="false">Dictate &amp; Delegate utilise désormais toujours %1$s</string>
     <string name="t_50e96bed" formatted="false">%1$s utilise déjà ce lien. Demande un lien à part.</string>
+    <string name="t_5191851c" formatted="false">Cela part avec la prochaine chose que vous envoyez.</string>
     <string name="t_51bac044" formatted="false">Annuler</string>
     <string name="t_51e1f0b3" formatted="false">Ce code d\'invitation est inconnu. Vérifie que tu l\'as bien copié en entier.</string>
     <string name="t_51f78db3" formatted="false">%1$s, donc il ne part pas tout seul. Ouvre-le pour le lire, puis Envoyer ou Ne pas envoyer.</string>
     <string name="t_51fdfe54" formatted="false">Exporté vers %1$s</string>
     <string name="t_5207dc5b" formatted="false">à l\'essai %1$d</string>
     <string name="t_5232435d" formatted="false">Traduction</string>
+    <string name="t_524bd01b" formatted="false">Le son n’a pas pu être partagé</string>
     <string name="t_525e2e9d" formatted="false">Mois précédent</string>
     <string name="t_5265d3ae" formatted="false">Le plus précis</string>
     <string name="t_527a9664" formatted="false">Par défaut (%1$s)</string>
@@ -327,9 +330,11 @@
     <string name="t_5924e9f3" formatted="false">À partir d\'un fichier exporté sur un téléphone ou un Mac</string>
     <string name="t_592f4b0e" formatted="false">Il ne part plus tout seul.</string>
     <string name="t_5945bfc8" formatted="false">Le micro ne prend pas en charge l\'audio 16 kHz.</string>
+    <string name="t_59661a4a" formatted="false">OpenRouter a réservé votre crédit pour un moment</string>
     <string name="t_597ec35a" formatted="false">✓  Ajouté</string>
     <string name="t_5992ec55" formatted="false">transcription en cours…</string>
     <string name="t_5afff0dd" formatted="false">Glisse vers le bas, modifie les Réglages rapides, puis ajoute Dictate &amp; Delegate.</string>
+    <string name="t_5b299103" formatted="false">Transcrit par %1$s</string>
     <string name="t_5b2a09dc" formatted="false">Ce qu\'OpenRouter a facturé pour chaque requête.</string>
     <string name="t_5b2b135d" formatted="false">Mots d\'un appel non envoyés</string>
     <string name="t_5b973709" formatted="false">Le fichier de paramètres est endommagé.</string>
@@ -340,6 +345,7 @@
     <string name="t_5cffefec" formatted="false">%1$s Il est récupéré à nouveau.</string>
     <string name="t_5d00536d" formatted="false">Copié</string>
     <string name="t_5da707be" formatted="false">Mois suivant</string>
+    <string name="t_5defafba" formatted="false">Transcrit à partir de l’enregistrement</string>
     <string name="t_5e45383f" formatted="false">Mot d\'envoi</string>
     <string name="t_5e84bb28" formatted="false">%1$s/min</string>
     <string name="t_5eb87a8b" formatted="false">Démarrer</string>
@@ -362,6 +368,7 @@
     <string name="t_620fcc73" formatted="false">le fournisseur du modèle a rencontré un problème (HTTP %1$d)</string>
     <string name="t_626427b9" formatted="false">Tes propres clés</string>
     <string name="t_62d423d4" formatted="false">Trop de tentatives. Attends quelques minutes, puis réessaie.</string>
+    <string name="t_63155ad3" formatted="false">%1$s n’accepte pas de fichiers.</string>
     <string name="t_6324a2ec" formatted="false">Android n\'a pas laissé démarrer l\'enregistrement : %1$s</string>
     <string name="t_633eed3f" formatted="false">Vous avez annulé la mise à jour.</string>
     <string name="t_63414dd0" formatted="false">Les clés du fichier ont été ignorées : saisis-les à la main.</string>
@@ -397,13 +404,13 @@
     <string name="t_6cf58428" formatted="false">Uniquement pendant l\'enregistrement.</string>
     <string name="t_6d7c0d41" formatted="false">prix affiché après coup</string>
     <string name="t_6da772d0" formatted="false">Lecture à voix haute</string>
+    <string name="t_6dd34cae" formatted="false">Partager le texte</string>
     <string name="t_6dde3895" formatted="false">Anthropic est saturé pour le moment.</string>
     <string name="t_6f2c1806" formatted="false">Supprimer</string>
     <string name="t_70ac0ed2" formatted="false">Assistant intégré</string>
     <string name="t_70b3bc6e" formatted="false">Dis quelque chose. Cela s\'écrit ici.\n\nTouche un robot pour qu\'il fasse quelque chose de ce que tu dis : il le reçoit quand tu touches Envoyer ou Stop.</string>
     <string name="t_71371dec" formatted="false">Impossible d\'enregistrer les propos sur ce téléphone : %1$s</string>
     <string name="t_716005d9" formatted="false">Un appel est en cours sur ce téléphone : Android ne laisse pas les autres applis enregistrer le son d\'un appel. Seul ce que le micro entend est transcrit.</string>
-    <string name="t_71adbbf3" formatted="false">Ton propre assistant reçoit les images et les PDF comme fichiers.</string>
     <string name="t_721589c1" formatted="false">Aujourd\'hui</string>
     <string name="t_7281ca01" formatted="false">Compte et coûts</string>
     <string name="t_72923903" formatted="false">Ta clé Anthropic n\'est pas valide. Vérifie-la dans Réglages → Compte et coûts → Clé Anthropic.</string>
@@ -413,6 +420,7 @@
     <string name="t_735dd1ee" formatted="false">Les étapes de chaque enregistrement : quel modèle a fait quoi, combien de temps et à quel coût. Conservé sur cet appareil avec tes enregistrements ; les temps comprennent la connexion.</string>
     <string name="t_74350de7" formatted="false">À propos</string>
     <string name="t_749dd663" formatted="false">%1$s · Anthropic, ta clé</string>
+    <string name="t_74ea6182" formatted="false">Le son de cet enregistrement (%1$s)</string>
     <string name="t_750222ec" formatted="false">Assistant et décisions</string>
     <string name="t_75b09250" formatted="false">En route</string>
     <string name="t_75c4b7f4" formatted="false">pas encore envoyé</string>
@@ -436,13 +444,13 @@
     <string name="t_7b647fb8" formatted="false">Toujours : le journal réseau et les étapes des derniers enregistrements, sans texte</string>
     <string name="t_7b65d791" formatted="false">Dictate &amp; Delegate appelle les modèles vocaux et textuels via OpenRouter avec cette clé.</string>
     <string name="t_7b6adb04" formatted="false">Rejoindre %1$s ?</string>
-    <string name="t_7bb713e0" formatted="false">Dictate &amp; Delegate utilise ce modèle pour chaque enregistrement.</string>
     <string name="t_7bd88b42" formatted="false">Bluetooth pendant la lecture des réponses</string>
     <string name="t_7c0675c9" formatted="false">Comment souhaites-tu l\'utiliser ?</string>
     <string name="t_7c3766eb" formatted="false">Dictate &amp; Delegate est dans les Réglages rapides, à la fin. Glisse vers le bas, puis vers la gauche pour le trouver.</string>
     <string name="t_7c42fa74" formatted="false">Au moins 8 caractères</string>
     <string name="t_7c9032c3" formatted="false">Enregistrements qui n\'ont pas pu être transcrits : %1$d</string>
     <string name="t_7d61e537" formatted="false">Fait de tes paroles le texte dont tu as besoin, ou répond à une question</string>
+    <string name="t_7d6b813e" formatted="false">Préparation du son…</string>
     <string name="t_7db61362" formatted="false">un enregistrement de %1$s</string>
     <string name="t_7dc52de7" formatted="false">Cela a été interrompu. Réessaie.</string>
     <string name="t_7e3cebf7" formatted="false">Pour %1$s : </string>
@@ -466,6 +474,7 @@
     <string name="t_814c5ad3" formatted="false">Consignes</string>
     <string name="t_81e2a271" formatted="false">Transcription</string>
     <string name="t_82a7b056" formatted="false">Le modèle de texte n\'a rien renvoyé. Réessaie.</string>
+    <string name="t_8315a33b" formatted="false">Non gardé : il n’y avait pas assez de place.</string>
     <string name="t_8329bc09" formatted="false">Ce téléphone est déconnecté du cloud. Reconnecte-toi dans Paramètres → Cloud ou clés propres.</string>
     <string name="t_84119bba" formatted="false">Impossible d\'enregistrer les données chiffrées.</string>
     <string name="t_842cec6c" formatted="false">ID d\'enregistrement non valide</string>
@@ -489,9 +498,11 @@
     <string name="t_89696e9c" formatted="false">La fenêtre sur les autres applications n\'est pas autorisée</string>
     <string name="t_8975e212" formatted="false">l\'envoi a échoué pendant %1$d minutes</string>
     <string name="t_898bfb27" formatted="false">Total</string>
+    <string name="t_89f5791a" formatted="false">Dites « %1$s » ou touchez Envoyer : cela part à %2$s</string>
     <string name="t_8a13f386" formatted="false">attend d\'être transcrit.</string>
     <string name="t_8b814d52" formatted="false">Code source</string>
     <string name="t_8ba502af" formatted="false">Ouvre l\'enregistrement que tu veux réessayer et touche Réessayer.</string>
+    <string name="t_8ba61760" formatted="false">OpenRouter a réservé votre crédit pour d’autres requêtes encore en cours (%1$s).</string>
     <string name="t_8bec24cc" formatted="false">Vérifier et enregistrer</string>
     <string name="t_8c53d682" formatted="false">le lien n\'est plus accepté, il en faut un nouveau</string>
     <string name="t_8c8185ec" formatted="false">Envoyer à %1$s</string>
@@ -508,12 +519,12 @@
     <string name="t_9112d15a" formatted="false">Dans toute application</string>
     <string name="t_915109ac" formatted="false">Écrire et lire à voix haute</string>
     <string name="t_916bac28" formatted="false">Pas de connexion : l\'enregistrement continue et sera transcrit dès qu\'elle revient.</string>
-    <string name="t_91d100de" formatted="false">Joint</string>
     <string name="t_923f09db" formatted="false">Code d\'invitation</string>
     <string name="t_92c3b173" formatted="false">Fin d\'un enregistrement</string>
     <string name="t_92dca809" formatted="false">Déconnecté</string>
     <string name="t_9396e48b" formatted="false">Coller le lien</string>
     <string name="t_939996ca" formatted="false">Enregistrement en arrière-plan</string>
+    <string name="t_93e8b41b" formatted="false">Ne plus envoyer tout seul</string>
     <string name="t_9462ddeb" formatted="false">Utilisé en 30 jours</string>
     <string name="t_9466b840" formatted="false">L\'application ne peut pas encore utiliser le micro : autoriser</string>
     <string name="t_946ab421" formatted="false">Rechercher des modèles</string>
@@ -556,6 +567,7 @@
     <string name="t_a035c0e5" formatted="false">mots %1$s  vitesse %2$s</string>
     <string name="t_a07ff1f4" formatted="false">Maintenir une touche de volume</string>
     <string name="t_a0af135d" formatted="false">Données incorrectes. Vérifie le nom et le mot de passe, ou demande un nouveau lien.</string>
+    <string name="t_a10d1423" formatted="false">Votre clé OpenRouter a atteint sa limite de dépenses. Augmentez-la sur openrouter.ai.</string>
     <string name="t_a1b47f25" formatted="false">Dictate &amp; Delegate ne peut pas dicter tant que tu n\'as pas rajouté de clé.</string>
     <string name="t_a23585a4" formatted="false">Lecture à voix haute</string>
     <string name="t_a25bd8f3" formatted="false">Ce fichier n\'est pas un fichier de paramètres de Dictate &amp; Delegate.</string>
@@ -563,6 +575,8 @@
     <string name="t_a2dc1b11" formatted="false">Supprimer l\'audio enregistré</string>
     <string name="t_a2e6cadf" formatted="false">Android vous demande de confirmer la mise à jour.</string>
     <string name="t_a34cb3ee" formatted="false">Rejoindre avec ton invitation</string>
+    <string name="t_a3554f14" formatted="false">Votre crédit OpenRouter ne suffit pas pour cela. Ajoutez-en sur openrouter.ai, puis réessayez.</string>
+    <string name="t_a3630a70" formatted="false">Images ou fichiers</string>
     <string name="t_a385a418" formatted="false">Personnalisées</string>
     <string name="t_a3c82a2d" formatted="false">hors ligne, gratuit</string>
     <string name="t_a42608c9" formatted="false">incomplet</string>
@@ -585,7 +599,6 @@
     <string name="t_a9751db1" formatted="false">Le micro est écouté</string>
     <string name="t_aadc023e" formatted="false">Impossible de démarrer le micro.</string>
     <string name="t_aaf410b8" formatted="false">Non connecté</string>
-    <string name="t_ab081f0b" formatted="false">Conservé 7 jours, pour le transcrire de nouveau.</string>
     <string name="t_ab7143b8" formatted="false">Autorisations</string>
     <string name="t_ab85795d" formatted="false">Sans le texte en direct : il compte dans tes crédits.</string>
     <string name="t_ab93f81c" formatted="false">la version n\'a pas de somme de contrôle</string>
@@ -622,14 +635,12 @@
     <string name="t_b6cac25b_many" formatted="false">%1$d de fichiers</string>
     <string name="t_b6cac25b_one" formatted="false">%1$d fichier</string>
     <string name="t_b6cac25b_other" formatted="false">%1$d fichiers</string>
-    <string name="t_b6dc361b" formatted="false">Envoyé tout seul toutes les %1$d minutes. Modifier</string>
     <string name="t_b6f405fd" formatted="false">La transcription est encore en cours.</string>
     <string name="t_b70ef253" formatted="false">Le fournisseur du modèle a rencontré un problème (HTTP %1$d). L\'enregistrement est conservé ; réessaie.</string>
     <string name="t_b7722e25" formatted="false">Journal</string>
     <string name="t_b7cbeaf0" formatted="false">on ne sait pas si le message est arrivé</string>
     <string name="t_b7db5df4" formatted="false">Tester la connexion</string>
     <string name="t_b80635d0" formatted="false">Autoriser le micro</string>
-    <string name="t_b80d3fa1" formatted="false">Ce qui est dit s\'écrit ici</string>
     <string name="t_b80dc89a" formatted="false">Connecté en tant que %1$s.</string>
     <string name="t_b836ceb7" formatted="false">%1$s crédits</string>
     <string name="t_b8663ec6" formatted="false">Médical</string>
@@ -648,6 +659,7 @@
     <string name="t_bd9b3216" formatted="false">Détails</string>
     <string name="t_bda8b07a" formatted="false">Choisis-en un pour te connecter</string>
     <string name="t_bdae2794" formatted="false">Utilisé pour orthographier correctement les noms et les termes.</string>
+    <string name="t_bdea9e82" formatted="false">Touchez Envoyer et cela part à %1$s</string>
     <string name="t_be627fe1" formatted="false">Nouveau mot de passe, au moins 8 caractères</string>
     <string name="t_be6e9475" formatted="false">Afficher le journal réseau</string>
     <string name="t_bf6e8dad" formatted="false">Un enregistrement précédent est transcrit. Il est dans tes enregistrements.</string>
@@ -675,7 +687,6 @@
     <string name="t_c5aac69c" formatted="false">Les réponses sont lues à voix haute. Désactiver</string>
     <string name="t_c5b163b0" formatted="false">• Tes enregistrements, mots et modèles restent sur ce téléphone.</string>
     <string name="t_c5cf792a" formatted="false">Non défini</string>
-    <string name="t_c681543c" formatted="false">Images, PDF ou fichiers texte, jusqu\'à 10 Mo.</string>
     <string name="t_c705b630" formatted="false">Cette clé n\'est pas valide. Vérifie que tu l\'as copiée en entier.</string>
     <string name="t_c7264dd3" formatted="false">L\'audio est conservé : ouvre-le pour réessayer.</string>
     <string name="t_c7323581" formatted="false">• Si tu connectes un assistant, ce que tu lui dis va à l\'adresse de son lien : ce que tu lui donnes, avec tes pièces jointes, et les rapports d\'erreur.</string>
@@ -695,13 +706,14 @@
     <string name="t_cba5c7dd" formatted="false">Volume bas</string>
     <string name="t_cbf43077" formatted="false">impossible de lire la liste des mises à jour</string>
     <string name="t_cc47b015" formatted="false">Pendant l\'enregistrement, touche un assistant : il reçoit ce que tu dis quand tu touches Envoyer ou Stop. Sans assistant, c\'est seulement écrit.</string>
-    <string name="t_cc764548" formatted="false">Texte final</string>
     <string name="t_cc9b594b" formatted="false">Impossible d\'enregistrer tes modifications</string>
     <string name="t_ccb42483" formatted="false">Mot de passe</string>
+    <string name="t_ccb64293" formatted="false">Partager le son</string>
     <string name="t_ccd1bf1c" formatted="false">le téléchargement est endommagé (somme de contrôle)</string>
     <string name="t_ccf3e2bb" formatted="false">• Avec tes propres clés, rien ne passe par un serveur de cette application. Pour être transcrit, ton enregistrement va directement à OpenRouter avec ta clé, puis au fournisseur du modèle vocal. Si tu as des modèles de texte, le texte va par le même chemin à Jev, un modèle rapide qui choisit le modèle que tu as nommé, avec les noms de tes modèles. Quand tu le donnes à l\'assistant intégré, il va au modèle de texte, avec ce que tu as dit de toi à Dictate &amp; Delegate, tes mots, le modèle nommé et tes pièces jointes.\n• Quand un assistant est choisi, le texte va aussi à Jev s\'il finit par ton mot d\'envoi, pour savoir si tu le pensais.\n• Pendant l\'enregistrement, le son va au service en direct : Soniox avec ta clé, ou ElevenLabs par OpenRouter. Ce qui est traduit ou lu à voix haute passe par OpenRouter vers les modèles concernés.\n• Avec ta propre clé Anthropic, l\'assistant intégré va directement à Anthropic.</string>
     <string name="t_cd6b4cd0" formatted="false">ton assistant</string>
     <string name="t_cd782109" formatted="false">Colle d\'abord ta clé</string>
+    <string name="t_cd93f1a0" formatted="false">Le son est trop volumineux : %1$d Mo, au plus %2$d Mo.</string>
     <string name="t_cdbb0928" formatted="false">environ %1$d min de traduction</string>
     <string name="t_cdfc6e09" formatted="false">Retour</string>
     <string name="t_cea295c0" formatted="false">Ton compte écoute déjà ailleurs. Termine cette conversation, puis réessaie.</string>
@@ -731,9 +743,11 @@
     <string name="t_d84148b6" formatted="false">Il part à %1$s dès qu\'il est transcrit.</string>
     <string name="t_d8427f19" formatted="false">Ta clé OpenRouter</string>
     <string name="t_d84993bf" formatted="false">Génère un lien à usage unique</string>
+    <string name="t_d8be3272" formatted="false">Gardé 7 jours.</string>
     <string name="t_d90fc528" formatted="false">Change la langue dans Paramètres Android → Applis → Dictate &amp; Delegate.</string>
     <string name="t_d96579b7" formatted="false">Joindre</string>
     <string name="t_daa53b53" formatted="false">Clés propres</string>
+    <string name="t_db1ff917" formatted="false">Il ne te reste pas assez de crédits pour cela. Demande-en d\'autres à la personne qui t\'a invité, ou utilise tes propres clés (Paramètres → Cloud ou clés propres).</string>
     <string name="t_db200455" formatted="false">Ce qui était encore en route, dans un sens ou l\'autre, était illisible au démarrage de l\'application. Regarde les derniers messages de ton dernier appel dans tes enregistrements.</string>
     <string name="t_db812427" formatted="false">Envoyé : %1$s.</string>
     <string name="t_db81e989" formatted="false">Soniox est sélectionné mais aucune clé n\'est configurée. Ajoute-la dans Paramètres → Cloud ou clés propres.</string>
@@ -749,11 +763,11 @@
     <string name="t_df3cd240" formatted="false">Colle le lien que tu as reçu pour cet appareil. Ce que tu lui donnes, avec les fichiers, ses réponses et les rapports d\'erreur passent alors par une seule connexion vers cette adresse.</string>
     <string name="t_dfa2aff1" formatted="false">Aucun</string>
     <string name="t_dfc12e95" formatted="false">pas de réponse</string>
-    <string name="t_dff4964d" formatted="false">Tes crédits OpenRouter sont épuisés. Ajoute des crédits sur openrouter.ai, puis réessaie.</string>
     <string name="t_e007d492" formatted="false">Ouvrir le journal</string>
     <string name="t_e00f0d67" formatted="false">Tes derniers mots d\'un appel n\'ont pas atteint %1$s. Ouvre l\'enregistrement pour les lire et les envoyer.</string>
     <string name="t_e0322008" formatted="false">Enregistrée, chiffrée · l\'assistant intégré utilise tes crédits Anthropic</string>
     <string name="t_e0b75585" formatted="false">A besoin d\'un nouveau lien</string>
+    <string name="t_e11ab899" formatted="false">OpenRouter exige environ 1 $ de crédit libre pour le texte en direct.</string>
     <string name="t_e16301de" formatted="false">Anthropic · %1$s</string>
     <string name="t_e19165b0" formatted="false">J\'ai un compte</string>
     <string name="t_e1a58ddc" formatted="false">Part maintenant à %1$s.</string>
@@ -771,13 +785,13 @@
     <string name="t_e534f035" formatted="false">Code et tech</string>
     <string name="t_e53d6024" formatted="false">envoi</string>
     <string name="t_e5a8e366" formatted="false">Dicté</string>
-    <string name="t_e5d84cc3" formatted="false">seulement avec Envoyer</string>
     <string name="t_e613edc6" formatted="false">Ce code d\'invitation a déjà été utilisé. Connecte-toi avec ton nom et mot de passe, ou demande un nouveau code.</string>
     <string name="t_e6483b67" formatted="false">tu l\'as arrêté</string>
     <string name="t_e693fa27" formatted="false">C\'est trop volumineux pour le cloud.</string>
     <string name="t_e6ace73a" formatted="false">Tes modèles restent sur cet appareil. Seul celui que tu demandes est envoyé à l\'IA, avec ce que tu as dit.</string>
     <string name="t_e71a3a47" formatted="false">Créer un compte</string>
     <string name="t_e7224453" formatted="false">Nouveau modèle</string>
+    <string name="t_e73c424c" formatted="false">Autre application…</string>
     <string name="t_e75c6468" formatted="false">Ajoute ta clé OpenRouter pour commencer à dicter</string>
     <string name="t_e7fc8e27" formatted="false">Aucune application n\'ouvre de pages web ici.</string>
     <string name="t_e8576304" formatted="false">le lien a été changé avant l\'envoi</string>
@@ -822,6 +836,7 @@
     <string name="t_f09ac247" formatted="false">le modèle est saturé (HTTP 429)</string>
     <string name="t_f0d83244" formatted="false">Le modèle vocal n\'a renvoyé aucune transcription. L\'enregistrement est conservé ; réessaie.</string>
     <string name="t_f1255920" formatted="false">Deux essais, puis %1$s (%2$s), puis les deux encore une fois, sur environ une minute. Ta clé OpenRouter paie comme d\'habitude ; les détails de l\'enregistrement disent quel modèle l\'a transcrit.</string>
+    <string name="t_f13e52ab" formatted="false">Part tout seul toutes les %1$s. Modifier ou désactiver</string>
     <string name="t_f157fddc" formatted="false">Colle ou écris le texte tel que tu l\'enverrais.</string>
     <string name="t_f1b8c703" formatted="false">Le son du téléphone s\'est arrêté (erreur Android %1$d). Le micro continue.</string>
     <string name="t_f1caf05c" formatted="false">Ce compte est bloqué. Adresse-toi à la personne qui t\'a invité.</string>
@@ -843,14 +858,12 @@
     <string name="t_f54ea68b" formatted="false">Insérer copie le texte</string>
     <string name="t_f55495e0" formatted="false">Enregistrer</string>
     <string name="t_f5e73ad1" formatted="false">La connexion à OpenRouter a été perdue. Vérifie ta connexion Internet, puis réessaie.</string>
-    <string name="t_f5e91d32" formatted="false">Ce dont tu parles, comme l\'offre à laquelle tu réponds. L\'assistant que tu choisis le reçoit avec ce que tu dis.</string>
     <string name="t_f61c52dc" formatted="false">Copié, colle-le avec un appui long. Insérer demande une autorisation : Réglages → Démarrer.</string>
     <string name="t_f6a4c1d5" formatted="false">Tes réglages ici sont remplacés par ceux du fichier. Les modèles et les mots s\'ajoutent aux tiens. Clés, assistants et enregistrements ne changent pas.</string>
     <string name="t_f6a8c847" formatted="false">Supprimer tous les fichiers audio ?</string>
     <string name="t_f73016bd" formatted="false">Avec ta clé Anthropic, l\'assistant intégré utilise le modèle Claude choisi ici. Si Anthropic échoue, il passe par OpenRouter, avec le modèle OpenRouter.</string>
     <string name="t_f747e8fc" formatted="false">Transcrit.</string>
     <string name="t_f7e960db" formatted="false">Non envoyé à %1$s</string>
-    <string name="t_f825d470" formatted="false">Écrit pendant que tu parles. Compte à partir du prochain enregistrement. Quand tu arrêtes, le modèle sous Texte final écrit tout encore une fois.</string>
     <string name="t_f8a28f83" formatted="false">Tuile des paramètres rapides</string>
     <string name="t_f9257bf7" formatted="false">Pour une voiture ou une enceinte au bon son mais qui vous entend mal</string>
     <string name="t_f927dded" formatted="false">%1$s enregistré</string>
@@ -875,5 +888,4 @@
     <string name="t_ff5cff87" formatted="false">Tout envoyer</string>
     <string name="t_ffaa5e79" formatted="false">Connecté à %1$s</string>
     <string name="t_ffbf861c" formatted="false">Durées, tailles, modèles, erreurs. Jamais de texte ni de son.</string>
-    <string name="t_db1ff917" formatted="false">Il ne te reste pas assez de crédits pour cela. Demande-en d\'autres à la personne qui t\'a invité, ou utilise tes propres clés (Paramètres → Cloud ou clés propres).</string>
 </resources>

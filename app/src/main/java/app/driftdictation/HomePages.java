@@ -112,7 +112,7 @@ final class HomePages {
   void status() {
     if (start == null) return;
     ChatHub.Recording r = ChatHub.get(a).now;
-    String label = r == null ? tr("Start recording") : "●  " + ChatRow.clock(r.before + r.ms()) + "   " + tr("Open the recording");
+    String label = r == null ? tr("Start recording") : "●  " + ChatRow.clock(r.before + r.ms()) + "   " + tr("Recording now. Open it");
     if (label.contentEquals(start.getText())) return;
     start.setText(label);
     start.setBackground(ui.shape(r == null ? Ui.TEAL : Ui.REC, 0, 16));

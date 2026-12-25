@@ -22,20 +22,39 @@ execFileSync('python3', ['scripts/make-test-wav.py', path.join(tmp, 'mic.wav'), 
 const PORT = 18763, ports = new Map();
 const NOWHERE = '127.0.0.1:9'; // The cloud the new version knows: own keys must never contact it.
 
+/** The apps running now. Each leads a process group with its helper processes, which would outlive it. */
+const running = new Set();
+const end = (pid) => {
+  try {
+    process.kill(-pid, 'SIGKILL');
+  } catch {
+    /* Gone already. */
+  }
+  running.delete(pid);
+};
+process.on('exit', () => {
+  for (const pid of [...running]) end(pid);
+  fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5 });
+});
+for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => process.exit(130));
+
 /** One start of an app on a data folder; what it saw. */
 async function run(app, step, data, name) {
   const file = path.join(out, name + '.json');
   fs.rmSync(file, { force: true });
   const port = ports.get(data);
-  const child = spawn(path.join(ROOT, 'node_modules', '.bin', 'electron'), ['-r', path.join(ROOT, 'test', 'support', 'watch-network.js'), app, '--no-sandbox'], {
+  const child = spawn(require('electron'), ['-r', path.join(ROOT, 'test', 'support', 'die-with-parent.js'), '-r', path.join(ROOT, 'test', 'support', 'watch-network.js'), app, '--no-sandbox'], {
     cwd: ROOT,
+    detached: true,
     env: { ...process.env, DD_E2E: path.join(ROOT, 'test', 'e2e', 'upgrade.e2e.js'), DD_STEP: step, DD_REPORT: file, DD_USER_DATA: data, DD_FAKE_MIC: path.join(tmp, 'mic.wav'), DD_LINK_PORT: String(port), DD_CLOUD_HOST: NOWHERE, DD_FLAVOR: '' },
   });
+  running.add(child.pid);
   let said = '';
   for (const s of [child.stdout, child.stderr]) s.on('data', (d) => (said += d));
   const timer = setTimeout(() => child.kill('SIGKILL'), 240_000);
   await new Promise((resolve) => child.on('exit', resolve)); // Not "close": helper processes hold the pipes longer.
   clearTimeout(timer);
+  end(child.pid);
   if (!fs.existsSync(file) || (step !== 'left' && !/E2E .*: OK/.test(said))) {
     console.log(`${name}: did not run through\n${said.split('\n').filter((l) => l.trim() && !/dbus|GPU|gpu|viz_|sandbox/.test(l)).slice(-40).join('\n')}`);
     process.exit(1);
@@ -115,7 +134,8 @@ const kept = (what, a, b) => { for (const k of KEPT) compare(`${what}: ${k}`, a[
 
   kept('after the update', before, after);
   compare('after the update: stored settings, by name', before.prefs, after.prefs);
-  compare('after the update: state of the app', before.state, after.state, /^(beta|appName|cloud\b.*|keys\.(soniox|own))$/);
+  // hotkeyProblems: the apps run at once on one display, and only one of them gets the shortcut.
+  compare('after the update: state of the app', before.state, after.state, /^(beta|appName|cloud\b.*|keys\.(soniox|own)|hotkeyProblems\b.*)$/);
   compare('after the update: addresses contacted', before.hosts, after.hosts);
   check('own keys stay the way it works', after.state.cloud && after.state.cloud.on === false);
 
@@ -141,7 +161,6 @@ const kept = (what, a, b) => { for (const k of KEPT) compare(`${what}: ${k}`, a[
   pages('update', before, after);
   pages('back', before, back);
 
-  fs.rmSync(tmp, { recursive: true, force: true });
   console.log(bad ? `\n${bad} things differ that shouldn't` : '\nNothing is lost or changed.');
   process.exit(bad ? 1 : 0);
 })();

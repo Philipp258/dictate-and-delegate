@@ -18,6 +18,15 @@ final class Words {
     return out;
   }
 
+  /** Is this the beginning of what was there, with nothing changed but its end taken away? */
+  static boolean begins(String was, String now) {
+    List<String> a = of(was), b = of(now);
+    if (b.isEmpty() || b.size() > a.size()) return false;
+    int last = b.size() - 1;
+    // Its last word may be half there again.
+    return a.subList(0, last).equals(b.subList(0, last)) && (a.get(last).equals(b.get(last)) ? b.size() < a.size() : a.get(last).startsWith(b.get(last)));
+  }
+
   /** Words longer than one letter. In scripts without spaces, two characters count as a word. */
   static int real(String text) {
     int n = 0;

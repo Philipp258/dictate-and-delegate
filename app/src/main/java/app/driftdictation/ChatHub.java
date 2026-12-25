@@ -63,9 +63,6 @@ final class ChatHub {
   /** Your language, for translations. */
   static final String MINE = "talkMine";
 
-  /** Every how many minutes it goes by itself: the last number you chose. */
-  static final String MINUTES = "chatMinutes";
-
   static String mine(SharedPreferences p) {
     String phone = java.util.Locale.getDefault().getLanguage();
     return p.getString(MINE, Languages.known(phone) ? phone : "en");
@@ -447,6 +444,7 @@ final class ChatHub {
     private String problem(ChatSession.View v) {
       String l = "";
       if (v.line() == SpeechLine.State.RETRYING) l = tr("No connection: it goes on recording, and is written down once it's back.");
+      if (v.code().equals(SpeechLine.HELD)) l = tr("No live text: OpenRouter needs about $1 of credit that isn't in use. It goes on recording and keeps trying; what's missing is written down after Stop.");
       if (v.line() == SpeechLine.State.REFUSED) l = tr("Not written down live: %1$s It goes on recording.", words(v.code(), v.detail()));
       String notice = v.notice();
       for (String w : new String[] {saveError, warning, l, phoneNote, v.assistant() >= 0 ? away : "", voiceNote, notice}) if (!w.isEmpty()) return w;
@@ -472,7 +470,7 @@ final class ChatHub {
       Supplier<LiveSpeech> speech =
           () -> {
             ChatSession.Want w = want.get();
-            if (!soniox) return new LiveSpeech.Scribe();
+            if (!soniox) return new LiveSpeech.Scribe(w.into().isEmpty() ? mine(prefs) : "");
             return new LiveSpeech.Soniox(w.into().isEmpty() ? null : w.into(), w.theirs().isEmpty() ? null : w.theirs(), 1500);
           };
       return new SpeechLine(TalkAccess.service(app, soniox, "chat", speech), events, (u, h, l, ms) -> WebSocket.open("live text", u, h, l, ms));
@@ -541,9 +539,19 @@ final class ChatHub {
     }
 
     public void speak(ChatSession.Piece p, Consumer<Integer> ended) {
-      Speaker s = speaker;
-      if (s == null) speaker = s = new Speaker(app, ChatHub.this::log, this::voice);
-      s.read(p.text(), ended);
+      speaker().read(p.text(), ended);
+    }
+
+    public void soon(List<ChatSession.Piece> next) {
+      List<String> texts = new ArrayList<>();
+      for (ChatSession.Piece p : next) texts.add(p.text());
+      speaker().soon(texts);
+    }
+
+    /** Ready from when reading aloud is switched on, so the first answer doesn't wait for it. */
+    synchronized Speaker speaker() {
+      if (speaker == null) speaker = new Speaker(app, ChatHub.this::log, this::voice);
+      return speaker;
     }
 
     private void voice(String trouble) {
@@ -655,7 +663,7 @@ final class ChatHub {
       call = "";
     }
 
-    void closeSpeaker() {
+    synchronized void closeSpeaker() {
       Speaker s = speaker;
       speaker = null;
       if (s != null) s.close();
@@ -668,6 +676,8 @@ final class ChatHub {
       case "offline", "" -> tr("no internet, or the service can't be reached");
       case "key_refused" -> tr("The service didn't accept your key. Check it in Settings → Cloud or own keys.");
       case "service_no_credit" -> tr("Your account at the service has no credit left. Add some there, then resume.");
+      case "key_limit" -> tr("Your OpenRouter key has reached its spending limit. Raise it on openrouter.ai.");
+      case SpeechLine.HELD -> tr("OpenRouter needs about $1 of credit that isn't in use for live text.");
       case "certificate" -> tr("The connection isn't safe: the server's certificate is wrong. Are you in a network with a login page?");
       case "provider_down" -> tr("the service has a problem right now");
       case "provider_refused" -> tr("The service refused the conversation: %1$s", detail);
@@ -681,12 +691,17 @@ final class ChatHub {
     Recording r = now;
     if (r == null) return;
     r.session.aloud(on);
-    run(() -> follow(r));
+    run(
+        () -> {
+          if (on && !r.over) r.speaker();
+          else r.closeSpeaker();
+          follow(r);
+        });
   }
 
-  void every(int minutes) {
+  void every(int seconds) {
     Recording r = now;
-    if (r != null) r.session.every(minutes);
+    if (r != null) r.session.every(seconds);
   }
 
   void choose(int assistant) {
@@ -729,18 +744,12 @@ final class ChatHub {
       log("chat: the sound's file: " + ex.getMessage());
     }
     sends.execute(r::endCall);
-    boolean handed = false, own = true;
-    for (Chat.Item i : chat.items) {
-      if (i.part != r.part) continue;
-      if (i.who == Chat.Who.ASSISTANT || !i.request.isEmpty()) handed = true;
-      if (i.who == Chat.Who.OTHER || !i.tr.isEmpty() || i.trWaits || !i.trFailed.isEmpty()) own = false;
-    }
     List<Chat.Item> rest = new ArrayList<>();
     for (Chat.Item i : chat.items) if (i.part == r.part && i.request.isEmpty() && (i.who == Chat.Who.GAP || i.person())) rest.add(i);
     int to = r.cut.isEmpty() && !r.closed ? v.assistant() : Chat.NOBODY; // Cut off without your Stop: it may be half a sentence.
     boolean words = chat.anyWords();
-    // A plain dictation is written down once more in one go, by the accurate model.
-    boolean whole = r.part == 0 && !handed && own || !words && r.part == 0;
+    // What the live service wrote is the text. The recording is written down only where it heard nothing: all of it, or the gaps (tail).
+    boolean whole = !words && r.part == 0;
     String cut = r.cut;
     log("chat: recording ended, " + r.ms() / 1000 + " s" + (cut.isEmpty() ? "" : ", cut off: " + cut) + (whole ? "" : ", kept as it was written down live"));
     boolean saved;
@@ -758,11 +767,7 @@ final class ChatHub {
         }
       }
     } else {
-      List<Integer> jobs = new ArrayList<>();
-      boolean plain = own && !rest.isEmpty() && rest.get(0).from >= 0;
-      for (Chat.Item i : rest) plain &= i.who != Chat.Who.GAP; // Gaps are written down each by itself.
-      if (plain) for (Chat.Item i : rest) if (i.person()) jobs.add(i.id);
-      saved = finish(r, "complete", chat, jobs, to);
+      saved = finish(r, "complete", chat, List.of(), to);
       if (saved) keepSound(r.id, r.part, r.pcm);
     }
     now = null;
@@ -839,14 +844,16 @@ final class ChatHub {
   private void keepSound(String id, int part, File pcm) {
     try {
       AudioArchive a = new AudioArchive(app);
-      if (part == 0) a.retain(id, pcm);
-      else a.append(id, pcm);
+      if (part == 0 ? a.retain(id, pcm) : a.append(id, pcm)) return;
+      log("chat: no room to keep the sound");
+      note(id, e -> e.json.put("soundLeft", true));
     } catch (IOException ex) {
+      note(id, e -> e.json.put("soundLeft", true));
       log("chat: the sound isn't kept for playing: " + ex.getMessage());
     }
   }
 
-  /** What was said since the last message is written down once more, gaps too; then it's handed over. */
+  /** What the live service didn't get is written down from the recording; then it's handed over. */
   private void tail(String id, int part, long length) {
     hold(id);
     HistoryEntry e = DictationService.load(app, id);
@@ -991,7 +998,7 @@ final class ChatHub {
 
   // ------------------------------------------------------------------ handing over
 
-  /** Said to an assistant. r: the recording it's from, null after Stop. every: sent by itself every so many minutes. */
+  /** Said to an assistant. r: the recording it's from, null after Stop. every: sent by itself every so many seconds. */
   private void hand(Recording r, String id, String request, int to, String text, int every, long at, List<ChatSession.Missed> missed, boolean aloud) {
     hold(id);
     if (to == Chat.BUILT_IN) {
@@ -1016,7 +1023,7 @@ final class ChatHub {
         () -> {
           try {
             JSONArray parts = new JSONArray();
-            if (every > 0) context(parts, "Sent by itself, as every " + every + " minutes: the user asked for that while they talk. It isn't necessarily addressed to you; answer when there is something to say.");
+            if (every > 0) context(parts, "Sent by itself, as every " + (every % 60 != 0 ? every + " seconds" : every == 60 ? "minute" : every / 60 + " minutes") + ": the user asked for that while they talk. It isn't necessarily addressed to you; answer when there is something to say.");
             String earlier = earlier(id, request, to);
             if (!earlier.isEmpty()) context(parts, "What was said in this recording before, not sent to you until now:\n\n" + earlier);
             boolean inCall = r != null && r.callWith == to;
@@ -1118,7 +1125,7 @@ final class ChatHub {
               },
               c -> {
                 List<Chat.Item> of = c.unsent();
-                if (of.isEmpty()) for (Chat.Item i : c.items) if (i.person() && !i.text.isBlank()) of.add(i);
+                if (of.isEmpty()) for (Chat.Item i : c.items) if (i.person() && !i.sound && !i.text.isBlank()) of.add(i);
                 if (of.isEmpty()) return;
                 request[0] = next(id, c);
                 for (Chat.Item i : of) hand(i, request[0], to);
@@ -1139,6 +1146,58 @@ final class ChatHub {
         });
   }
 
+  /** The recording's sound goes to an assistant, as a message of its own in its chat. */
+  void giveSound(String id, int to) {
+    run(
+        () -> {
+          HistoryEntry e = DictationService.load(app, id);
+          Recording r = now;
+          if (e == null || r != null && r.id.equals(id)) return;
+          String[] request = {""};
+          String text = tr("The sound of this recording (%1$s)", SoundFile.length(app, id));
+          change(
+              id,
+              c -> {
+                Chat.Item i = new Chat.Item();
+                i.text = text;
+                i.sound = true;
+                i.at = System.currentTimeMillis();
+                c.add(i);
+                hand(i, request[0] = next(id, c), to);
+              });
+          if (!request[0].isEmpty()) sound(id, request[0], to, text);
+        });
+  }
+
+  /** Beside other messages: half an hour takes a while to go. */
+  private void sound(String id, String request, int to, String text) {
+    hold(id);
+    work.execute(
+        () -> {
+          File made = null;
+          try {
+            if (!Link.accepts(app, to, "files")) throw new IOException(tr("%1$s doesn't take files.", name(to)));
+            made = SoundFile.make(app, id, p -> {});
+            if (made.length() > SoundFile.MOST) throw new IOException(tr("The sound is too large to send: %1$d MB, at most %2$d MB.", made.length() / 1_000_000, SoundFile.MOST / 1_000_000));
+            String earlier = earlier(id, request, to);
+            JSONArray parts = new JSONArray();
+            if (!earlier.isEmpty()) context(parts, "What was said in this recording:\n\n" + earlier);
+            Link.need(app, to).turn(request, "", text, System.currentTimeMillis(), List.of(), parts, List.of(), List.of(new Attachments.Binary("file", made.getName(), SoundFile.TYPE, null, made)));
+          } catch (LinkClient.Later later) {
+            run(() -> sent(id, request, Chat.Sent.SENDING, Link.words(String.valueOf(later.getMessage()))));
+          } catch (Exception ex) {
+            String why = DictationService.withDetail(DictationService.friendly(ex), ex);
+            run(() -> sent(id, request, Chat.Sent.FAILED, why));
+            log("chat: the sound didn't go: " + why);
+          } finally {
+            if (made != null)
+              //noinspection ResultOfMethodCallIgnored
+              made.delete();
+            release(id);
+          }
+        });
+  }
+
   /** A message that didn't get there, or got no answer: once more, as a new one. */
   void sendAgain(String id, String request) {
     run(
@@ -1153,6 +1212,10 @@ final class ChatHub {
           change(id, c -> {
             for (Chat.Item i : c.items) if (i.person() && i.request.equals(request)) hand(i, again, to);
           });
+          if (of.get(0).sound) {
+            sound(id, again, to, text);
+            return;
+          }
           try {
             new Attachments(app).share(request, again);
           } catch (IOException ex) {
@@ -1506,7 +1569,7 @@ final class ChatHub {
   boolean redoable(String id) {
     HistoryEntry e = DictationService.load(app, id);
     if (e == null || now != null && now.id.equals(id) || e.json.optInt("parts", 1) > 1) return false;
-    for (Chat.Item i : chat(e).items) if (i.who != Chat.Who.ME || !i.request.isEmpty() || !i.tr.isEmpty()) return false;
+    for (Chat.Item i : chat(e).items) if (!i.sound && (i.who != Chat.Who.ME || !i.request.isEmpty() || !i.tr.isEmpty())) return false;
     return true;
   }
 
@@ -1537,7 +1600,7 @@ final class ChatHub {
                   x.json.remove("finalFailed");
                 },
                 c -> {
-                  for (Chat.Item i : c.items) if (i.who == Chat.Who.ME) i.job = true;
+                  for (Chat.Item i : c.items) if (i.who == Chat.Who.ME && !i.sound) i.job = true;
                 });
             DictationService.write(app, id);
           } catch (Exception ex) {

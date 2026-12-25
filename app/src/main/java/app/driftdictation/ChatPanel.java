@@ -26,8 +26,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * The small window over other apps: one row of buttons and the newest bubble. Its size never changes
- * by itself; the expand button shows the whole chat, as high as you drag it. It never takes the
+ * The small window over other apps: one row of buttons and the last lines of the chat. Its size never
+ * changes by itself; the expand button shows more of it, as high as you drag it. It never takes the
  * focus, so the cursor stays in the app you're in.
  */
 final class ChatPanel implements ChatRow.Host {
@@ -35,11 +35,14 @@ final class ChatPanel implements ChatRow.Host {
   static final long IDLE_MS = 60_000, WAIT_MS = 5 * 60_000, INSERTED_MS = 8_000;
   /** Insert waits this long for the final text, then takes the live one. */
   static final long FINAL_MS = 4000;
+  /** The row, and three lines of what is said. */
+  private static final int WHOLE = 138;
   private static final String LEFT = "chatX", TOP = "chatY", HEIGHT = "chatHeight";
 
   private final Context context;
   private final ChatHub hub;
   private final Ui ui;
+  private final ChatLook look = ChatLook.over();
   private final SharedPreferences prefs;
   private final WindowManager windows;
   private final WindowManager.LayoutParams at;
@@ -68,7 +71,6 @@ final class ChatPanel implements ChatRow.Host {
     prefs = hub.prefs;
     ui = new Ui(context);
     windows = context.getSystemService(WindowManager.class);
-    ChatLook look = ChatLook.over();
     box = new Drag(context);
     box.setOrientation(LinearLayout.VERTICAL);
     box.setBackground(ui.shape(look.back(), look.line(), 18));
@@ -194,7 +196,7 @@ final class ChatPanel implements ChatRow.Host {
   private void place() {
     Rect b = windows.getCurrentWindowMetrics().getBounds();
     at.width = Math.min(b.width() - ui.dp(12), ui.dp(480));
-    at.height = expanded ? Math.max(ui.dp(190), Math.min(prefs.getInt(HEIGHT, ui.dp(340)), Math.round(b.height() * 0.8f))) : ui.dp(114);
+    at.height = expanded ? Math.max(ui.dp(190), Math.min(prefs.getInt(HEIGHT, ui.dp(340)), Math.round(b.height() * 0.8f))) : ui.dp(WHOLE);
     at.x = Math.max(0, Math.min(at.x, b.width() - at.width));
     at.y = Math.max(ui.dp(28), Math.min(at.y, b.height() - at.height - ui.dp(24)));
     if (on) windows.updateViewLayout(box, at);
@@ -209,7 +211,7 @@ final class ChatPanel implements ChatRow.Host {
   /** Shown while there is a chat for it, unless the chat is open full screen. */
   void update() {
     String id = hub.shown;
-    boolean want = !id.isEmpty() && !ChatActivity.front(id) && !ChatService.picking && android.provider.Settings.canDrawOverlays(context);
+    boolean want = !id.isEmpty() && !ChatActivity.front(id) && !ChatService.picking && !AttachActivity.open && android.provider.Settings.canDrawOverlays(context);
     ChatHub.Shown s = want ? hub.of(id) : null;
     if (s == null) {
       hide();
@@ -297,46 +299,51 @@ final class ChatPanel implements ChatRow.Host {
       return;
     }
     hub.seenNow.add(s.id());
-    newest(s, wrong.isEmpty() ? 2 : 1);
+    few(s, wrong.isEmpty());
   }
 
-  private void newest(ChatHub.Shown s, int lines) {
+  /** The last lines, as they grow; an answer from its beginning. free: nothing is wrong, so there is room to say how it stands. */
+  private void few(ChatHub.Shown s, boolean free) {
     ChatSession.Live live = s.view() == null ? null : s.view().live();
     Chat c = s.chat();
-    Chat.Item item = null;
+    Chat.Item first = peek != 0 ? c.get(peek) : null, last = c.last();
+    if (first == null && !s.live()) first = row.text(s);
+    Chat.Item seen = first != null ? first : live == null ? last : null;
     List<Chat.Item> fresh = new ArrayList<>();
     for (Chat.Item i : c.items) if (i.who == Chat.Who.ASSISTANT && i.fresh) fresh.add(i);
-    if (peek != 0) item = c.get(peek);
-    if (item == null && live != null) {
-      item = new Chat.Item();
-      item.who = live.who();
-      item.number = live.number();
-      item.text = live.text();
-      item.tr = live.tr();
-    } else {
-      live = null;
-      if (item == null && !s.live()) item = row.text(s);
-      if (item == null) item = c.last();
-      if (item != null && item.who != Chat.Who.ASSISTANT && !s.live() && item.sent == Chat.Sent.NO) item = whole(c, item);
-    }
-    if (item != null && item.fresh) {
-      fresh.removeIf(i -> i.id == 0 || !i.text.isEmpty()); // It's the one you see.
+    if (seen != null && seen.fresh) {
+      fresh.clear();
       hub.seen(s.id());
     }
     String hint =
         s.live() ? s.view().line() == SpeechLine.State.CONNECTING ? tr("Connecting… it's recording already.") : tr("Say something. It's written down here.")
             : s.writing() ? tr("Writing it down…") : tr("No speech recognized.");
-    List<Chat.Item> unseen = fresh;
-    chat.showNewest(s, item, live, hint, unseen, lines, () -> {
-      peek = unseen.isEmpty() ? 0 : unseen.get(unseen.size() - 1).id;
-      main.postDelayed(() -> {
-        peek = 0;
+    chat.show(s, true, first, hint);
+    if (!free) return;
+    if (!fresh.isEmpty()) {
+      int newest = fresh.get(fresh.size() - 1).id;
+      line(tr("%1$s answered. Show it", hub.name(fresh.get(fresh.size() - 1))), look.over(Robots.color(context, fresh.get(fresh.size() - 1).number)), v -> {
+        touch();
+        peek = newest;
+        main.postDelayed(() -> {
+          peek = 0;
+          hub.changed();
+        }, 12_000);
         hub.changed();
-      }, 12_000);
-      hub.changed();
-    });
-    // Its answer is awaited, or the message didn't get there: said in the row under it.
-    if (item != null && item.person() && !s.live() && message.isEmpty() && s.problem().isEmpty()) state(s, item);
+      });
+    } else if (s.live()) {
+      String how = ChatRow.how(hub, s);
+      if (!how.isEmpty()) line(how, look.muted(), null);
+    } else if (last != null && last.person()) state(s, last);
+  }
+
+  /** What stands between the row and the chat. */
+  private void line(String text, int color, View.OnClickListener tap) {
+    problem.setText(text);
+    problem.setTextColor(color);
+    problem.setOnClickListener(tap);
+    problem.setClickable(tap != null);
+    problem.setVisibility(View.VISIBLE);
   }
 
   private String failed(Chat.Item i) {
@@ -344,32 +351,13 @@ final class ChatPanel implements ChatRow.Host {
   }
 
   private void state(ChatHub.Shown s, Chat.Item item) {
-    String who = hub.name(item.handedTo), text = "";
-    boolean bad = false;
+    String who = hub.name(item.handedTo);
     switch (item.sent) {
-      case SENDING -> text = s.writing() ? tr("Writing it down, then it goes to %1$s", who) : item.why.isEmpty() ? tr("On its way to %1$s…", who) : tr("Goes to %1$s by itself: %2$s", who, item.why);
-      case THERE -> text = item.why.isEmpty() ? tr("%1$s is answering…", who) : tr("%1$s waits: %2$s", who, item.why);
-      case FAILED -> {
-        text = failed(item);
-        bad = true;
-      }
+      case SENDING -> line(s.writing() ? tr("Writing it down, then it goes to %1$s", who) : item.why.isEmpty() ? tr("On its way to %1$s…", who) : tr("Goes to %1$s by itself: %2$s", who, item.why), look.muted(), null);
+      case THERE -> line(item.why.isEmpty() ? tr("%1$s is answering…", who) : tr("%1$s waits: %2$s", who, item.why), look.muted(), null);
+      case FAILED -> line(failed(item), look.bad(), v -> hub.sendAgain(s.id(), item.request));
       default -> {}
     }
-    if (text.isEmpty()) return;
-    problem.setText(text);
-    problem.setVisibility(View.VISIBLE);
-    problem.setTextColor(bad ? ChatLook.over().bad() : ChatLook.over().muted());
-    Chat.Item i = item;
-    problem.setOnClickListener(i.sent == Chat.Sent.FAILED ? v -> hub.sendAgain(s.id(), i.request) : null);
-    chat.showNewest(s, item, null, "", List.of(), 1, () -> {});
-  }
-
-  /** After Stop with nobody asked, all of what you said is the text. */
-  private static Chat.Item whole(Chat c, Chat.Item last) {
-    if (c.several() || c.translated()) return last;
-    Chat.Item all = last.copy();
-    all.text = Chat.said(c.items, Chat::english, false);
-    return all.text.isBlank() ? last : all;
   }
 
   private void idle() {

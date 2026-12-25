@@ -30,7 +30,7 @@ The window has one row of buttons, and below it what was said last. Its size nev
 | **Robots** | Your assistants. Tap one and it joins the chat. |
 | **✕** | Ends the recording. It stays in Recordings and goes to nobody. |
 
-**After Stop** the text is written down once more in one go, which is more accurate, and the window offers **Insert** and **Copy**. Tap a robot to hand the text to it.
+**After Stop** the text you saw while talking is the text, and the window offers **Insert** and **Copy**. Tap a robot to hand the text to it.
 
 Only you end a recording. If the app or the phone goes down, what was recorded is written down at the next start.
 
@@ -47,7 +47,7 @@ At most three: one is built in, two can be connected. You choose one by tapping 
 Once an assistant is in the chat, the row changes:
 
 - **Send** hands over what was said since the last time, and the recording goes on. **Saying the send word** at the end ("over") does the same; a decision model checks that you meant it. A pause never sends. The send word acts only while an assistant is chosen, and never stops the recording.
-- **The clock** sends by itself every 1, 3, 5 or 10 minutes, for a talk or a discussion it should follow.
+- **The clock** sends by itself every 10 seconds, 30 seconds, minute or 3 minutes, for a talk or a discussion it should follow. ✕ in its list switches it off.
 - **The speech bubble** reads its answers aloud. It waits for silence and never interrupts anyone. Two words of yours stop it; what you didn't hear isn't played later, the assistant is told how far you heard.
 - **Stop** hands over the rest and ends. Tap the robot again to let the assistant go first.
 
@@ -71,21 +71,23 @@ The app records all the same and says so. What was said is written down once the
 
 ## Attachments
 
-📎 adds what you copied, an image, a PDF or a text file (up to 10 MB) for the assistant: in the expanded window, and in the full screen. They stay on the phone for 7 days, like the sound.
+📎 adds what you copied, images, PDFs or text files (several at once, up to 10 MB each) for the assistant: in the expanded window, and in the full screen. They stay on the phone for 7 days, like the sound.
 
 ## Recordings
 
-One list for everything, also what earlier versions kept as notes, calls, conversations and live transcripts. Open one to read, copy, edit, share or delete it, to say more, or to give it to an assistant. The menu's **Sound, costs and log** shows what each step cost and why something failed, and writes the recording down again with another model while its sound is kept.
+One list for everything, also what earlier versions kept as notes, calls, conversations and live transcripts. Open one to read, copy, edit, share or delete it, to say more, or to give it to an assistant. The menu's **Sound, costs and log** shows what each step cost and why something failed, and writes the recording down again with a more accurate model while its sound is kept.
+
+**Share the sound** (same menu) gives a recording's sound to another app or to a connected assistant, as a FLAC file: half an hour is about 30 MB. An assistant takes up to 90 MB; if it is more, or it doesn't go through, the app says so.
 
 ## Settings
 
-- **Writing down and reading aloud:** your language; the live service (Soniox, or ElevenLabs through OpenRouter); the model for the final text; the voice; the send word; words that should be spelled right.
+- **Writing down and reading aloud:** your language; the live service (Soniox, or ElevenLabs through OpenRouter); the model that writes down what the live service missed; the voice; the send word; words that should be spelled right.
 - **In any app:** the key, the tile, permissions, and what a Bluetooth car or headset is used for.
 - **Account and costs:** cloud or own keys, an optional Anthropic key for the built-in assistant, usage, and each step with its time and cost. The live service is billed by the minute, also through silences of up to about two and a half minutes; after that it is disconnected until someone speaks.
 
 ## Data
 
-Everything Dictate & Delegate keeps is on the phone, in its private storage, which other apps can't read and which isn't backed up. Your keys and your assistants' links are also encrypted with a key in Android's Keystore; recordings and templates are not, so the app opens quickly however many there are. Settings → **Data on this phone**: **Keep audio for 7 days** (on by default) keeps their sound, to write them down again, at most 100 MB, and **Delete saved audio** keeps text and costs. **Delete local data** removes recordings, templates, words, About you, both keys, your assistants' links and settings from the phone; your accounts at OpenRouter and Anthropic and what your assistants already have stay as they are. Dictate & Delegate's own language follows the system or Settings → **Language of the app**.
+Everything Dictate & Delegate keeps is on the phone, in its private storage, which other apps can't read and which isn't backed up. Your keys and your assistants' links are also encrypted with a key in Android's Keystore; recordings and templates are not, so the app opens quickly however many there are. Settings → **Data on this phone**: **Keep audio for 7 days** (on by default) keeps their sound, to share it or write them down again, at most 1 GB (about nine hours; less on a full phone), and **Delete saved audio** keeps text and costs. **Delete local data** removes recordings, templates, words, About you, both keys, your assistants' links and settings from the phone; your accounts at OpenRouter and Anthropic and what your assistants already have stay as they are. Dictate & Delegate's own language follows the system or Settings → **Language of the app**.
 
 **With a cloud:** what you record and give to the built-in assistant goes through the server you were invited to, and from there to the same providers. The server keeps no speech and no text, only your name, your devices, and how many credits were used when and for what. Recordings stay on the phone.
 

@@ -6,12 +6,14 @@ import android.content.Context;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.text.Layout;
+import android.text.Spanned;
 import android.text.Spannable;
 import android.text.SpannableStringBuilder;
-import android.text.StaticLayout;
 import android.text.TextUtils;
 import android.text.style.ForegroundColorSpan;
+import android.text.style.URLSpan;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -26,7 +28,8 @@ import java.util.Map;
 
 /**
  * A chat's bubbles: yours on the right, everybody else's on the left with their number or robot. In
- * the window over other apps and full screen; whole, or only the newest bubble in two lines.
+ * the window over other apps, a few lines of it or more, and full screen. What is being said grows at
+ * the end of its bubble; what stands there already doesn't move but to make room for a new line.
  */
 final class ChatView extends FrameLayout {
   interface Actions {
@@ -37,20 +40,33 @@ final class ChatView extends FrameLayout {
     void again(Chat.Item i);
   }
 
+  /** A bubble on the screen. It stays while its words grow, so nothing above or in it moves. */
+  private static final class Row {
+    View view;
+    /** The words, and the original above a translation; null in what isn't a bubble. */
+    TextView text, original;
+    /** What it's built for, and the words in it now. */
+    String key = "", said = "";
+    Chat.Item item;
+  }
+
+  /** The row of words that have no bubble yet. */
+  private static final int LIVE = 0;
+
   private final Ui ui;
   private final ChatLook look;
   private final Actions actions;
   private final ChatHub hub;
   private final ScrollView scroll;
   private final LinearLayout list;
-  private final LinearLayout newest;
-  private final Map<Integer, View> rows = new HashMap<>();
-  private final Map<Integer, String> shown = new HashMap<>();
+  private final TextView empty;
+  private final Map<Integer, Row> rows = new HashMap<>();
+  /** What was sent along, by message. */
+  private final Map<String, String> files = new HashMap<>();
   private float size = 15;
-  private boolean atEnd = true;
-  /** The last row, when it is an answer. */
-  private View answer;
-  private String newestKey = "";
+  private boolean atEnd = true, small;
+  /** Shown from its beginning: the last row, when it is an answer, or the one asked for. */
+  private View from;
 
   ChatView(Context context, ChatLook look, Actions actions) {
     super(context);
@@ -59,88 +75,141 @@ final class ChatView extends FrameLayout {
     this.actions = actions;
     hub = ChatHub.get(context);
     list = ui.vertical();
-    list.setPadding(0, ui.dp(4), 0, ui.dp(8));
     scroll = new ScrollView(context);
+    scroll.setVerticalFadingEdgeEnabled(true);
+    scroll.setFadingEdgeLength(ui.dp(10));
+    scroll.setOverScrollMode(OVER_SCROLL_NEVER);
     scroll.addView(list, new ScrollView.LayoutParams(-1, -2));
-    scroll.setOnScrollChangeListener((v, x, y, ox, oy) -> atEnd = y >= end() - ui.dp(48));
-    // What's new stays in view, unless you scrolled up to read.
+    // Following, until you scroll up to read; at the end again it follows again.
+    scroll.setOnScrollChangeListener((v, x, y, ox, oy) -> atEnd = y >= end() - ui.dp(48) || atEnd && y >= oy);
     list.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-      if (b != ob && atEnd) scroll.post(() -> scroll.scrollTo(0, end()));
+      if (b != ob && atEnd) scroll.post(this::follow);
     });
     addView(scroll, new LayoutParams(-1, -1));
-    newest = ui.vertical();
-    newest.setGravity(Gravity.CENTER_VERTICAL);
-    addView(newest, new LayoutParams(-1, -1));
-    newest.setVisibility(GONE);
+    empty = ui.text("", 14, look.muted());
+    empty.setPadding(ui.dp(4), ui.dp(6), ui.dp(4), 0);
+    addView(empty, new LayoutParams(-1, -1));
+    empty.setVisibility(GONE);
   }
 
   void size(float sp) {
     if (sp == size) return;
     size = sp;
-    shown.clear();
-    newestKey = "";
+    for (Row r : rows.values()) r.key = "";
   }
 
   // ------------------------------------------------------------------ the whole chat
 
   void show(ChatHub.Shown s) {
-    newest.setVisibility(GONE);
-    scroll.setVisibility(VISIBLE);
+    show(s, false, null, "");
+  }
+
+  /** few: only a few lines of it are seen. first: this one from its beginning, null what's new. hint: said while there is nothing. */
+  void show(ChatHub.Shown s, boolean few, Chat.Item first, String hint) {
+    if (few != small) atEnd = true;
+    small = few;
+    list.setPadding(0, ui.dp(few ? 1 : 4), 0, ui.dp(few ? 1 : 8));
     ChatSession.Live live = s.view() == null ? null : s.view().live();
     List<Integer> order = new ArrayList<>();
-    boolean labels = false;
-    for (Chat.Item i : s.chat().items) labels |= i.who == Chat.Who.OTHER;
     for (Chat.Item i : s.chat().items) {
       order.add(i.id);
-      String key = key(s, i) + labels;
-      if (!key.equals(shown.get(i.id))) put(i.id, row(s, i, null, false), key);
+      // The words that were still being recognised are this bubble now.
+      if (rows.containsKey(LIVE) && !rows.containsKey(i.id) && i == s.chat().last() && i.person() && (live == null || live.on() == i.id)) rows.put(i.id, rows.remove(LIVE));
+      put(s, i.id, i, live != null && live.on() == i.id ? live : null);
       // Its answer isn't there yet: a bubble with three dots stands for it.
       if (i.person() && i.sent == Chat.Sent.THERE && lastOf(s.chat(), i)) {
         int id = -1000 - i.id;
         order.add(id);
         String waiting = "wait" + i.why + i.handedTo;
-        if (!waiting.equals(shown.get(id))) put(id, waitingRow(i), waiting);
+        Row r = rows.get(id);
+        if (r == null || !r.key.equals(waiting)) {
+          r = new Row();
+          r.view = waitingRow(i);
+          r.key = waiting;
+          place(id, r);
+        }
       }
     }
-    if (live != null) {
-      order.add(0);
-      String key = "live" + live;
-      if (!key.equals(shown.get(0))) put(0, row(s, item(live), live, false), key);
+    if (live != null && !order.contains(live.on())) {
+      order.add(LIVE);
+      put(s, LIVE, item(live), live);
     }
-    for (Integer id : new ArrayList<>(rows.keySet()))
-      if (!order.contains(id)) {
-        list.removeView(rows.remove(id));
-        shown.remove(id);
-      }
-    Chat.Item last = s.chat().last();
-    answer = live == null && last != null && last.who == Chat.Who.ASSISTANT ? rows.get(last.id) : null;
+    for (Integer id : new ArrayList<>(rows.keySet())) if (!order.contains(id)) list.removeView(rows.remove(id).view);
     for (int at = 0; at < order.size(); at++) {
-      View v = rows.get(order.get(at));
+      View v = rows.get(order.get(at)).view;
       if (list.indexOfChild(v) == at) continue;
       list.removeView(v);
       list.addView(v, at);
     }
+    Chat.Item last = first != null ? first : live == null ? s.chat().last() : null;
+    Row begin = last == null || first == null && last.who != Chat.Who.ASSISTANT ? null : rows.get(last.id);
+    View was = from;
+    from = begin == null ? null : begin.view;
+    if (from != was && (atEnd || few)) toEnd();
+    empty.setText(hint);
+    empty.setVisibility(order.isEmpty() && !hint.isEmpty() ? VISIBLE : GONE);
   }
 
   void toEnd() {
     atEnd = true;
-    scroll.post(() -> scroll.scrollTo(0, end()));
+    scroll.post(this::follow);
+  }
+
+  /** A line more moves up gently; more than that is there at once. */
+  private void follow() {
+    if (!atEnd) return;
+    int to = end(), by = to - scroll.getScrollY();
+    if (by > 0 && by <= size * 4 * getResources().getDisplayMetrics().density && isShown()) scroll.smoothScrollTo(0, to);
+    else scroll.scrollTo(0, to);
   }
 
   /** How far down what's new is: the end, but a long answer from its start. */
   private int end() {
     int bottom = Math.max(0, list.getHeight() - scroll.getHeight());
-    return answer != null && answer.getParent() == list ? Math.min(bottom, answer.getTop()) : bottom;
+    return from != null && from.getParent() == list ? Math.min(bottom, Math.max(0, from.getTop() - ui.dp(2))) : bottom;
   }
 
-  private void put(int id, View v, String key) {
-    View old = rows.put(id, v);
-    shown.put(id, key);
-    if (old == null) return;
-    int at = list.indexOfChild(old);
+  private void put(ChatHub.Shown s, int id, Chat.Item i, ChatSession.Live live) {
+    String key = key(s, i);
+    Row r = rows.get(id);
+    if (r == null || !r.key.equals(key)) {
+      Row old = r;
+      r = row(s, i);
+      r.key = key;
+      if (old != null) r.item = i;
+      place(id, r);
+    }
+    r.item = i;
+    if (r.text != null) words(r, i, live);
+  }
+
+  private void place(int id, Row r) {
+    Row old = rows.put(id, r);
+    int at = old == null ? -1 : list.indexOfChild(old.view);
     if (at < 0) return;
     list.removeViewAt(at);
-    list.addView(v, at);
+    list.addView(r.view, at);
+  }
+
+  /** What stands in the bubble: its text, and the words still being recognised at its end, the last three pale, as they may change. */
+  private void words(Row r, Chat.Item i, ChatSession.Live live) {
+    boolean own = live != null && live.on() == 0;
+    String more = live == null || own ? "" : live.text(), moreTr = live == null || own ? "" : live.tr();
+    String text = more.isEmpty() ? i.text : i.text + " " + more, tr = moreTr.isEmpty() ? i.tr : i.tr + " " + moreTr;
+    String said = text + "\n|" + tr + "|" + (live != null) + size;
+    if (said.equals(r.said)) return;
+    r.said = said;
+    if (r.original != null) r.original.setText(text);
+    String main = r.original != null ? tr : text;
+    if (i.who == Chat.Who.ASSISTANT && !i.insert) r.text.setText(Markdown.shown(main, r.text.getTextSize(), look.muted(), look.soft()));
+    else if (live == null) r.text.setText(main.strip());
+    else {
+      SpannableStringBuilder b = new SpannableStringBuilder(main);
+      int at = b.length(), begin = Math.max(0, b.length() - (r.original != null ? live.tr() : live.text()).length());
+      for (int n = 0; n < 3 && at > begin; n++) at = Math.max(begin, TextUtils.lastIndexOf(b, ' ', at - 1));
+      b.setSpan(new ForegroundColorSpan(look.dim()), at, b.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+      r.text.setText(b);
+    }
   }
 
   private static boolean lastOf(Chat c, Chat.Item i) {
@@ -149,9 +218,23 @@ final class ChatView extends FrameLayout {
     return last == i;
   }
 
+  /** Everything about it but its words. */
   private String key(ChatHub.Shown s, Chat.Item i) {
-    return i.who + "|" + i.number + "|" + i.text + "|" + i.tr + "|" + i.trWaits + "|" + i.trFailed + "|" + i.sent + "|" + i.why + "|" + i.open + "|" + i.heard + "|" + i.insert + "|"
-        + (i.who == Chat.Who.GAP && hub.filling(s.id(), i)) + "|" + (i.who == Chat.Who.ASSISTANT ? Robots.image(getContext(), i.number) + "." + Robots.color(getContext(), i.number) : "") + "|" + lastOf(s.chat(), i);
+    boolean last = lastOf(s.chat(), i);
+    return i.who + "|" + i.number + "|" + !i.tr.isEmpty() + "|" + i.trWaits + "|" + i.trFailed + "|" + i.sent + "|" + i.why + "|" + i.heard + "|" + i.insert + "|" + small + s.live() + "|" + last + "|" + (last ? along(i) : "") + "|"
+        + (i.who == Chat.Who.GAP ? hub.filling(s.id(), i) + "." + s.writing() + "." + i.from + "." + i.to : "") + "|" + (i.who == Chat.Who.ASSISTANT ? Robots.image(getContext(), i.number) + "." + Robots.color(getContext(), i.number) : "");
+  }
+
+  /** The names of what went along with this message. */
+  private String along(Chat.Item i) {
+    if (!i.person() || i.request.isEmpty()) return "";
+    return files.computeIfAbsent(
+        i.request + i.sent,
+        k -> {
+          StringBuilder b = new StringBuilder();
+          for (Attachments.Item f : new Attachments(getContext()).of(i.request)) b.append(b.length() == 0 ? "" : ", ").append(f.name());
+          return b.toString();
+        });
   }
 
   private static Chat.Item item(ChatSession.Live l) {
@@ -164,62 +247,19 @@ final class ChatView extends FrameLayout {
     return i;
   }
 
-  // ------------------------------------------------------------------ only the newest
-
-  /** One bubble in the space of two lines. item null: nothing yet, hint says what to do. fresh: so many answers you haven't seen. */
-  void showNewest(ChatHub.Shown s, Chat.Item item, ChatSession.Live live, String hint, List<Chat.Item> fresh, int lines, Runnable seeFresh) {
-    scroll.setVisibility(GONE);
-    newest.setVisibility(VISIBLE);
-    String key = (item == null ? "none" + hint : live != null ? "live" + live : key(s, item)) + "|" + fresh.size() + "|" + lines + "|" + getWidth();
-    if (key.equals(newestKey)) return;
-    newestKey = key;
-    newest.removeAllViews();
-    if (item == null) {
-      TextView t = ui.text(hint, size - 1, look.muted());
-      t.setMaxLines(lines);
-      t.setEllipsize(TextUtils.TruncateAt.END);
-      t.setPadding(ui.dp(4), 0, ui.dp(4), 0);
-      newest.addView(t);
-      return;
-    }
-    LinearLayout all = ui.horizontal();
-    if (!fresh.isEmpty()) {
-      int color = Robots.color(getContext(), fresh.get(0).number);
-      LinearLayout pill = ui.horizontal();
-      pill.setPadding(ui.dp(7), ui.dp(5), ui.dp(10), ui.dp(5));
-      pill.setBackground(ui.shape(color, 0, 14));
-      ImageView r = new ImageView(getContext());
-      r.setImageDrawable(Robots.drawable(getContext(), fresh.get(0).number, ChatLook.ON));
-      pill.addView(r, new LinearLayout.LayoutParams(ui.dp(16), ui.dp(16)));
-      TextView t = ui.text(tr("%1$d new", fresh.size()), 12.5f, ChatLook.ON);
-      t.setTypeface(Ui.BOLD);
-      t.setPadding(ui.dp(4), 0, 0, 0);
-      t.setSingleLine(true);
-      pill.addView(t);
-      pill.setContentDescription(tr("%1$s answered. Show it", hub.name(fresh.get(0))));
-      pill.setOnClickListener(v -> seeFresh.run());
-      LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-2, -2);
-      l.rightMargin = ui.dp(8);
-      all.addView(pill, l);
-    }
-    preview = lines;
-    View row = row(s, item, live, true);
-    preview = 0;
-    all.addView(row, new LinearLayout.LayoutParams(0, -2, 1));
-    newest.addView(all);
-  }
-
-  /** Lines a bubble may take now, 0 as many as it needs. */
-  private int preview;
-
   // ------------------------------------------------------------------ one bubble
 
-  private View row(ChatHub.Shown s, Chat.Item i, ChatSession.Live live, boolean one) {
-    if (i.who == Chat.Who.GAP) return gap(s, i);
+  private Row row(ChatHub.Shown s, Chat.Item i) {
+    Row w = new Row();
+    w.item = i;
+    if (i.who == Chat.Who.GAP) {
+      w.view = gap(s, i);
+      return w;
+    }
     boolean me = i.who == Chat.Who.ME, robot = i.who == Chat.Who.ASSISTANT;
     LinearLayout line = ui.horizontal();
     line.setGravity(me ? Gravity.END : Gravity.TOP);
-    line.setPadding(0, one ? 0 : ui.dp(3), 0, one ? 0 : ui.dp(3));
+    line.setPadding(0, ui.dp(small ? 2 : 3), 0, ui.dp(small ? 2 : 3));
     if (robot) line.addView(robot(i.number), badge());
     else if (!me) {
       TextView n = ui.text(String.valueOf(i.number), 11.5f, look.muted());
@@ -235,67 +275,60 @@ final class ChatView extends FrameLayout {
     float r = ui.dp(12), c = ui.dp(3);
     back.setCornerRadii(me ? new float[] {r, r, r, r, c, c, r, r} : new float[] {r, r, r, r, r, r, c, c});
     bubble.setBackground(back);
-    bubble.setPadding(ui.dp(11), ui.dp(one ? 5 : 7), ui.dp(11), ui.dp(one ? 5 : 7));
-    boolean translated = !i.tr.isEmpty();
-    if (translated) {
-      TextView o = ui.text(fit(i.text, one, one ? 1 : 0, robot, size - 2.5f), size - 2.5f, look.muted());
-      if (one) lines(o, 1);
-      bubble.addView(o);
-    }
-    int lines = one ? translated ? 1 : preview : 0;
-    TextView t = ui.text(live != null ? unfinished(fit(translated ? i.tr : i.text, one, lines, false, size), look) : fit(translated ? i.tr : i.text, one, lines, robot, size), size, look.text());
-    t.setLineSpacing(0, one ? 1f : 1.12f);
-    if (one) lines(t, lines);
-    bubble.addView(t);
-    if (i.trWaits && !translated && !one) bubble.addView(small(tr("Translating…"), look.dim()));
-    column.addView(bubble, new LinearLayout.LayoutParams(-2, -2));
+    bubble.setPadding(ui.dp(11), ui.dp(small ? 5 : 7), ui.dp(11), ui.dp(small ? 5 : 7));
+    if (!i.tr.isEmpty()) bubble.addView(w.original = still(ui.text("", size - 2.5f, look.muted())));
+    bubble.addView(w.text = still(ui.text("", size, look.text())));
+    w.text.setLineSpacing(0, small ? 1.05f : 1.12f);
+    if (i.trWaits && i.tr.isEmpty()) bubble.addView(small(tr("Translating…"), look.dim()));
+    // While it's recorded yours has its whole width at once: its words begin where they'll stay.
+    boolean whole = me && (small || s.live());
+    column.addView(bubble, new LinearLayout.LayoutParams(whole ? -1 : -2, -2));
     ((LinearLayout.LayoutParams) bubble.getLayoutParams()).gravity = me ? Gravity.END : Gravity.START;
-    if (!one) marks(s, i, column, me);
-    if (live == null) {
-      bubble.setOnClickListener(v -> actions.bubble(i, v));
-      bubble.setOnLongClickListener(v -> {
-        actions.bubble(i, v);
-        return true;
-      });
-    }
+    marks(s, i, column, me);
+    bubble.setOnClickListener(v -> tapped(w, v));
+    bubble.setOnLongClickListener(v -> tapped(w, v));
+    if (robot && !small) links(w.text);
     LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(0, -2, 1);
-    if (me) l.leftMargin = ui.dp(one ? 0 : 44);
-    else l.rightMargin = ui.dp(one ? 0 : 28);
+    if (me) l.leftMargin = ui.dp(small ? 0 : 44);
+    else l.rightMargin = ui.dp(small ? 0 : 28);
     line.addView(column, l);
-    return line;
+    w.view = line;
+    return w;
   }
 
-  private void lines(TextView t, int n) {
-    t.setMaxLines(n);
-    t.setEllipsize(TextUtils.TruncateAt.END);
+  private boolean tapped(Row w, View v) {
+    if (small || w.item.id != 0) actions.bubble(w.item, v);
+    return true;
   }
 
-  /** What's said is shown by its end, a text by its beginning. */
-  private CharSequence fit(String text, boolean one, int lines, boolean start, float sp) {
-    if (!one || lines == 0) return text;
-    String flat = text.replaceAll("\\s+", " ").trim();
-    int width = getWidth() - ui.dp(22 + 34);
-    if (start || width <= 0) return flat;
-    TextView probe = ui.text("", sp, 0);
-    String tail = flat;
-    for (int cut = 0; cut < 400; cut++) {
-      if (StaticLayout.Builder.obtain(tail, 0, tail.length(), probe.getPaint(), width).setAlignment(Layout.Alignment.ALIGN_NORMAL).build().getLineCount() <= lines) return tail;
-      // Whole words, more at once while it's far too long.
-      String bare = tail.startsWith("…") ? tail.substring(1) : tail;
-      int from = Math.max(1, bare.length() > 240 ? bare.length() - 200 : 1), space = bare.indexOf(' ', from);
-      if (space < 0) return tail;
-      tail = "…" + bare.substring(space + 1);
-    }
-    return tail;
+  /** A line that is full stays as it is, whatever comes after it. */
+  private static TextView still(TextView t) {
+    t.setBreakStrategy(android.graphics.text.LineBreaker.BREAK_STRATEGY_SIMPLE);
+    t.setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE);
+    return t;
   }
 
-  /** The words still being recognised: the last three stay pale, as they may change. */
-  private static CharSequence unfinished(CharSequence text, ChatLook look) {
-    SpannableStringBuilder b = new SpannableStringBuilder(text);
-    int at = b.length();
-    for (int n = 0; n < 3 && at > 0; n++) at = Math.max(0, TextUtils.lastIndexOf(b, ' ', at - 1));
-    b.setSpan(new ForegroundColorSpan(look.dim()), at, b.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
-    return b;
+  /** A tap on a link opens it; everywhere else it's a tap on the bubble. */
+  private void links(TextView t) {
+    t.setLinkTextColor(look.over(ChatLook.TRANSLATION));
+    t.setOnTouchListener(
+        (v, e) -> {
+          Layout l = t.getLayout();
+          if (l == null || !(t.getText() instanceof Spanned s) || e.getActionMasked() != MotionEvent.ACTION_DOWN && e.getActionMasked() != MotionEvent.ACTION_UP) return false;
+          float x = e.getX() - t.getTotalPaddingLeft();
+          int row = l.getLineForVertical(Math.round(e.getY() - t.getTotalPaddingTop()));
+          if (x > l.getLineRight(row)) return false;
+          int at = l.getOffsetForHorizontal(row, x);
+          URLSpan[] link = s.getSpans(at, at, URLSpan.class);
+          if (link.length == 0) return false;
+          if (e.getActionMasked() == MotionEvent.ACTION_UP)
+            try {
+              getContext().startActivity(Link.view(link[0].getURL()));
+            } catch (RuntimeException ex) {
+              android.widget.Toast.makeText(getContext(), tr("No app opens web pages here."), android.widget.Toast.LENGTH_LONG).show();
+            }
+          return true;
+        });
   }
 
   private LinearLayout.LayoutParams badge() {
@@ -319,6 +352,15 @@ final class ChatView extends FrameLayout {
     String text = "";
     boolean bad = false;
     if (i.person() && lastOf(s.chat(), i)) {
+      String along = along(i);
+      if (!along.isEmpty()) {
+        TextView f = small("📎 " + along, look.muted());
+        f.setSingleLine(true);
+        f.setEllipsize(TextUtils.TruncateAt.MIDDLE);
+        LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-2, -2);
+        l.gravity = me ? Gravity.END : Gravity.START;
+        column.addView(f, l);
+      }
       if (i.sent == Chat.Sent.SENDING) text = i.why.isEmpty() ? tr("On its way to %1$s…", hub.name(i.handedTo)) : tr("Goes to %1$s by itself: %2$s", hub.name(i.handedTo), i.why);
       if (i.sent == Chat.Sent.FAILED) {
         text = tr("%1$s: %2$s Tap to try again.", hub.name(i.handedTo), sentence(i.why));
@@ -379,7 +421,6 @@ final class ChatView extends FrameLayout {
     t.setTypeface(Typeface.DEFAULT, Typeface.ITALIC);
     t.setGravity(Gravity.CENTER);
     t.setPadding(ui.dp(12), ui.dp(8), ui.dp(12), ui.dp(8));
-    if (preview > 0) lines(t, preview);
     if (!now) t.setOnClickListener(v -> actions.again(i));
     t.setLayoutParams(new ViewGroup.LayoutParams(-1, -2));
     return t;

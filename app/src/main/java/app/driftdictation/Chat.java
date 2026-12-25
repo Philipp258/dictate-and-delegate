@@ -52,6 +52,8 @@ final class Chat {
     int part;
     /** It is being written down once more: what comes back takes its place. */
     boolean job;
+    /** Not said: it hands over the recording's sound. */
+    boolean sound;
 
     /** The message it was handed over in ("" none), and to whom. */
     String request = "";
@@ -98,6 +100,7 @@ final class Chat {
       if (to >= 0) o.put("to", to);
       if (part > 0) o.put("part", part);
       if (job) o.put("job", true);
+      if (sound) o.put("sound", true);
       if (trWaits) o.put("trWaits", true);
       if (handedTo != NOBODY) o.put("handedTo", handedTo);
       if (sent != Sent.NO) o.put("sent", sent.name());
@@ -130,6 +133,7 @@ final class Chat {
       i.to = o.optLong("to", -1);
       i.part = o.optInt("part");
       i.job = o.optBoolean("job");
+      i.sound = o.optBoolean("sound");
       i.trWaits = o.optBoolean("trWaits");
       i.handedTo = o.optInt("handedTo", NOBODY);
       i.sent = value(Sent.class, o.optString("sent"), Sent.NO);

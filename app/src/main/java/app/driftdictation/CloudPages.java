@@ -374,7 +374,7 @@ final class CloudPages {
   static String kind(String k) {
     return switch (k) {
       case "translate" -> tr("Translating");
-      case "dictate" -> tr("Final text");
+      case "dictate" -> tr("Written down from the recording");
       case "refine" -> tr("Built-in assistant");
       case "voice" -> tr("Reading aloud");
       case "notes" -> tr("Helper and decisions");

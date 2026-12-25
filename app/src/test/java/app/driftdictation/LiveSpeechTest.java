@@ -53,6 +53,12 @@ public class LiveSpeechTest {
   }
 
   @Test
+  public void scribeIsToldTheLanguageUnlessEachLinesIsWanted() {
+    assertTrue(new LiveSpeech.Scribe("de").query().endsWith("&language_code=de"));
+    assertFalse(new LiveSpeech.Scribe("").query().contains("language_code"));
+  }
+
+  @Test
   public void sonioxRealAnswer() throws Exception {
     LiveSpeech s = new LiveSpeech.Soniox("de", "es", 2000);
     Heard h = new Heard();
@@ -79,7 +85,7 @@ public class LiveSpeechTest {
 
   @Test
   public void scribeRealAnswer() throws Exception {
-    LiveSpeech s = new LiveSpeech.Scribe();
+    LiveSpeech s = new LiveSpeech.Scribe("");
     Heard h = new Heard();
     JSONArray a = answers("scribe");
     for (int i = 0; i < a.length(); i++) s.message(a.getJSONArray(i).getJSONObject(1).toString(), h);
@@ -126,7 +132,7 @@ public class LiveSpeechTest {
     s.message("{\"dd\":\"credits\",\"left\":120,\"low\":true}", h);
     s.message("{\"dd\":\"something new\"}", h);
     s.message("no json", h);
-    LiveSpeech.Scribe e = new LiveSpeech.Scribe();
+    LiveSpeech.Scribe e = new LiveSpeech.Scribe("");
     e.message("{\"message_type\":\"error\",\"error\":{\"code\":401,\"message\":\"no\"}}", h);
     e.message("{\"message_type\":\"quota_exceeded\",\"error\":\"no\"}", h);
     e.message("{\"message_type\":\"transcriber_error\",\"error\":\"no\"}", h);

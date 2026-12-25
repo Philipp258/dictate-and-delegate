@@ -53,6 +53,8 @@
         <activity android:name=".PhoneSoundActivity" android:exported="false" android:excludeFromRecents="true"
             android:taskAffinity="${applicationId}.record" android:theme="@style/RecordTheme" />
         <activity android:name=".PageActivity" android:exported="false" />
+        <!-- Hands a recording's sound to the app you share it with, and only to that one. -->
+        <provider android:name=".SoundFile" android:authorities="${applicationId}.sound" android:exported="false" android:grantUriPermissions="true" />
         <!-- Writes recordings down after Stop, and again what failed. -->
         <service android:name=".DictationService" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-started recording: writes it down and keeps the upload of the recording alive after the user taps stop" />

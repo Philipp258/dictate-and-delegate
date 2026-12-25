@@ -209,7 +209,6 @@ public class UpgradeTest {
         .putString(TextModel.PREF_NAME, "Gemini 3.8 Flash")
         .putString("processingPrompt", "Write it short.")
         .putString(SendWord.SEND_WORDS, "over, send it")
-        .putInt(ChatHub.MINUTES, 5)
         .putString(TalkAccessibility.VOLUME_KEY, TalkAccessibility.DOWN)
         .putInt(TalkAccessibility.HOLD_MS, 700)
         .putString(Assistants.key(0, "linkHost"), "127.0.0.1")

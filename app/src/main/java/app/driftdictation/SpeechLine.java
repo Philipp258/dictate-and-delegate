@@ -75,6 +75,13 @@ final class SpeechLine implements Hearing {
   /** Sent along from before that voice. */
   static final int LEAD_MS = 2000;
   static volatile long[] RETRY_MS = {1000, 2000, 4000, 8000};
+  /**
+   * OpenRouter sets $0.50 aside for each live connection, and all of them must fit in half the
+   * balance: it refuses with 402 below about $1, or while others are open or just closed.
+   */
+  static final String HELD = "credit_held";
+  static volatile long[] HELD_MS = {5000, 15_000, 30_000, 60_000};
+  private boolean creditHeld;
   static volatile long PING_MS = 3000, DEAD_MS = 10_000, LAST_WORDS_MS = 3000, IDLE_MS = 5000;
 
   private final class Connection {
@@ -274,6 +281,10 @@ final class SpeechLine implements Hearing {
       if (filled > 0) keep();
       draining = true;
       if (resting) done = end();
+      if (now == null && state == State.RETRYING && creditHeld) {
+        if (retry != null) retry.cancel(false);
+        state = State.REFUSED;
+      }
       nothing = now == null && (state == State.REFUSED || state == State.CLOSED);
       notifyAll();
     }
@@ -401,7 +412,7 @@ final class SpeechLine implements Hearing {
       }
     String code =
         status == 401 || status == 403 ? "key_refused"
-            : status == 402 ? "service_no_credit"
+            : status == 402 ? m.contains("openrouter_key_limit") ? "key_limit" : "credit_held"
             : status == 408 || status == 429 || status >= 500 ? "provider_down"
             : "provider_refused";
     return new String[] {code, m};
@@ -415,20 +426,30 @@ final class SpeechLine implements Hearing {
 
   /** Is this worth trying again by itself? */
   private static boolean code(String code) {
-    return !code.equals("key_refused") && !code.equals("service_no_credit") && !code.equals("no_key") && !code.equals("certificate") && LiveSpeech.again(code);
+    return !code.equals("key_refused") && !code.equals("key_limit") && !code.equals("service_no_credit") && !code.equals("no_key") && !code.equals("certificate") && LiveSpeech.again(code);
   }
 
   private void again(String code, String detail) {
-    long wait;
+    long[] waits = code.equals(HELD) ? HELD_MS : RETRY_MS;
+    long wait = 0;
+    boolean stopped;
     synchronized (this) {
       if (closed) return;
-      wait = RETRY_MS[Math.min(tries++, RETRY_MS.length - 1)];
-      state = State.RETRYING;
-      try {
-        retry = timer.schedule(this::connect, wait, TimeUnit.MILLISECONDS);
-      } catch (RejectedExecutionException ended) {
-        return;
+      creditHeld = code.equals(HELD);
+      stopped = creditHeld && draining; // The rest is written down from the recording: nobody waits for this.
+      if (!stopped) {
+        wait = waits[Math.min(tries++, waits.length - 1)];
+        state = State.RETRYING;
+        try {
+          retry = timer.schedule(this::connect, wait, TimeUnit.MILLISECONDS);
+        } catch (RejectedExecutionException ended) {
+          return;
+        }
       }
+    }
+    if (stopped) {
+      refuse(code, detail);
+      return;
     }
     events.log("speech: " + code + ": " + detail + "; again in " + wait / 1000.0 + " s");
     events.state(State.RETRYING, code, detail);

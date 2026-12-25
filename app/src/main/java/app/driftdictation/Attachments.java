@@ -94,11 +94,13 @@ final class Attachments {
   }
 
   void remove(Item item) throws Exception {
-    File f = folder("pending");
-    List<Item> list = read(f);
-    list.removeIf(i -> i.file().equals(item.file()));
-    new File(f, item.file()).delete();
-    write(f, list);
+    synchronized (Attachments.class) {
+      File f = folder("pending");
+      List<Item> list = read(f);
+      list.removeIf(i -> i.file().equals(item.file()));
+      new File(f, item.file()).delete();
+      write(f, list);
+    }
   }
 
   void clearPending() {
@@ -108,10 +110,13 @@ final class Attachments {
   /** The finished dictation keeps what was attached while it was recorded. */
   void claimPending(String note) {
     File from = folder("pending"), to = folder(note);
-    if (!from.exists() || read(from).isEmpty()) return;
-    delete(to);
-    root().mkdirs();
-    if (!from.renameTo(to)) delete(from);
+    synchronized (Attachments.class) {
+      if (!from.exists() || read(from).isEmpty()) return;
+      delete(to);
+      root().mkdirs();
+      //noinspection ResultOfMethodCallIgnored
+      from.renameTo(to); // Should it fail, it goes with the next one.
+    }
   }
 
   /** What was attached to a recording goes along with a message of it, too. */
@@ -174,7 +179,20 @@ final class Attachments {
   }
 
   /** A file as bytes, for the assistant. */
-  record Binary(String kind, String name, String mimeType, byte[] data) {
+  record Binary(String kind, String name, String mimeType, byte[] data, File file) {
+    Binary(String kind, String name, String mimeType, byte[] data) {
+      this(kind, name, mimeType, data, null);
+    }
+
+    /** Its bytes: from memory, or a large one from its file. */
+    InputStream open() throws IOException {
+      return file != null ? new java.io.FileInputStream(file) : new java.io.ByteArrayInputStream(data);
+    }
+
+    long size() {
+      return file != null ? file.length() : data.length;
+    }
+
     boolean image() {
       return kind.equals("image");
     }
@@ -259,6 +277,12 @@ final class Attachments {
   /** Also used by the device tests to attach bytes directly. */
   void add(String kind, String name, byte[] data, String suffix) throws Exception {
     if (data.length > MAX_FILE) throw new IOException(tr("This file is too large (at most 10 MB)."));
+    synchronized (Attachments.class) { // Not while a message takes along what waits.
+      put(kind, name, data, suffix);
+    }
+  }
+
+  private void put(String kind, String name, byte[] data, String suffix) throws Exception {
     File f = folder("pending");
     List<Item> list = read(f);
     if (list.size() >= MAX_ITEMS) throw new IOException(tr("At most %1$d attachments per recording.", MAX_ITEMS));
@@ -292,7 +316,18 @@ final class Attachments {
     return out.toByteArray();
   }
 
-  private String displayName(Uri uri) {
+  /** A picture that waits, small, for the list; null when it can't be read. */
+  Bitmap small(Item item, int px) {
+    String path = new File(folder("pending"), item.file()).getPath();
+    BitmapFactory.Options o = new BitmapFactory.Options();
+    o.inJustDecodeBounds = true;
+    BitmapFactory.decodeFile(path, o);
+    o.inJustDecodeBounds = false;
+    o.inSampleSize = Math.max(1, Integer.highestOneBit(Math.max(1, Math.min(o.outWidth, o.outHeight) / px)));
+    return BitmapFactory.decodeFile(path, o);
+  }
+
+  String displayName(Uri uri) {
     try (Cursor c = context.getContentResolver().query(uri, new String[] {OpenableColumns.DISPLAY_NAME}, null, null, null)) {
       if (c != null && c.moveToFirst()) return c.getString(0);
     } catch (Exception ignored) {

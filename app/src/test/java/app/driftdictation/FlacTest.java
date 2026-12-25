@@ -41,6 +41,29 @@ public class FlacTest {
     }
   }
 
+  /** Half an hour goes through a piece at a time, and gives the same bytes. */
+  @Test
+  public void aFileGivesTheSame() throws Exception {
+    java.io.File pcm = java.io.File.createTempFile("sound", ".pcm"), flac = java.io.File.createTempFile("sound", ".flac");
+    try {
+      byte[] speech = file("speechlike.pcm");
+      try (java.io.OutputStream out = new java.io.FileOutputStream(pcm)) {
+        for (int n = 0; n < 2_000_000; n += speech.length) out.write(speech);
+        out.write(7); // An odd last byte is left out.
+      }
+      int[] done = {0};
+      try (java.io.OutputStream out = new java.io.FileOutputStream(flac)) {
+        Flac.encode(pcm, out, n -> done[0] = n);
+      }
+      byte[] all = java.nio.file.Files.readAllBytes(pcm.toPath());
+      assertEquals(all.length / 2, done[0]);
+      assertArrayEquals(Flac.encode(all, 0, all.length), java.nio.file.Files.readAllBytes(flac.toPath()));
+    } finally {
+      pcm.delete();
+      flac.delete();
+    }
+  }
+
   @Test
   public void takesAWavsSamplesAndLeavesAnOddByteOut() throws Exception {
     byte[] pcm = file("speechlike.pcm");

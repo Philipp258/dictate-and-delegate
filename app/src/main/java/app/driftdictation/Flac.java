@@ -23,8 +23,46 @@ final class Flac {
 
   /** count bytes of little-endian 16-bit samples from offset on; an odd last byte is left out. */
   static byte[] encode(byte[] pcm, int offset, int count) {
-    int samples = Math.max(0, count) / 2;
-    Bits out = new Bits(samples + 1024);
+    java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream(Math.max(64, count));
+    try {
+      MessageDigest md5 = digest();
+      md5.update(pcm, offset, Math.max(0, count) / 2 * 2);
+      write(new java.io.ByteArrayInputStream(pcm, offset, Math.max(0, count)), Math.max(0, count) / 2, md5.digest(), out, n -> {});
+    } catch (java.io.IOException ex) {
+      throw new IllegalStateException(ex); // Never from memory.
+    }
+    return out.toByteArray();
+  }
+
+  /** A file of samples, however long, a piece at a time. done: how many of its samples are through. */
+  static void encode(java.io.File pcm, java.io.OutputStream out, java.util.function.IntConsumer done) throws java.io.IOException {
+    long bytes = pcm.length() / 2 * 2;
+    if (bytes / 2 > Integer.MAX_VALUE) throw new java.io.IOException("too long for FLAC here");
+    MessageDigest md5 = digest();
+    try (java.io.InputStream in = new java.io.FileInputStream(pcm)) {
+      byte[] b = new byte[1 << 16];
+      for (long left = bytes; left > 0; ) {
+        int n = in.read(b, 0, (int) Math.min(b.length, left));
+        if (n < 0) throw new java.io.EOFException();
+        md5.update(b, 0, n);
+        left -= n;
+      }
+    }
+    try (java.io.InputStream in = new java.io.BufferedInputStream(new java.io.FileInputStream(pcm), 1 << 16)) {
+      write(in, (int) (bytes / 2), md5.digest(), out, done);
+    }
+  }
+
+  private static MessageDigest digest() {
+    try {
+      return MessageDigest.getInstance("MD5");
+    } catch (java.security.NoSuchAlgorithmException ex) {
+      throw new IllegalStateException(ex);
+    }
+  }
+
+  private static void write(java.io.InputStream pcm, int samples, byte[] md5, java.io.OutputStream to, java.util.function.IntConsumer done) throws java.io.IOException {
+    Bits out = new Bits(BLOCK * 3);
     for (char c : "fLaC".toCharArray()) out.put(c, 8);
     out.put(0x80, 8); // STREAMINFO, the last metadata block
     out.put(34, 24);
@@ -38,20 +76,23 @@ final class Flac {
     out.put(0, 4); // The count's top 4 of 36 bits: an int never needs them.
     out.put(samples >>> 16, 16);
     out.put(samples & 0xffff, 16);
-    try {
-      MessageDigest md5 = MessageDigest.getInstance("MD5");
-      md5.update(pcm, offset, samples * 2);
-      for (byte b : md5.digest()) out.put(b & 255, 8);
-    } catch (java.security.NoSuchAlgorithmException ex) {
-      throw new IllegalStateException(ex);
-    }
+    for (byte b : md5) out.put(b & 255, 8);
+    out.flush(to);
     int[] block = new int[BLOCK];
-    for (int at = 0, frame = 0; at < samples; at += BLOCK, frame++) {
-      int n = Math.min(BLOCK, samples - at);
-      for (int i = 0, p = offset + at * 2; i < n; i++, p += 2) block[i] = (short) ((pcm[p] & 255) | (pcm[p + 1] << 8));
+    byte[] raw = new byte[BLOCK * 2];
+    for (int left = samples, frame = 0; left > 0; frame++) {
+      int n = Math.min(BLOCK, left);
+      for (int got = 0; got < n * 2; ) {
+        int r = pcm.read(raw, got, n * 2 - got);
+        if (r < 0) throw new java.io.EOFException();
+        got += r;
+      }
+      for (int i = 0, p = 0; i < n; i++, p += 2) block[i] = (short) ((raw[p] & 255) | (raw[p + 1] << 8));
       frame(out, block, n, frame);
+      out.flush(to);
+      left -= n;
+      done.accept(samples - left);
     }
-    return out.bytes();
   }
 
   private static void frame(Bits out, int[] x, int n, int number) {
@@ -233,8 +274,11 @@ final class Flac {
       return size;
     }
 
-    byte[] bytes() {
-      return java.util.Arrays.copyOf(data, size);
+    /** The whole bytes go out, and it starts empty again (after align). */
+    void flush(java.io.OutputStream to) throws java.io.IOException {
+      to.write(data, 0, size);
+      java.util.Arrays.fill(data, 0, Math.min(data.length, size + 1), (byte) 0);
+      size = 0;
     }
   }
 }

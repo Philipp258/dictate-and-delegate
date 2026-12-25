@@ -1750,7 +1750,7 @@ public final class MainActivity extends Activity {
   }
 
   private void modelsPage() {
-    heading(tr("Back"), tr("Final text"), tr("Dictate & Delegate uses this model for every recording."));
+    heading(tr("Back"), tr("When the live text is missing"), tr("This model writes down from the recording what the live service didn't get, and a whole recording when you ask for it there."));
     Ui.Flow sorts = ui.add(content, ui.flow(), 14);
     String[][] options = {
       {"recommended", tr("Best overall")},
@@ -2775,8 +2775,9 @@ public final class MainActivity extends Activity {
     boolean writing = DictationService.transcribing(noteId);
     JSONObject smarter = smarterModel(n);
     ui.add(content, ui.strong(tr("Sound"), 16), 22);
-    ui.add(content, ui.text(writing ? tr("Writing it down…") : audio ? tr("Kept for 7 days, to write it down again.") : tr("Not kept any more."), 14, Ui.MUTED), 4);
+    ui.add(content, ui.text(writing ? tr("Writing it down…") : audio ? tr("Kept for 7 days.") : e.json.optBoolean("soundLeft") ? tr("Not kept: there wasn't enough room for it.") : tr("Not kept any more."), 14, Ui.MUTED), 4);
     if (audio && !writing) {
+      ui.add(content, ui.button(tr("Share the sound"), Ui.Kind.OUTLINE, v -> SoundFile.choose(this, noteId, () -> startActivity(ChatActivity.open(this, noteId)))), 10);
       String no = smarter == null ? tr("This recording already used the most accurate model.") : ChatHub.get(this).redoable(noteId) ? "" : tr("It can't be written down as a whole again: it holds more than one part, person or message.");
       if (no.isEmpty()) {
         ui.add(content, ui.button(tr("Write it down again, more accurately"), Ui.Kind.OUTLINE, v -> {
@@ -2824,7 +2825,7 @@ public final class MainActivity extends Activity {
     Languages.Language mine = Languages.of(ChatHub.mine(prefs));
     entry(text, tr("Your language"), tr("%1$s · others are recognized by themselves", mine.name()), this::chooseLanguage);
     entry(text, tr("Live text"), serviceLabel(), () -> open("service"));
-    entry(text, tr("Final text"), modelName(profile.fixedModel()), () -> open("models"));
+    entry(text, tr("When the live text is missing"), modelName(profile.fixedModel()), () -> open("models"));
     entry(text, tr("Voice for reading aloud"), voiceLabel(), () -> open("voices"));
     entry(text, tr("Send word"), String.join(", ", SendWord.words(prefs, SendWord.SEND_WORDS, SendWord.DEFAULT_SEND)), () -> open("send"));
     entry(text, tr("Words"), I18n.plural(profile.words().size(), "%1$d word", "%1$d words"), () -> open("words"));
@@ -2884,12 +2885,12 @@ public final class MainActivity extends Activity {
   }
 
   private String serviceLabel() {
-    return TalkAccess.soniox(this) ? "Soniox" : "ElevenLabs Scribe";
+    return TalkAccess.name(this);
   }
 
   /** What writes down while you talk: one tap. */
   private void servicePage() {
-    heading(tr("Back"), tr("Live text"), tr("Writes down while you talk. It counts from the next recording on. When you stop, the final text is written once more by the model under Final text."));
+    heading(tr("Back"), tr("Live text"), tr("Writes down while you talk. It counts from the next recording on. This is the text you get. Only what it couldn't hear, without internet say, is written down from the recording afterwards."));
     LinearLayout box = group(null);
     boolean soniox = TalkAccess.soniox(this);
     boolean key = Cloud.on() || !TalkAccess.sonioxKey(this).isEmpty();

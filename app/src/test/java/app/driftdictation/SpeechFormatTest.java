@@ -109,6 +109,20 @@ public class SpeechFormatTest {
     }
   }
 
+  /** Not an empty account: it passes once the others are done. */
+  @Test
+  public void creditSetAsideForOthersIsBusy() throws Exception {
+    try (Host h = new Host(f -> new Object[] {402, "{\"error\":{\"code\":402,\"message\":\"x\",\"metadata\":{\"reason\":\"in_flight_budget_exhausted\",\"limit_source\":\"openrouter_in_flight_budget\"}}}"})) {
+      try {
+        h.ask(new OpenRouter.Control(5000), true);
+        fail();
+      } catch (OpenRouter.Busy expected) {
+        assertTrue(OpenRouter.notRun(expected.status));
+        assertTrue(expected.retryAfterMs >= 5000);
+      }
+    }
+  }
+
   @Test
   public void otherErrorsDontChangeTheFormat() throws Exception {
     try (Host h = new Host(f -> new Object[] {402, "{\"error\":{\"code\":402,\"message\":\"no credit\"}}"})) {

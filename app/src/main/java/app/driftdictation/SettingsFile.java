@@ -54,7 +54,6 @@ final class SettingsFile {
     put("retainAudio", true, SettingsFile::bool);
     put(ChatHub.MINE, "", v -> Languages.known(String.valueOf(v)) || "".equals(v) ? v : bool(v));
     put(TalkAccess.SERVICE, TalkAccess.AUTO, oneOf(List.of(TalkAccess.AUTO, TalkAccess.SONIOX, TalkAccess.SCRIBE)));
-    put(ChatHub.MINUTES, 3, whole(1, 60));
     put(TalkAccessibility.KEY_CHOOSES, false, SettingsFile::bool);
     put(Telemetry.ON, true, SettingsFile::bool);
     // Only on Android.

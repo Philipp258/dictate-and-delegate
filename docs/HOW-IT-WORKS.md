@@ -27,13 +27,13 @@ What used to be separate modes are switches on it:
 
 Nothing goes to an assistant because of what you said: you tap it. The send word sends only while an assistant is chosen, and Jev, a small decision model, checks that you meant it.
 
-## Live and final text
+## The text
 
 While you talk, the live service writes. The sound is written to the phone at the same time, so nothing depends on the connection.
 
-After Stop, what one person said is written down once more in one go by the more accurate speech model (MAI-Transcribe 2.5 by default). If that fails, the live text stays, and the recording says so and offers to try again. With several voices or a translation the live text stays, since a second pass doesn't tell voices apart. A message to an assistant is written once more in the same way before it goes, when that takes less than 3.5 seconds.
+What it wrote is the text: nothing is changed after Stop. The sound is written down by a second model (MAI-Transcribe 2.5 by default) only where the live service got nothing, or when you ask for it on the recording's page.
 
-If the live service was away for a moment, that stretch is marked and written down from the sound. Without internet the whole recording is, once there is a connection.
+If the live service was away for a moment, that stretch is marked and written down from the sound. Without internet the whole recording is, once there is a connection. OpenRouter sets $0.50 aside for each live connection and lets all of them take at most half your balance: with less than about $1 of credit there is no live text. The app says so, keeps recording and trying, and writes the rest down from the sound.
 
 ## Who talks to whom
 
@@ -44,7 +44,7 @@ flowchart TB
     app["📱 Dictate & Delegate"]
     subgraph cloud["Internet"]
         so["Soniox (optional)<br/>live text, voices, translation"]
-        or["OpenRouter<br/>final text, live text without Soniox,<br/>Jev, the built-in assistant, voices"]
+        or["OpenRouter<br/>live text without Soniox, what it missed,<br/>Jev, the built-in assistant, voices"]
         an["Anthropic (optional)<br/>the built-in assistant with your own key"]
     end
     subgraph mac["💻 Your computer or server"]

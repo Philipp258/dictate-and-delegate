@@ -51,6 +51,9 @@ final class ChatSession implements SpeechLine.Events {
 
     void hand(Turn t);
 
+    /** These come next: their sound can be fetched while another one is read. */
+    default void soon(List<Piece> next) {}
+
     /** ended: how many of its characters were heard, -1 all of them. */
     void speak(Piece p, Consumer<Integer> ended);
 
@@ -74,8 +77,8 @@ final class ChatSession implements SpeechLine.Events {
     OVER
   }
 
-  /** Words still being recognised. */
-  record Live(Chat.Who who, int number, String text, String lang, String tr) {}
+  /** Words still being recognised. on: the bubble they go on in, 0 for one of their own. */
+  record Live(Chat.Who who, int number, String text, String lang, String tr, int on) {}
 
   /** What the window shows; its chat is a copy. */
   record View(
@@ -94,12 +97,10 @@ final class ChatSession implements SpeechLine.Events {
       String notice) {}
 
   // Lowered by tests.
-  static long SEND_QUIET_MS = 1500, REPEATED_QUIET_MS = 700, FINISH_MS = 1500, POLISH_MS = 3500, QUIET_MS = 1100, NOISE_MS = 3000, WAIT_FOR_QUIET_MS = 30_000, END_MS = 6000;
+  static long SEND_QUIET_MS = 1500, REPEATED_QUIET_MS = 700, FINISH_MS = 1500, QUIET_MS = 1100, NOISE_MS = 3000, WAIT_FOR_QUIET_MS = 30_000, END_MS = 6000;
   /** A bubble goes on while the same person speaks: until this pause, or this many characters. */
   static final long SAME_BUBBLE_MS = 8000;
   static final int BUBBLE_CHARS = 600, TRANSLATED_CHARS = 160;
-  /** The longest turn that is written down once more before it goes. */
-  static final long POLISH_MAX_MS = 120_000;
 
   private final Parts parts;
   private final String mine, id;
@@ -244,11 +245,11 @@ final class ChatSession implements SpeechLine.Events {
         });
   }
 
-  /** Sends by itself every so many minutes; 0: only on Send. */
-  void every(int minutes) {
+  /** Sends by itself every so many seconds; 0: only on Send. */
+  void every(int seconds) {
     parts.run(
         () -> {
-          every = minutes;
+          every = seconds;
           lastHandAt = parts.now();
           changed(true);
           tick();
@@ -334,11 +335,28 @@ final class ChatSession implements SpeechLine.Events {
       return;
     }
     if (reading() && Words.echo(text, justRead)) return;
+    int person = who(voice, lang, hearing.length() - 1000, hearing.length(), false), number = person == 1 ? 0 : person;
+    Chat.Who who = person == 1 ? Chat.Who.ME : Chat.Who.OTHER;
+    boolean same = live != null && live.who() == who && live.number() == number;
+    // Services take back their last words and bring them again a moment later: on screen they stay meanwhile.
+    if (same && tr.isEmpty() && live.tr().isEmpty() && Words.begins(live.text(), text)) text = live.text();
+    Chat.Item on = same ? live.on() == 0 ? null : chat.get(live.on()) : goesOn(who, number, parts.now() - lastWordAt);
+    if (on != null && (on != chat.last() || !open(on, who, number) || !want.into().isEmpty() && (on.trWaits || !on.trFailed.isEmpty() || !on.lang.equals(lang)))) on = null;
     boolean more = live == null || !live.text().equals(text);
-    int person = who(voice, lang, hearing.length() - 1000, hearing.length(), false);
-    live = new Live(person == 1 ? Chat.Who.ME : Chat.Who.OTHER, person == 1 ? 0 : person, text, lang, tr);
+    live = new Live(who, number, text, lang, tr, on == null ? 0 : on.id);
     if (more) said(text);
     changed(false);
+  }
+
+  /** The last bubble, when it's this speaker's and nobody has it yet. */
+  private boolean open(Chat.Item last, Chat.Who who, int number) {
+    return last != null && last.who == who && last.part == part && last.number == number && last.request.isEmpty() && last.sent == Chat.Sent.NO && last.at > 0 && lastLineAt > 0;
+  }
+
+  /** The bubble that words after such a pause go on in, null for a new one. */
+  private Chat.Item goesOn(Chat.Who who, int number, long pause) {
+    Chat.Item last = chat.last();
+    return open(last, who, number) && pause < SAME_BUBBLE_MS && last.text.length() < (!want.into().isEmpty() || !last.tr.isEmpty() ? TRANSLATED_CHARS : BUBBLE_CHARS) ? last : null;
   }
 
   /** Words came: a check of the end starts anew, and who speaks has the floor. */
@@ -356,6 +374,7 @@ final class ChatSession implements SpeechLine.Events {
 
   private void heardLine(LiveSpeech.Line l) {
     if (phase == Phase.OVER || l.text().isBlank()) return;
+    Live was = live;
     live = null;
     if (reading() && Words.echo(l.text(), justRead)) {
       parts.log("chat: what the phone read aloud was heard again and left out");
@@ -368,11 +387,12 @@ final class ChatSession implements SpeechLine.Events {
     String text = l.text().trim(), tr = l.tr() == null ? "" : l.tr().trim();
     Chat.Item last = chat.last();
     long now = parts.now();
+    int number = person == 1 ? 0 : person;
     boolean translating = !want.into().isEmpty();
+    // Where its words were shown while they came, there the line stays.
+    boolean seen = was != null && was.who() == who && was.number() == number;
     boolean goesOn =
-        last != null && last.who == who && last.part == part && last.number == (person == 1 ? 0 : person) && last.request.isEmpty() && last.sent == Chat.Sent.NO && last.at > 0 && lastLineAt > 0
-            && (last.to < 0 || from < 0 || from - last.to < SAME_BUBBLE_MS)
-            && last.text.length() < (translating || !last.tr.isEmpty() ? TRANSLATED_CHARS : BUBBLE_CHARS)
+        (seen ? open(last, who, number) && last.id == was.on() : goesOn(who, number, last == null || last.to < 0 || l.startMs() < 0 ? now - lastWordAt : from - last.to) != null)
             && (!translating && last.tr.isEmpty() || last.lang.equals(l.lang()) && last.tr.isEmpty() == tr.isEmpty() && !last.trWaits && last.trFailed.isEmpty());
     Chat.Item item;
     if (goesOn) {
@@ -383,7 +403,7 @@ final class ChatSession implements SpeechLine.Events {
     } else {
       item = new Chat.Item();
       item.who = who;
-      item.number = person == 1 ? 0 : person;
+      item.number = number;
       item.text = text;
       item.lang = l.lang();
       item.tr = tr;
@@ -733,21 +753,16 @@ final class ChatSession implements SpeechLine.Events {
     }
     String request = id + "-" + (++turns);
     int to = assistant;
-    boolean plain = true;
     for (Chat.Item i : of) {
       i.request = request;
       i.handedTo = to;
       i.sent = Chat.Sent.SENDING;
-      plain &= i.who == Chat.Who.ME && i.tr.isEmpty() && !i.trWaits && i.from >= 0 && i.part == part;
     }
     newest = request;
     changed(true);
     List<Integer> ids = new ArrayList<>();
     for (Chat.Item i : of) ids.add(i.id);
-    long from = Math.max(0, of.get(0).from - 300), until = Math.min(hearing.length(), of.get(of.size() - 1).to + 300);
-    if (plain && until - from <= POLISH_MAX_MS && hearing.state() == SpeechLine.State.OPEN)
-      parts.writeDown(from, until, POLISH_MS, text -> parts.run(() -> polished(request, to, ids, auto, word, text)));
-    else hand(request, to, ids, auto);
+    hand(request, to, ids, auto);
   }
 
   /** The send word, however it was heard, isn't part of the message. */
@@ -756,23 +771,6 @@ final class ChatSession implements SpeechLine.Events {
     if (without == null) return text.trim();
     // Said twice, both go; "it's over. Over." keeps its sentence.
     return SendWord.onlySendWords(without, sendWords) ? "" : without;
-  }
-
-  private void polished(String request, int to, List<Integer> ids, boolean auto, boolean word, String text) {
-    if (text != null && !text.isBlank()) {
-      Chat.Item first = chat.get(ids.get(0));
-      String better = word ? withoutWord(text) : text.trim();
-      if (first != null && !better.isBlank()) {
-        first.text = better;
-        for (int i = 1; i < ids.size(); i++) {
-          Chat.Item more = chat.get(ids.get(i));
-          if (more == null) continue;
-          first.to = more.to;
-          chat.items.remove(more);
-        }
-      }
-    }
-    hand(request, to, ids, auto);
   }
 
   private void hand(String request, int to, List<Integer> ids, boolean auto) {
@@ -796,6 +794,7 @@ final class ChatSession implements SpeechLine.Events {
     Chat.Item i = put(chat, request, from, number, text, insert, more, parts.now());
     if (aloud && !insert && phase == Phase.RECORDING && !text.isBlank()) {
       toSpeak.add(new Piece(i.id, request, from, number, text, parts.now()));
+      soon();
       tick();
     }
     changed(true);
@@ -816,7 +815,7 @@ final class ChatSession implements SpeechLine.Events {
           }
         }
     if (same != null && same.open && !same.insert && !insert) {
-      same.text = join(same.text, text);
+      same.text = Markdown.join(same.text, text);
       same.open = more;
       same.fresh = true;
       same.lastNumber = Math.max(same.lastNumber, number);
@@ -828,7 +827,7 @@ final class ChatSession implements SpeechLine.Events {
     i.who = Chat.Who.ASSISTANT;
     i.number = from;
     i.request = request;
-    i.text = text.trim();
+    i.text = insert ? text.trim() : text.stripTrailing();
     i.insert = insert;
     i.open = more && !insert;
     i.fresh = true;
@@ -843,11 +842,6 @@ final class ChatSession implements SpeechLine.Events {
     if (a.request.isEmpty()) return a.lastNumber == 0; // Of a version before 5.0; news has a number.
     for (Chat.Item i : chat.items) if (i.person() && i.request.equals(a.request)) return false;
     return true;
-  }
-
-  private static String join(String a, String b) {
-    if (a.isEmpty() || b.isEmpty()) return (a + b).trim();
-    return b.startsWith("\n") || a.endsWith("\n") ? (a + b).trim() : a + " " + b.trim();
   }
 
   /** On its thread. How far a message is; why: what it waits for, or why it failed. */
@@ -889,10 +883,10 @@ final class ChatSession implements SpeechLine.Events {
     ticking = false;
     if (phase != Phase.RECORDING) return;
     speakNext();
-    if (every > 0 && assistant != Chat.NOBODY && !sendAsked && parts.now() - lastHandAt >= every * 60_000L) {
+    if (every > 0 && assistant != Chat.NOBODY && !sendAsked && parts.now() - lastHandAt >= every * 1000L) {
       // In the middle of a sentence it waits a little for its end.
       if (chat.unsent().isEmpty() && live == null) lastHandAt = parts.now();
-      else if (live == null || parts.now() - lastHandAt >= every * 60_000L + 10_000) ask(true, false);
+      else if (live == null || parts.now() - lastHandAt >= every * 1000L + Math.min(10_000, every * 500L)) ask(true, false);
     }
     if (every > 0 || !toSpeak.isEmpty() || speaking != null) tick();
   }
@@ -902,7 +896,8 @@ final class ChatSession implements SpeechLine.Events {
     long now = parts.now();
     while (speaking == null && !toSpeak.isEmpty()) {
       Piece p = toSpeak.peek();
-      boolean older = !p.request().isEmpty() && !p.request().equals(newest);
+      // With the clock on, a new part goes out while the answer to the last one is still on its way: that one is read all the same.
+      boolean older = every == 0 && !p.request().isEmpty() && !p.request().equals(newest);
       boolean saidMore = every == 0 && wordsSince() >= 2;
       if (older || saidMore || now - p.since() > WAIT_FOR_QUIET_MS) {
         toSpeak.poll();
@@ -919,7 +914,12 @@ final class ChatSession implements SpeechLine.Events {
       justRead = (justRead.length() > 600 ? justRead.substring(justRead.length() - 600) : justRead) + " " + p.text();
       changed(false);
       parts.speak(p, chars -> parts.run(() -> spoke(p, chars)));
+      soon();
     }
+  }
+
+  private void soon() {
+    if (speaking != null && !toSpeak.isEmpty()) parts.soon(new ArrayList<>(toSpeak).subList(0, Math.min(2, toSpeak.size())));
   }
 
   /** Your words since you last handed something over. */

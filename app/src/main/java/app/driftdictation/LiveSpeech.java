@@ -42,6 +42,11 @@ abstract class LiveSpeech {
 
   static final int RATE = 16_000, BYTES_PER_MS = 32;
 
+  /** What goes behind the address. */
+  String query() {
+    return "";
+  }
+
   /** The first message on a new connection, null without one. */
   String hello() {
     return null;
@@ -304,12 +309,22 @@ abstract class LiveSpeech {
   static final class Scribe extends LiveSpeech {
     static final String MODEL = "elevenlabs/scribe-v3-live";
 
-    /** What goes behind the address. */
-    static String query() {
-      return "?model=" + MODEL + "&audio_format=pcm_16000&commit_strategy=vad&vad_silence_threshold_secs=0.5&include_language_detection=true";
+    /** "" when each line's language is to be told. */
+    private final String spoken;
+    private boolean ending, finished;
+
+    /**
+     * spoken: the language to expect. Left to guess, it takes a hum for a word of any language, in that
+     * language's script (Japanese in a test). Sentences in another language are still written in theirs.
+     */
+    Scribe(String spoken) {
+      this.spoken = spoken;
     }
 
-    private boolean ending, finished;
+    @Override
+    String query() {
+      return "?model=" + MODEL + "&audio_format=pcm_16000&commit_strategy=vad&vad_silence_threshold_secs=0.5&include_language_detection=true" + (spoken.isEmpty() ? "" : "&language_code=" + spoken);
+    }
 
     private static String chunk(byte[] pcm, boolean commit) {
       return "{\"message_type\":\"input_audio_chunk\",\"audio_base_64\":\"" + Base64.getEncoder().encodeToString(pcm) + "\",\"commit\":" + commit + ",\"sample_rate\":" + RATE + "}";
@@ -354,7 +369,7 @@ abstract class LiveSpeech {
         case "partial_transcript" -> out.partial(text, "", "", "");
         case "committed_transcript_with_timestamps" -> {
           if (text.isEmpty()) out.nothing();
-          else out.line(new Line(text, m.isNull("language_code") ? "" : m.optString("language_code"), "", null, -1, -1));
+          else out.line(new Line(text, !spoken.isEmpty() || m.isNull("language_code") ? "" : m.optString("language_code"), "", null, -1, -1));
           out.done(-1);
           out.partial("", "", "", "");
           // Lines may still wait behind this one; asked twice, an empty one comes after the last.

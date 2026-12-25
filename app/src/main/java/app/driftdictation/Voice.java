@@ -238,7 +238,16 @@ final class Voice {
     if (p != null)
       main.post(
           () -> {
-            focus(false);
+            // The next sentence follows at once: music isn't turned up between two.
+            main.postDelayed(
+                () -> {
+                  boolean quiet;
+                  synchronized (this) {
+                    quiet = current == null;
+                  }
+                  if (quiet) focus(false);
+                },
+                played ? 1000 : 0);
             p.ended(played);
           });
   }
@@ -985,6 +994,16 @@ final class Voice {
   }
 
   private volatile CallTrack callTrack;
+
+  /** One track for as long as reading aloud is on: without it every sentence waits for a new one and the half second that wakes the route. */
+  void keepOpen() {
+    if (callTrack != null) return;
+    try {
+      callTrack = new CallTrack();
+    } catch (RuntimeException ex) {
+      android.util.Log.w("Voice", "no track kept open: each reply gets its own", ex);
+    }
+  }
 
   /** Is this playback still the one going on (not stopped)? */
   private synchronized boolean stillPlaying(Playback playback) {
