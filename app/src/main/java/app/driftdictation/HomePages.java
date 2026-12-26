@@ -65,7 +65,7 @@ final class HomePages {
     root.addView(bar);
     LinearLayout tabs = ui.horizontal();
     tabs.setPadding(ui.dp(20), 0, ui.dp(20), 0);
-    tab(tabs, tr("Recordings"), "home", page);
+    tab(tabs, tr("History"), "home", page);
     tab(tabs, tr("Assistants"), "assistants", page);
     root.addView(tabs);
     root.addView(ui.divider());
@@ -103,7 +103,7 @@ final class HomePages {
   }
 
   private Button startButton() {
-    Button b = ui.button(tr("Start recording"), Ui.Kind.PRIMARY, v -> a.startRecording(Chat.NOBODY));
+    Button b = ui.button(tr("Start"), Ui.Kind.PRIMARY, v -> a.startRecording(Chat.NOBODY));
     b.setTextSize(17);
     return b;
   }
@@ -112,7 +112,7 @@ final class HomePages {
   void status() {
     if (start == null) return;
     ChatHub.Recording r = ChatHub.get(a).now;
-    String label = r == null ? tr("Start recording") : "●  " + ChatRow.clock(r.before + r.ms()) + "   " + tr("Recording now. Open it");
+    String label = r == null ? tr("Start") : "●  " + ChatRow.clock(r.before + r.ms()) + "   " + tr("%1$s. Open it", ChatHub.get(a).kindNow());
     if (label.contentEquals(start.getText())) return;
     start.setText(label);
     start.setBackground(ui.shape(r == null ? Ui.TEAL : Ui.REC, 0, 16));
@@ -289,11 +289,17 @@ final class HomePages {
       text.setText(said.isEmpty() ? tr("No text yet") : said);
       String state = state(n);
       boolean bad = state.startsWith("!");
-      String when = DateFormat.getTimeInstance(DateFormat.SHORT).format(new Date(n.created())) + (e.duration() > 0 ? " · " + ChatRow.clock(Math.round(e.duration() * 1000)) : "");
+      String when = (turn ? "" : kind(e) + " · ") + DateFormat.getTimeInstance(DateFormat.SHORT).format(new Date(n.created())) + (e.duration() > 0 ? " · " + ChatRow.clock(Math.round(e.duration() * 1000)) : "");
       under.setText(state.isEmpty() ? when : when + " · " + (bad ? state.substring(1) : state));
       under.setTextColor(bad ? Ui.WARN : Ui.MUTED);
       robots(e);
       view.setOnClickListener(v -> a.startActivity(ChatActivity.open(a, n.id())));
+    }
+
+    /** What it is, by what is in it; notes of earlier versions by whom they were for. */
+    private String kind(HistoryEntry e) {
+      Chat c = ChatHub.kept(e);
+      return ChatHub.kind(c != null ? c.kind() : NoteFlow.meantForAssistant(e.json) || NoteFlow.sent(e.json) || e.json.has("received") || e.json.has("processed") ? Chat.Kind.CHAT : Chat.Kind.DICTATION);
     }
 
     /** The assistants it was given to. */
@@ -490,7 +496,7 @@ final class HomePages {
     bubble(art, tr("Dear Mr. Weber,\n\nThe bathroom tap has been dripping since Monday. Could someone take a look at it?"), look.bubble(Robots.COLORS[0]), Gravity.START, Chat.BUILT_IN);
     c.addView(art, new LinearLayout.LayoutParams(-1, -2));
     ui.add(c, ui.title(tr("Talk. It's written down."), 32), 26);
-    ui.add(c, ui.text(tr("In any app: start, talk, stop, and put the text where you type.\n\nEvery recording is a chat. Give what you said to an assistant and its answer appears below. Switch on a language, and what others say is translated."), 16, Ui.MUTED), 12);
+    ui.add(c, ui.text(tr("In any app: start, talk, stop, and put the text where you type.\n\nOr talk with an assistant: what you say goes to it, and its answer appears in the chat. Switch on a language, and what others say is translated."), 16, Ui.MUTED), 12);
     a.spacer();
     ui.add(c, ui.button(tr("Get started"), Ui.Kind.PRIMARY, v -> a.open("access1")), 24);
   }
@@ -515,7 +521,7 @@ final class HomePages {
   void tryIt(LinearLayout c) {
     a.steps(true);
     boolean done = !notes.isEmpty();
-    a.heading(null, tr("Try it"), done ? tr("That's it. It's under Recordings; you can copy it, change it, or go on talking.") : tr("Tap Start, say a sentence, tap Stop."));
+    a.heading(null, tr("Try it"), done ? tr("That's it. It's in the history; you can copy it, change it, or go on talking.") : tr("Tap Start, say a sentence, tap Stop."));
     start = startButton();
     ui.add(c, start, 22);
     start.getLayoutParams().height = ui.dp(58);

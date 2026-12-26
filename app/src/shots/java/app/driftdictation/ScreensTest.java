@@ -244,7 +244,7 @@ public class ScreensTest {
   public void places() throws Exception {
     cloud();
     stage = Robolectric.buildActivity(Activity.class).setup().get();
-    String[] cases = {"live", "said", "mail", "saidOfMail", "chatOfMail", "ask", "ready", "waits", "talk", "shorter", "whole", "wholeTalk", "wholeSaid"};
+    String[] cases = {"live", "said", "mail", "saidOfMail", "chatOfMail", "ask", "ready", "waits", "talk", "shorter", "whole", "wholeTalk", "wholeSaid", "given", "failed", "onlyTalk", "wholeOnlyTalk", "letGo", "second", "wholeLong", "liveTalk"};
     for (String x : cases) {
       ChatPanel p = new ChatPanel(app, ChatHub.get(app));
       Chat c = new Chat();
@@ -274,6 +274,41 @@ public class ScreensTest {
           made(c, Chat.BUILT_IN, "a", "", "About six minutes from the moment the water boils, seven for large eggs.");
           window(p, over(c), false, "30-talk");
         }
+        case "given", "failed" -> { // The text on the sheet, handed to the built-in one after Stop.
+          Chat.Item i = said(c, TAP, Chat.NOBODY, "");
+          p.look(over(c), false);
+          i.handedTo = Chat.BUILT_IN;
+          i.request = "a";
+          i.dictated = "a";
+          i.sent = x.equals("given") ? Chat.Sent.THERE : Chat.Sent.FAILED;
+          i.why = x.equals("given") ? "" : "no internet";
+          window(p, over(c), false, "30-" + x);
+        }
+        case "onlyTalk", "wholeOnlyTalk", "wholeLong", "liveTalk" -> {
+          said(c, "How long do I boil eggs", 0, "a");
+          said(c, "so the yolk stays soft?", 0, "a");
+          made(c, 0, "a", "", "About six minutes from the moment the water boils, seven for large eggs.");
+          if (x.equals("wholeLong")) {
+            said(c, "And if they come straight out of the fridge? I have the large ones and the pan is rather small, so the water cools down a lot when I put them in.", 0, "b");
+            made(c, 0, "b", "", "Then one minute more.\n\n- Put them in with a spoon, so they don't crack.\n- Start counting when it boils again.");
+          }
+          if (x.equals("liveTalk")) window(p, live(c, "And if they come straight out of", 0, 0), true, "30-" + x);
+          else window(p, over(c), x.startsWith("whole"), "30-" + x);
+        }
+        case "second" -> { // A second text given to the built-in one: that is the text, not the first one's.
+          said(c, TAP, Chat.BUILT_IN, "a").dictated = "a";
+          made(c, Chat.BUILT_IN, "a", "Email to Mr. Weber", MAIL);
+          Chat.Item i = said(c, LATE, Chat.BUILT_IN, "b");
+          i.dictated = "b";
+          i.sent = Chat.Sent.THERE;
+          window(p, over(c), false, "30-second");
+        }
+        case "letGo" -> { // Asked, let go, then dictated.
+          said(c, "How long do I boil eggs?", 0, "a");
+          made(c, 0, "a", "", "Six minutes.");
+          said(c, LATE, Chat.NOBODY, "");
+          window(p, over(c), true, "30-letGo");
+        }
         default -> {
           said(c, TAP, Chat.BUILT_IN, "a");
           made(c, Chat.BUILT_IN, "a", "", "It's a polite email now.");
@@ -297,12 +332,12 @@ public class ScreensTest {
   @Config(qualifiers = "w412dp-h892dp-night-420dpi")
   public void whole() throws Exception {
     cloud();
-    for (String x : new String[] {"mail", "said", "talk"}) {
+    for (String x : new String[] {"mail", "mailChat", "said", "talk"}) {
       Chat c = new Chat();
       if (x.equals("said")) said(c, LATE, Chat.NOBODY, "");
-      else said(c, x.equals("mail") ? TAP : "How long do I boil eggs so the yolk stays soft?", Chat.BUILT_IN, "a");
+      else said(c, x.startsWith("mail") ? TAP : "How long do I boil eggs so the yolk stays soft?", Chat.BUILT_IN, "a");
       if (x.equals("talk")) made(c, Chat.BUILT_IN, "a", "", "About six minutes from the moment the water boils, seven for large eggs.");
-      if (x.equals("mail")) {
+      if (x.startsWith("mail")) {
         made(c, Chat.BUILT_IN, "a", "", "It's a polite email now.");
         made(c, Chat.BUILT_IN, "a", "Email to Mr. Weber", MAIL);
       }
@@ -317,6 +352,15 @@ public class ScreensTest {
       for (int i = 0; i < 10; i++) {
         Thread.sleep(30);
         idle(100);
+      }
+      if (x.equals("mailChat")) {
+        java.lang.reflect.Field f = ChatActivity.class.getDeclaredField("places");
+        f.setAccessible(true);
+        ((ChatPlaces) f.get(a)).toChat();
+        for (int i = 0; i < 10; i++) {
+          Thread.sleep(30);
+          idle(100);
+        }
       }
       shoot(a.getWindow().getDecorView(), "31-" + x);
     }

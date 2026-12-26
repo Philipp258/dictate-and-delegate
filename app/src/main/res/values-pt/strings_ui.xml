@@ -56,7 +56,7 @@
     <string name="t_0e8e2295" formatted="false">Custo %1$s</string>
     <string name="t_0f3c6ed4" formatted="false">A nuvem não suporta isto (%1$s).</string>
     <string name="t_0fae3513" formatted="false">Com um carro, uma coluna ou auscultadores por Bluetooth</string>
-    <string name="t_0fbe06c1" formatted="false">O teu nome, dispositivos, consumo e créditos restantes são eliminados do servidor. Não pode ser anulado. As tuas gravações neste telemóvel ficam.</string>
+    <string name="t_109837e6" formatted="false">Cada ditado e chat, passo a passo: quanto demorou, o que falhou</string>
     <string name="t_10f1f79b" formatted="false">Adiciona primeiro uma chave para a OpenRouter ou Soniox, ou usa a nuvem (Definições → Serviços e chaves).</string>
     <string name="t_1118b81e" formatted="false">Quem recebe a tua voz e os teus textos</string>
     <string name="t_111e611c" formatted="false">Ocorreu um problema no serviço da nuvem.</string>
@@ -82,7 +82,6 @@
     <string name="t_174fc48a" formatted="false">não enviado</string>
     <string name="t_1755bb4c" formatted="false">%1$s gravados sem ligação. São escritos quando houver uma.</string>
     <string name="t_17855bfc" formatted="false">• Cerca de uma vez por dia, a app pergunta ao servidor da versão beta se há uma versão mais recente, mesmo com as tuas próprias chaves.</string>
-    <string name="t_17e4c511" formatted="false">No máximo %1$d anexos por gravação.</string>
     <string name="t_181bf8d8" formatted="false">Preços por milhão de tokens de entrada / saída, do OpenRouter.</string>
     <string name="t_181d02e3" formatted="false">O Claude recusou trabalhar neste texto.</string>
     <string name="t_183236de" formatted="false">%1$d s do que disseste numa chamada não puderam ser guardados, o armazenamento não respondia: perderam-se.</string>
@@ -98,19 +97,21 @@
     <string name="t_1a703323" formatted="false">Não é um link completo: começa por https:// e tem no fim um # e uma chave.</string>
     <string name="t_1aa15922" formatted="false">Também termina a sessão deste telemóvel na nuvem. A conta da nuvem mantém-se, com os respetivos créditos; apaga-a na sua própria página.</string>
     <string name="t_1ab3fffc" formatted="false">%1$s ainda por escrever. %2$s Toca para tentar de novo.</string>
+    <string name="t_1b75a437" formatted="false">Espera por ti: abre-o para o ler e depois envia-o.</string>
     <string name="t_1b81f4cf" formatted="false">Seguintes ›</string>
+    <string name="t_1ba75742" formatted="false">As tuas últimas palavras numa chamada não chegaram a %1$s. Abre-a para as ler e enviar.</string>
     <string name="t_1c0799cf" formatted="false">O assistente integrado usa o modelo que escolheres aqui, pela nuvem.</string>
     <string name="t_1c33c293" formatted="false">Definições</string>
     <string name="t_1c51e47c" formatted="false">Preenchido automaticamente ao abrir o link que recebeste.</string>
     <string name="t_1c9d89f5" formatted="false">A enviar…</string>
     <string name="t_1ca48dd6" formatted="false">A verificação falhou, mantido como dito</string>
-    <string name="t_1cf132d9" formatted="false">Nada mais vai para %1$s até colares de novo uma ligação. As tuas gravações ficam.</string>
     <string name="t_1d492b6a" formatted="false">%1$s está no chat. Toca para escolher outro</string>
     <string name="t_1d72bb85" formatted="false">Enviar agora um relatório completo a %1$s</string>
     <string name="t_1d84730a" formatted="false">Texto em direto</string>
     <string name="t_1dab1890" formatted="false">Mais de 5 minutos, fica aqui: %1$d</string>
     <string name="t_1dba215a" formatted="false">A transferir a atualização…</string>
     <string name="t_1e4c91af" formatted="false">Não existe nenhuma nuvem para esta app em %1$s.</string>
+    <string name="t_1e54f8a9" formatted="false">Para outro telemóvel ou o teu Mac. Sem chaves, assistentes nem histórico.</string>
     <string name="t_1f0c41b6" formatted="false">Não enviada para %1$s (%2$d× tentado, a última às %3$s): %4$s Já não vai sozinha: lê-a e depois toca em Enviar.</string>
     <string name="t_1f4189ef" formatted="false">Ajuda o Dictate &amp; Delegate a escrever bem os nomes e os textos conforme o seu fim.</string>
     <string name="t_1f572a01" formatted="false">Adiciona as que saem muitas vezes mal escritas</string>
@@ -122,6 +123,7 @@
     <string name="t_2041c79d" formatted="false">Enviado para %1$s</string>
     <string name="t_20eb9d10" formatted="false">Os teus créditos e consumo</string>
     <string name="t_21077124" formatted="false">Editar</string>
+    <string name="t_21544d1c" formatted="false">Isto foi eliminado.</string>
     <string name="t_2262717e" formatted="false">Não é possível guardar o som: %1$s</string>
     <string name="t_22747cc0" formatted="false">Mensagens</string>
     <string name="t_22a3ef54" formatted="false">Direito</string>
@@ -142,6 +144,7 @@
     <string name="t_259901a3" formatted="false">A iniciar sessão…</string>
     <string name="t_2652688c" formatted="false">Microfone</string>
     <string name="t_26643376" formatted="false">A verificar…</string>
+    <string name="t_26f13420" formatted="false">As tuas definições aqui são substituídas pelas do ficheiro. Modelos e palavras juntam-se aos teus. Chaves, assistentes e o teu histórico ficam como estão.</string>
     <string name="t_26f6b3bd" formatted="false">A traduzir…</string>
     <string name="t_271daf95" formatted="false">O fornecedor do modelo teve um problema (%1$s).</string>
     <string name="t_2727ebfc" formatted="false">A nuvem está ocupada. Tenta novamente dentro de momentos.</string>
@@ -183,20 +186,16 @@
     <string name="t_315f5fe4" formatted="false">Refinado</string>
     <string name="t_31dbec22" formatted="false">Obter chave em soniox.com</string>
     <string name="t_31ed5382" formatted="false">O som desta gravação não está mais guardado.</string>
-    <string name="t_31f16cfc" formatted="false">Eliminar esta gravação?</string>
     <string name="t_323ffbb3" formatted="false">Mostrar o chat inteiro</string>
     <string name="t_324be3eb" formatted="false">Não foi possível eliminar o modelo</string>
     <string name="t_325c16d4" formatted="false">nuvem</string>
     <string name="t_327b5f6c" formatted="false">à espera de %1$s: %2$s</string>
-    <string name="t_329362bb" formatted="false">Esta gravação foi eliminada.</string>
     <string name="t_339c2181" formatted="false">O Dictate &amp; Delegate redige a tua candidatura com estes detalhes, pronta a colar.</string>
     <string name="t_33b89e9d" formatted="false">Ainda não enviado: %1$s Vai sozinho assim que der.</string>
-    <string name="t_33f35b0f" formatted="false">Gravando agora. Abrir</string>
     <string name="t_34087440" formatted="false">Modelo de texto</string>
     <string name="t_340da5fb" formatted="false">Não é possível aceder à Soniox. Verifica a tua ligação à internet e tenta novamente.</string>
     <string name="t_34c685f5" formatted="false">Opcional: um assistente teu, no teu computador ou num servidor.</string>
     <string name="t_34f63f9b" formatted="false">Relatório enviado</string>
-    <string name="t_3542e6bc" formatted="false">Gravação não encontrada</string>
     <string name="t_367266d7" formatted="false">Iniciar sessão noutro dispositivo</string>
     <string name="t_36a1e64d" formatted="false">Tentar agora</string>
     <string name="t_36ab2407" formatted="false">sem áudio</string>
@@ -208,7 +207,6 @@
     <string name="t_394fec80" formatted="false">Som</string>
     <string name="t_396a73c2" formatted="false">Ligações</string>
     <string name="t_39873da2" formatted="false">Janela sobre outras apps</string>
-    <string name="t_39a2a9f0" formatted="false">Gravação</string>
     <string name="t_39a8cb63" formatted="false">Mostrar o texto: %1$s</string>
     <string name="t_39d6b660" formatted="false">Eu</string>
     <string name="t_3a0e82ff" formatted="false">O texto que vês enquanto falas vem de um destes. Uma alteração conta a partir da próxima gravação.</string>
@@ -222,6 +220,7 @@
     <string name="t_3c361088" formatted="false">Se algo não funcionar</string>
     <string name="t_3c58f559" formatted="false">Sessão iniciada</string>
     <string name="t_3ce1b08b" formatted="false">melhor voz</string>
+    <string name="t_3cf6b98d" formatted="false">É tudo. Está no histórico; podes copiá-lo, alterá-lo ou continuar a falar.</string>
     <string name="t_3d06124e" formatted="false">A tua chave OpenRouter já não é válida. Altera-a nas Definições do Dictate &amp; Delegate.</string>
     <string name="t_3d0d97d9" formatted="false">Vai sozinho para %1$s: %2$s</string>
     <string name="t_3d7ccd94" formatted="false">Ainda não foi indicado nenhum custo</string>
@@ -245,7 +244,6 @@
     <string name="t_41660de1" formatted="false">Nova tentativa: %1$s</string>
     <string name="t_419896bd" formatted="false">%1$s não está configurado: vê em Assistentes.</string>
     <string name="t_41b9441d" formatted="false">rápido, barato</string>
-    <string name="t_41e74ef0" formatted="false">Parado. Está nas tuas gravações.</string>
     <string name="t_421f0793" formatted="false">Não foi possível eliminar o áudio guardado. Tenta novamente após reiniciar o Dictate &amp; Delegate.</string>
     <string name="t_42296ede" formatted="false">%1$d s do que disseste numa chamada não puderam ser guardados, o armazenamento estava cheio: perderam-se.</string>
     <string name="t_424cfabd" formatted="false">O limite da nuvem para hoje foi atingido. Tenta novamente amanhã; com as tuas próprias chaves funciona agora (Definições → Serviços e chaves).</string>
@@ -260,10 +258,6 @@
     <string name="t_44ec6f03" formatted="false">opcional: escreve enquanto falas, distingue vozes, traduz logo</string>
     <string name="t_44ecafff" formatted="false">um texto não pôde ser guardado neste telemóvel</string>
     <string name="t_45d08313" formatted="false">O OpenRouter não conseguiu processar o pedido (HTTP %1$d).</string>
-    <string name="t_464a5b03" formatted="false">Em qualquer app: inicia, fala, para e põe o texto onde escreves.\n\nCada gravação é um chat. Dá o que disseste a um assistente e a resposta aparece por baixo. Liga a tradução, e o que os outros dizem é traduzido.</string>
-    <string name="t_464bc94c" formatted="false">É só isto. Está em Gravações; podes copiar, alterar ou continuar a falar.</string>
-    <string name="t_467f1c34" formatted="false">Parar gravação</string>
-    <string name="t_46875f76" formatted="false">Gravações, modelos, chaves, ligações dos teus assistentes e definições</string>
     <string name="t_46ad7659" formatted="false">Nomes e palavras especiais</string>
     <string name="t_46e4fba1" formatted="false">%1$d s</string>
     <string name="t_470d13c6" formatted="false">Serviços e chaves</string>
@@ -288,6 +282,7 @@
     <string name="t_4b3b3168" formatted="false">Uma parte não está escrita</string>
     <string name="t_4c1cd0fc" formatted="false">Opcional. Com a tua própria chave Anthropic, o assistente integrado usa o Claude diretamente, pago com os teus créditos Anthropic. Voz e Jev ficam no OpenRouter. Se a Anthropic falhar, vai pelo OpenRouter.</string>
     <string name="t_4c2540de" formatted="false">A Anthropic não conseguiu executar esta solicitação (HTTP %1$d): %2$s</string>
+    <string name="t_4c4a5c27" formatted="false">O teu histórico e os teus dados</string>
     <string name="t_4c8985b5" formatted="false">Custo de cada mês</string>
     <string name="t_4ca91e62" formatted="false">%1$s está a responder</string>
     <string name="t_4d228ab3" formatted="false">Som, custos e registo</string>
@@ -321,11 +316,12 @@
     <string name="t_53b19702" formatted="false">Não foi possível anexar: %1$s</string>
     <string name="t_53e69361" formatted="false">Bluetooth</string>
     <string name="t_54d4ab2a" formatted="false">Distingue vozes e línguas e traduz enquanto alguém ainda fala</string>
+    <string name="t_54dcf9c9" formatted="false">Eliminar esta conversa?</string>
     <string name="t_551d8c4b" formatted="false">Nenhuma app para escolher ficheiros.</string>
     <string name="t_5581e58b" formatted="false">não transcrita: %1$s O áudio fica guardado.</string>
     <string name="t_55f04687" formatted="false">Ainda nada gravado.\n\nToca em Iniciar e fala: o que dizes é escrito. Também podes dá-lo a um assistente, que escreve daí o texto de que precisas ou faz algo por ti.</string>
     <string name="t_55f69d3e" formatted="false">A página da reunião não pode ser mostrada neste telemóvel: %1$s</string>
-    <string name="t_5602d52c" formatted="false">Esta voz lê as respostas quando ligas isso numa gravação. Feita para inglês; o alemão também funciona, as outras línguas não foram experimentadas. A voz do Android espera inglês.</string>
+    <string name="t_5677afc2" formatted="false">Não foi possível guardar o teu histórico.</string>
     <string name="t_5727230d" formatted="false">Desligado. Nada é enviado sozinho.</string>
     <string name="t_576353af" formatted="false">Com as tuas contas na OpenRouter e, para a melhor tradução, na Soniox. A app comunica diretamente com elas, e pagas a esses serviços.</string>
     <string name="t_5802ee29" formatted="false">Nenhuma fala reconhecida.</string>
@@ -333,6 +329,7 @@
     <string name="t_5851ec64" formatted="false">Microfone e privacidade</string>
     <string name="t_5853ed37" formatted="false">Também podes adicionar o Dictate &amp; Delegate com o botão de edição das Definições Rápidas.</string>
     <string name="t_5856a326" formatted="false">✓  Sessão iniciada</string>
+    <string name="t_590caa03" formatted="false">O que disseste antes já está escrito. Está no histórico.</string>
     <string name="t_592f4b0e" formatted="false">Já não vai sozinha.</string>
     <string name="t_5945bfc8" formatted="false">O microfone não suporta áudio a 16 kHz.</string>
     <string name="t_59661a4a" formatted="false">O OpenRouter reservou seu crédito por um momento</string>
@@ -356,9 +353,11 @@
     <string name="t_5defafba" formatted="false">Escrito a partir da gravação</string>
     <string name="t_5e45383f" formatted="false">Palavra de envio</string>
     <string name="t_5e84bb28" formatted="false">%1$s/min</string>
+    <string name="t_5e876ed1" formatted="false">%1$s. Abrir</string>
+    <string name="t_5eb87a8b" formatted="false">Iniciar</string>
     <string name="t_5f0c4367" formatted="false">Ocorreu um problema na nuvem (%1$s).</string>
+    <string name="t_5f15264b" formatted="false">O teu histórico não pôde ser lido por completo: %1$s</string>
     <string name="t_5f1cb221" formatted="false">O que costumas ditar</string>
-    <string name="t_5f1eb3a5" formatted="false">O som desta gravação já não existe. O texto até aí está nas tuas gravações.</string>
     <string name="t_5f891f05" formatted="false">Com um assistente escolhido, diz esta palavra no fim do que queres enviar. Um pequeno modelo verifica se era essa a intenção. Só envia: a gravação continua. Separa várias com vírgulas.</string>
     <string name="t_5fb826c9" formatted="false">O modelo que nomeias é usado quando dás o texto ao assistente integrado.</string>
     <string name="t_5fc11a64" formatted="false">Os fornecedores tratam os dados segundo as suas próprias políticas.</string>
@@ -388,6 +387,7 @@
     <string name="t_64b0e37a" formatted="false">Assistente integrado: créditos Anthropic ≈%1$s</string>
     <string name="t_6515318d" formatted="false">Reencaminhado</string>
     <string name="t_657ce781" formatted="false">Nenhum modelo corresponde.</string>
+    <string name="t_65bcb088" formatted="false">A escrever o que disseste</string>
     <string name="t_65c84835" formatted="false">Nenhuma fala reconhecida</string>
     <string name="t_6670bbb9" formatted="false">Já não está guardado.</string>
     <string name="t_66fadc54" formatted="false">Não transcrita ou não enviada</string>
@@ -417,6 +417,7 @@
     <string name="t_6f2c1806" formatted="false">Remover</string>
     <string name="t_70ac0ed2" formatted="false">Assistente integrado</string>
     <string name="t_70b3bc6e" formatted="false">Diz algo. É escrito aqui.\n\nToca num robô para ele fazer algo com o que dizes: recebe-o quando tocas em Enviar ou Parar.</string>
+    <string name="t_70b5a349" formatted="false">Não encontrado</string>
     <string name="t_71371dec" formatted="false">Não foi possível guardar o que foi dito no telemóvel: %1$s</string>
     <string name="t_716005d9" formatted="false">Há uma chamada neste telemóvel: o Android não deixa outras apps gravar o som de uma chamada. Só o que o microfone ouve é escrito.</string>
     <string name="t_7194a1a4" formatted="false">Cada gravação, passo a passo: o que o fez, quanto demorou e quanto custou. Os tempos incluem a ligação. Guardado só neste telemóvel.</string>
@@ -453,6 +454,7 @@
     <string name="t_7c42fa74" formatted="false">Pelo menos 8 carateres</string>
     <string name="t_7c9032c3" formatted="false">Gravações que não puderam ser transcritas: %1$d</string>
     <string name="t_7cfca66d" formatted="false">A partir de qualquer app, de duas formas.</string>
+    <string name="t_7d587bd0" formatted="false">O que disseste não está escrito</string>
     <string name="t_7d61e537" formatted="false">Transforma o que disseste no texto de que precisas, ou responde a uma pergunta</string>
     <string name="t_7d6b813e" formatted="false">Preparando o som…</string>
     <string name="t_7db61362" formatted="false">uma gravação de %1$s</string>
@@ -463,6 +465,7 @@
     <string name="t_7e6590fe" formatted="false">Perdeu-se parte de uma chamada</string>
     <string name="t_7e73a5c3" formatted="false">Alterar o texto</string>
     <string name="t_7e8a0f6d" formatted="false">Caro senhor Weber,\n\nA torneira da casa de banho pinga desde segunda-feira. Alguém poderia dar uma vista de olhos?</string>
+    <string name="t_7e9dfc6e" formatted="false">Eliminar este chat?</string>
     <string name="t_7f528ab8" formatted="false">%1$s está no chat. Toca para o deixar sair</string>
     <string name="t_7f819dcb" formatted="false">Cada passo e tentativa desta gravação, com o que correu mal. Copia para o enviar.</string>
     <string name="t_7f88ff45" formatted="false">Continuar sem chave por agora</string>
@@ -476,6 +479,7 @@
     <string name="t_808810aa" formatted="false">Sem ligação a %1$s neste momento</string>
     <string name="t_808a4ee8" formatted="false">Enviar relatório a %1$s</string>
     <string name="t_80dcef07" formatted="false">O assistente integrado usa agora %1$s</string>
+    <string name="t_80ee2574" formatted="false">Esta voz lê as respostas quando o ativas num chat. Feita para inglês; o alemão também funciona, outras línguas não foram testadas. A voz do Android espera inglês.</string>
     <string name="t_8108fc2e" formatted="false">Sem conexão com a Anthropic.</string>
     <string name="t_811d12b9" formatted="false">Toca em Iniciar, diz uma frase, toca em Parar.</string>
     <string name="t_814c5ad3" formatted="false">Instruções</string>
@@ -483,6 +487,7 @@
     <string name="t_82a7b056" formatted="false">O modelo de texto não devolveu nada. Tenta de novo.</string>
     <string name="t_82b71f87" formatted="false">Falta: a janela pequena sobre outras apps</string>
     <string name="t_8315a33b" formatted="false">Não guardado: não havia espaço suficiente.</string>
+    <string name="t_83a0a195" formatted="false">Nada mais vai para %1$s até colares de novo um link. O teu histórico fica.</string>
     <string name="t_84119bba" formatted="false">Não foi possível guardar dados encriptados.</string>
     <string name="t_842cec6c" formatted="false">ID de gravação inválido</string>
     <string name="t_842f0951" formatted="false">Usar outro link</string>
@@ -505,13 +510,13 @@
     <string name="t_89f5791a" formatted="false">Diga “%1$s” ou toque em Enviar: vai para %2$s</string>
     <string name="t_8a13f386" formatted="false">à espera de ser escrito.</string>
     <string name="t_8a7681ef" formatted="false">O que a app fez</string>
+    <string name="t_8acd801e" formatted="false">O que ainda estava a caminho, nos dois sentidos, não pôde ser lido quando a app arrancou. Vê as últimas mensagens do teu último chat no histórico.</string>
     <string name="t_8b814d52" formatted="false">Código-fonte</string>
     <string name="t_8ba502af" formatted="false">Abre a gravação que queres tentar de novo e toca em Tentar de novo.</string>
     <string name="t_8ba61760" formatted="false">O OpenRouter reservou seu crédito para outras solicitações ainda em andamento (%1$s).</string>
     <string name="t_8bec24cc" formatted="false">Verificar e guardar</string>
     <string name="t_8c53d682" formatted="false">o link já não é aceite, é preciso um novo</string>
     <string name="t_8c8185ec" formatted="false">Enviar para %1$s</string>
-    <string name="t_8c92963e" formatted="false">%1$s está escolhido na gravação em curso. Para-a primeiro.</string>
     <string name="t_8d9d215f" formatted="false">Só funciona https://, exceto para um endereço neste dispositivo.</string>
     <string name="t_8dd3b328" formatted="false">Não transcrita, não enviada para %1$s</string>
     <string name="t_8ea3a953" formatted="false">a rede mudou</string>
@@ -523,7 +528,7 @@
     <string name="t_905e4f75" formatted="false">Podes alterar isto mais tarde nas Definições.</string>
     <string name="t_916bac28" formatted="false">Sem ligação: continua a gravar e é escrito quando ela voltar.</string>
     <string name="t_923f09db" formatted="false">Código de convite</string>
-    <string name="t_92c3b173" formatted="false">A terminar uma gravação</string>
+    <string name="t_92bffd11" formatted="false">Conversa</string>
     <string name="t_92dca809" formatted="false">Sessão terminada</string>
     <string name="t_9396e48b" formatted="false">Colar o link</string>
     <string name="t_939996ca" formatted="false">Gravação em segundo plano</string>
@@ -568,13 +573,13 @@
     <string name="t_9e68cad6" formatted="false">3 · Inserir onde escreves</string>
     <string name="t_9ea68bf4" formatted="false">Fala. É escrito.</string>
     <string name="t_9ed1059c" formatted="false">Enviar com a voz</string>
+    <string name="t_9f142c2c" formatted="false">Como começas</string>
     <string name="t_9f536a40" formatted="false">Não está acessível agora. O relatório é enviado sozinho assim que possível.</string>
     <string name="t_9f89304e" formatted="false">Atualizar</string>
     <string name="t_9fa5c669" formatted="false">Há um texto pronto. Mostrar</string>
     <string name="t_9fb0fa74" formatted="false">outra coisa responde aí (%1$s)</string>
     <string name="t_9fba2d66" formatted="false">• Cerca de uma vez por dia, a app pergunta ao GitHub se há uma versão mais recente.</string>
     <string name="t_9feb71c0" formatted="false">Remover a tua chave do OpenRouter?</string>
-    <string name="t_a003f35f" formatted="false">As tuas gravações não puderam ser lidas por completo: %1$s</string>
     <string name="t_a035c0e5" formatted="false">palavras %1$s  velocidade %2$s</string>
     <string name="t_a07ff1f4" formatted="false">Manter premida tecla de volume</string>
     <string name="t_a0af135d" formatted="false">Dados incorretos. Verifica o nome e a palavra-passe ou pede um novo link.</string>
@@ -618,6 +623,7 @@
     <string name="t_ab93f81c" formatted="false">a versão não tem soma de verificação</string>
     <string name="t_ac4182b4" formatted="false">A carregar os modelos…</string>
     <string name="t_ac5e3616" formatted="false">O Dictate &amp; Delegate usa a permissão de Acessibilidade do Android apenas para duas coisas: inserir texto no cursor ao tocar em Inserir e detetar quando manténs premida a tecla de volume escolhida. Não pede eventos de acessibilidade nem lê o ecrã; só localiza o campo de texto onde estás a escrever ao tocar em Inserir. O Dictate &amp; Delegate é open source, por isso podes verificar.</string>
+    <string name="t_ad0e90ba" formatted="false">Eliminar este ditado?</string>
     <string name="t_ad395bc2" formatted="false">Cola uma nova chave para substituir</string>
     <string name="t_ad62d28d" formatted="false">Ligado através de %1$s a %2$s</string>
     <string name="t_ad6a7ed6" formatted="false">✓ Guardado</string>
@@ -627,7 +633,6 @@
     <string name="t_ae8c739c" formatted="false">A ligar… já está a gravar.</string>
     <string name="t_aeedbd33" formatted="false">Escrever de novo, com mais precisão</string>
     <string name="t_af050056" formatted="false">Precisa de uma chave OpenRouter ou da nuvem</string>
-    <string name="t_af93c23c" formatted="false">Ainda não há gravações.</string>
     <string name="t_afc09e73" formatted="false">pedido %1$s</string>
     <string name="t_afc8f31b" formatted="false">Este telemóvel não tem nenhuma aplicação para escolher um ficheiro.</string>
     <string name="t_b01f4f95" formatted="false">Concluído</string>
@@ -642,6 +647,7 @@
     <string name="t_b3772c36" formatted="false">Lido em parte</string>
     <string name="t_b3c96125" formatted="false">O que se usa para quê</string>
     <string name="t_b4211199" formatted="false">Unidade de preço não verificada · ver fonte</string>
+    <string name="t_b5d2aec3" formatted="false">Parado. Está no histórico.</string>
     <string name="t_b67d60c1" formatted="false">Não foi possível guardar o modelo</string>
     <string name="t_b6cac25b_many" formatted="false">%1$d de arquivos</string>
     <string name="t_b6cac25b_one" formatted="false">%1$d arquivo</string>
@@ -656,6 +662,7 @@
     <string name="t_b836ceb7" formatted="false">%1$s créditos</string>
     <string name="t_b8663ec6" formatted="false">Medicina</string>
     <string name="t_b86773b2" formatted="false">Ainda não escrito.</string>
+    <string name="t_b8715400" formatted="false">Neste telemóvel. O teu histórico fica.</string>
     <string name="t_b8fe1634" formatted="false">%1$d s não podem ser lidos do armazenamento e faltam.</string>
     <string name="t_b9110580" formatted="false">O assistente integrado</string>
     <string name="t_b92fed8d" formatted="false">Desliza para baixo a partir do topo do ecrã e toca em Dictate &amp; Delegate para iniciar, toca novamente para parar. O Android adiciona novos mosaicos no fim: desliza para a esquerda até à última página ou toca no lápis e arrasta o Dictate &amp; Delegate para a frente.</string>
@@ -663,7 +670,7 @@
     <string name="t_b95f3f58" formatted="false">O do telemóvel, ou o de auscultadores Bluetooth enquanto as respostas são lidas</string>
     <string name="t_b99de9e8" formatted="false">Nenhuma chave Anthropic configurada.</string>
     <string name="t_b9ab862c" formatted="false">Como numa chamada. Para auscultadores.</string>
-    <string name="t_baa1f5e6" formatted="false">As tuas gravações e dados</string>
+    <string name="t_ba9e20d4" formatted="false">O som já não existe. O texto até aí está no histórico.</string>
     <string name="t_bb72c083" formatted="false">Ligar</string>
     <string name="t_bbb4c248" formatted="false">Mais alguma coisa que o Dictate &amp; Delegate deva saber?</string>
     <string name="t_bc15ad0d" formatted="false">Substitui o texto.</string>
@@ -676,8 +683,6 @@
     <string name="t_bdac8893" formatted="false">Guardada neste telemóvel, encriptada</string>
     <string name="t_bdea9e82" formatted="false">Toque em Enviar e vai para %1$s</string>
     <string name="t_be627fe1" formatted="false">Nova palavra-passe, pelo menos 8 carateres</string>
-    <string name="t_bf11812c" formatted="false">Cada gravação, passo a passo: quanto demorou, o que falhou</string>
-    <string name="t_bf6e8dad" formatted="false">Uma gravação anterior está escrita. Está nas tuas gravações.</string>
     <string name="t_c0253833" formatted="false">%1$s não o aceita; nova tentativa uma vez por dia.</string>
     <string name="t_c0e43103" formatted="false">a gravação foi interrompida sem tocares em Parar</string>
     <string name="t_c1829c8e_many" formatted="false">%1$d palavras</string>
@@ -685,7 +690,6 @@
     <string name="t_c1829c8e_other" formatted="false">%1$d palavras</string>
     <string name="t_c233a0fb" formatted="false">Importar as definições?</string>
     <string name="t_c2609bc3" formatted="false">Inserir</string>
-    <string name="t_c270dc39" formatted="false">Gravação não transcrita</string>
     <string name="t_c2997cd1" formatted="false">assistente</string>
     <string name="t_c2ac4ac4" formatted="false">✓  Chave guardada neste telemóvel, encriptada.</string>
     <string name="t_c2b7aeb3" formatted="false">Microfone: %1$s</string>
@@ -702,8 +706,9 @@
     <string name="t_c592b2f7" formatted="false">Eliminar conta</string>
     <string name="t_c5aac69c" formatted="false">As respostas são lidas em voz alta. Desligar</string>
     <string name="t_c5af5d94" formatted="false">Chat</string>
-    <string name="t_c5b163b0" formatted="false">• As tuas gravações, palavras e modelos ficam neste telemóvel.</string>
+    <string name="t_c5cdb8be" formatted="false">No máximo %1$d anexos de cada vez.</string>
     <string name="t_c5cf792a" formatted="false">Não definido</string>
+    <string name="t_c6adf6d4" formatted="false">O teu nome, os dispositivos, a utilização e os créditos restantes são eliminados do servidor. Não pode ser anulado. O teu histórico neste telemóvel fica.</string>
     <string name="t_c705b630" formatted="false">Esta chave não é válida. Confirma se a copiaste na totalidade.</string>
     <string name="t_c7264dd3" formatted="false">O áudio fica guardado: abre-a para tentar de novo.</string>
     <string name="t_c7323581" formatted="false">• Se ligares um assistente, o que lhe dizes vai para o endereço da sua ligação: o que lhe dás, com o que anexaste, e relatórios de falhas.</string>
@@ -717,7 +722,6 @@
     <string name="t_c99694b4" formatted="false">A ligar…</string>
     <string name="t_c998a38e" formatted="false">O áudio expirou ou foi apagado. O texto continua guardado.</string>
     <string name="t_ca997db3" formatted="false">%1$s: %2$s Toca para tentar de novo.</string>
-    <string name="t_cad0f8f2" formatted="false">Iniciar uma gravação</string>
     <string name="t_cb255396" formatted="false">Inicia sessão na nuvem para usar a app</string>
     <string name="t_cb6060a2" formatted="false">Sem ligação a %1$s: %2$s</string>
     <string name="t_cb6c3793" formatted="false">Você cancelou. Se estava sendo enviado, ainda pode chegar.</string>
@@ -739,6 +743,7 @@
     <string name="t_cea295c0" formatted="false">A tua conta já está a ouvir noutro dispositivo. Termina essa conversa e tenta de novo.</string>
     <string name="t_cedd9d0a" formatted="false">Para cada pedido: quando, quanto demorou, quanto foi enviado, o tipo de rede, o modelo e o erro se falhou. Para cada gravação: a duração, quanto demorou e se funcionou.\n\nNunca o que disseste, gravações, nomes, chaves ou endereços. Vai só para o endereço da tua ligação e espera aqui enquanto não há rede.</string>
     <string name="t_cf0d8151" formatted="false">Tens sessão iniciada como %1$s; este telemóvel irá mudar para a outra conta.</string>
+    <string name="t_cf584634" formatted="false">Ditado</string>
     <string name="t_cf684db1" formatted="false">O OpenRouter não conseguiu processar o pedido (HTTP %1$d): %2$s</string>
     <string name="t_cf8ea063" formatted="false">Estava sendo enviado, então ainda pode chegar.</string>
     <string name="t_cfda8ee5" formatted="false">Falta: Inserir, que põe o texto onde escreves</string>
@@ -758,6 +763,7 @@
     <string name="t_d57e4374" formatted="false">Anexar algo</string>
     <string name="t_d5bccd3f" formatted="false">Ainda não escrito</string>
     <string name="t_d5e48512" formatted="false">Eliminar o som</string>
+    <string name="t_d66f2735" formatted="false">Em qualquer app: começa, fala, para e põe o texto onde escreves.\n\nOu fala com um assistente: o que dizes vai para ele e a resposta aparece no chat. Ativa uma língua e o que os outros dizem é traduzido.</string>
     <string name="t_d66ff36f" formatted="false">O do telemóvel, e nada por Bluetooth</string>
     <string name="t_d69287e4" formatted="false">Mantém premido baixar o volume, ou toca no mosaico no topo do ecrã</string>
     <string name="t_d6d7613f" formatted="false">O teu modelo</string>
@@ -769,12 +775,11 @@
     <string name="t_d8be3272" formatted="false">Guardado por 7 dias.</string>
     <string name="t_d90fc528" formatted="false">Altera o idioma em Definições do Android → Apps → Dictate &amp; Delegate.</string>
     <string name="t_d96579b7" formatted="false">Anexar</string>
+    <string name="t_d9d8ab1a" formatted="false">Não guardado</string>
     <string name="t_da14a521" formatted="false">Avisar %1$s quando a app está lenta ou falha</string>
     <string name="t_daecf35d" formatted="false">Para o partilhar ou voltar a escrever</string>
-    <string name="t_db200455" formatted="false">O que ainda estava a caminho, em qualquer sentido, não pôde ser lido ao iniciar a app. Vê as últimas mensagens da tua última chamada nas gravações.</string>
     <string name="t_db812427" formatted="false">Enviado: %1$s.</string>
     <string name="t_dcf37f2a" formatted="false">Escrever, responder e ler em voz alta é feito por serviços na internet. Aqui está como a app lhes chega e quais usa.</string>
-    <string name="t_dd1071c4" formatted="false">Neste telemóvel. As tuas gravações ficam.</string>
     <string name="t_dd280f83" formatted="false">Não lido em voz alta</string>
     <string name="t_ddcf127b" formatted="false">Apagar tudo neste telemóvel?</string>
     <string name="t_de1c39ce" formatted="false">apenas silêncio</string>
@@ -789,13 +794,13 @@
     <string name="t_dfa2aff1" formatted="false">Nenhum</string>
     <string name="t_dfc12e95" formatted="false">sem resposta</string>
     <string name="t_e007d492" formatted="false">Abrir o registo</string>
-    <string name="t_e00f0d67" formatted="false">As tuas últimas palavras numa chamada não chegaram a %1$s. Abre a gravação para as ler e enviar.</string>
     <string name="t_e0b75585" formatted="false">Precisa de um link novo</string>
     <string name="t_e11ab899" formatted="false">O OpenRouter precisa de cerca de US$ 1 de crédito livre para o texto ao vivo.</string>
     <string name="t_e16301de" formatted="false">Anthropic · %1$s</string>
     <string name="t_e19165b0" formatted="false">Tenho uma conta</string>
     <string name="t_e1a58ddc" formatted="false">A ir para %1$s agora.</string>
     <string name="t_e2a700c2" formatted="false">menos de 1</string>
+    <string name="t_e3337d96" formatted="false">%1$s está no chat em curso. Para-o primeiro.</string>
     <string name="t_e35e00df" formatted="false">predefinido</string>
     <string name="t_e3e3bdf6" formatted="false">Ainda sem texto</string>
     <string name="t_e3ee070f" formatted="false">Não foi possível ler este ficheiro.</string>
@@ -819,6 +824,7 @@
     <string name="t_e73c424c" formatted="false">Outro app…</string>
     <string name="t_e75c6468" formatted="false">Adiciona a tua chave do OpenRouter para começar a ditar</string>
     <string name="t_e7fc8e27" formatted="false">Aqui nenhuma app abre páginas web.</string>
+    <string name="t_e80749d7" formatted="false">Histórico</string>
     <string name="t_e8576304" formatted="false">o link foi mudado antes do envio</string>
     <string name="t_e8683fe0" formatted="false">Estudo</string>
     <string name="t_e8914ef2" formatted="false">Não vai ser enviada.</string>
@@ -835,11 +841,9 @@
     <string name="t_ec384be0" formatted="false">Apenas silêncio gravado, não enviado a %1$s</string>
     <string name="t_ec6edbaa" formatted="false">Guardar as definições num ficheiro</string>
     <string name="t_ec8ed595" formatted="false">Parar entrega-o então. Desligado: escolhes na janela.</string>
-    <string name="t_eccee576" formatted="false">Não foi possível guardar as tuas gravações.</string>
     <string name="t_ed0307bd" formatted="false">Caro senhor Weber, hã, a torneira da cozinha, não, a da casa de banho, pinga desde segunda. Faz disso um e-mail educado.</string>
     <string name="t_ed03477c" formatted="false">Duas tentativas, depois %1$s, depois ambos mais uma vez, em cerca de um minuto. Os detalhes da gravação dizem que modelo a escreveu.</string>
     <string name="t_ed2f5a7a" formatted="false">Está a ser gravado. Para primeiro.</string>
-    <string name="t_ed39f2dd" formatted="false">A escrever uma gravação</string>
     <string name="t_ed46f7d2" formatted="false">sem ligação</string>
     <string name="t_ed7489e8" formatted="false">Sem ligação: %1$s.</string>
     <string name="t_ed81f90a" formatted="false">%1$s precisa de outra versão da app: %2$s</string>
@@ -860,6 +864,7 @@
     <string name="t_f032e365" formatted="false">Obter uma chave em console.anthropic.com</string>
     <string name="t_f0522bac" formatted="false">a transcrever</string>
     <string name="t_f05beeb6" formatted="false">Mais barato</string>
+    <string name="t_f068648e" formatted="false">• O teu histórico, as palavras e os modelos ficam neste telemóvel.</string>
     <string name="t_f08ccc4e" formatted="false">Não foi possível procurar atualizações: %1$s</string>
     <string name="t_f09ac247" formatted="false">o modelo está ocupado (HTTP 429)</string>
     <string name="t_f0d83244" formatted="false">O modelo de voz não devolveu nenhuma transcrição. A gravação foi guardada; tenta novamente.</string>
@@ -884,7 +889,6 @@
     <string name="t_f5053ffa" formatted="false">Esta gravação já usou o modelo mais preciso.</string>
     <string name="t_f55495e0" formatted="false">Guardar</string>
     <string name="t_f5e73ad1" formatted="false">A ligação ao OpenRouter perdeu-se. Verifica a ligação à internet e tenta novamente.</string>
-    <string name="t_f6a4c1d5" formatted="false">As tuas definições aqui são substituídas pelas do ficheiro. Modelos e palavras juntam-se aos teus. Chaves, assistentes e gravações ficam como estão.</string>
     <string name="t_f73016bd" formatted="false">Com a tua chave Anthropic, o assistente integrado usa o modelo Claude que escolheres aqui. Se a Anthropic falhar, vai pelo OpenRouter, para o modelo OpenRouter.</string>
     <string name="t_f747e8fc" formatted="false">Transcrita.</string>
     <string name="t_f7e960db" formatted="false">Não enviado para %1$s</string>
@@ -896,13 +900,12 @@
     <string name="t_f9db5ec8" formatted="false">não é esta app</string>
     <string name="t_fabe887f" formatted="false">Sessão terminada no telemóvel, mas o servidor não foi notificado: %1$s</string>
     <string name="t_fac75a8c" formatted="false">Créditos e utilização em openrouter.ai</string>
-    <string name="t_fb3431c2" formatted="false">Está à tua espera: abre a gravação para a ler e depois envia-a.</string>
     <string name="t_fb64486e" formatted="false">Copiado, cola com um toque longo: nenhum campo de texto tem o cursor.</string>
     <string name="t_fb74ae1d" formatted="false">Não pode ser escrita de novo como um todo: tem mais do que uma parte, pessoa ou mensagem.</string>
     <string name="t_fb836031" formatted="false">Algo para %1$s pode ter-se perdido</string>
     <string name="t_fbcef1b4" formatted="false">Ligar um assistente</string>
     <string name="t_fbd450ad" formatted="false">Aspeto</string>
-    <string name="t_fc1cb01e" formatted="false">Iniciar gravação</string>
+    <string name="t_fbe762b5" formatted="false">Histórico, modelos, chaves, links dos teus assistentes e definições</string>
     <string name="t_fc31df0c" formatted="false">%1$d mensagens</string>
     <string name="t_fc4b6317" formatted="false">✓  Permitido</string>
     <string name="t_fd25c726" formatted="false">Modelo guardado</string>
@@ -912,5 +915,4 @@
     <string name="t_fe626dae" formatted="false">a única chave que chega para tudo</string>
     <string name="t_fec26ec0" formatted="false">O som guardado foi apagado</string>
     <string name="t_ffaa5e79" formatted="false">Ligado a %1$s</string>
-    <string name="t_ffd17b1e" formatted="false">Para outro telemóvel ou o teu Mac. Sem chaves, assistentes nem gravações.</string>
 </resources>

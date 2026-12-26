@@ -288,9 +288,9 @@ public final class ChatService extends Service {
       end();
       return;
     }
-    String now = v == null ? "over" : v.phase() + r.warning + v.line();
+    String now = v == null ? "over" + title() : v.phase() + r.warning + v.line() + title();
     if (now.equals(notified)) return;
-    boolean over = v == null && !notified.equals("over");
+    boolean over = v == null && !notified.startsWith("over");
     notified = now;
     try {
       if (over) startForeground(ID, notification(null), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
@@ -333,13 +333,20 @@ public final class ChatService extends Service {
     super.onDestroy();
   }
 
+  /** What it is; that it's recorded shows Android itself, and Stop is there while it is. */
+  private String title() {
+    ChatHub.Recording r = hub.now;
+    ChatHub.Shown s = r != null ? hub.of(r.id) : hub.shown.isEmpty() ? null : hub.of(hub.shown);
+    return s == null ? "Dictate & Delegate" : hub.kind(s);
+  }
+
   private Notification notification(ChatSession.View v) {
     boolean live = v != null || hub.now != null;
     String id = hub.shown;
     Notification.Builder b =
         new Notification.Builder(this, QuietNotifications.CHANNEL)
             .setSmallIcon(R.drawable.ic_mic)
-            .setContentTitle(live ? tr("Recording") : tr("Finishing a recording"))
+            .setContentTitle(title())
             .setOngoing(true)
             .setOnlyAlertOnce(true);
     if (!id.isEmpty()) b.setContentIntent(PendingIntent.getActivity(this, 40, ChatActivity.open(this, id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));

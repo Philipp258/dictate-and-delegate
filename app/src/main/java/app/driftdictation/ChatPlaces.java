@@ -16,7 +16,8 @@ import java.util.List;
  * A recording's two places. The text, on a light sheet: exactly what Insert and Copy take, at first
  * what you said, then also what an assistant or you made of it, each as another version; what you
  * said stays the first. And the chat, where you talk with an assistant or others. Without anybody
- * else in it a recording is only the sheet.
+ * else in it a recording is only the sheet; what you said to an assistant is only in the chat, until
+ * there is a text to take.
  */
 final class ChatPlaces extends LinearLayout {
   interface Actions {
@@ -24,6 +25,9 @@ final class ChatPlaces extends LinearLayout {
     void bubble(Chat.Item i, View at);
 
     void again(Chat.Item i);
+
+    /** A message's copy button: all of its text. */
+    void copy(Chat.Item i, String text);
 
     /** The sheet was tapped. */
     void sheet();
@@ -39,7 +43,8 @@ final class ChatPlaces extends LinearLayout {
   private final ChatHub hub;
   private final ChatLook look, paper;
   private final boolean over;
-  private final Sheet sheet;
+  private final LinearLayout sheet, tabBar;
+  private final TextView note;
   private final LinearLayout sheetHead, chatHead;
   private final ChatView words, chat;
   /** What you tapped; AUTO until then and again as soon as something new comes. */
@@ -60,8 +65,15 @@ final class ChatPlaces extends LinearLayout {
     this.look = look;
     this.over = over;
     paper = ChatLook.paper();
-    sheet = new Sheet(context);
-    sheet.setOrientation(VERTICAL);
+    tabBar = ui.horizontal();
+    addView(tabBar, new LayoutParams(-1, ui.dp(46)));
+    note = ui.text("", 14, look.muted());
+    note.setMaxLines(2);
+    note.setPadding(ui.dp(4), ui.dp(8), ui.dp(4), 0);
+    addView(note);
+    tabBar.setVisibility(GONE); // Only on the whole screen; the window has them in the heads.
+    note.setVisibility(GONE);
+    sheet = ui.vertical();
     sheet.setBackground(ui.shape(paper.back(), look.line(), over ? 10 : 14));
     sheet.setPadding(ui.dp(over ? 10 : 14), 0, ui.dp(over ? 10 : 14), ui.dp(over ? 3 : 8));
     sheetHead = ui.horizontal();
@@ -74,10 +86,12 @@ final class ChatPlaces extends LinearLayout {
       public void again(Chat.Item i) {
         actions.again(i);
       }
+
+      public void copy(Chat.Item i, String text) {}
     });
     sheet.addView(words);
     sheet.setOnClickListener(v -> actions.sheet());
-    addView(sheet);
+    addView(sheet, new LayoutParams(-1, -2));
     chatHead = ui.horizontal();
     addView(chatHead, new LayoutParams(-1, ui.dp(over ? 28 : 34)));
     chat = new ChatView(context, look, new ChatView.Actions() {
@@ -89,34 +103,12 @@ final class ChatPlaces extends LinearLayout {
       public void again(Chat.Item i) {
         actions.again(i);
       }
+
+      public void copy(Chat.Item i, String text) {
+        actions.copy(i, text);
+      }
     });
     addView(chat, new LayoutParams(-1, 0, 1));
-  }
-
-  /** As high as its text, up to a limit; or as high as there is room. */
-  private static final class Sheet extends LinearLayout {
-    int most;
-
-    Sheet(Context c) {
-      super(c);
-    }
-
-    @Override
-    protected void onMeasure(int width, int height) {
-      if (most > 0 && MeasureSpec.getMode(height) != MeasureSpec.EXACTLY) height = MeasureSpec.makeMeasureSpec(Math.min(most, MeasureSpec.getSize(height)), MeasureSpec.AT_MOST);
-      super.onMeasure(width, height);
-    }
-  }
-
-  /** How much of the height the text may take when the chat is under it. */
-  private int room;
-  private boolean alone, onlySaid;
-
-  @Override
-  protected void onMeasure(int width, int height) {
-    room = MeasureSpec.getSize(height);
-    sheet.most = alone ? room : onlySaid ? ui.dp(over ? 76 : 100) : Math.round(room * 0.45f);
-    super.onMeasure(width, height);
   }
 
   void size(float sp) {
@@ -149,6 +141,13 @@ final class ChatPlaces extends LinearLayout {
     hub.changed();
   }
 
+  /** You put a text there yourself: it is in front. */
+  void toText() {
+    tab = TEXT;
+    version = AUTO;
+    hub.changed();
+  }
+
   void version(int id) {
     tab = TEXT;
     version = id;
@@ -162,12 +161,12 @@ final class ChatPlaces extends LinearLayout {
     if (version != AUTO && c.get(version) != null) return c.get(version);
     List<Chat.Item> texts = c.texts();
     if (texts.isEmpty() || s.live() && s.view().assistant() == Chat.NOBODY) return null;
-    // Said since, and not to an assistant: that belongs to the text, so it's what you said again.
+    // Dictated since: that belongs to the text, so it's what you said again.
     Chat.Item last = texts.get(texts.size() - 1);
     if (s.live()) return last; // What you say now is on its way to an assistant.
     for (int n = c.index(last.id) + 1; n < c.items.size(); n++) {
       Chat.Item i = c.items.get(n);
-      if (i.person() && i.handedTo == Chat.NOBODY && !i.sound && !i.text.isBlank()) return null;
+      if (i.person() && (i.handedTo == Chat.NOBODY || i.handedTo == Chat.BUILT_IN && !i.dictated.isEmpty()) && !i.sound && !i.text.isBlank()) return null;
     }
     return last;
   }
@@ -183,8 +182,44 @@ final class ChatPlaces extends LinearLayout {
     return null;
   }
 
-  /** stacked: there is room for both, the text above the chat. first: this bubble from its beginning. hint: said while there is nothing. */
-  void show(ChatHub.Shown s, boolean stacked, Chat.Item first, String hint) {
+  /** A line about the chat while the text is in front, or the other way round. tap null: nothing to do. */
+  record Line(String text, int color, Runnable tap) {}
+
+  /** What happens in the chat while the text is in front; null nothing. */
+  Line beside(ChatHub.Shown s) {
+    if (!textSeen || !talked) return null;
+    Chat c = s.chat();
+    if (s.live()) { // Your words stay in view.
+      List<Chat.Item> said = c.unsent();
+      ChatSession.Live l = s.view().live();
+      String words = ((said.isEmpty() ? "" : said.get(said.size() - 1).text) + (l == null ? "" : " " + l.text())).trim();
+      return words.isEmpty() ? null : new Line(words, look.muted(), this::toChat);
+    }
+    Chat.Item awaited = c.awaited();
+    if (awaited != null) return state(s, awaited);
+    Chat.Item said = along(c, shown(s));
+    return said == null ? null : new Line(Markdown.plain(said.text).replaceAll("\\s+", " "), look.over(Robots.color(getContext(), said.number)), this::toChat);
+  }
+
+  /** How a message stands that has no answer. */
+  Line state(ChatHub.Shown s, Chat.Item item) {
+    String who = hub.name(item.handedTo);
+    return switch (item.sent) {
+      case SENDING -> new Line(s.writing() ? tr("Writing it down, then it goes to %1$s", who) : item.why.isEmpty() ? tr("On its way to %1$s…", who) : tr("Goes to %1$s by itself: %2$s", who, item.why), look.muted(), null);
+      case THERE -> new Line(item.why.isEmpty() ? tr("%1$s is answering…", who) : tr("%1$s waits: %2$s", who, item.why), look.muted(), null);
+      case FAILED -> new Line(tr("%1$s: %2$s Tap to try again.", who, ChatView.sentence(item.why)), look.bad(), () -> hub.sendAgain(s.id(), item.request));
+      default -> null;
+    };
+  }
+
+  /** What is in front has been seen now. The other one keeps its dot; a short sentence that came with the text stands in the line above it. */
+  void seen(ChatHub.Shown s) {
+    Chat.Item said = textSeen && !s.live() ? along(s.chat(), shown(s)) : null;
+    hub.seen(s.id(), textSeen, chatSeen || said != null && said.text.length() <= 60);
+  }
+
+  /** few: only a few lines are seen. first: this bubble from its beginning. hint: said while there is nothing. */
+  void show(ChatHub.Shown s, boolean few, Chat.Item first, String hint) {
     Chat c = s.chat();
     ChatSession.View v = s.view();
     if (!s.id().equals(of)) {
@@ -196,47 +231,60 @@ final class ChatPlaces extends LinearLayout {
     news(s);
     boolean with = v != null && (v.assistant() != Chat.NOBODY || !v.into().isEmpty());
     talked = c.talk() || with || talked && s.live() && c.several();
-    boolean any = c.anyWords(), texts = !c.texts().isEmpty(), hasText = !talked || texts || !s.live() && any;
+    boolean any = c.anyWords(), texts = !c.texts().isEmpty(), hasText = !talked || texts || !s.live() && any && (c.own() || c.given() || c.notMade());
     int now = !talked ? TEXT : !hasText ? CHAT : tab != AUTO ? tab : auto(s);
     if (tab == AUTO) before = now;
-    boolean both = stacked && talked && hasText;
-    textSeen = hasText && (both || now == TEXT);
-    chatSeen = talked && (both || now == CHAT);
-
-    onlySaid = both && !texts;
-    alone = !both;
+    boolean tabs = talked && hasText;
+    textSeen = now == TEXT;
+    chatSeen = now == CHAT;
+    if (!over) {
+      tabBar.setVisibility(tabs ? VISIBLE : GONE);
+      if (tabs) tabBar(s);
+      Line line = beside(s);
+      note.setVisibility(line == null ? GONE : VISIBLE);
+      if (line != null) {
+        note.setText(line.text());
+        note.setTextColor(line.color());
+        note.setEllipsize(s.live() ? TextUtils.TruncateAt.START : TextUtils.TruncateAt.END);
+        note.setSingleLine(s.live());
+        if (!s.live()) note.setMaxLines(2);
+        note.setOnClickListener(line.tap() == null ? null : x -> line.tap().run());
+      }
+      ((LayoutParams) sheet.getLayoutParams()).topMargin = tabs ? ui.dp(8) : 0;
+    }
     // On the whole screen a short text is a short sheet.
-    boolean fill = !both && over;
-    size(sheet, fill);
-    size(words, fill);
+    size(sheet, over);
+    size(words, over);
     sheet.setVisibility(textSeen ? VISIBLE : GONE);
     if (textSeen) {
       Chat.Item shown = shown(s);
-      sheetHead(s, shown, talked && hasText && !both, any);
+      sheetHead(s, shown, tabs && over, any);
       if (shown == null) {
         Chat all = c.sheet(hub::name);
-        words.show(s.with(all, live(v, all)), over && !stacked, (version == SAID || both && !s.live()) && !all.items.isEmpty() ? all.items.get(0) : null, hint);
+        words.show(s.with(all, live(v, all)), few, (version == SAID || !few && !s.live()) && !all.items.isEmpty() ? all.items.get(0) : null, hint);
       } else {
         Chat one = new Chat();
         Chat.Item i = new Chat.Item();
         i.text = shown.text;
         i.id = VERSION + shown.id;
         one.items.add(i);
-        words.show(s.with(one, null), over && !stacked, i, "");
+        words.show(s.with(one, null), few, i, "");
       }
     }
     chat.setVisibility(chatSeen ? VISIBLE : GONE);
-    chatHead.setVisibility(chatSeen && (both || hasText) ? VISIBLE : GONE);
+    chatHead.setVisibility(chatSeen && tabs && over ? VISIBLE : GONE);
     if (chatSeen) {
-      if (chatHead.getVisibility() == VISIBLE) chatHead(s, !both);
-      chat.show(s, over && !stacked, first, hint);
+      if (chatHead.getVisibility() == VISIBLE) chatHead(s);
+      chat.show(s, few, first, hint);
     }
   }
 
   private static void size(View v, boolean fill) {
     LayoutParams l = (LayoutParams) v.getLayoutParams();
     if (l != null && l.weight == (fill ? 1 : 0) && l.width == -1) return;
-    v.setLayoutParams(fill ? new LayoutParams(-1, 0, 1) : new LayoutParams(-1, -2));
+    LayoutParams now = fill ? new LayoutParams(-1, 0, 1) : new LayoutParams(-1, -2);
+    if (l != null) now.topMargin = l.topMargin;
+    v.setLayoutParams(now);
   }
 
   /** The words being recognised go on at the end of the running text. */
@@ -250,7 +298,7 @@ final class ChatPlaces extends LinearLayout {
   /** An answer, or going on: then what is newest is shown again. */
   private void news(ChatHub.Shown s) {
     StringBuilder has = new StringBuilder(s.live() ? "live" + s.view().assistant() : "over");
-    for (Chat.Item i : s.chat().items) if (i.who == Chat.Who.ASSISTANT) has.append(' ').append(i.id);
+    for (Chat.Item i : s.chat().items) if (i.who == Chat.Who.ASSISTANT && !(i.insert && i.request.isEmpty() && (i.number == Chat.YOU || !s.live()))) has.append(' ').append(i.id);
     if (!had.contentEquals(has)) newest();
     had = has.toString();
   }
@@ -259,7 +307,9 @@ final class ChatPlaces extends LinearLayout {
   private int auto(ChatHub.Shown s) {
     if (s.live()) return CHAT;
     Chat c = s.chat();
+    if (c.kind() == Chat.Kind.CHAT && c.ownLast()) return TEXT; // Dictated since, for nobody else.
     Chat.Item awaited = c.awaited();
+    if (awaited != null && !awaited.dictated.isEmpty() && awaited.handedTo == Chat.BUILT_IN) return TEXT;
     if (awaited != null) return before != AUTO ? before : CHAT;
     Chat.Item last = null;
     for (Chat.Item i : c.items) if (i.who == Chat.Who.ASSISTANT) last = i;
@@ -271,7 +321,7 @@ final class ChatPlaces extends LinearLayout {
 
   // ------------------------------------------------------------------ the heads
 
-  private String builtSheet = "", builtChat = "";
+  private String builtSheet = "", builtChat = "", builtTabs = "";
 
   private void sheetHead(ChatHub.Shown s, Chat.Item shown, boolean tabs, boolean any) {
     List<Chat.Item> texts = s.chat().texts();
@@ -279,18 +329,20 @@ final class ChatPlaces extends LinearLayout {
     for (int n = 0; shown != null && n < texts.size(); n++) if (texts.get(n).id == shown.id) at = n + 1 + (any ? 1 : 0);
     String what = shown == null ? tr("What you said") : shown.title.isEmpty() ? hub.name(shown.number) : shown.title;
     boolean tools = !over && !s.live() && count > 0;
-    String key = tabs + what + at + "/" + count + s.live() + tools;
+    boolean dot = tabs && fresh(s, false);
+    String key = tabs + "" + talked + dot + what + at + "/" + count + s.live() + tools;
+    for (Chat.Item i : texts) key += "." + i.id;
     if (key.equals(builtSheet)) return;
     builtSheet = key;
     sheetHead.removeAllViews();
-    if (tabs) tabs(sheetHead, true, false);
-    else label(sheetHead, tr("Text"), 0xff8a6410);
+    if (tabs) tabs(sheetHead, true, dot);
+    else if (!talked) label(sheetHead, tr("Text"), 0xff8a6410);
     TextView name = ui.text(s.live() && count <= 1 ? "" : count > 1 ? what + " · " + tr("%1$d of %2$d", at, count) : what, 12.5f, paper.muted());
     name.setMaxLines(1);
     name.setEllipsize(TextUtils.TruncateAt.END);
-    name.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+    name.setGravity((!over && talked ? Gravity.START : Gravity.END) | Gravity.CENTER_VERTICAL);
     LayoutParams l = new LayoutParams(0, -1, 1);
-    l.leftMargin = ui.dp(8);
+    l.leftMargin = sheetHead.getChildCount() == 0 ? 0 : ui.dp(8);
     sheetHead.addView(name, l);
     int number = at;
     if (count > 1) {
@@ -334,17 +386,51 @@ final class ChatPlaces extends LinearLayout {
     sheetHead.addView(v, new LayoutParams(ui.dp(42), -1));
   }
 
-  private void chatHead(ChatHub.Shown s, boolean tabs) {
-    int with = s.live() ? s.view().assistant() : ChatRow.with(s.chat());
-    boolean ready = false;
-    for (Chat.Item i : s.chat().texts()) ready |= i.fresh;
-    String key = tabs + "|" + with + ready + (with == Chat.NOBODY ? "" : hub.name(with));
-    if (key.equals(builtChat)) return;
-    builtChat = key;
+  /** Something came there that you haven't seen: a text, or an answer in the chat. */
+  private static boolean fresh(ChatHub.Shown s, boolean text) {
+    for (Chat.Item i : s.chat().items) if (i.who == Chat.Who.ASSISTANT && i.fresh && i.insert == text) return true;
+    return false;
+  }
+
+  private void chatHead(ChatHub.Shown s) {
+    boolean ready = fresh(s, true);
+    if (builtChat.equals("" + ready)) return;
+    builtChat = "" + ready;
     chatHead.removeAllViews();
-    chatHead.setPadding(ui.dp(tabs ? 10 : 4), 0, 0, 0);
-    if (tabs) tabs(chatHead, false, ready);
-    else label(chatHead, with == Chat.NOBODY ? tr("Chat") : tr("Chat with %1$s", with == Chat.BUILT_IN ? tr("the assistant") : hub.name(with)), look.muted());
+    chatHead.setPadding(ui.dp(10), 0, 0, 0);
+    tabs(chatHead, false, ready);
+  }
+
+  private static String told(boolean text, boolean dot) {
+    return text ? dot ? tr("A text is ready. Show it") : tr("Text") : dot ? tr("Chat") + ", " + tr("New answer") : tr("Chat");
+  }
+
+  /** On the whole screen the two are chosen like the pages of the app: half the width each. */
+  private void tabBar(ChatHub.Shown s) {
+    String key = textSeen + "" + fresh(s, true) + fresh(s, false);
+    if (key.equals(builtTabs)) return;
+    builtTabs = key;
+    tabBar.removeAllViews();
+    for (boolean t : new boolean[] {true, false}) {
+      boolean on = t == textSeen, dot = !on && fresh(s, t);
+      LinearLayout tab = ui.vertical();
+      TextView w = ui.text((t ? tr("Text") : tr("Chat")) + (dot ? " ●" : ""), 15, on ? look.text() : dot ? Ui.TEAL : look.muted());
+      w.setTypeface(Ui.MEDIUM);
+      w.setGravity(Gravity.CENTER);
+      tab.addView(w, new LayoutParams(-1, ui.dp(42)));
+      View line = new View(getContext());
+      line.setBackground(ui.shape(on ? Ui.TEAL : 0, 0, 2));
+      tab.addView(line, new LayoutParams(-1, ui.dp(3)));
+      tab.setSelected(on);
+      tab.setContentDescription(told(t, dot));
+      if (!on) tab.setOnClickListener(v -> pick(t));
+      tabBar.addView(tab, new LayoutParams(0, -2, 1));
+    }
+  }
+
+  private void pick(boolean text) {
+    tab = text ? TEXT : CHAT;
+    hub.changed();
   }
 
   private void label(LinearLayout to, String text, int color) {
@@ -354,25 +440,22 @@ final class ChatPlaces extends LinearLayout {
     to.addView(t, new LayoutParams(-2, -1));
   }
 
-  /** ready: a text came that you haven't seen. */
-  private void tabs(LinearLayout to, boolean text, boolean ready) {
+  /** text: it is in front. dot: something new is in the other one. */
+  private void tabs(LinearLayout to, boolean text, boolean dot) {
     int ink = text ? paper.text() : look.text(), page = text ? paper.back() : ChatLook.ON;
     for (boolean t : new boolean[] {true, false}) {
       boolean on = t == text;
-      TextView v = ui.text((t ? tr("Text") : tr("Chat")) + (t && ready ? " ●" : ""), 12.5f, on ? page : t && ready ? ChatLook.YOU : text ? paper.muted() : look.muted());
+      TextView v = ui.text((t ? tr("Text") : tr("Chat")) + (!on && dot ? " ●" : ""), 12.5f, on ? page : dot ? text ? 0xff8a6410 : ChatLook.YOU : text ? paper.muted() : look.muted());
       v.setTypeface(Ui.BOLD);
       v.setGravity(Gravity.CENTER);
       v.setPadding(ui.dp(10), 0, ui.dp(10), 0);
       if (on) v.setBackground(ui.shape(ink, 0, 11));
       v.setSelected(on);
-      v.setContentDescription(!t ? tr("Chat") : ready ? tr("A text is ready. Show it") : tr("Text"));
+      v.setContentDescription(told(t, !on && dot));
       v.setMinWidth(ui.dp(44));
       LayoutParams l = new LayoutParams(-2, ui.dp(21));
       l.leftMargin = to.getChildCount() == 0 ? 0 : ui.dp(3);
-      if (!on) v.setOnClickListener(x -> {
-        tab = t ? TEXT : CHAT;
-        hub.changed();
-      });
+      if (!on) v.setOnClickListener(x -> pick(t));
       // The word is small, its place to tap isn't.
       to.addView(v, l);
     }

@@ -333,7 +333,7 @@ final class CloudPages {
     rows.addView(ui.divider());
     rows.addView(ui.row(tr("Change the password"), null, null, v -> password()));
     rows.addView(ui.divider());
-    rows.addView(ui.row(tr("Sign out"), tr("On this phone. Your recordings stay."), null, v -> signOut()));
+    rows.addView(ui.row(tr("Sign out"), tr("On this phone. Your history stays."), null, v -> signOut()));
     rows.addView(ui.divider());
     LinearLayout gone = ui.row(tr("Delete the account"), tr("With what's left of its credits"), null, v -> delete());
     ((TextView) ((LinearLayout) gone.getChildAt(0)).getChildAt(0)).setTextColor(Ui.WARN);
@@ -556,7 +556,7 @@ final class CloudPages {
     boolean keys = Cloud.on() && OpenRouter.savedKey(a);
     new AlertDialog.Builder(a)
         .setTitle(tr("Delete the account?"))
-        .setMessage(tr("Your name, devices, usage and remaining credits are deleted on the server. It can't be undone. Your recordings on this phone stay.") + (keys ? "\n\n" + tr("The app then goes on with your own keys.") : ""))
+        .setMessage(tr("Your name, devices, usage and remaining credits are deleted on the server. It can't be undone. Your history on this phone stays.") + (keys ? "\n\n" + tr("The app then goes on with your own keys.") : ""))
         .setPositiveButton(tr("Delete"), (d, w) -> act(() -> {
           Cloud.deleteAccount();
           if (keys) Cloud.mode(Cloud.KEYS);
@@ -567,7 +567,7 @@ final class CloudPages {
 
   /** What leaves the phone, as it is set up now. */
   static String facts() {
-    String here = tr("• Your recordings, words and templates stay on this phone.");
+    String here = tr("• Your history, words and templates stay on this phone.");
     String own =
         tr("• With your own keys nothing goes through a server of this app. To write down what you said, your recording goes straight to OpenRouter with your key, and on to the speech model's provider. If you have templates, the text goes the same way to Jev, a fast model that picks the template you named, with your template names. When you give it to the built-in assistant, it goes to the text model, with what you told Dictate & Delegate about you, your words, the template you named and what you attached.\n• With an assistant chosen, the text also goes to Jev when it ends with your send word, to tell whether you meant it.\n• While you record, the sound goes to the live service: Soniox with your key, or ElevenLabs through OpenRouter. What is translated or read aloud goes through OpenRouter to the models that do it.\n• With your own Anthropic key, the built-in assistant goes straight to Anthropic instead.");
     String cloud =

@@ -84,7 +84,7 @@ final class HistoryStore extends SQLiteOpenHelper {
     values.put("payload", entry.json.toString());
     if (getWritableDatabase()
             .insertWithOnConflict("history", null, values, SQLiteDatabase.CONFLICT_REPLACE)
-        < 0) throw new java.io.IOException(tr("Could not save your recordings."));
+        < 0) throw new java.io.IOException(tr("Could not save your history."));
   }
 
   HistoryEntry get(String id) throws Exception {

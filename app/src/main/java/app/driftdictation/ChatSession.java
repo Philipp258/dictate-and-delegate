@@ -305,12 +305,13 @@ final class ChatSession implements SpeechLine.Events {
   }
 
   /** You have seen what's in it. */
-  void seen() {
+  void seen(boolean texts, boolean talk) {
     parts.run(
         () -> {
           boolean any = false;
           for (Chat.Item i : chat.items) {
-            any |= i.fresh;
+            if (!i.fresh || !(i.insert ? texts : talk)) continue;
+            any = true;
             i.fresh = false;
           }
           if (any) changed(false);

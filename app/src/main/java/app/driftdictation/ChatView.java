@@ -38,6 +38,9 @@ final class ChatView extends FrameLayout {
 
     /** A mark under it was tapped: what it says is tried again. */
     void again(Chat.Item i);
+
+    /** The copy button of a message: all of its text. */
+    void copy(Chat.Item i, String text);
   }
 
   /** A bubble on the screen. It stays while its words grow, so nothing above or in it moves. */
@@ -65,6 +68,7 @@ final class ChatView extends FrameLayout {
   private final Map<String, String> files = new HashMap<>();
   private float size = 15;
   private boolean atEnd = true, small;
+  private Chat shown = new Chat();
   /** Shown from its beginning: the last row, when it is an answer, or the one asked for. */
   private View from;
 
@@ -108,6 +112,7 @@ final class ChatView extends FrameLayout {
   void show(ChatHub.Shown s, boolean few, Chat.Item first, String hint) {
     if (few != small) atEnd = true;
     small = few;
+    shown = s.chat();
     list.setPadding(0, ui.dp(few ? 1 : 4), 0, ui.dp(few ? 1 : 8));
     ChatSession.Live live = s.view() == null ? null : s.view().live();
     List<Integer> order = new ArrayList<>();
@@ -233,7 +238,7 @@ final class ChatView extends FrameLayout {
   /** Everything about it but its words. */
   private String key(ChatHub.Shown s, Chat.Item i) {
     boolean last = lastOf(s.chat(), i);
-    return i.who + "|" + i.number + "|" + !i.tr.isEmpty() + "|" + i.trWaits + "|" + i.trFailed + "|" + i.sent + "|" + i.why + "|" + i.heard + "|" + i.insert + (i.insert ? i.title + follows(s.chat(), i) : "") + "|" + small + s.live() + "|" + last + "|" + (last ? along(i) : "") + "|"
+    return i.who + "|" + i.number + "|" + !i.tr.isEmpty() + "|" + i.trWaits + "|" + i.trFailed + "|" + i.request + i.sent + "|" + i.why + "|" + i.heard + "|" + i.insert + (i.insert ? i.title + follows(s.chat(), i) : "") + "|" + small + s.live() + "|" + last + "|" + (last ? along(i) : "") + "|" + copies(s, i) + "|"
         + (i.who == Chat.Who.GAP ? hub.filling(s.id(), i) + "." + s.writing() + "." + i.from + "." + i.to : "") + "|" + (i.who == Chat.Who.ASSISTANT ? Robots.image(getContext(), i.number) + "." + Robots.color(getContext(), i.number) : "");
   }
 
@@ -344,18 +349,46 @@ final class ChatView extends FrameLayout {
     if (i.trWaits && i.tr.isEmpty()) bubble.addView(small(tr("Translating…"), look.dim()));
     // While it's recorded yours has its whole width at once: its words begin where they'll stay.
     boolean whole = me && (small || s.live());
-    column.addView(bubble, new LinearLayout.LayoutParams(whole ? -1 : -2, -2));
-    ((LinearLayout.LayoutParams) bubble.getLayoutParams()).gravity = me ? Gravity.END : Gravity.START;
+    // Beside a message its copy button; its place is free beside the others, so all are as wide.
+    int side = small && s.live() ? 0 : ui.dp(small ? 34 : 40);
+    boolean copies = copies(s, i);
+    LinearLayout beside = ui.horizontal();
+    beside.setGravity(Gravity.BOTTOM);
+    LinearLayout.LayoutParams b = new LinearLayout.LayoutParams(whole ? 0 : -2, -2, 1);
+    if (me) {
+      if (copies) beside.addView(copy(w, true), new LinearLayout.LayoutParams(side, side));
+      else b.leftMargin = side;
+    } else if (!copies) b.rightMargin = side;
+    beside.addView(bubble, b);
+    if (!me && copies) beside.addView(copy(w, false), new LinearLayout.LayoutParams(side, side));
+    column.addView(beside, new LinearLayout.LayoutParams(whole ? -1 : -2, -2));
+    ((LinearLayout.LayoutParams) beside.getLayoutParams()).gravity = me ? Gravity.END : Gravity.START;
     marks(s, i, column, me);
     bubble.setOnClickListener(v -> tapped(w, v));
     bubble.setOnLongClickListener(v -> tapped(w, v));
     if (robot && !small) links(w.text);
     LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(0, -2, 1);
-    if (me) l.leftMargin = ui.dp(small ? 0 : 44);
-    else l.rightMargin = ui.dp(small ? 0 : 28);
     line.addView(column, l);
     w.view = line;
     return w;
+  }
+
+  /** While you talk, the few lines are for the words alone. */
+  private boolean copies(ChatHub.Shown s, Chat.Item i) {
+    return !(small && s.live()) && !s.chat().message(i, hub::name).isEmpty();
+  }
+
+  /** Yours is quieter: you rarely want your own message back. */
+  private ImageView copy(Row w, boolean me) {
+    ImageView v = new ImageView(getContext());
+    v.setImageResource(R.drawable.i_copy);
+    v.setColorFilter(me ? look.dim() : look.muted());
+    int in = ui.dp((small ? 9 : 11) + (me ? 2 : 0));
+    v.setPadding(in, in, in, in);
+    v.setContentDescription(tr("Copy"));
+    v.setTooltipText(tr("Copy"));
+    v.setOnClickListener(x -> actions.copy(w.item, shown.message(w.item, hub::name)));
+    return v;
   }
 
   private boolean tapped(Row w, View v) {

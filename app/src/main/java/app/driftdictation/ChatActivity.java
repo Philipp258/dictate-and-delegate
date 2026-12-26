@@ -96,6 +96,10 @@ public final class ChatActivity extends Activity implements ChatRow.Host {
         ChatPanel.again(hub, id, i);
       }
 
+      public void copy(Chat.Item i, String text) {
+        copied(i, text);
+      }
+
       public void sheet() {}
     });
     places.size(16);
@@ -168,12 +172,12 @@ public final class ChatActivity extends Activity implements ChatRow.Host {
     ChatHub.Shown s = id.isEmpty() ? null : hub.of(id);
     main.removeCallbacks(tick);
     if (s == null) {
-      title.setText(tr("Recording"));
+      title.setText("");
       under.setText("");
       problem.setVisibility(View.GONE);
       places.setVisibility(View.GONE);
       empty.setVisibility(View.VISIBLE);
-      empty.setText(id.isEmpty() ? tr("Starting…") : tr("This recording was deleted."));
+      empty.setText(id.isEmpty() ? tr("Starting…") : tr("This was deleted."));
       if (!id.isEmpty()) return;
       if (++waited > 12) finish(); // It didn't begin; why was said.
       else main.postDelayed(tick, 300);
@@ -182,11 +186,10 @@ public final class ChatActivity extends Activity implements ChatRow.Host {
     boolean was = front.equals(id);
     front = id;
     hub.seenNow.add(id);
-    hub.seen(id);
     if (!was) hub.changed();
-    title.setText(s.live() ? tr("Recording") : title(s.chat(), s.entry()));
+    title.setText(s.live() ? hub.kind(s) : title(s.chat(), s.entry()));
     String how = ChatRow.how(hub, s);
-    under.setText(s.live() ? how.isEmpty() ? tr("Written down by %1$s", TalkAccess.name(this)) : how : DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(new Date(s.entry().created())) + (s.recordedMs() > 0 ? " · " + ChatRow.clock(s.recordedMs()) : ""));
+    under.setText(s.live() ? how.isEmpty() ? tr("Written down by %1$s", TalkAccess.name(this)) : how : hub.kind(s) + " · " + DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(new Date(s.entry().created())) + (s.recordedMs() > 0 ? " · " + ChatRow.clock(s.recordedMs()) : ""));
     String wrong = s.problem();
     if (s.writing()) wrong = s.waits().isEmpty() ? "" : tr("Trying again: %1$s", s.waits());
     problem.setText(s.again() ? wrong + " " + tr("Tap to try again.") : wrong);
@@ -197,7 +200,8 @@ public final class ChatActivity extends Activity implements ChatRow.Host {
     });
     empty.setVisibility(View.GONE);
     places.setVisibility(View.VISIBLE);
-    places.show(s, true, null, s.live() ? tr("Say something. It's written down here.\n\nTap a robot to have it do something with what you say: it gets it when you tap Send or Stop.") : ChatPanel.hint(s));
+    places.show(s, false, null, s.live() ? tr("Say something. It's written down here.\n\nTap a robot to have it do something with what you say: it gets it when you tap Send or Stop.") : ChatPanel.hint(s));
+    places.seen(s);
     row.show(s);
     if (s.live()) main.postDelayed(tick, 1000);
   }
@@ -210,7 +214,7 @@ public final class ChatActivity extends Activity implements ChatRow.Host {
         String t = i.text.replaceAll("\\s+", " ").trim();
         return t.length() > 60 ? t.substring(0, 60) + "…" : t;
       }
-    return tr("Recording");
+    return ChatHub.kind(c.kind());
   }
 
   // ------------------------------------------------------------------ the row
@@ -249,7 +253,11 @@ public final class ChatActivity extends Activity implements ChatRow.Host {
     ChatHub.Shown s = hub.of(id);
     if (s == null) return;
     Chat.Item i = places.shown(s);
-    DictationService.copy(this, ChatPanel.text(hub, s, i));
+    copied(i, ChatPanel.text(hub, s, i));
+  }
+
+  private void copied(Chat.Item i, String text) {
+    DictationService.copy(this, text);
     hub.took(i);
     Toast.makeText(this, tr("Copied"), Toast.LENGTH_SHORT).show();
   }
@@ -261,7 +269,7 @@ public final class ChatActivity extends Activity implements ChatRow.Host {
     Chat.Item shown = places.shown(s);
     ask(tr("Change the text"), ChatPanel.text(hub, s, shown), t -> {
       hub.text(id, Chat.YOU, "", t, shown == null ? 0 : shown.id);
-      if (shown == null || shown.number != Chat.YOU) places.newest();
+      if (shown == null || shown.number != Chat.YOU) places.toText();
     });
   }
 
@@ -304,11 +312,9 @@ public final class ChatActivity extends Activity implements ChatRow.Host {
         x -> {
           if (x.getItemId() == 3) {
             hub.text(id, i.number, "", i.text, 0);
-            places.newest();
+            places.toText();
           } else if (x.getItemId() == 1) {
-            DictationService.copy(this, i.text + (i.tr.isEmpty() ? "" : "\n" + i.tr));
-            hub.took(i);
-            Toast.makeText(this, tr("Copied"), Toast.LENGTH_SHORT).show();
+            copied(i, i.text + (i.tr.isEmpty() ? "" : "\n" + i.tr));
           } else edit(i);
           return true;
         });
@@ -371,9 +377,18 @@ public final class ChatActivity extends Activity implements ChatRow.Host {
     }
   }
 
+  private String title(String id) {
+    ChatHub.Shown s = hub.of(id);
+    return switch (s == null ? Chat.Kind.DICTATION : s.chat().kind()) {
+      case DICTATION -> tr("Delete this dictation?");
+      case CHAT -> tr("Delete this chat?");
+      case CONVERSATION -> tr("Delete this conversation?");
+    };
+  }
+
   private void delete() {
     new AlertDialog.Builder(this)
-        .setTitle(tr("Delete this recording?"))
+        .setTitle(title(id))
         .setMessage(tr("Its text and its sound are deleted from this phone."))
         .setPositiveButton(
             tr("Delete"),

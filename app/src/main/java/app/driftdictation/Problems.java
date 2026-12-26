@@ -44,12 +44,12 @@ final class Problems {
   /** It wasn't written down (why: plain words with the real error). */
   static void notWritten(Context context, HistoryEntry e, String why) {
     boolean send = NoteFlow.meantForAssistant(e.json);
-    show(context, e, send ? tr("Not written down, not sent to %1$s", to(context, e)) : tr("Recording not written down"), why + " " + tr("The audio is kept: open it to retry."));
+    show(context, e, send ? tr("Not written down, not sent to %1$s", to(context, e)) : tr("What you said isn't written down"), why + " " + tr("The audio is kept: open it to retry."));
   }
 
   /** Words of a call that never reached its assistant (all written down): the user reads and sends them. */
   static void callWords(Context context, HistoryEntry e) {
-    show(context, e, tr("Words from a call not sent"), tr("Your last words in a call didn't reach %1$s. Open the recording to read and send them.", to(context, e)));
+    show(context, e, tr("Words from a call not sent"), tr("Your last words in a call didn't reach %1$s. Open it to read and send them.", to(context, e)));
   }
 
   /** A transcript from before 5.0 couldn't become a recording; its file stays. */
@@ -91,7 +91,7 @@ final class Problems {
 
   /** What a link kept to send couldn't be read when the app started. */
   static void linkStateLost(Context context, int assistant) {
-    show(context, "link:" + assistant, "", tr("Something for %1$s may be lost", Assistants.name(context, assistant)), tr("What was still on its way, in either direction, couldn't be read when the app started. Look at the last messages of your last call in your recordings."), "");
+    show(context, "link:" + assistant, "", tr("Something for %1$s may be lost", Assistants.name(context, assistant)), tr("What was still on its way, in either direction, couldn't be read when the app started. Look at the last messages of your last chat in the history."), "");
   }
 
   /** Written down, meant for an assistant, but too old to go by itself: the user reads it and sends it. */

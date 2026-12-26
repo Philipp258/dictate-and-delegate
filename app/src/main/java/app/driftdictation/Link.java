@@ -145,7 +145,7 @@ final class Link implements LinkClient.Listener {
     for (int other = 0; other < Assistants.COUNT; other++)
       if (other != assistant && ready(c, other) && link.equals(vault.get(Assistants.key(other, ADDRESS)))) throw new IOException(tr("%1$s uses this link already. Ask for one of its own.", Assistants.name(c, other)));
     if (ready(c, assistant) && link.equals(vault.get(Assistants.key(assistant, ADDRESS)))) return test(c, assistant);
-    if (ChatHub.get(c).callWith() == assistant) throw new IOException(tr("%1$s is chosen in the recording going on. Stop it first.", Assistants.name(c, assistant)));
+    if (ChatHub.get(c).callWith() == assistant) throw new IOException(tr("%1$s is in the chat going on. Stop it first.", Assistants.name(c, assistant)));
     String[] name = {null, "", ""}, key = {a.key()};
     LinkClient trial =
         client(
@@ -246,7 +246,7 @@ final class Link implements LinkClient.Listener {
 
   /** The link is used no more: what hasn't arrived becomes notes first. Throws when that isn't possible. */
   static void forget(Context c, int assistant) throws IOException {
-    if (ChatHub.get(c).callWith() == assistant) throw new IOException(tr("%1$s is chosen in the recording going on. Stop it first.", Assistants.name(c, assistant)));
+    if (ChatHub.get(c).callWith() == assistant) throw new IOException(tr("%1$s is in the chat going on. Stop it first.", Assistants.name(c, assistant)));
     synchronized (LINKS) {
       letGo(c, assistant);
       new Vault(c).remove(Assistants.key(assistant, ADDRESS));

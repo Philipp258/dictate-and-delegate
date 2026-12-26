@@ -624,7 +624,7 @@ public final class MainActivity extends Activity {
 
   /** Settings → Start and insert. */
   private void startSettingsPage() {
-    heading(tr("Settings"), tr("Start a recording"), tr("From any app, in one of two ways."));
+    heading(tr("Settings"), tr("How you start"), tr("From any app, in one of two ways."));
     tileCard(tr("Quick Settings tile"));
     volumeCard(tr("Hold a volume key"));
     if (!TalkAccessibility.enabled(this)) accessCard(tr("Permission for the volume key and Insert"));
@@ -963,7 +963,7 @@ public final class MainActivity extends Activity {
   private void forgetLink(int assistant) {
     new AlertDialog.Builder(this)
         .setTitle(tr("Forget this link?"))
-        .setMessage(tr("Nothing goes to %1$s any more until you paste a link again. Your recordings stay.", Assistants.name(this, assistant)))
+        .setMessage(tr("Nothing goes to %1$s any more until you paste a link again. Your history stays.", Assistants.name(this, assistant)))
         .setPositiveButton(
             tr("Forget it"),
             (d, w) ->
@@ -1145,7 +1145,7 @@ public final class MainActivity extends Activity {
       n = null;
     }
     if (n == null) {
-      heading(tr("Back"), tr("Recording not found"), null);
+      heading(tr("Back"), tr("Not found"), null);
       return;
     }
     HistoryEntry e = n.shown();
@@ -1203,7 +1203,7 @@ public final class MainActivity extends Activity {
     } catch (Exception ex) {
       entries = new ArrayList<>();
     }
-    if (entries.isEmpty()) ui.add(content, ui.text(tr("No recordings yet."), 15, Ui.MUTED), 16);
+    if (entries.isEmpty()) ui.add(content, ui.text(tr("Nothing yet."), 15, Ui.MUTED), 16);
     for (HistoryEntry e : entries) {
       LinearLayout card = ui.add(content, ui.card(Ui.BG, Ui.LINE), 10);
       LinearLayout head = ui.horizontal();
@@ -1482,7 +1482,7 @@ public final class MainActivity extends Activity {
   /** Settings → When something goes wrong: what goes to the assistant's address by itself, and everything on a tap. */
   private void problemsCard() {
     LinearLayout card = group(tr("If something doesn't work"));
-    entry(card, tr("What the app did"), tr("Each recording, step by step: how long it took, what failed"), () -> open("activity"));
+    entry(card, tr("What the app did"), tr("Each dictation and chat, step by step: how long it took, what failed"), () -> open("activity"));
     entry(card, tr("Connections"), tr("Each one over the internet: when, to whom, how long, what failed"), () -> open("netlog"));
     entry(card, tr("Report a problem"), tr("In public, on GitHub"), () -> openUrl(SOURCE_URL + "/issues"));
     if (!Link.ready(this, 0) && !Everything.waiting(this)) return;
@@ -1649,7 +1649,7 @@ public final class MainActivity extends Activity {
     if (isFinishing() || isDestroyed()) return;
     new AlertDialog.Builder(this)
         .setTitle(tr("Import settings?"))
-        .setMessage(tr("Your settings here are replaced by those in the file. Templates and words are added to yours. Keys, assistants and recordings stay as they are."))
+        .setMessage(tr("Your settings here are replaced by those in the file. Templates and words are added to yours. Keys, assistants and your history stay as they are."))
         .setPositiveButton(tr("Import"), (d, w) -> offMain(() -> {
           SettingsFile.apply(this, file);
           String said = I18n.plural(file.values().size(), "Imported %1$d setting.", "Imported %1$d settings.") + (file.keys() ? " " + tr("The keys in the file were left out: enter them by hand.") : "") + (file.skipped().isEmpty() ? "" : " " + tr("Skipped, as they had unexpected values: %1$s.", String.join(", ", file.skipped())));
@@ -1896,7 +1896,7 @@ public final class MainActivity extends Activity {
 
   /** Settings → Models & providers → Text-to-speech: the voice that reads the replies. */
   private void voicesPage() {
-    heading(tr("Back"), tr("Reading answers aloud"), tr("This voice reads answers aloud when you switch that on in a recording. Made for English; German works too, other languages aren't tried. Android's own voice expects English."));
+    heading(tr("Back"), tr("Reading answers aloud"), tr("This voice reads answers aloud when you switch that on in a chat. Made for English; German works too, other languages aren't tried. Android's own voice expects English."));
     String current = Voice.choice(prefs.getString(SendWord.VOICE, Voice.DEFAULT.id())).id();
     LinearLayout card = ui.add(content, ui.card(Ui.BG, 0), 12);
     card.setPadding(0, 0, 0, 0);
@@ -2678,7 +2678,7 @@ public final class MainActivity extends Activity {
               main.post(() -> home.show(first));
             }
           } catch (Exception ex) {
-            wrong = tr("Your recordings couldn't be read completely: %1$s", String.valueOf(ex.getMessage()));
+            wrong = tr("Your history couldn't be read completely: %1$s", String.valueOf(ex.getMessage()));
           }
           List<NoteList.Note> all = NoteList.group(entries);
           String why = wrong;
@@ -2732,7 +2732,7 @@ public final class MainActivity extends Activity {
     }
     content.addView(ui.back(tr("Back"), v -> goBack()));
     if (n == null) {
-      ui.add(content, ui.title(tr("This recording was deleted."), 22), 8);
+      ui.add(content, ui.title(tr("This was deleted."), 22), 8);
       return;
     }
     HistoryEntry e = n.shown();
@@ -2811,20 +2811,20 @@ public final class MainActivity extends Activity {
     entry(text, tr("Microphone"), microphoneLabel(), () -> open("sound"));
     entry(text, tr("Send by voice"), tr("Say “%1$s” and your assistant gets what you said", SendWord.words(prefs, SendWord.SEND_WORDS, SendWord.DEFAULT_SEND).stream().findFirst().orElse("–")), () -> open("send"));
     LinearLayout using = group(tr("In other apps"));
-    entry(using, tr("Start a recording"), startLabel(), () -> open("start"));
+    entry(using, tr("How you start"), startLabel(), () -> open("start"));
     boolean mic = microphone(), window = Settings.canDrawOverlays(this), insert = TalkAccessibility.enabled(this);
     entry(using, tr("Permissions"), !mic ? tr("Missing: the microphone") : !window ? tr("Missing: the small window over other apps") : !insert ? tr("Missing: Insert, which puts the text where you type") : tr("Everything is allowed"), () -> open("setup"));
     LinearLayout account = group(tr("Services and costs"));
     entry(account, tr("Services and keys"), servicesLabel(), () -> open("access"));
     entry(account, tr("Costs"), Cloud.on() ? tr("Your credits, and what used them") : tr("What each month cost"), () -> open(Cloud.on() ? "cloud" : "usage"));
     problemsCard();
-    LinearLayout data = group(tr("Your recordings and data"));
+    LinearLayout data = group(tr("Your history and data"));
     data.addView(keepAudioRow());
     entry(data, tr("Delete the kept sound"), tr("The texts stay"), this::deleteAudio);
-    entry(data, tr("Save settings to a file"), tr("For another phone or your Mac. Without keys, assistants and recordings."), () -> settingsFile(true));
+    entry(data, tr("Save settings to a file"), tr("For another phone or your Mac. Without keys, assistants and history."), () -> settingsFile(true));
     entry(data, tr("Load settings from a file"), tr("One saved on another phone or your Mac"), () -> settingsFile(false));
     entry(data, tr("What leaves your phone"), tr("Who gets your voice and your texts"), () -> new AlertDialog.Builder(this).setTitle(tr("What leaves your phone")).setMessage(CloudPages.facts()).setPositiveButton(tr("OK"), null).show());
-    entry(data, tr("Delete everything on this phone"), tr("Recordings, templates, keys, your assistants' links and settings"), this::deleteLocalData);
+    entry(data, tr("Delete everything on this phone"), tr("History, templates, keys, your assistants' links and settings"), this::deleteLocalData);
     // The title in warning colour: this one can't be undone.
     ((TextView) ((LinearLayout) ((LinearLayout) data.getChildAt(data.getChildCount() - 1)).getChildAt(0)).getChildAt(0)).setTextColor(Ui.WARN);
     LinearLayout about = group(tr("About"));

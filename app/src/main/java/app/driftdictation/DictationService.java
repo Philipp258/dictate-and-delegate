@@ -136,7 +136,7 @@ public final class DictationService extends Service {
   private Notification notification() {
     return new Notification.Builder(this, QuietNotifications.CHANNEL)
         .setSmallIcon(app.driftdictation.R.drawable.ic_mic)
-        .setContentTitle(tr("Writing down a recording"))
+        .setContentTitle(tr("Writing down what you said"))
         .setOngoing(true)
         .setOnlyAlertOnce(true)
         .build();
@@ -166,7 +166,7 @@ public final class DictationService extends Service {
     synchronized (NOTES) {
       try (HistoryStore h = new HistoryStore(context)) {
         HistoryEntry e = h.get(id);
-        if (e == null) throw new IOException(tr("This recording was deleted."));
+        if (e == null) throw new IOException(tr("This was deleted."));
         change.apply(e);
         h.save(e);
       }
@@ -309,7 +309,7 @@ public final class DictationService extends Service {
                       ? tr("It isn't written down yet.")
                       : d == NoteFlow.Delivery.SENDING
                           ? tr("It's being sent already.")
-                          : d == NoteFlow.Delivery.NONE ? tr("It isn't meant for an assistant.") : tr("It waits for you: open the recording to read it, then send it.");
+                          : d == NoteFlow.Delivery.NONE ? tr("It isn't meant for an assistant.") : tr("It waits for you: open it to read it, then send it.");
               return;
             }
             String request = e.json.optString("chiefRequest");
@@ -327,7 +327,7 @@ public final class DictationService extends Service {
     boolean again = claim[1] != null;
     int assistant = target[0];
     HistoryEntry entry = load(context, id);
-    if (entry == null) return tr("This recording was deleted.");
+    if (entry == null) return tr("This was deleted.");
     // chiefText: the user sent it from a redo's version, whose words go.
     String said = entry.json.optString("chiefText", entry.json.optString("original", entry.text()));
     long asked = SystemClock.elapsedRealtime();
@@ -578,9 +578,9 @@ public final class DictationService extends Service {
    */
   private void retryNote(String id) throws IOException {
     if (JOBS.containsKey(id)) return;
-    if (!recording(this, id).exists()) throw new IOException(tr("The audio of this recording is gone. Its text so far is in your recordings."));
+    if (!recording(this, id).exists()) throw new IOException(tr("Its sound is gone. The text so far is in the history."));
     HistoryEntry e = load(this, id);
-    if (e == null) throw new IOException(tr("This recording was deleted."));
+    if (e == null) throw new IOException(tr("This was deleted."));
     long now = System.currentTimeMillis();
     boolean again = e.json.has("transcribeFailed") || e.json.has("stoppedAt");
     if (again)
@@ -691,14 +691,14 @@ public final class DictationService extends Service {
       synchronized (NOTES) {
         entry = history.get(id);
       }
-      if (entry == null) throw new IOException(tr("This recording was deleted."));
+      if (entry == null) throw new IOException(tr("This was deleted."));
       if (entry.offset() == 0 && nothingRecorded(pcm)) {
         // A tap, or stopped before the microphone gave anything: like "no speech", also when Stop
         // trying came right after. Nothing to retry, so nothing "needs attention".
         NoteFlow.event(entry.json, System.currentTimeMillis(), "nothing recorded (" + pcm.length() * 1000 / AudioFiles.BYTES_PER_SECOND + " ms): not sent to the speech model");
         entry.json.put("offset", pcm.length() & ~1L);
       } else if (job.control.cancelled()) throw new OpenRouter.Cancelled(null);
-      if (!pcm.exists()) throw new IOException(tr("The audio of this recording is gone. Its text so far is in your recordings."));
+      if (!pcm.exists()) throw new IOException(tr("Its sound is gone. The text so far is in the history."));
       // Only silence (digital zeros, as from a muted or blocked microphone): not sent to the speech
       // model, which would only say "no speech" (a headphone jack's input once recorded zeros, and
       // every note said "No speech recognized"). A final result, like no speech: nothing to retry.
@@ -798,7 +798,7 @@ public final class DictationService extends Service {
       redo = !entry.recordingId().equals(entry.id());
       synchronized (NOTES) {
         // Deleted right after the last save: nothing of it is kept.
-        if (history.get(id) == null) throw new IOException(tr("This recording was deleted."));
+        if (history.get(id) == null) throw new IOException(tr("This was deleted."));
         if (!empty && redo) history.prefer(entry);
         new AudioArchive(this).retain(entry.recordingId(), pcm);
       }
@@ -853,7 +853,7 @@ public final class DictationService extends Service {
   private static void save(HistoryStore history, HistoryEntry entry) throws Exception {
     synchronized (NOTES) {
       HistoryEntry saved = history.get(entry.id());
-      if (saved == null) throw new IOException(tr("This recording was deleted."));
+      if (saved == null) throw new IOException(tr("This was deleted."));
       NoteFlow.merge(entry.json, saved.json);
       history.save(entry);
     }
@@ -877,7 +877,7 @@ public final class DictationService extends Service {
     if (!alive) return;
     boolean shown = !redo && ChatHub.get(this).written(job.id, failed);
     if (failed == null && !empty) {
-      if (!shown && !redo) Toast.makeText(this, tr("An earlier recording is written down. It's in your recordings."), Toast.LENGTH_LONG).show();
+      if (!shown && !redo) Toast.makeText(this, tr("What you said earlier is written down now. It's in the history."), Toast.LENGTH_LONG).show();
       // After Stop trying the text is kept (it was paid for), but nothing starts by itself. What
       // the note is for comes from the note: a retry from anywhere, or after the app was stopped,
       // goes on to the assistant it was meant for.

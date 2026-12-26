@@ -285,7 +285,7 @@ final class Attachments {
   private void put(String kind, String name, byte[] data, String suffix) throws Exception {
     File f = folder("pending");
     List<Item> list = read(f);
-    if (list.size() >= MAX_ITEMS) throw new IOException(tr("At most %1$d attachments per recording.", MAX_ITEMS));
+    if (list.size() >= MAX_ITEMS) throw new IOException(tr("At most %1$d attachments at once.", MAX_ITEMS));
     f.mkdirs();
     String file = System.currentTimeMillis() + "-" + list.size() + suffix;
     try (FileOutputStream out = new FileOutputStream(new File(f, file))) {

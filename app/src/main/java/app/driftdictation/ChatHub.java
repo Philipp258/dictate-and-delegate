@@ -264,6 +264,29 @@ final class ChatHub {
     };
   }
 
+  /** What a recording is called: by what it is, "Chat with Ada", "Dictation", "Conversation". */
+  String kind(Shown s) {
+    ChatSession.View v = s.view();
+    int with = v != null && v.assistant() != Chat.NOBODY ? v.assistant() : ChatRow.with(s.chat());
+    if (with != Chat.NOBODY) return tr("Chat with %1$s", with == Chat.BUILT_IN ? tr("the assistant") : name(with));
+    return kind(v != null && !v.into().isEmpty() && s.chat().kind() == Chat.Kind.DICTATION ? Chat.Kind.CONVERSATION : s.chat().kind());
+  }
+
+  static String kind(Chat.Kind k) {
+    return switch (k) {
+      case DICTATION -> tr("Dictation");
+      case CHAT -> tr("Chat");
+      case CONVERSATION -> tr("Conversation");
+    };
+  }
+
+  /** The one being recorded, "" none. */
+  String kindNow() {
+    Recording r = now;
+    Shown s = r == null ? null : of(r.id);
+    return s == null ? "" : kind(s);
+  }
+
   String name(int assistant) {
     return assistant == Chat.YOU ? tr("Changed by you") : assistant == Chat.BUILT_IN ? tr("Built-in assistant") : Assistants.name(app, assistant);
   }
@@ -300,7 +323,7 @@ final class ChatHub {
     folder(app).mkdirs();
     boolean more = goOn != null && !goOn.isEmpty();
     HistoryEntry e = more ? DictationService.load(app, goOn) : null;
-    if (more && e == null) throw new IOException(tr("This recording was deleted."));
+    if (more && e == null) throw new IOException(tr("This was deleted."));
     if (more && DictationService.transcribing(goOn)) throw new IOException(tr("It's still being written down."));
     if (e == null) e = HistoryEntry.create(java.util.UUID.randomUUID().toString(), new Profile(prefs).fixedModel(), 0);
     Chat chat = chat(e);
@@ -780,7 +803,7 @@ final class ChatHub {
       if (saved) keepSound(r.id, r.part, r.pcm);
     }
     now = null;
-    if (!saved) problem(r.id, tr("Recording"), r.saveError);
+    if (!saved) problem(r.id, tr("Not saved"), r.saveError);
     else if (!cut.isEmpty()) problem(r.id, tr("The recording ended by itself"), tr("%1$s What was said until then is kept.", cut));
     Link.cool(app);
     if (saved && whole) {
@@ -1017,6 +1040,7 @@ final class ChatHub {
               Shown s = of(id);
               BuiltIn.Answer a = BuiltIn.ask(app, s.chat(), request, aloud, this::name);
               record(id, a);
+              if (a.parts().isEmpty()) throw new IOException(tr("The text model returned nothing. Try again."));
               run(() -> {
                 for (BuiltIn.Part p : a.parts()) answer(id, request, Chat.BUILT_IN, 0, p.text(), p.insert(), p.title(), false);
               });
@@ -1139,7 +1163,12 @@ final class ChatHub {
                 if (of.isEmpty()) for (Chat.Item i : c.items) if (i.person() && !i.sound && !i.text.isBlank()) of.add(i);
                 if (of.isEmpty()) return;
                 request[0] = next(id, c);
-                for (Chat.Item i : of) hand(i, request[0], to);
+                for (Chat.Item i : of) {
+                  if (i.request.isEmpty() && i.dictated.isEmpty()) i.dictated = request[0];
+                  hand(i, request[0], to);
+                }
+                // A stretch that isn't written down yet belongs to that text, also when it can't go along.
+                for (Chat.Item i : c.items) if (i.who == Chat.Who.GAP && i.request.isEmpty() && i.dictated.isEmpty()) i.dictated = request[0];
                 if (later) for (Chat.Item i : c.items) if ((i.job || i.who == Chat.Who.GAP) && (i.request.isEmpty() || asked != null && i.request.equals(asked.optString("request")))) hand(i, request[0], to);
                 text[0] = Chat.said(of, Chat::english, true);
                 at[0] = of.get(0).at;
@@ -1329,18 +1358,19 @@ final class ChatHub {
         });
   }
 
-  void seen(String id) {
+  /** You saw what assistants put there: the texts, the chat. */
+  void seen(String id, boolean texts, boolean talk) {
     Recording r = now;
     if (r != null && r.id.equals(id)) {
-      r.session.seen();
+      r.session.seen(texts, talk);
       return;
     }
     run(
         () -> {
           Shown s = of(id);
           boolean any = false;
-          if (s != null) for (Chat.Item i : s.chat().items) any |= i.fresh;
-          if (any) change(id, c -> c.items.forEach(i -> i.fresh = false));
+          if (s != null) for (Chat.Item i : s.chat().items) any |= i.fresh && (i.insert ? texts : talk);
+          if (any) change(id, c -> c.items.forEach(i -> i.fresh &= !(i.insert ? texts : talk)));
           cancel(id);
         });
   }

@@ -36,7 +36,7 @@ public final class DictationTile extends TileService {
     tile.setLabel(tr("Dictate & Delegate"));
     tile.setSubtitle(recording ? tr("Tap to stop") : tr("Tap to record"));
     tile.setState(recording ? Tile.STATE_ACTIVE : Tile.STATE_INACTIVE);
-    tile.setContentDescription(recording ? tr("Stop recording") : tr("Start recording"));
+    tile.setContentDescription(recording ? tr("Tap to stop") : tr("Tap to record"));
     tile.updateTile();
   }
 

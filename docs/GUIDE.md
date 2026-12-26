@@ -4,12 +4,14 @@ This guide is for the Android app, from version 5.0. The Mac app has its own pag
 
 ## The idea
 
-You start a recording and what is said is written down while you talk. It has two places:
+You start, and what is said is written down while you talk. It has two places:
 
-- **The text**, on a light sheet: exactly what Insert and Copy take. At first it is what you said. An assistant can put another text there, and so can you by changing it.
-- **The chat**, with bubbles: what you and an assistant say to each other, and what other people say. It is only there when somebody else is in the recording.
+- **The text**, on a light sheet: exactly what Insert and Copy take. When you dictate it is what you said. An assistant can put another text there, and so can you by changing it. What you say to an assistant isn't put there: it's a message in the chat, with a copy button beside it.
+- **The chat**, with bubbles: what you and an assistant say to each other, and what other people say. It is only there when somebody else is in it.
 
-There are no separate modes. Dictating, tidying up a text, talking with an assistant, a conversation in two languages and subtitles are the same recording with different things switched on.
+When there are both, **Text** and **Chat** are two tabs, in the small window and on the whole screen; a dot on one says that something new is in it.
+
+There are no separate modes. Dictating, tidying up a text, talking with an assistant, a conversation in two languages and subtitles are the same thing with different parts switched on. The app calls it by what it is: a dictation, a chat with your assistant, or a conversation.
 
 ## Set up
 
@@ -33,9 +35,9 @@ The window has one row of buttons, and below it what was said last. Its size nev
 | **Microphone and sound** | What it hears. Tap to hear what the phone plays too, a video or a video call (not phone or WhatsApp calls, Android keeps those to itself). Android asks each time. |
 | **Globe** | Translation on or off |
 | **Robots** | Your assistants. Tap one and it joins the chat. |
-| **✕** | Ends the recording. It stays in Recordings and goes to nobody. |
+| **✕** | Ends the recording. It stays in the history and goes to nobody. |
 
-**After Stop** the text you saw while talking is the text, and the window offers **Insert** and **Copy**. Tap **Clean up**, or one of your own assistants, to hand it over.
+**After Stop** the text you saw while talking is the text, and the window offers **Insert** and **Copy**. Tap **Clean up**, or one of your own assistants, to hand it over. If it was said to an assistant, the window shows the chat.
 
 Only you end a recording. If the app or the phone goes down, what was recorded is written down at the next start.
 
@@ -56,14 +58,15 @@ Once an assistant is in the chat, the row changes:
 - **The speech bubble** reads its answers aloud. It waits for silence and never interrupts anyone. Two words of yours stop it; what you didn't hear isn't played later, the assistant is told how far you heard.
 - **Stop** hands over the rest and ends. Tap the robot again to let the assistant go first.
 
-Answers appear in the chat. A text an assistant made for you is on the sheet instead, and the chat only has a sign with its name; tap it to see the text. While you're talking, your words stay in view and a line says that there's something new.
+Answers appear in the chat. A text an assistant made for you is on the sheet instead, and the chat only has a sign with its name; tap it to see the text. While you're talking, your words stay in view and a dot says that there's something new.
 
 ### Afterwards
 
-**Text** and **Chat** in the small window switch between the two; made larger, and in the full screen, you see both. The window shows the text when an answer brought one, and the chat when the answer is talk.
+**Text** and **Chat** switch between the two. The text is in front when you dictated or an answer brought one, the chat when the answer is talk; a line above the text says what the assistant wrote with it. The button beside a message copies all of it. If there is no text to insert, there is only the chat. What you dictated and then gave to the built-in assistant can still be inserted as you said it, also if it fails.
 
 **Insert** and **Copy** take what stands on the sheet. Beside it stands what it is, for example "Email to Mr. Weber · 2 of 2"; the arrows go to the versions before it, and the first is always what you said. A second Insert replaces the first, as long as that still stands where it was put. In the full screen the pencil changes the text, which makes another version, and holding an answer offers **Use as the text**.
- The small microphone lets you say more, in the same chat. An answer that comes later is in the recording when you open it; the app sends no notifications about answers.
+
+The small microphone lets you say more, in the same chat. An answer that comes later is in the chat when you open it from the history; the app sends no notifications about answers.
 
 If a message can't be sent, the chat says why. It goes by itself for 15 minutes; after that it waits for your tap. It never arrives twice.
 
@@ -81,7 +84,7 @@ The app records all the same and says so. What was said is written down once the
 
 📎 adds what you copied, images, PDFs or text files (several at once, up to 10 MB each) for the assistant: in the expanded window, and in the full screen. They stay on the phone for 7 days, like the sound.
 
-## Recordings
+## History
 
 One list for everything, also what earlier versions kept as notes, calls, conversations and live transcripts. Open one to read, copy, edit, share or delete it, to say more, or to give it to an assistant. The menu's **Sound, costs and log** shows what each step cost and why something failed, and writes the recording down again with a more accurate model while its sound is kept.
 
@@ -93,11 +96,11 @@ One list for everything, also what earlier versions kept as notes, calls, conver
 - **In other apps:** how a recording starts (the tile, or holding a volume key), and what the app is allowed to do.
 - **Services and costs:** cloud or own keys, all keys in one place (OpenRouter; Soniox and Anthropic are optional), what is used for what (writing down while you talk, writing down what was missed, the built-in assistant, reading aloud), and what it cost. The live service is billed by the minute, also through silences of up to about two and a half minutes; after that it is disconnected until someone speaks.
 - **If something doesn't work:** what the app did in each recording, its connections, reporting a problem, and what your assistant is told about problems.
-- **Your recordings and data:** keeping the sound, settings to and from a file, what leaves your phone, deleting.
+- **Your history and data:** keeping the sound, settings to and from a file, what leaves your phone, deleting.
 
 ## Data
 
-Everything Dictate & Delegate keeps is on the phone, in its private storage, which other apps can't read and which isn't backed up. Your keys and your assistants' links are also encrypted with a key in Android's Keystore; recordings and templates are not, so the app opens quickly however many there are. Settings → **Your recordings and data**: **Keep the sound for 7 days** (on by default) keeps their sound, to share it or write them down again, at most 1 GB (about nine hours; less on a full phone), and **Delete the kept sound** keeps text and costs. **Delete everything on this phone** removes recordings, templates, words, About you, your keys, your assistants' links and settings from the phone; your accounts at OpenRouter and Anthropic and what your assistants already have stay as they are. Dictate & Delegate's own language follows the system or Settings → **Language of the app**.
+Everything Dictate & Delegate keeps is on the phone, in its private storage, which other apps can't read and which isn't backed up. Your keys and your assistants' links are also encrypted with a key in Android's Keystore; recordings and templates are not, so the app opens quickly however many there are. Settings → **Your history and data**: **Keep the sound for 7 days** (on by default) keeps their sound, to share it or write them down again, at most 1 GB (about nine hours; less on a full phone), and **Delete the kept sound** keeps text and costs. **Delete everything on this phone** removes recordings, templates, words, About you, your keys, your assistants' links and settings from the phone; your accounts at OpenRouter and Anthropic and what your assistants already have stay as they are. Dictate & Delegate's own language follows the system or Settings → **Language of the app**.
 
 **With a cloud:** what you record and give to the built-in assistant goes through the server you were invited to, and from there to the same providers. The server keeps no speech and no text, only your name, your devices, and how many credits were used when and for what. Recordings stay on the phone.
 

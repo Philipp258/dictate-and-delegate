@@ -54,6 +54,8 @@ final class Chat {
     int part;
     /** It is being written down once more: what comes back takes its place. */
     boolean job;
+    /** It was dictated for nobody and given to an assistant after Stop, in this message ("" it wasn't): what was given together is one text of yours. */
+    String dictated = "";
     /** Not said: it hands over the recording's sound. */
     boolean sound;
 
@@ -105,6 +107,7 @@ final class Chat {
       if (part > 0) o.put("part", part);
       if (job) o.put("job", true);
       if (sound) o.put("sound", true);
+      put(o, "dictated", dictated);
       if (trWaits) o.put("trWaits", true);
       if (handedTo != NOBODY) o.put("handedTo", handedTo);
       if (sent != Sent.NO) o.put("sent", sent.name());
@@ -139,6 +142,7 @@ final class Chat {
       i.part = o.optInt("part");
       i.job = o.optBoolean("job");
       i.sound = o.optBoolean("sound");
+      i.dictated = o.optString("dictated");
       i.trWaits = o.optBoolean("trWaits");
       i.handedTo = o.optInt("handedTo", NOBODY);
       i.sent = value(Sent.class, o.optString("sent"), Sent.NO);
@@ -311,8 +315,58 @@ final class Chat {
     return out;
   }
 
+  /** Said to nobody: a text of yours, not a message to an assistant. Those have their place in the chat. */
+  private boolean own(Item i) {
+    return i.person() && !i.sound && alone(i) && !i.text.isBlank();
+  }
+
+  /** Not handed over, and no part of a text the built-in assistant has. */
+  private boolean alone(Item i) {
+    return i.handedTo == NOBODY && (i.dictated.isEmpty() || !given());
+  }
+
+  /** Something in it was said to nobody. */
+  boolean own() {
+    for (Item i : items) if (own(i)) return true;
+    return false;
+  }
+
+  /** The built-in assistant was to make a text and couldn't: what you said is still the text. */
+  boolean notMade() {
+    Item i = awaited();
+    return i != null && i.handedTo == BUILT_IN && i.sent == Sent.FAILED;
+  }
+
+  /** A text of yours that the built-in assistant got after Stop: it can still be taken as you said it. */
+  boolean given() {
+    for (Item i : items) if (!i.dictated.isEmpty() && i.handedTo == BUILT_IN && !i.text.isBlank()) return true;
+    return false;
+  }
+
+  /** You asked an assistant, and dictated since: nothing it was asked comes after that. */
+  boolean ownLast() {
+    for (int n = items.size() - 1; n >= 0; n--) {
+      Item i = items.get(n);
+      if (i.who != Who.GAP && i.number != YOU) return own(i);
+    }
+    return false;
+  }
+
+  /** What the text's first version is made of: what was said to nobody; else what you gave to an assistant last; else what it couldn't make a text of; else everything. */
+  private List<Item> forText() {
+    boolean own = own();
+    String given = "", failed = notMade() ? awaited().request : "";
+    for (Item i : items) if (!i.dictated.isEmpty()) given = i.dictated;
+    if (!failed.isEmpty() && awaited().dictated.isEmpty() && texts().isEmpty()) given = ""; // Said to it since.
+    if (!own && given.isEmpty() && failed.isEmpty()) return items;
+    List<Item> out = new ArrayList<>();
+    for (Item i : items) if (own ? own(i) || i.who == Who.GAP && alone(i) : given.isEmpty() ? i.request.equals(failed) : i.dictated.equals(given)) out.add(i);
+    return out;
+  }
+
   /** What was said, as the text: with who said it only when several people really spoke. */
   String mine(Names names) {
+    List<Item> items = forText();
     if (several()) return said(items, names, false);
     StringBuilder b = new StringBuilder();
     for (Item i : items) if (i.person() && !i.sound && !i.text.isBlank()) b.append(b.length() == 0 ? "" : " ").append(i.text.trim());
@@ -329,7 +383,7 @@ final class Chat {
       return c;
     }
     Item on = null;
-    for (Item i : items) {
+    for (Item i : forText()) {
       if (i.who == Who.GAP) {
         c.add(i.copy());
         on = null;
@@ -343,8 +397,41 @@ final class Chat {
 
   /** Somebody else is in it: an assistant, other people, another language. Without that a recording is only a text. */
   boolean talk() {
-    for (Item i : items) if (i.person() && i.handedTo != NOBODY || i.who == Who.ASSISTANT && i.number != YOU) return true;
+    for (Item i : items) if (i.handedTo != NOBODY || i.who == Who.ASSISTANT && i.number != YOU) return true;
     return several() || translated();
+  }
+
+  /**
+   * The message this bubble ends, whole, for copying: what you handed to an assistant at once, or what
+   * it answered to that. "" when it isn't the last of one, or nobody was asked.
+   */
+  String message(Item of, Names names) {
+    if (of.insert || of.text.isBlank() || of.who == Who.GAP || of.person() && of.handedTo == NOBODY) return "";
+    if (of.request.isEmpty()) return of.text.trim();
+    List<Item> all = new ArrayList<>();
+    for (Item i : items) if (i.request.equals(of.request) && i.person() == of.person() && i.number == (of.person() ? i.number : of.number) && i.who != Who.GAP && !i.insert && !i.text.isBlank()) all.add(i);
+    if (all.isEmpty() || all.get(all.size() - 1).id != of.id) return "";
+    if (of.person()) {
+      Chat c = new Chat();
+      for (Item i : all) c.items.add(i.copy());
+      if (!c.several()) for (Item i : c.items) i.who = Who.ME; // A stray word taken for somebody else's.
+      return said(c.items, names, true);
+    }
+    StringBuilder b = new StringBuilder();
+    for (Item i : all) b.append(b.length() == 0 ? "" : "\n\n").append(i.text.trim());
+    return b.toString();
+  }
+
+  /** What it is to you: you alone dictating, a chat with an assistant, or people talking. */
+  enum Kind {
+    DICTATION,
+    CHAT,
+    CONVERSATION
+  }
+
+  Kind kind() {
+    for (Item i : items) if (i.handedTo != NOBODY || i.who == Who.ASSISTANT && i.number != YOU) return Kind.CHAT;
+    return several() || translated() ? Kind.CONVERSATION : Kind.DICTATION;
   }
 
   /** Puts a text there. over: the version it was made from; one that was yours already goes on in it. */
