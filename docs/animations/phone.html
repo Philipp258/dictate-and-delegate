@@ -1,0 +1,78 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<link rel="stylesheet" href="common.css">
+<style>
+html,body{height:100%;background:#fff;overflow:hidden} .abs{position:absolute}
+.v{display:none;position:fixed;inset:0;top:28px;bottom:42px;flex-direction:column} .v.on{display:flex}
+.header{height:60px;display:flex;align-items:center;gap:12px;padding:0 14px;border-bottom:1px solid var(--line);flex:none}
+.avatar{width:38px;height:38px;border-radius:50%;background:#8E7CC3;color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center}
+.name{font-weight:700;font-size:16px}.online{font-size:12px;color:var(--green)}
+.msgs{flex:1;background:#E9EEF4;display:flex;flex-direction:column;justify-content:flex-end;gap:7px;padding:12px;overflow:hidden}
+.msg{max-width:80%;padding:9px 13px;border-radius:16px;font-size:16px;line-height:1.35;background:#fff;align-self:flex-start;border-bottom-left-radius:4px;flex:none}
+.msg.me{align-self:flex-end;background:#3E7BFA;color:#fff;border-bottom-left-radius:16px;border-bottom-right-radius:4px}
+.msg.link{padding:0;overflow:hidden;width:230px}.pv{height:106px;position:relative;overflow:hidden}.tx{padding:8px 12px 10px}.tx b{display:block}.tx span{font-size:13px;color:var(--muted)}
+.inputbar{background:#fff;padding:10px 10px 12px;display:flex;align-items:flex-end;gap:8px;flex:none}
+textarea{border:0;outline:0;resize:none;font:inherit;color:var(--ink);background:#F1F2F5;display:block;width:100%}
+#field{border-radius:22px;padding:11px 16px;font-size:16px;line-height:1.4;height:44px;flex:1}
+.send{width:44px;height:44px;border-radius:50%;background:#3E7BFA;color:#fff;display:flex;align-items:center;justify-content:center;font-size:18px;flex:none}
+.urlbar{height:52px;display:flex;align-items:center;gap:8px;padding:0 12px;border-bottom:1px solid var(--line);flex:none;background:#fff;z-index:3}
+.url{flex:1;height:36px;border-radius:18px;background:#F1F2F5;font-size:14px;color:#4A4F5C;display:flex;align-items:center;padding:0 14px}
+.page{flex:1;overflow:auto;position:relative}
+.hero{height:270px;position:relative;overflow:hidden}.info{padding:14px 16px}
+h1{font-size:23px;line-height:1.25}.meta{font-size:14px;color:var(--muted);margin-top:4px}.desc{font-size:15px;line-height:1.45;margin-top:10px;color:#3D4250}
+.thumbs{display:flex;gap:8px;padding:0 16px}.thumbs>div{flex:1;height:120px;border-radius:10px;position:relative;overflow:hidden}.thumbs{height:120px}
+.book{margin:16px;height:46px;border-radius:10px;background:#D1603D;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center}
+.photo{position:relative;height:210px;overflow:hidden;background:#F3E9DA}.photo>div{margin-left:20px}.photo>div[style*="right:0"]{margin-left:0}
+.price{font-size:19px;font-weight:800;color:var(--green);margin-top:6px}
+.form{margin:4px 14px 20px;border:1px solid var(--line);border-radius:14px;padding:14px}
+#ta{margin-top:8px;height:330px;border:2px solid var(--green);background:#fff;border-radius:10px;padding:10px 12px;font-size:14.5px;line-height:1.4}
+.btn{margin-top:10px;height:46px;border-radius:10px;background:var(--green);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center}
+.game{background:#14231C;color:#fff;flex:1;padding:18px 20px}.game b{color:#9BE15D;font-size:20px}
+.board{position:relative;margin:290px auto 0;width:320px;height:320px;background:#1E3328;border-radius:8px}.board i{position:absolute;width:23px;height:23px;margin:1px;border-radius:6px;background:#9BE15D}.board i.head{background:#C6F28F}.board i.apple{background:#F2545B;border-radius:50%}
+.home{background:#CFE3DA;top:0;bottom:0;color:#1D3A2F}.clock{margin-top:330px;text-align:center;font-size:72px;font-weight:300}.date{text-align:center;font-size:16px;opacity:.8}
+.grid{position:absolute;bottom:176px;left:26px;right:26px;display:grid;grid-template-columns:repeat(4,1fr);gap:22px}.grid i,.dock i{aspect-ratio:1;border-radius:16px;display:block}
+.dock{position:absolute;bottom:58px;left:14px;right:14px;padding:12px;border-radius:26px;background:rgba(255,255,255,.45);display:grid;grid-template-columns:repeat(4,1fr);gap:22px}
+</style><template id="terrace">
+  <div class="abs" style="inset:0;background:#F7C9A0"></div>
+  <div class="abs" style="left:0;right:0;bottom:0;height:34%;background:#B98A62"></div>
+  <div class="abs" style="left:-10%;right:-10%;top:12%;height:30%;border-top:2px solid #6B4F3A;border-radius:50%"></div>
+  <div class="abs" style="left:14%;top:21%;width:7px;height:7px;border-radius:50%;background:#FFE58A"></div>
+  <div class="abs" style="left:34%;top:26%;width:7px;height:7px;border-radius:50%;background:#FFE58A"></div>
+  <div class="abs" style="left:56%;top:26%;width:7px;height:7px;border-radius:50%;background:#FFE58A"></div>
+  <div class="abs" style="left:78%;top:21%;width:7px;height:7px;border-radius:50%;background:#FFE58A"></div>
+  <div class="abs" style="left:12%;bottom:30%;width:34%;height:18%;background:#3E8E5E;border-radius:50% 50% 0 0"></div>
+  <div class="abs" style="left:54%;top:40%;width:34%;height:14%;background:#E5484D;border-radius:50% 50% 4px 4px"></div>
+  <div class="abs" style="left:70.5%;top:52%;width:3px;height:22%;background:#6B4F3A"></div>
+  <div class="abs" style="left:58%;bottom:22%;width:28%;height:5%;background:#fff;border-radius:3px"></div>
+  <div class="abs" style="left:8%;bottom:6%;width:12%;height:18%;background:#B5653E;border-radius:0 0 5px 5px"></div>
+  <div class="abs" style="left:4%;bottom:20%;width:20%;height:20%;background:#4C9A6A;border-radius:50%"></div>
+</template>
+<div class="v" id="chat"><div class="header"><span style="font-size:26px;color:var(--muted)">‹</span><div class="avatar">S</div><div><div class="name">Sam</div><div class="online">online</div></div></div>
+<div class="msgs" id="msgs"><div class="msg me">Free on Saturday?</div><div class="msg">Yes!</div><div class="msg link" id="open"><div class="pv terrace"></div><div class="tx"><b>Terrace Café</b><span>terrace-cafe.example</span></div></div><div class="msg">Look at this place for Saturday?</div></div>
+<div class="inputbar"><textarea id="field" placeholder="Message" inputmode="none"></textarea><div class="send" id="send">➤</div></div></div>
+<div class="v" id="cafe"><div class="urlbar"><span style="font-size:26px;color:var(--muted)">‹</span><div class="url">🔒 terrace-cafe.example</div></div><div class="page"><div class="hero terrace"></div><div class="info"><h1>Terrace Café</h1><div class="meta">★ 4.6 · Italian · €€</div><div class="desc">Rooftop terrace with a view over the city. Fresh pasta, open until midnight.</div></div><div class="thumbs">
+            <div style="background:#F3E3CF"><div class="abs" style="left:22%;top:20%;width:56%;height:60%;border-radius:50%;background:#fff"></div><div class="abs" style="left:32%;top:32%;width:36%;height:36%;border-radius:50%;background:#F2C14E"></div><div class="abs" style="left:44%;top:40%;width:10%;height:10%;border-radius:50%;background:#D1603D"></div></div>
+            <div style="background:#2B3044"><div class="abs" style="left:0;right:0;bottom:0;height:35%;background:#6B4F3A"></div><div class="abs" style="left:-10%;right:-10%;top:10%;height:40%;border-top:2px solid #FFE58A;border-radius:50%"></div><div class="abs" style="left:30%;top:42%;width:40%;height:18%;background:#E5484D;border-radius:50% 50% 3px 3px"></div></div>
+          </div><div class="book">Book a table</div></div></div>
+<div class="v" id="order"><div class="urlbar"><div class="url">🔒 lamps.example/orders/2214</div><span style="font-size:20px;color:var(--muted)">⋮</span></div><div class="page" id="op"><div class="photo">
+            <div class="abs" style="left:0;right:0;bottom:0;height:44px;background:#D9B88F"></div>
+            <div class="abs" style="left:0;right:0;bottom:44px;height:4px;background:#C39F74"></div>
+            <div class="abs" style="left:34px;bottom:34px;width:46px;height:62px;background:#E07A5F;border-radius:4px"></div>
+            <div class="abs" style="left:82px;bottom:34px;width:14px;height:76px;background:#5B8DEF;border-radius:3px"></div>
+            <div class="abs" style="left:98px;bottom:34px;width:12px;height:66px;background:#F6C453;border-radius:3px"></div>
+            <div class="abs" style="left:176px;bottom:26px;width:68px;height:10px;background:#2F6B4B;border-radius:5px"></div>
+            <div class="abs" style="left:206px;bottom:36px;width:8px;height:24px;background:#2F6B4B"></div>
+            <div class="abs" style="left:160px;bottom:56px;width:100px;height:42px;background:#4C9A6A;border-radius:50px 50px 6px 6px"></div>
+            <div class="abs" style="left:226px;bottom:68px;width:3px;height:28px;background:#1D2029;transform:rotate(24deg)"></div>
+            <div class="abs" style="left:232px;bottom:57px;width:3px;height:17px;background:#1D2029;transform:rotate(-28deg)"></div>
+          </div><div class="info"><h1>Table lamp “Dome”, green</h1><div class="meta">Order 2214 · delivered on Tuesday</div><div class="price">€39.90</div></div><div class="form"><b>Message the shop</b><textarea id="ta" placeholder="Write your message…" inputmode="none"></textarea><div class="btn">Send</div></div></div></div>
+<div class="v" id="game"><div class="urlbar"><div class="url">🔒 snake · shared by Ada</div><span style="font-size:20px">↻</span></div><div class="game"><b>SNAKE</b><div class="board" id="board"></div></div></div>
+<div class="v home" id="home"><div class="clock">9:41</div><div class="date">Saturday, 17 October</div><div class="grid"><i style="background:#F2A65A"></i><i style="background:#5B8DEF"></i><i style="background:#E5484D"></i><i style="background:#8E7CC3"></i></div><div class="dock"><i style="background:#3E7BFA"></i><i style="background:#2F7D4F"></i><i style="background:#D1603D"></i><i style="background:#6B7080"></i></div></div>
+<script>
+const $=s=>document.querySelector(s);document.querySelectorAll('.terrace').forEach(e=>e.appendChild($('#terrace').content.cloneNode(true)));
+[[8,6,1],[7,6],[6,6],[5,6],[4,6],[4,7],[4,8],[3,8]].forEach(([x,y,h])=>{$('#board').insertAdjacentHTML('beforeend',`<i class="${h?'head':''}" style="left:${x*25}px;top:${y*25}px"></i>`)});$('#board').insertAdjacentHTML('beforeend','<i class="apple" style="left:250px;top:75px"></i>');
+function go(){document.querySelectorAll('.v').forEach(e=>e.classList.toggle('on','#'+e.id===(location.hash||'#chat').split('/')[0]));if(location.hash=='#order/form'){$('#op').scrollTop=9999;$('#ta').focus()}if(location.hash=='#chat')$('#field').focus()}
+onhashchange=go;go();
+const f=$('#field');f.oninput=()=>{f.style.height='44px';f.style.height=Math.min(140,f.scrollHeight)+'px'};
+$('#send').onclick=()=>{if(!f.value.trim())return;const m=document.createElement('div');m.className='msg me';m.textContent=f.value;$('#msgs').append(m);f.value='';f.oninput();const n=document.createElement('div');n.className='msg';n.textContent="Yay, can't wait! 🎉";$('#msgs').append(n)};
+$('#open').onclick=()=>location.hash='#cafe';
+</script>

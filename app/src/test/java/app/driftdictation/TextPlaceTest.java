@@ -279,6 +279,15 @@ public class TextPlaceTest {
   }
 
   @Test
+  public void aTemplateThatWasNotCheckedIsSaidFirst() {
+    List<BuiltIn.Part> p = BuiltIn.without(BuiltIn.parts("Shorter now. <insert title=\"Mail\">Hello</insert>", "Here."), "No template.");
+    assertEquals(2, p.size());
+    assertEquals("No template.\n\nShorter now.", p.get(0).text());
+    assertEquals("Hello", p.get(1).text());
+    assertEquals("No template.", BuiltIn.without(List.of(new BuiltIn.Part(true, "", "Hello")), "No template.").get(0).text());
+  }
+
+  @Test
   public void theModelSeesItsTextsAndYourChange() throws Exception {
     Chat c = new Chat();
     said(c, Chat.Who.ME, 0, "The tap drips.", Chat.BUILT_IN, "a");

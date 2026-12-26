@@ -65,6 +65,7 @@
     <string name="t_115f8e33" formatted="false">Aucun mot pour l\'instant.</string>
     <string name="t_116a173e" formatted="false">L\'app s\'est arrêtée pendant un appel avant que ces mots soient envoyés.</string>
     <string name="t_119fdc4d" formatted="false">Ouvre ceci sur l\'autre appareil</string>
+    <string name="t_11a0816f" formatted="false">Vos modèles n’ont pas pu être vérifiés, aucun n’a donc été utilisé. Si vous en vouliez un, demandez à nouveau.</string>
     <string name="t_12713cd5" formatted="false">facultatif : l’assistant intégré, payé avec tes crédits là-bas</string>
     <string name="t_12a53da0" formatted="false">(dans une réponse HTTP %1$d)</string>
     <string name="t_13f11ba3" formatted="false">Désactivé</string>

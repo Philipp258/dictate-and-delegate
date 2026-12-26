@@ -65,6 +65,7 @@
     <string name="t_115f8e33" formatted="false">Brak słów.</string>
     <string name="t_116a173e" formatted="false">Aplikacja zatrzymała się podczas rozmowy, zanim te słowa zostały wysłane.</string>
     <string name="t_119fdc4d" formatted="false">Otwórz to na drugim urządzeniu</string>
+    <string name="t_11a0816f" formatted="false">Nie udało się sprawdzić szablonów, więc żaden nie został użyty. Jeśli chodziło o któryś, poproś jeszcze raz.</string>
     <string name="t_12713cd5" formatted="false">opcjonalnie: wbudowany asystent, opłacany z twoich środków tam</string>
     <string name="t_12a53da0" formatted="false">(w odpowiedzi HTTP %1$d)</string>
     <string name="t_13f11ba3" formatted="false">Wył.</string>

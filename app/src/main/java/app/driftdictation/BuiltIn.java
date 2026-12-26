@@ -148,20 +148,36 @@ final class BuiltIn {
     Templates templates = new Templates(c);
     String template = "";
     java.math.BigDecimal jev = null;
+    boolean unchecked = false;
     List<String> saved = templates.names();
     if (!saved.isEmpty() && OpenRouter.ready(c)) {
       List<Chat.Item> mine = new ArrayList<>();
       for (Chat.Item i : chat.items) if (i.person() && i.request.equals(request)) mine.add(i);
-      try {
-        Jev.Answers a = Jev.ask(c, Chat.said(mine, Chat::english, false), saved);
-        template = a.template();
-        jev = a.cost();
-      } catch (Exception slow) {
-        NetLog.event("template: not asked", "", String.valueOf(slow.getMessage()), "", request);
-      }
+      Exception slow = null;
+      for (int n = 0; n < 2; n++) // Normally it takes a third of a second.
+        try {
+          Jev.Answers a = Jev.ask(c, Chat.said(mine, Chat::english, false), saved);
+          template = a.template();
+          jev = a.cost();
+          slow = null;
+          break;
+        } catch (Exception ex) {
+          slow = ex;
+          NetLog.event("template: not asked", "", String.valueOf(ex.getMessage()), "", request);
+        }
+      unchecked = slow != null;
     }
     String system = system(aloud, instructions(prefs), template.isEmpty() ? "" : templates.prompt(template), attached.length() > 0, new Profile(prefs).context());
     TextModel.Refined r = TextModel.ask(c, system, messages(chat, request, names, attached));
-    return new Answer(parts(r.text().trim(), I18n.tr("Here is the text.")), r, jev, template);
+    List<Part> parts = parts(r.text().trim(), I18n.tr("Here is the text."));
+    return new Answer(unchecked ? without(parts, I18n.tr("Your templates couldn't be checked, so none was used. If you asked for one, ask again.")) : parts, r, jev, template);
+  }
+
+  /** Said first, so that it is in the line above the text: a template you asked for is missing. */
+  static List<Part> without(List<Part> parts, String note) {
+    List<Part> out = new ArrayList<>(parts);
+    String said = out.isEmpty() || out.get(0).insert() ? "" : "\n\n" + out.remove(0).text();
+    out.add(0, new Part(false, "", note + said));
+    return out;
   }
 }

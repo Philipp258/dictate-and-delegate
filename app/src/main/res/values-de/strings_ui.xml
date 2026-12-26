@@ -65,6 +65,7 @@
     <string name="t_115f8e33" formatted="false">Noch keine Wörter.</string>
     <string name="t_116a173e" formatted="false">Die App wurde während eines Anrufs beendet, bevor diese Worte gesendet waren.</string>
     <string name="t_119fdc4d" formatted="false">Öffne dies auf dem anderen Gerät</string>
+    <string name="t_11a0816f" formatted="false">Deine Vorlagen konnten nicht geprüft werden, deshalb wurde keine verwendet. Falls du eine wolltest, frag noch einmal.</string>
     <string name="t_12713cd5" formatted="false">optional: der eingebaute Assistent, bezahlt aus deinem Guthaben dort</string>
     <string name="t_12a53da0" formatted="false">(in einer Antwort mit HTTP %1$d)</string>
     <string name="t_13f11ba3" formatted="false">Aus</string>

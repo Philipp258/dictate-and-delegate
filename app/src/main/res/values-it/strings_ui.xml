@@ -65,6 +65,7 @@
     <string name="t_115f8e33" formatted="false">Ancora nessuna parola.</string>
     <string name="t_116a173e" formatted="false">L\'app si è chiusa durante una chiamata prima che queste parole fossero inviate.</string>
     <string name="t_119fdc4d" formatted="false">Apri questo link sull\'altro dispositivo</string>
+    <string name="t_11a0816f" formatted="false">Non è stato possibile controllare i tuoi modelli, quindi non ne è stato usato nessuno. Se ne volevi uno, chiedi di nuovo.</string>
     <string name="t_12713cd5" formatted="false">facoltativa: l’assistente integrato, pagato con il tuo credito lì</string>
     <string name="t_12a53da0" formatted="false">(dentro una risposta HTTP %1$d)</string>
     <string name="t_13f11ba3" formatted="false">Disattivata</string>

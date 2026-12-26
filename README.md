@@ -38,12 +38,12 @@ One call to a text model that follows your instructions, with templates if you l
 <tr>
 <td width="25%" valign="top"><img src="docs/images/steps/refine-1.png" width="200" alt="A return request saved as a template"></td>
 <td width="25%" valign="top"><img src="docs/images/steps/refine-2.png" width="200" alt="The order of a green table lamp, while you talk about it"></td>
-<td width="25%" valign="top"><img src="docs/images/steps/refine-3.png" width="200" alt="The panel says that the refined text is ready"></td>
+<td width="25%" valign="top"><img src="docs/images/steps/refine-3.png" width="200" alt="The panel shows the finished text, ready to insert"></td>
 <td width="25%" valign="top"><img src="docs/images/steps/refine-4.png" width="200" alt="The message to the shop, filled with the finished return request"></td>
 </tr>
 <tr>
 <td valign="top">① Save your return request once as a template.</td>
-<td valign="top">② Talk while you look at the order and tap ✨: <i>"Use my return request for order 2214, the green lamp. The shade is cracked, and I want the same one again, no refund."</i></td>
+<td valign="top">② Talk while you look at the order and tap the violet robot: <i>"Use my return request for order 2214, the green lamp. The shade is cracked, and I want the same one again, no refund."</i></td>
 <td valign="top">③ It writes the request from your template.</td>
 <td valign="top">④ You insert it into the message field. Sending is up to you.</td>
 </tr>
@@ -59,20 +59,20 @@ The app passes on what you say; your agent works on your computer or a server. Y
 <tr>
 <td width="25%" valign="top"><img src="docs/images/steps/agent-1.png" width="200" alt="On the phone, you ask Ada, your agent, for a snake game"></td>
 <td width="25%" valign="top"><img src="docs/images/steps/agent-2.png" width="200" alt="The computer, where Ada plans, writes and tests the game"></td>
-<td width="25%" valign="top"><img src="docs/images/steps/agent-3.png" width="200" alt="A message from Ada on the phone: your game is ready"></td>
+<td width="25%" valign="top"><img src="docs/images/steps/agent-3.png" width="200" alt="The chat with Ada in the app: the game is ready"></td>
 <td width="25%" valign="top"><img src="docs/images/steps/agent-4.png" width="200" alt="Playing the game while asking Ada for changes"></td>
 </tr>
 <tr>
-<td valign="top">① Tap 🧑‍💼 and say: <i>"Ada, build me a little snake game."</i></td>
+<td valign="top">① Tap Ada's robot and say: <i>"Build me a little snake game for my phone."</i></td>
 <td valign="top">② Ada builds it on your computer.</td>
-<td valign="top">③ Ada tells you when it's ready, in your conversation with her. The app doesn't notify you of answers.</td>
-<td valign="top">④ Give feedback while you play: <i>"Ada, make it faster each level and add a high score."</i></td>
+<td valign="top">③ Ada's answer stands in the chat. The app doesn't notify you of it.</td>
+<td valign="top">④ Give feedback while you play: <i>"Make it faster each level, and add a high score."</i></td>
 </tr>
 </table>
 
 ### Everything is one recording
 
-On Android (from version 5.0) there are no modes. A recording is a chat: what you say, what others say, and an assistant's answers if you choose one. The rest is switched on in it:
+On Android (from version 5.0) there are no modes. You talk, and get a text to insert. Tap an assistant's robot, and it is a chat with that assistant; a text it makes for you stands beside the chat, ready to insert. The rest is switched on in the recording:
 
 - **Talk with your agent without your hands:** switch on reading aloud. Say "over" to send, pause as long as you like, and talk over an answer whenever you want; it never talks over you.
 - **Let your agent follow a discussion:** switch on the clock, and it gets what was said every few minutes.
@@ -91,7 +91,7 @@ Your words always come back to you first, a few seconds after you stop talking. 
 
 Hold a volume key or tap a Quick Settings tile (on the Mac: ⌃⇧Space) in any app and talk. A small floating panel stays next to whatever you're doing, so you can keep browsing, reading or testing while you speak. When you're done, you can use the transcript anywhere.
 
-<img src="docs/images/panel-still.png" width="240" alt="The floating panel recording over a web page, with a speech bubble of what you say">
+<img src="docs/images/panel-still.png" width="240" alt="The floating panel recording over a web page, with your words appearing in it">
 
 ### The built-in assistant: one model call, any instruction
 
