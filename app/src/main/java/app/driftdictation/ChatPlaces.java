@@ -310,9 +310,10 @@ final class ChatPlaces extends LinearLayout {
     if (c.kind() == Chat.Kind.CHAT && c.ownLast()) return TEXT; // Dictated since, for nobody else.
     Chat.Item awaited = c.awaited();
     if (awaited != null && !awaited.dictated.isEmpty() && awaited.handedTo == Chat.BUILT_IN) return TEXT;
-    if (awaited != null) return before != AUTO ? before : CHAT;
     Chat.Item last = null;
     for (Chat.Item i : c.items) if (i.who == Chat.Who.ASSISTANT) last = i;
+    if (last == null && c.notMade()) return TEXT; // Nothing came of it: there are your words, to insert or to try again.
+    if (awaited != null) return before != AUTO ? before : CHAT;
     if (last == null) return CHAT; // Other people, or a translation.
     if (last.insert) return TEXT;
     for (Chat.Item i : c.texts()) if (!last.request.isEmpty() && i.request.equals(last.request)) return TEXT;

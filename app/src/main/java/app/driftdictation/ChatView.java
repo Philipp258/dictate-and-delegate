@@ -442,6 +442,14 @@ final class ChatView extends FrameLayout {
     return v;
   }
 
+  /** The small window says how this message stands in its line at the top (ChatPanel.fill): once is enough. */
+  private static boolean above(ChatHub.Shown s, Chat.Item i) {
+    if (s.live() || !s.problem().isEmpty()) return false;
+    for (Chat.Item x : s.chat().items) if (x.insert && x.fresh) return false; // That line has other news.
+    Chat.Item awaited = s.chat().awaited();
+    return awaited != null && awaited.request.equals(i.request);
+  }
+
   /** What there is to say about it: on its way, not there, not heard. */
   private void marks(ChatHub.Shown s, Chat.Item i, LinearLayout column, boolean me) {
     String text = "";
@@ -461,6 +469,7 @@ final class ChatView extends FrameLayout {
         text = tr("%1$s: %2$s Tap to try again.", hub.name(i.handedTo), sentence(i.why));
         bad = true;
       }
+      if (small && above(s, i)) text = "";
     }
     if (!i.trFailed.isEmpty()) {
       text = tr("Not translated: %1$s Tap to try again.", sentence(i.trFailed));

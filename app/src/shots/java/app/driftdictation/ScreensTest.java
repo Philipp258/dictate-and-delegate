@@ -244,7 +244,7 @@ public class ScreensTest {
   public void places() throws Exception {
     cloud();
     stage = Robolectric.buildActivity(Activity.class).setup().get();
-    String[] cases = {"live", "said", "mail", "saidOfMail", "chatOfMail", "ask", "ready", "waits", "talk", "shorter", "whole", "wholeTalk", "wholeSaid", "given", "failed", "onlyTalk", "wholeOnlyTalk", "letGo", "second", "wholeLong", "liveTalk"};
+    String[] cases = {"live", "said", "mail", "saidOfMail", "chatOfMail", "ask", "ready", "waits", "talk", "shorter", "whole", "wholeTalk", "wholeSaid", "given", "failed", "onlyTalk", "wholeOnlyTalk", "letGo", "second", "wholeLong", "liveTalk", "failedAtStop", "failedAgent"};
     for (String x : cases) {
       ChatPanel p = new ChatPanel(app, ChatHub.get(app));
       Chat c = new Chat();
@@ -282,6 +282,12 @@ public class ScreensTest {
           i.dictated = "a";
           i.sent = x.equals("given") ? Chat.Sent.THERE : Chat.Sent.FAILED;
           i.why = x.equals("given") ? "" : "no internet";
+          window(p, over(c), false, "30-" + x);
+        }
+        case "failedAtStop", "failedAgent" -> { // Asked while recording, and it didn't work.
+          Chat.Item i = said(c, TAP, x.equals("failedAtStop") ? Chat.BUILT_IN : 0, "a");
+          i.sent = Chat.Sent.FAILED;
+          i.why = "You don't have enough credits left for this.";
           window(p, over(c), false, "30-" + x);
         }
         case "onlyTalk", "wholeOnlyTalk", "wholeLong", "liveTalk" -> {
