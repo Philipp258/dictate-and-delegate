@@ -36,7 +36,7 @@ public final class MainActivity extends Activity {
   static final String SOURCE_URL = "https://github.com/Philipp258/dictate-and-delegate";
   private long seenRevision = Long.MIN_VALUE;
   private boolean loading, reloadNotes, allowScreenshots;
-  private int usageMonth;
+  int usageMonth;
   private TextView updateLine;
   private LinearLayout wordsBox, modelList;
   private String modelsSort = "recommended", modelsQuery = "";
@@ -1227,7 +1227,7 @@ public final class MainActivity extends Activity {
           new LinearLayout.LayoutParams(0, -2, 1));
       head.addView(
           ui.mono(
-              e.cost().signum() == 0 && e.incompleteCost() ? "–" : exact(e.cost()), 12, Ui.INK));
+              e.cost().signum() == 0 && e.incompleteCost() ? "–" : (e.approximate() ? "≈" : "") + exact(e.cost()), 12, Ui.INK));
       card.addView(head);
       String text = e.text().replaceAll("\\s+", " ").trim();
       TextView preview = ui.text(text.isEmpty() ? tr("No text yet") : text, 15, Ui.INK);
@@ -1249,6 +1249,7 @@ public final class MainActivity extends Activity {
           JSONObject step = steps.optJSONObject(i);
           if (step != null) ui.add(card, stepRow(step), 6);
         }
+      costRows(card, e, 6);
       card.setOnClickListener(v -> startActivity(ChatActivity.open(this, e.recordingId())));
     }
   }
@@ -1373,116 +1374,126 @@ public final class MainActivity extends Activity {
     int month = usageMonth;
     io.execute(
         () -> {
-          List<HistoryEntry> all;
+          List<HistoryEntry> all = new ArrayList<>();
+          String wrong = "";
           try (HistoryStore h = new HistoryStore(this)) {
             all = h.all();
           } catch (Exception ex) {
-            all = new ArrayList<>();
+            wrong = tr("Your history couldn't be read completely: %1$s", String.valueOf(ex.getMessage()));
           }
-          long from = monthStart(month).getTimeInMillis(),
-              to = monthStart(month - 1).getTimeInMillis();
-          BigDecimal spent = BigDecimal.ZERO, credits = BigDecimal.ZERO;
-          double seconds = 0;
-          int count = 0;
-          boolean incomplete = false;
-          Map<String, double[]> byModel = new TreeMap<>();
+          long from = monthStart(month).getTimeInMillis(), to = monthStart(month - 1).getTimeInMillis();
+          Map<String, double[]> byModel = new TreeMap<>(); // Seconds, dollars, and whether those are estimated (1).
           for (HistoryEntry e : all) {
             if (e.created() < from || e.created() >= to) continue;
-            spent = spent.add(e.cost());
-            credits = credits.add(e.anthropicCost());
-            incomplete |= e.incompleteCost();
-            if (e.recordingId().equals(e.id())) {
-              seconds += e.duration();
-              count++;
+            BigDecimal live = BigDecimal.ZERO;
+            for (String service : new String[] {TalkAccess.MAI, TalkAccess.SONIOX, TalkAccess.SCRIBE}) {
+              BigDecimal c = e.liveCost(service);
+              spent(byModel, tr("Live text · %1$s", TalkAccess.title(service)) + (service.equals(TalkAccess.MAI) ? " · " + tr("credit at Vercel") : ""), true, c);
+              if (!service.equals(TalkAccess.MAI)) live = live.add(c);
             }
-            double[] m = byModel.computeIfAbsent(e.model(), k -> new double[2]);
-            m[0] += e.duration();
-            m[1] +=
-                e.cost().subtract(e.textCost()).subtract(e.routeCost()).subtract(e.jevCost()).subtract(e.voiceCost()).doubleValue();
-            if (e.voiceCost().signum() > 0)
-              byModel.computeIfAbsent(e.json.optString("voiceModel"), k -> new double[2])[1] += e.voiceCost().doubleValue();
-            if (e.textCost().signum() > 0) {
-              double[] t = byModel.computeIfAbsent(e.json.optString("textModel"), k -> new double[2]);
-              t[1] += e.textCost().doubleValue();
+            if (e.cloudCost().signum() > 0) { // Partly or all with the cloud's credits, which its parts don't tell apart: only what is yours.
+              spent(byModel, modelName(e.model()), false, Spending.paid(e).subtract(live));
+              continue;
             }
-            if (e.routeCost().signum() > 0)
-              byModel.computeIfAbsent(LEGACY_CHECK, k -> new double[2])[1] +=
-                  e.routeCost().doubleValue();
-            if (e.jevCost().signum() > 0)
-              byModel.computeIfAbsent(Jev.MODEL, k -> new double[2])[1] += e.jevCost().doubleValue();
+            BigDecimal speech = e.cost().subtract(live).subtract(e.textCost()).subtract(e.routeCost()).subtract(e.jevCost()).subtract(e.voiceCost()).subtract(e.translateCost());
+            // What was written down live never went to the model for recordings.
+            if (speech.signum() > 0 || !e.json.has("chat") && e.duration() > 0) {
+              double[] m = byModel.computeIfAbsent(modelName(e.model()), k -> new double[3]);
+              m[0] += e.duration();
+              m[1] += speech.doubleValue();
+            }
+            spent(byModel, tr("Reading aloud") + " · " + voiceName(e.json.optString("voiceModel")), HistoryEntry.number(e.json, "voiceApprox").signum() > 0, e.voiceCost());
+            spent(byModel, textModelName(e.json.optString("textModel", TextModel.MODEL)), false, e.textCost());
+            spent(byModel, textModelName(LEGACY_CHECK), false, e.routeCost());
+            spent(byModel, "Jev", false, e.jevCost());
+            spent(byModel, tr("Translating"), false, e.translateCost());
           }
-          BigDecimal total = spent;
-          double talked = seconds;
-          int notesCount = count;
-          boolean partial = incomplete;
-          BigDecimal anthropic = credits;
-          main.post(() -> renderUsage(box, total, talked, notesCount, partial, byModel, anthropic));
+          Spending sum = Spending.of(all, HistoryStore.deletedCosts(prefs), from, to, 1, System.currentTimeMillis(), MainActivity::dayStart);
+          spent(byModel, tr("Deleted recordings"), sum.deletedAbout, sum.ofDeleted);
+          spent(byModel, tr("Deleted recordings") + " · " + tr("credit at Vercel"), true, sum.vercelOfDeleted);
+          String why = wrong;
+          main.post(() -> renderUsage(box, sum, byModel, why));
         });
   }
 
-  private void renderUsage(
-      LinearLayout box,
-      BigDecimal spent,
-      double seconds,
-      int count,
-      boolean partial,
-      Map<String, double[]> byModel,
-      BigDecimal anthropic) {
-    if (!page.equals("usage")) return;
+  private static void spent(Map<String, double[]> by, String what, boolean about, BigDecimal dollars) {
+    if (dollars.signum() == 0) return;
+    double[] m = by.computeIfAbsent(what, k -> new double[3]);
+    if (about) m[2] = 1;
+    m[1] += dollars.doubleValue();
+  }
+
+  private void renderUsage(LinearLayout box, Spending sum, Map<String, double[]> byModel, String wrong) {
+    if (!page.equals("usage") || isDestroyed()) return;
+    if (!wrong.isEmpty()) { // A sum of a part of it would be wrong.
+      ui.add(box, ui.text(wrong, 14, Ui.WARN), 8);
+      return;
+    }
+    LinearLayout paid = ui.add(box, ui.card(Ui.PANEL, 0), 12);
+    paid.addView(ui.text(tr("Paid"), 12, Ui.MUTED));
+    paid.addView(ui.title(MonthCard.paid(sum), 26));
     LinearLayout tiles = ui.horizontal();
-    String[][] values = {
-      {tr("Spent"), amount(spent)}, {tr("Talked"), duration(seconds)}, {tr("Recordings"), String.valueOf(count)}
-    };
+    String[][] values = {{tr("Recorded"), duration(sum.seconds)}, {tr("Recordings"), String.valueOf(sum.recordings)}};
     for (int i = 0; i < values.length; i++) {
       LinearLayout t = ui.card(Ui.PANEL, 0);
       t.addView(ui.text(values[i][0], 12, Ui.MUTED));
       t.addView(ui.title(values[i][1], 20));
       ui.addWeighted(tiles, t, i == 0 ? 0 : 8);
     }
-    ui.add(box, tiles, 12);
+    ui.add(box, tiles, 8);
+    boolean now = usageMonth == 0 && !TalkAccess.vercelKey(this).isEmpty();
+    if (now || sum.vercel.signum() > 0 || sum.anthropic.signum() > 0) {
+      LinearLayout credit = ui.add(box, ui.card(Ui.PANEL, 0), 8);
+      credit.addView(ui.text(tr("From credit, not in what you paid"), 12, Ui.MUTED));
+      if (now) ui.add(credit, ui.text(MonthCard.vercelLine(this, sum.vercel), 15, Ui.INK), 4);
+      else if (sum.vercel.signum() > 0) ui.add(credit, ui.text(tr("Credit at Vercel (MAI): %1$s used", MonthCard.about(sum.vercel)), 15, Ui.INK), 4);
+      if (sum.anthropic.signum() > 0) ui.add(credit, ui.text(tr("Credit at Anthropic: %1$s used", MonthCard.about(sum.anthropic)), 15, Ui.INK), 4);
+    }
     LinearLayout models = ui.add(box, ui.card(Ui.BG, Ui.LINE), 14);
-    models.addView(ui.strong(tr("By model"), 15));
+    models.addView(ui.strong(tr("What for"), 15));
     double max = byModel.values().stream().mapToDouble(m -> m[1]).max().orElse(0);
     if (byModel.isEmpty()) ui.add(models, ui.text(tr("Nothing this month."), 14, Ui.MUTED), 8);
-    for (Map.Entry<String, double[]> m : byModel.entrySet()) {
+    List<Map.Entry<String, double[]>> most = new ArrayList<>(byModel.entrySet());
+    most.sort((x, y) -> Double.compare(y.getValue()[1], x.getValue()[1]));
+    for (Map.Entry<String, double[]> m : most) {
       LinearLayout row = ui.horizontal();
-      row.addView(
-          ui.text(voiceName(m.getKey()).equals(m.getKey()) ? modelName(m.getKey()) : voiceName(m.getKey()), 13, Ui.INK),
-          new LinearLayout.LayoutParams(0, -2, 1));
-      row.addView(
-          ui.text(
-              (m.getValue()[0] > 0 ? duration(m.getValue()[0]) + " · " : "")
-                  + amount(BigDecimal.valueOf(m.getValue()[1])),
-              12,
-              Ui.MUTED));
+      row.addView(ui.text(m.getKey(), 13, Ui.INK), new LinearLayout.LayoutParams(0, -2, 1));
+      row.addView(ui.text((m.getValue()[0] > 0 ? duration(m.getValue()[0]) + " · " : "") + (m.getValue()[2] > 0 ? MonthCard.about(BigDecimal.valueOf(m.getValue()[1])) : amount(BigDecimal.valueOf(m.getValue()[1]))), 12, Ui.MUTED));
       ui.add(models, row, 12);
       LinearLayout track = ui.horizontal();
       track.setBackground(ui.shape(Ui.DIVIDER, 0, 3));
       View fill = new View(this);
-      fill.setBackground(ui.shape(Ui.TEAL, 0, 3));
+      fill.setBackground(ui.shape(m.getKey().endsWith(tr("credit at Vercel")) ? Ui.BAR2 : Ui.TEAL, 0, 3));
       float share = max <= 0 ? 0 : (float) (m.getValue()[1] / max);
       track.addView(fill, new LinearLayout.LayoutParams(0, ui.dp(6), Math.max(0.02f, share)));
-      track.addView(
-          new View(this), new LinearLayout.LayoutParams(0, ui.dp(6), Math.max(0.0001f, 1 - share)));
+      track.addView(new View(this), new LinearLayout.LayoutParams(0, ui.dp(6), Math.max(0.0001f, 1 - share)));
       ui.add(models, track, 6);
     }
-    ui.add(
-        box,
-        ui.text(
-            partial
-                ? tr(
-                    "What OpenRouter charged for each request. Some reported no cost, so the"
-                        + " real total is a little higher.")
-                : tr("What OpenRouter charged for each request."),
-            13,
-            Ui.MUTED),
-        14);
-    // Anthropic credits are already paid for: shown apart, never in the total.
-    if (anthropic.signum() > 0)
-      ui.add(
-          box,
-          ui.text(tr("Anthropic credits used this month ≈%1$s (built-in assistant with your Anthropic key, at list price; not in the total)", exact(anthropic)), 13, Ui.MUTED),
-          10);
+    StringBuilder how = new StringBuilder(tr("Counted on this phone, from what OpenRouter reports for each request. The live services don't report it: that part (≈) is reckoned from their list prices of December 2026 and the time."));
+    how.append(" ").append(tr("A recording counts in the month it was started."));
+    if (sum.unpriced) how.append("\n\n").append(tr("Some requests reported no cost, so the real total is a little higher."));
+    if (sum.uncounted > 0) how.append("\n\n").append(MonthCard.uncounted(sum.uncounted)).append(".");
+    ui.add(box, ui.text(how, 13, Ui.MUTED), 14);
+  }
+
+  /** What each part of a recording cost that is no step of its own. */
+  private void costRows(LinearLayout card, HistoryEntry e, int gap) {
+    for (String service : new String[] {TalkAccess.MAI, TalkAccess.SONIOX, TalkAccess.SCRIBE})
+      if (e.liveCost(service).signum() > 0)
+        ui.add(card, ui.text(tr("Live text · %1$s", TalkAccess.title(service)) + " · ≈" + exact(e.liveCost(service)) + (service.equals(TalkAccess.MAI) ? " " + tr("(credit at Vercel)") : ""), 13, Ui.BODY), gap);
+    if (e.json.has("parts") && !Cloud.on()) { // In a chat these are no steps of their own.
+      BigDecimal speech = e.cost().subtract(e.liveCost(TalkAccess.SONIOX)).subtract(e.liveCost(TalkAccess.SCRIBE)).subtract(e.textCost()).subtract(e.routeCost()).subtract(e.jevCost()).subtract(e.voiceCost()).subtract(e.translateCost());
+      org.json.JSONArray all = e.json.optJSONArray("steps");
+      boolean own = false;
+      for (int i = 0; all != null && i < all.length(); i++) own |= all.optJSONObject(i) != null && (all.optJSONObject(i).optString("kind").equals("speech") || all.optJSONObject(i).optString("kind").equals("jev"));
+      if (!own && speech.signum() > 0) ui.add(card, ui.text(modelName(e.model()) + " · " + exact(speech), 13, Ui.BODY), gap);
+      if (!own && e.jevCost().signum() > 0) ui.add(card, ui.text("Jev · " + exact(e.jevCost()), 13, Ui.BODY), gap);
+    }
+    if (e.translateCost().signum() > 0) ui.add(card, ui.text(tr("Translating") + " · " + exact(e.translateCost()), 13, Ui.BODY), gap);
+    org.json.JSONArray steps = e.json.optJSONArray("steps");
+    for (int i = 0; steps != null && i < steps.length(); i++) if (steps.optJSONObject(i) != null && steps.optJSONObject(i).optString("kind").equals("voice")) return; // Of a call before 5.0.
+    if (e.voiceCost().signum() > 0)
+      ui.add(card, ui.text(tr("Reading aloud") + " · " + voiceName(e.json.optString("voiceModel")) + " · " + (HistoryEntry.number(e.json, "voiceApprox").signum() > 0 ? "≈" : "") + exact(e.voiceCost()), 13, Ui.BODY), gap);
   }
 
   private TextView everythingLine;
@@ -2509,11 +2520,6 @@ public final class MainActivity extends Activity {
     return money(value, value.abs().compareTo(BigDecimal.ONE) >= 0 || value.signum() == 0 ? 2 : 4);
   }
 
-  /** A note's cost; "–" when OpenRouter reported none, never a misleading $0.00. */
-  private static String cost(BigDecimal value, boolean incomplete) {
-    return value.signum() == 0 && incomplete ? "–" : money(value, 4);
-  }
-
   /** Charges to the last cent fraction that isn't zero, up to six decimals ("$0.000015"). */
   static String exact(BigDecimal value) {
     int decimals = Math.max(4, Math.min(6, value.stripTrailingZeros().scale()));
@@ -2531,7 +2537,10 @@ public final class MainActivity extends Activity {
 
   /** Credits in cloud mode, never dollars there. US dollars, written the way the current language writes amounts ("$7.14", "7,14 $"). */
   static String money(BigDecimal value, int decimals) {
-    if (Cloud.on()) return credits(value);
+    return Cloud.on() ? credits(value) : dollars(value, decimals);
+  }
+
+  static String dollars(BigDecimal value, int decimals) {
     java.text.NumberFormat f = java.text.NumberFormat.getCurrencyInstance(Locale.getDefault());
     f.setCurrency(java.util.Currency.getInstance("USD"));
     f.setMinimumFractionDigits(decimals);
@@ -2540,7 +2549,7 @@ public final class MainActivity extends Activity {
     return f.format(value);
   }
 
-  private static String duration(double seconds) {
+  static String duration(double seconds) {
     if (seconds > 0 && seconds < 60) return tr("%1$d s", Math.round(seconds));
     long minutes = Math.round(seconds / 60);
     return minutes >= 60
@@ -2559,7 +2568,7 @@ public final class MainActivity extends Activity {
     return c;
   }
 
-  private static String monthName(int monthsAgo) {
+  static String monthName(int monthsAgo) {
     Calendar c = monthStart(monthsAgo);
     String name = c.getDisplayName(Calendar.MONTH, Calendar.LONG, Locale.getDefault());
     return monthsAgo == 0 ? name : name + " " + c.get(Calendar.YEAR);
@@ -2691,6 +2700,7 @@ public final class MainActivity extends Activity {
           }
           List<NoteList.Note> all = NoteList.group(entries);
           String why = wrong;
+          Spending month = Spending.of(entries, HistoryStore.deletedCosts(prefs), monthStart(0).getTimeInMillis(), monthStart(-1).getTimeInMillis(), 14, System.currentTimeMillis(), MainActivity::dayStart);
           main.post(
               () -> {
                 loading = false;
@@ -2698,10 +2708,21 @@ public final class MainActivity extends Activity {
                 if (!why.isEmpty()) toast(why);
                 boolean first = !home.tried();
                 home.show(all);
+                home.show(month, why);
                 if (page.equals("try1") && !all.isEmpty() && first) show("try1");
                 if (reloadNotes) loadNotes();
               });
         });
+  }
+
+  /** A recording that wasn't written down, or a message that wasn't sent, is said as a notification: Android wants to be asked, once. */
+  void askNotifications() {
+    if (android.os.Build.VERSION.SDK_INT < 33
+        || !microphone()
+        || prefs.getBoolean("askedNotifications", false)
+        || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return;
+    prefs.edit().putBoolean("askedNotifications", true).apply();
+    requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, 8);
   }
 
   // ---------------------------------------------------------------- the first start
@@ -2749,12 +2770,20 @@ public final class MainActivity extends Activity {
     ui.add(content, ui.text(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(new Date(n.created())) + (e.duration() > 0 ? " · " + tr("%1$s recorded", ChatRow.clock(Math.round(e.duration() * 1000))) : ""), 13, Ui.MUTED), 6);
     if (e.json.has("input")) ui.add(content, ui.text(tr("Microphone: %1$s", e.json.optString("input")), 13, Ui.MUTED), 2);
     LinearLayout cost = ui.add(content, ui.card(Ui.PANEL, 0), 16);
-    cost.addView(ui.strong(!n.incompleteCost() ? tr("Cost %1$s", money(n.cost(), 4)) : n.cost().signum() > 0 ? tr("Cost %1$s so far", money(n.cost(), 4)) : tr("No cost was reported for it yet"), 16));
-    if (e.json.has("chat")) ui.add(cost, ui.text(Cloud.on() ? tr("Without the live text: it counts against your credits.") : tr("Without the live text, which Soniox or Vercel bills on its own."), 13, Ui.MUTED), 2);
+    boolean about = n.versions().stream().anyMatch(HistoryEntry::approximate);
+    BigDecimal onVercel = n.versions().stream().map(HistoryEntry::vercelCost).reduce(BigDecimal.ZERO, BigDecimal::add);
+    String all = (about ? "≈" : "") + money(n.cost(), 4);
+    boolean uncounted = n.versions().stream().anyMatch(HistoryEntry::liveUncounted);
+    if (n.cost().signum() > 0 || onVercel.signum() == 0)
+      cost.addView(ui.strong(!n.incompleteCost() ? tr("Cost %1$s", all) : n.cost().signum() > 0 ? tr("Cost %1$s so far", all) : uncounted ? tr("Its cost isn't known") : tr("No cost was reported for it yet"), 16));
+    if (onVercel.signum() > 0) cost.addView(ui.strong(tr("%1$s of your credit at Vercel", "≈" + dollars(onVercel, 4)), 16));
+    if (Cloud.on() && e.json.has("chat")) ui.add(cost, ui.text(tr("Without the live text and reading aloud: they count against your credits."), 13, Ui.MUTED), 2);
+    else if (uncounted) ui.add(cost, ui.text(tr("Versions 5.0 to 5.4 didn't count what the live text, translating and reading aloud cost."), 13, Ui.MUTED), 2);
     if (n.anthropicCost().signum() > 0) ui.add(cost, ui.text(tr("Built-in assistant: Anthropic credits ≈%1$s", exact(n.anthropicCost())), 13, Ui.MUTED), 2);
     for (HistoryEntry v : n.versions()) {
       org.json.JSONArray steps = v.json.optJSONArray("steps");
       for (int i = 0; steps != null && i < steps.length(); i++) if (steps.optJSONObject(i) != null) ui.add(cost, stepRow(steps.optJSONObject(i)), 8);
+      costRows(cost, v, 8);
     }
     boolean audio;
     try {

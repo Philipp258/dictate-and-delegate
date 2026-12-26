@@ -38,10 +38,12 @@ final class HomePages {
   private final Set<String> openCalls = new HashSet<>();
   private boolean loaded;
   private String query = "";
+  private final MonthCard month;
 
   HomePages(MainActivity activity, Ui ui) {
     a = activity;
     this.ui = ui;
+    month = new MonthCard(activity, ui);
   }
 
   static boolean has(String page) {
@@ -123,6 +125,12 @@ final class HomePages {
     head = null;
     start = null;
     search = null;
+    month.forget();
+  }
+
+  /** What the recordings cost, once all are read. */
+  void show(Spending read, String wrong) {
+    month.show(read, wrong);
   }
 
   // ------------------------------------------------------------------ recordings
@@ -143,7 +151,7 @@ final class HomePages {
     return l;
   }
 
-  /** Above the list: what stands in the way, then the search. */
+  /** Above the list: what stands in the way, what the month cost, then the search. */
   void home(LinearLayout c) {
     a.updateBanner();
     a.needsLink();
@@ -167,9 +175,11 @@ final class HomePages {
       warn.addView(ui.strong(text + "  ›", 15));
       warn.setOnClickListener(v -> a.open(to));
     }
+    month.add(c);
     if (!notes.isEmpty() || !query.isEmpty()) searchField(c);
     render();
     a.loadNotes();
+    a.askNotifications();
   }
 
   private void searchField(LinearLayout c) {

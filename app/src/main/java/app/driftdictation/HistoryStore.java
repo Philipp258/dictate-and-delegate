@@ -14,11 +14,16 @@ import org.json.JSONObject;
  * row; such rows are opened once and rewritten plain (see unseal()).
  */
 final class HistoryStore extends SQLiteOpenHelper {
+  /** Setting: what deleted recordings cost, by when they were made (Spending.keep). */
+  private static final String DELETED = "costsOfDeleted";
+
   private final Vault vault;
+  private final SharedPreferences prefs;
 
   HistoryStore(Context context) {
     super(context, "history.db", null, 2);
     vault = new Vault(context);
+    prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE);
   }
 
   @Override
@@ -166,8 +171,22 @@ final class HistoryStore extends SQLiteOpenHelper {
     }
   }
 
-  void delete(String id) {
+  /** What it cost stays in the month's sum. */
+  void delete(String id) throws Exception {
+    HistoryEntry e = get(id);
+    if (e == null) return;
     getWritableDatabase().delete("history", "id=?", new String[] {id});
+    JSONObject deleted = deletedCosts(prefs);
+    Spending.keep(deleted, e);
+    prefs.edit().putString(DELETED, deleted.toString()).apply();
+  }
+
+  static JSONObject deletedCosts(SharedPreferences prefs) {
+    try {
+      return new JSONObject(prefs.getString(DELETED, "{}"));
+    } catch (org.json.JSONException ex) {
+      return new JSONObject();
+    }
   }
 
   void migrate(Context context) throws Exception {

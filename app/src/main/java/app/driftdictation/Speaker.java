@@ -47,17 +47,29 @@ final class Speaker {
   private final Consumer<String> log;
   /** What's wrong with reading aloud, as a code: "" fine, "device" (the phone's voice reads), "none" (nothing can). */
   private final Consumer<String> trouble;
+  /** Told of everything that was asked of OpenRouter, also what isn't played in the end: it may be billed. */
+  private final Paid paid;
+
+  interface Paid {
+    void read(Voice.Choice by, int characters, String generation);
+
+    /** A request given up before its sound was used: the second of two, one that took too long, or you went on. */
+    void givenUp(Voice.Choice by, String generation);
+  }
+
   private final ExecutorService fetching = Executors.newSingleThreadExecutor(r -> new Thread(r, "chat-voice"));
   private final ExecutorService ahead = Executors.newFixedThreadPool(2, r -> new Thread(r, "chat-voice-ahead"));
   /** What is fetched before its turn, by its text. */
   private final Map<String, FutureTask<Voice.Prepared>> next = new LinkedHashMap<>();
   private volatile Job now;
 
-  Speaker(Context context, Consumer<String> log, Consumer<String> trouble) {
+  Speaker(Context context, Consumer<String> log, Consumer<String> trouble, Paid paid) {
     this.context = context;
     this.log = log;
     this.trouble = trouble;
+    this.paid = paid;
     voice = new Voice(context);
+    voice.givenUp = paid::givenUp;
     voice.androidStatus = s -> log.accept("voice: the phone's own: " + s);
     voice.warm();
     voice.keepOpen();
@@ -112,7 +124,11 @@ final class Speaker {
 
   private Voice.Prepared prepare(String text) {
     SharedPreferences prefs = TalkAccess.prefs(context);
-    return voice.prepare(choice(prefs), Markdown.plain(text), voice.androidUnavailable ? 30_000 : SendWord.voiceWaitMs(prefs));
+    Voice.Choice by = choice(prefs);
+    String spoken = Markdown.plain(text);
+    Voice.Prepared p = voice.prepare(by, spoken, voice.androidUnavailable ? 30_000 : SendWord.voiceWaitMs(prefs));
+    if (p.ready()) paid.read(by, spoken.length(), p.generation());
+    return p;
   }
 
   private Voice.Prepared prepared(String text) {

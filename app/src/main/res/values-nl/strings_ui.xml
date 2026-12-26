@@ -13,6 +13,7 @@
     <string name="t_0204f23e" formatted="false">Een volledig rapport sturen?</string>
     <string name="t_0255636d" formatted="false">OpenRouter-sleutel</string>
     <string name="t_02986d74" formatted="false">Bijvoorbeeld: Woningreactie</string>
+    <string name="t_02ddb365" formatted="false">Stand %1$s: %2$s</string>
     <string name="t_02eb1806" formatted="false">Dictate &amp; Delegate toevoegen aan Snelle instellingen</string>
     <string name="t_035b4948" formatted="false">Woorden die nog niet verstuurd waren, konden ook niet worden opgeslagen.</string>
     <string name="t_03748cab" formatted="false">Het model is overbelast of beperkt verzoeken (%1$s).</string>
@@ -96,7 +97,6 @@
     <string name="t_1959e611" formatted="false">Open source, MIT-licentie · github.com/Philipp258/dictate-and-delegate</string>
     <string name="t_1964b988" formatted="false">Stop</string>
     <string name="t_1a0dd3f6" formatted="false">Verzoekcontrole · %1$s</string>
-    <string name="t_1a23d2a6" formatted="false">Anthropic-tegoed deze maand gebruikt ≈%1$s (ingebouwde assistent met je Anthropic-sleutel, tegen catalogusprijs; niet in het totaal)</string>
     <string name="t_1a4505f3" formatted="false">De app werd gesloten voordat het klaar was.</string>
     <string name="t_1a703323" formatted="false">Dat is geen volledige link: die begint met https:// en heeft aan het eind een # en een sleutel.</string>
     <string name="t_1aa15922" formatted="false">Hiermee wordt deze telefoon ook afgemeld bij de cloud. Het cloudaccount blijft bestaan met het bijbehorende tegoed; verwijder het via de eigen pagina.</string>
@@ -136,6 +136,7 @@
     <string name="t_236a5def" formatted="false">Wat je zei</string>
     <string name="t_237733d2" formatted="false">Je assistent heeft een nieuwe link nodig: plak hem onder Assistenten.</string>
     <string name="t_237de5f1" formatted="false">geen beveiligde verbinding</string>
+    <string name="t_23d594b6" formatted="false">Tegoed bij Vercel (MAI): %1$s gebruikt, %2$s over</string>
     <string name="t_23ee1c01" formatted="false">Android liet het nu niet opschrijven: %1$s</string>
     <string name="t_244d0dc6" formatted="false">“Gebruik mijn woningreactie voor het tweekamerappartement aan de Hoofdstraat 5, de bezichtiging is zaterdag, en vermeld dat ik vanuit huis werk.”</string>
     <string name="t_24c7367a" formatted="false">Geplakte tekst invoegen</string>
@@ -173,6 +174,7 @@
     <string name="t_2d8e320f" formatted="false">Rapport wordt verstuurd…</string>
     <string name="t_2dc29d4d" formatted="false">Later</string>
     <string name="t_2dd159ed" formatted="false">Geen browser beschikbaar</string>
+    <string name="t_2dfdd758" formatted="false">Tegoed bij Anthropic: %1$s gebruikt</string>
     <string name="t_2e1d9ca4" formatted="false">Elke via internet: wanneer, met wie, hoelang, wat mislukte</string>
     <string name="t_2e5c65fd" formatted="false">via OpenRouter: %1$s</string>
     <string name="t_2ee54e8b" formatted="false">Antwoorden voorlezen</string>
@@ -183,7 +185,6 @@
     <string name="t_300e6242" formatted="false">De tekst kopiëren</string>
     <string name="t_3017cfb9" formatted="false">niet doorgestuurd: %1$s</string>
     <string name="t_307f3342" formatted="false">De teksten blijven</string>
-    <string name="t_30a4185d" formatted="false">Besteed</string>
     <string name="t_30a98a26" formatted="false">Kon geschiedenis niet bijwerken.</string>
     <string name="t_30aa3c3e" formatted="false">je tweede assistent</string>
     <string name="t_30d70682" formatted="false">%1$s accepteert deze link niet. Misschien is hij ingetrokken: vraag om een nieuwe.</string>
@@ -269,7 +270,6 @@
     <string name="t_47fbfb16" formatted="false">Wijzigen</string>
     <string name="t_48b31da3" formatted="false">De update kon niet worden geïnstalleerd: %1$s</string>
     <string name="t_49807c01" formatted="false">Aan %1$s geven</string>
-    <string name="t_4a113fa0" formatted="false">Wat OpenRouter per verzoek rekende. Sommige meldden geen kosten, dus het echte totaal is iets hoger.</string>
     <string name="t_4a14f028" formatted="false">Overgeslagen, omdat ze onverwachte waarden hadden: %1$s.</string>
     <string name="t_4a1f77c1" formatted="false">Je Anthropic-sleutel</string>
     <string name="t_4a347160" formatted="false">Het is niet aangenomen: %1$s.</string>
@@ -345,8 +345,8 @@
     <string name="t_5a366fb0" formatted="false">Opgeslagen op een andere telefoon of je Mac</string>
     <string name="t_5afff0dd" formatted="false">Veeg omlaag, bewerk Snelle instellingen en voeg Dictate &amp; Delegate toe.</string>
     <string name="t_5b299103" formatted="false">Opgeschreven door %1$s</string>
-    <string name="t_5b2a09dc" formatted="false">Wat OpenRouter per verzoek rekende.</string>
     <string name="t_5b2b135d" formatted="false">Woorden uit een gesprek niet verstuurd</string>
+    <string name="t_5b47fc02" formatted="false">Wat er over is, is niet bekend: %1$s</string>
     <string name="t_5b973709" formatted="false">Het instellingenbestand is beschadigd.</string>
     <string name="t_5bc4deda" formatted="false">$%1$s per miljoen tekens</string>
     <string name="t_5c2ddf3e" formatted="false">Tik om het opnieuw te proberen.</string>
@@ -356,10 +356,12 @@
     <string name="t_5cffefec" formatted="false">%1$s Hij wordt opnieuw opgehaald.</string>
     <string name="t_5d00536d" formatted="false">Gekopieerd</string>
     <string name="t_5da707be" formatted="false">Volgende maand</string>
+    <string name="t_5dbc0406" formatted="false">Betaald</string>
     <string name="t_5defafba" formatted="false">Uit de opname opgeschreven</string>
     <string name="t_5e45383f" formatted="false">Verzendwoord</string>
     <string name="t_5e84bb28" formatted="false">%1$s/min</string>
     <string name="t_5e876ed1" formatted="false">%1$s. Openen</string>
+    <string name="t_5ead5a5a" formatted="false">Kosten niet bekend</string>
     <string name="t_5eb87a8b" formatted="false">Starten</string>
     <string name="t_5f0c4367" formatted="false">De cloud had een probleem (%1$s).</string>
     <string name="t_5f15264b" formatted="false">Je geschiedenis kon niet volledig worden gelezen: %1$s</string>
@@ -376,7 +378,6 @@
     <string name="t_610978db" formatted="false">%1$s antwoordt…</string>
     <string name="t_613b77d8" formatted="false">Dit is de livetekst; nauwkeuriger opschrijven is mislukt: %1$s</string>
     <string name="t_61568d7c" formatted="false">Het cloudadres ontbreekt. Open de link die je hebt ontvangen.</string>
-    <string name="t_61710ff3" formatted="false">Per model</string>
     <string name="t_6183a1b8" formatted="false">hij is niet nieuwer dan deze versie</string>
     <string name="t_620fcc73" formatted="false">er was een probleem bij de modelprovider (HTTP %1$d)</string>
     <string name="t_626427b9" formatted="false">Eigen sleutels</string>
@@ -390,6 +391,8 @@
     <string name="t_63db1307" formatted="false">Er is geen assistent gekoppeld.</string>
     <string name="t_63f7db46" formatted="false">Wachtwoord wijzigen</string>
     <string name="t_644f10ce" formatted="false">%1$s credits over</string>
+    <string name="t_649cbcd2_one" formatted="false">Zonder de livetekst van %1$d opname van vóór versie 5.5</string>
+    <string name="t_649cbcd2_other" formatted="false">Zonder de livetekst van %1$d opnamen van vóór versie 5.5</string>
     <string name="t_64b0e37a" formatted="false">Ingebouwde assistent: Anthropic-tegoed ≈%1$s</string>
     <string name="t_6515318d" formatted="false">Doorgestuurd</string>
     <string name="t_657ce781" formatted="false">Geen passende modellen.</string>
@@ -397,6 +400,7 @@
     <string name="t_65c84835" formatted="false">Geen spraak herkend</string>
     <string name="t_6670bbb9" formatted="false">Niet meer bewaard.</string>
     <string name="t_66fadc54" formatted="false">Niet uitgeschreven of niet verzonden</string>
+    <string name="t_672a25b3" formatted="false">(stand %1$s: %2$s)</string>
     <string name="t_67c5a895" formatted="false">Gisteren</string>
     <string name="t_681c74cc" formatted="false">Je tweede assistent heeft een nieuwe link nodig</string>
     <string name="t_68e294d0" formatted="false">Proberen</string>
@@ -448,6 +452,7 @@
     <string name="t_775e9946" formatted="false">Een opname is vanzelf gestopt</string>
     <string name="t_777bc8c5" formatted="false">De microfoon krijgt alleen stilte: een andere app gebruikt hem, of de microfoontoegang van Android staat uit. Intussen wordt niets opgeschreven.</string>
     <string name="t_7787a5b2" formatted="false">Verzenden naar %1$s…</string>
+    <string name="t_77e12ffe" formatted="false">credits gebruikt</string>
     <string name="t_77e1dd28" formatted="false">Vervangen door deze tekst</string>
     <string name="t_783d9fbc" formatted="false">Kon deze afbeelding niet lezen.</string>
     <string name="t_78686f20" formatted="false">Bestanden worden daar niet aangenomen: berichten gaan zonder.</string>
@@ -488,6 +493,7 @@
     <string name="t_80ee2574" formatted="false">Deze stem leest antwoorden voor als je dat in een chat aanzet. Gemaakt voor Engels; Duits werkt ook, andere talen zijn niet geprobeerd. De stem van Android verwacht Engels.</string>
     <string name="t_8108fc2e" formatted="false">Geen verbinding met Anthropic.</string>
     <string name="t_811d12b9" formatted="false">Tik op Start, zeg een zin, tik op Stop.</string>
+    <string name="t_8133d094" formatted="false">Een opname telt in de maand waarin ze begon.</string>
     <string name="t_814c5ad3" formatted="false">Instructies</string>
     <string name="t_81e2a271" formatted="false">Transcriptie</string>
     <string name="t_82a7b056" formatted="false">Het tekstmodel gaf niets terug. Probeer opnieuw.</string>
@@ -499,6 +505,7 @@
     <string name="t_842cec6c" formatted="false">Ongeldige opname-ID</string>
     <string name="t_842f0951" formatted="false">Andere link gebruiken</string>
     <string name="t_8434d3e5" formatted="false">Soniox schrijft uit, herkent stemmen en vertaalt terwijl er gesproken wordt: de beste manier om te vertalen. Zonder deze sleutel doet ElevenLabs Scribe dit via je OpenRouter-sleutel, regel voor regel.</string>
+    <string name="t_848cdeda" formatted="false">(tegoed bij Vercel)</string>
     <string name="t_8490116f" formatted="false">GitHub-limiet bereikt; er wordt later opnieuw gecontroleerd</string>
     <string name="t_84dd077d" formatted="false">goedkoop</string>
     <string name="t_85004d41" formatted="false">Tik om op te nemen</string>
@@ -534,6 +541,7 @@
     <string name="t_8ff945d5" formatted="false">Opnieuw opschrijven mislukt: %1$s De tekst is ongewijzigd; je kunt het opnieuw proberen.</string>
     <string name="t_900e8667" formatted="false">Niets deze maand.</string>
     <string name="t_905e4f75" formatted="false">Je kunt dit later aanpassen in Instellingen.</string>
+    <string name="t_9153ca96" formatted="false">%1$s tot nu toe</string>
     <string name="t_916bac28" formatted="false">Geen verbinding: het opnemen gaat door en het wordt opgeschreven zodra ze terug is.</string>
     <string name="t_923f09db" formatted="false">Uitnodigingscode</string>
     <string name="t_92bffd11" formatted="false">Gesprek</string>
@@ -625,11 +633,11 @@
     <string name="t_a85cd08a" formatted="false">ingebouwde microfoon</string>
     <string name="t_a8dca956" formatted="false">Niet verzonden naar %1$s: %2$s, dus hij wacht op jou. Lees hem en tik dan op Verzenden of Niet verzenden.</string>
     <string name="t_a9751db1" formatted="false">De microfoon luistert</string>
+    <string name="t_a9bfad25" formatted="false">De laatste 14 dagen</string>
     <string name="t_aadc023e" formatted="false">Kon microfoon niet starten.</string>
     <string name="t_aaf410b8" formatted="false">Niet ingelogd</string>
     <string name="t_ab317c24" formatted="false">Na Stop schrijft %1$s op wat ontbreekt (via OpenRouter).</string>
     <string name="t_ab7143b8" formatted="false">Machtigingen</string>
-    <string name="t_ab85795d" formatted="false">Zonder de livetekst: die gaat van je credits af.</string>
     <string name="t_ab93f81c" formatted="false">de release heeft geen controlesom</string>
     <string name="t_ac4182b4" formatted="false">Modellen laden…</string>
     <string name="t_ac5e3616" formatted="false">Dictate &amp; Delegate gebruikt Androids Toegankelijkheidstoestemming voor slechts twee dingen: om je tekst bij de cursor te plaatsen wanneer je op Invoegen tikt, en om te detecteren wanneer je de gekozen volumeknop ingedrukt houdt. Het vraagt geen toegankelijkheidsgebeurtenissen op en leest niets op je scherm; het zoekt het tekstveld waarin je typt alleen op wanneer je op Invoegen tikt. Dictate &amp; Delegate is open source, dus je kunt dit controleren.</string>
@@ -681,13 +689,11 @@
     <string name="t_b95f3f58" formatted="false">Die van de telefoon, of van een Bluetooth-headset terwijl antwoorden worden voorgelezen</string>
     <string name="t_b99de9e8" formatted="false">Geen Anthropic-sleutel ingesteld.</string>
     <string name="t_b9ab862c" formatted="false">Zoals bij bellen. Voor headsets.</string>
-    <string name="t_ba64550f" formatted="false">• Met je eigen sleutels gaat niets via een server van deze app. Om op te schrijven wat je zei, gaat je opname met jouw sleutel rechtstreeks naar OpenRouter en van daar naar de aanbieder van het spraakmodel. Heb je sjablonen, dan gaat de tekst op dezelfde manier naar Jev, een snel model dat het genoemde sjabloon kiest, met de namen van je sjablonen. Geef je de tekst aan de ingebouwde assistent, dan gaat die naar het tekstmodel, met wat je Dictate &amp; Delegate over jezelf hebt verteld, je woorden, het genoemde sjabloon en wat je hebt bijgevoegd.
-• Is er een assistent gekozen, dan gaat de tekst ook naar Jev als hij eindigt met je verzendwoord, om te zien of je het zo bedoelde.
-• Terwijl je opneemt gaat het geluid naar de livedienst: Soniox met jouw sleutel, MAI via Vercel met jouw sleutel of ElevenLabs via OpenRouter. Wat vertaald of voorgelezen wordt, gaat via OpenRouter naar de modellen die dat doen.
-• Met je eigen Anthropic-sleutel gaat de ingebouwde assistent rechtstreeks naar Anthropic.</string>
+    <string name="t_ba64550f" formatted="false">• Met je eigen sleutels gaat niets via een server van deze app. Om op te schrijven wat je zei, gaat je opname met jouw sleutel rechtstreeks naar OpenRouter en van daar naar de aanbieder van het spraakmodel. Heb je sjablonen, dan gaat de tekst op dezelfde manier naar Jev, een snel model dat het genoemde sjabloon kiest, met de namen van je sjablonen. Geef je de tekst aan de ingebouwde assistent, dan gaat die naar het tekstmodel, met wat je Dictate &amp; Delegate over jezelf hebt verteld, je woorden, het genoemde sjabloon en wat je hebt bijgevoegd.\n• Is er een assistent gekozen, dan gaat de tekst ook naar Jev als hij eindigt met je verzendwoord, om te zien of je het zo bedoelde.\n• Terwijl je opneemt gaat het geluid naar de livedienst: Soniox met jouw sleutel, MAI via Vercel met jouw sleutel of ElevenLabs via OpenRouter. Wat vertaald of voorgelezen wordt, gaat via OpenRouter naar de modellen die dat doen.\n• Met je eigen Anthropic-sleutel gaat de ingebouwde assistent rechtstreeks naar Anthropic.</string>
     <string name="t_ba9e20d4" formatted="false">Het geluid is weg. De tekst tot dan toe staat in de geschiedenis.</string>
     <string name="t_bb72c083" formatted="false">Verbinden</string>
     <string name="t_bbb4c248" formatted="false">Is er nog iets dat Dictate &amp; Delegate moet weten?</string>
+    <string name="t_bbed6caa" formatted="false">%1$s van je tegoed bij Vercel</string>
     <string name="t_bc15ad0d" formatted="false">Het vervangt de tekst.</string>
     <string name="t_bc920590" formatted="false">het adres is niet gevonden</string>
     <string name="t_bd15bda1" formatted="false">Ontbreekt: de microfoon</string>
@@ -723,6 +729,7 @@
     <string name="t_c5af5d94" formatted="false">Chat</string>
     <string name="t_c5cdb8be" formatted="false">Hoogstens %1$d bijlagen tegelijk.</string>
     <string name="t_c5cf792a" formatted="false">Niet ingesteld</string>
+    <string name="t_c67a4d99" formatted="false">Van tegoed, niet in het betaalde bedrag</string>
     <string name="t_c6adf6d4" formatted="false">Je naam, apparaten, verbruik en resterende tegoed worden van de server verwijderd. Dit kan niet ongedaan worden gemaakt. Je geschiedenis op deze telefoon blijft.</string>
     <string name="t_c705b630" formatted="false">Deze sleutel is niet geldig. Controleer of je hem helemaal hebt gekopieerd.</string>
     <string name="t_c7264dd3" formatted="false">De audio is bewaard: open hem om het opnieuw te proberen.</string>
@@ -763,6 +770,7 @@
     <string name="t_cf8ea063" formatted="false">Het werd net verstuurd, dus het kan nog aankomen.</string>
     <string name="t_cfda8ee5" formatted="false">Ontbreekt: Invoegen, dat de tekst zet waar je typt</string>
     <string name="t_d004f557" formatted="false">Alleen de telefoon gebruiken</string>
+    <string name="t_d012b390" formatted="false">tegoed bij Vercel</string>
     <string name="t_d097b346" formatted="false">%1$s wordt opgeschreven…</string>
     <string name="t_d0fac387" formatted="false">Verzonden naar %1$s om %2$s</string>
     <string name="t_d1e4a3ee" formatted="false">Start</string>
@@ -773,7 +781,6 @@
     <string name="t_d427e0ec" formatted="false">%1$d min</string>
     <string name="t_d45dc655" formatted="false">Het bewaarde geluid verwijderen</string>
     <string name="t_d48a6961" formatted="false">Een oud transcript kon niet worden overgenomen</string>
-    <string name="t_d4a3e4ec" formatted="false">Zonder de live tekst, die Soniox of Vercel zelf in rekening brengt.</string>
     <string name="t_d4b03270" formatted="false">Meer zeggen</string>
     <string name="t_d4b2bfd0" formatted="false">Verbinden met %1$s?</string>
     <string name="t_d56575b9" formatted="false">nu met %1$s</string>
@@ -794,6 +801,7 @@
     <string name="t_d96579b7" formatted="false">Bijvoegen</string>
     <string name="t_d9d8ab1a" formatted="false">Niet opgeslagen</string>
     <string name="t_da14a521" formatted="false">%1$s laten weten wanneer de app traag is of faalt</string>
+    <string name="t_da68fd5c" formatted="false">Livetekst · %1$s</string>
     <string name="t_daecf35d" formatted="false">Om te delen of opnieuw te laten opschrijven</string>
     <string name="t_db812427" formatted="false">Verstuurd: %1$s.</string>
     <string name="t_dcf37f2a" formatted="false">Opschrijven, antwoorden en voorlezen doen diensten op internet. Hier staat hoe de app ze bereikt en welke ze gebruikt.</string>
@@ -816,9 +824,11 @@
     <string name="t_e16301de" formatted="false">Anthropic · %1$s</string>
     <string name="t_e19165b0" formatted="false">Ik heb een account</string>
     <string name="t_e1a58ddc" formatted="false">Gaat nu naar %1$s.</string>
+    <string name="t_e210e4b0" formatted="false">Opgenomen</string>
     <string name="t_e2a700c2" formatted="false">minder dan 1</string>
     <string name="t_e3337d96" formatted="false">%1$s zit in de chat die nu loopt. Stop die eerst.</string>
     <string name="t_e35e00df" formatted="false">standaard</string>
+    <string name="t_e3c86f23" formatted="false">Sommige verzoeken meldden geen kosten, dus het echte totaal is iets hoger.</string>
     <string name="t_e3e3bdf6" formatted="false">Nog geen tekst</string>
     <string name="t_e3ee070f" formatted="false">Kon dit bestand niet lezen.</string>
     <string name="t_e48c652a" formatted="false">Met een uitnodiging. Geen sleutels nodig: alles loopt via de server waarvoor je bent uitgenodigd en gaat van je tegoed af.</string>
@@ -830,13 +840,13 @@
     <string name="t_e5322398" formatted="false">Een opname die niet is opgeschreven, of een bericht dat je assistent niet heeft bereikt.</string>
     <string name="t_e534f035" formatted="false">Code &amp; tech</string>
     <string name="t_e53d6024" formatted="false">verzenden</string>
-    <string name="t_e5a8e366" formatted="false">Gesproken</string>
     <string name="t_e607d124" formatted="false">Credits, apparaten, wachtwoord</string>
     <string name="t_e613edc6" formatted="false">Deze uitnodigingscode is al gebruikt. Log in met je naam en wachtwoord, of vraag om een nieuwe code.</string>
     <string name="t_e644f214" formatted="false">Chat met %1$s</string>
     <string name="t_e6483b67" formatted="false">je hebt hem gestopt</string>
     <string name="t_e693fa27" formatted="false">Dit is te groot voor de cloud.</string>
     <string name="t_e6ace73a" formatted="false">Je sjablonen blijven op dit apparaat. Alleen het gevraagde gaat naar de AI, samen met wat je zei.</string>
+    <string name="t_e6e38efc" formatted="false">Versies 5.0 tot 5.4 telden niet wat de livetekst, het vertalen en het voorlezen kostten.</string>
     <string name="t_e71a3a47" formatted="false">Account aanmaken</string>
     <string name="t_e7224453" formatted="false">Nieuw sjabloon</string>
     <string name="t_e73c424c" formatted="false">Andere app…</string>
@@ -904,6 +914,7 @@
     <string name="t_f39d39d0" formatted="false">Cloud</string>
     <string name="t_f3a02ffa" formatted="false">Een deel ervan kan niet uit de opslag worden gelezen.</string>
     <string name="t_f3d1cc3c" formatted="false">Er is een gesprek op deze telefoon: Android geeft de microfoon aan het gesprek, dus deze opname krijgt alleen stilte tot het gesprek voorbij is. Het geluid ervan kan ook niet opgenomen worden.</string>
+    <string name="t_f43772fa" formatted="false">Tegoed bij Vercel (MAI): %1$s gebruikt</string>
     <string name="t_f43c716e" formatted="false">het geluid kan niet uit de opslag worden gelezen</string>
     <string name="t_f49e6d7a" formatted="false">Alleen stilte (%1$s), niet verstuurd. Microfoon uit in Snelle instellingen of in gebruik door een andere app?</string>
     <string name="t_f4e1bc4b" formatted="false">voor vertalen: %1$s</string>
@@ -914,6 +925,7 @@
     <string name="t_f747e8fc" formatted="false">Uitgeschreven.</string>
     <string name="t_f7e960db" formatted="false">Niet verzonden naar %1$s</string>
     <string name="t_f8a28f83" formatted="false">Snelle instellingen-tegel</string>
+    <string name="t_f9250f25" formatted="false">Verwijderde opnamen</string>
     <string name="t_f927dded" formatted="false">%1$s opgenomen</string>
     <string name="t_f9538cf1" formatted="false">Een deel van wat je in een gesprek zei, kon niet worden uitgeschreven.</string>
     <string name="t_f96ac9bf" formatted="false">%1$s (bestanden worden daar niet aangenomen)</string>
@@ -921,6 +933,7 @@
     <string name="t_f9db5ec8" formatted="false">het is niet deze app</string>
     <string name="t_fabe887f" formatted="false">Uitgelogd op deze telefoon, maar de server kon niet worden bereikt: %1$s</string>
     <string name="t_fac75a8c" formatted="false">Tegoed en verbruik op openrouter.ai</string>
+    <string name="t_fb3fb5f1" formatted="false">Op deze telefoon geteld, uit wat OpenRouter per verzoek meldt. De livediensten melden niets: dat deel (≈) is berekend uit hun lijstprijzen van december 2026 en de tijd.</string>
     <string name="t_fb64486e" formatted="false">Gekopieerd, plak het door lang te drukken: in geen tekstveld staat de cursor.</string>
     <string name="t_fb74ae1d" formatted="false">Ze kan niet in haar geheel opnieuw worden opgeschreven: er zit meer dan één deel, persoon of bericht in.</string>
     <string name="t_fb836031" formatted="false">Er is misschien iets voor %1$s verloren</string>
@@ -929,8 +942,11 @@
     <string name="t_fbe762b5" formatted="false">Geschiedenis, sjablonen, sleutels, links van je assistenten en instellingen</string>
     <string name="t_fc31df0c" formatted="false">%1$d berichten</string>
     <string name="t_fc4b6317" formatted="false">✓  Toegestaan</string>
+    <string name="t_fc9eb2d8" formatted="false">Zonder de livetekst en het voorlezen: die gaan van je credits af.</string>
     <string name="t_fd25c726" formatted="false">Sjabloon opgeslagen</string>
     <string name="t_fd52a233" formatted="false">bedrade headset</string>
+    <string name="t_fd64c210" formatted="false">Waarvoor</string>
+    <string name="t_fd8eab38" formatted="false">betaald</string>
     <string name="t_fe11d138" formatted="false">Naam</string>
     <string name="t_fe5fde56" formatted="false">Erdoor luisteren, in de telefoon praten</string>
     <string name="t_fe626dae" formatted="false">de ene sleutel die voor alles genoeg is</string>

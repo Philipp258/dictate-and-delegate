@@ -86,6 +86,8 @@ The app records all the same and says so. What was said is written down once the
 
 ## History
 
+At the top: what this month cost, how long you recorded, and the last 14 days as bars. With your own keys that is what you paid; what MAI's live text used of your credit at Vercel stands apart, in yellow, with what is left. In a cloud it is the credits used and left. ≈ means that a part is estimated: the live services don't report their cost, so it is reckoned from their list prices and the time. Tap it for what each service cost, month by month.
+
 One list for everything, also what earlier versions kept as notes, calls, conversations and live transcripts. Open one to read, copy, edit, share or delete it, to say more, or to give it to an assistant. The menu's **Sound, costs and log** shows what each step cost and why something failed, and writes the recording down again with a more accurate model while its sound is kept.
 
 **Share the sound** (same menu) gives a recording's sound to another app or to a connected assistant, as a FLAC file: half an hour is about 30 MB. An assistant takes up to 90 MB; if it is more, or it doesn't go through, the app says so.

@@ -134,6 +134,101 @@ public class ScreensTest {
     }
   }
 
+  private static HistoryEntry paid(String id, int daysAgo, double seconds, String reported) throws Exception {
+    HistoryEntry e = HistoryEntry.create("10000000-0000-4000-8000-0000000001" + id, "openai/gpt-transcribe", seconds);
+    e.json.put("created", System.currentTimeMillis() - daysAgo * 86_400_000L - 600_000).put("text", "The tap in the bathroom drips.").put("status", "complete").put("requests", 1);
+    if (reported != null) e.charge(new java.math.BigDecimal(reported));
+    return e;
+  }
+
+  /** What the month cost: with keys of one's own and credit at Vercel, with a service that doesn't answer, in the cloud. */
+  @Test
+  @Config(qualifiers = "w412dp-h892dp-notnight-420dpi")
+  public void month() throws Exception {
+    aMonth();
+    MainActivity a = main();
+    settle();
+    shoot(a.getWindow().getDecorView(), "15-month");
+    prefs.edit().putString("vercelCreditLeft", "3.46").putLong("vercelCreditAt", System.currentTimeMillis()).commit();
+    a.show("home");
+    settle();
+    shoot(a.getWindow().getDecorView(), "15-month-credit");
+    a.show("usage");
+    settle();
+    shoot(a.getWindow().getDecorView(), "15-month-usage");
+    Robolectric.buildActivity(MainActivity.class, new android.content.Intent(app, MainActivity.class).putExtra("open", "details").putExtra("note", "10000000-0000-4000-8000-000000000150")).setup();
+    a.openFromIntent(new android.content.Intent(app, MainActivity.class).putExtra("open", "details").putExtra("note", "10000000-0000-4000-8000-000000000150"));
+    settle();
+    shoot(a.getWindow().getDecorView(), "15-month-details");
+    cloud();
+    java.time.LocalDate today = java.time.LocalDate.now(java.time.ZoneOffset.UTC);
+    org.json.JSONArray used = new org.json.JSONArray();
+    for (int i = 0; i < 9; i++) used.put(new org.json.JSONObject().put("day", today.minusDays(i).toString()).put("credits", 12 + 7 * (i % 4)));
+    prefs.edit().putString("cloudUsed", used.toString()).putString("cloudUsedBy", "ana").putLong("cloudUsedAt", System.currentTimeMillis() - 7_200_000L).commit();
+    a.show("home");
+    settle();
+    shoot(a.getWindow().getDecorView(), "15-month-cloud");
+  }
+
+  @Test
+  @Config(qualifiers = "de-w360dp-h740dp-notnight-420dpi")
+  public void monthGerman() throws Exception {
+    prefs.edit().putString("accessMode", "keys").putString("vercelCreditLeft", "3.46").putLong("vercelCreditAt", System.currentTimeMillis()).commit();
+    try (HistoryStore h = new HistoryStore(app)) {
+      HistoryEntry e = paid("50", 0, 11240, "12.48");
+      e.addLive(TalkAccess.MAI, new java.math.BigDecimal("0.186"));
+      e.addLive(TalkAccess.SCRIBE, new java.math.BigDecimal("0.02"));
+      h.save(e);
+    }
+    prefs.edit().putString("vercelCreditFailed", "Vercel hat nicht geantwortet").commit();
+    MainActivity a = main();
+    settle();
+    shoot(a.getWindow().getDecorView(), "15-month-de");
+    a.show("usage");
+    settle();
+    shoot(a.getWindow().getDecorView(), "15-month-de-usage");
+  }
+
+  @Test
+  @Config(qualifiers = "w412dp-h892dp-notnight-420dpi")
+  public void monthWithKey() throws Exception {
+    java.security.Security.insertProviderAt(new UpgradeTest.Keystore(), 1);
+    new Vault(app).put(OpenRouter.KEY, "sk-or-v1-made-up");
+    aMonth();
+    prefs.edit().putString("vercelCreditLeft", "3.46").putLong("vercelCreditAt", System.currentTimeMillis()).commit();
+    MainActivity a = main();
+    settle();
+    shoot(a.getWindow().getDecorView(), "15-month-key");
+  }
+
+  private void aMonth() throws Exception {
+    prefs.edit().putString("accessMode", "keys").putString(TalkAccess.SERVICE, TalkAccess.SCRIBE).commit();
+    try (HistoryStore h = new HistoryStore(app)) {
+      double[] days = {0.05, 0.12, 0.31, 0.02, 0, 0.09, 0.22, 0.17, 0.04, 0, 0.26, 0.08, 0.13, 0.4};
+      for (int i = 0; i < days.length; i++) h.save(paid((10 + i) + "", i, 700 + 40 * i, "" + days[i]));
+      Chat c = new Chat();
+      add(c, Chat.Who.ME, 0, "How long do I boil eggs so the yolk stays soft?", "", 0);
+      HistoryEntry e = paid("50", 0, 1240, "0.0021");
+      e.json.put("chat", c.json()).put("parts", 1).put("liveCounted", true);
+      e.addLive(TalkAccess.MAI, new java.math.BigDecimal("0.186"));
+      e.addLive(TalkAccess.SCRIBE, new java.math.BigDecimal("0.0113"));
+      e.addCost("translateCost", new java.math.BigDecimal("0.0007"));
+      e.addCost("jevCost", new java.math.BigDecimal("0.0002"));
+      e.chargeVoice("fish-audio/drama-3", new java.math.BigDecimal("0.0042"));
+      h.save(e);
+      HistoryEntry before = paid("51", 1, 95, null);
+      before.json.put("requests", 0).put("chat", c.json()).put("parts", 1);
+      h.save(before);
+    }
+  }
+
+  private static void settle() throws Exception {
+    for (int i = 0; i < 25; i++) {
+      Thread.sleep(20);
+      idle(50);
+    }
+  }
+
   private static void whole(MainActivity a, String page, String name) throws Exception {
     a.show(page);
     idle(300);

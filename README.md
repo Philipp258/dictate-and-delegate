@@ -111,7 +111,7 @@ The link comes from a service that runs next to your agent and speaks the app's 
 
 ### Models and cost
 
-Speech goes to MAI-Transcribe 2.5 by default (65 languages according to its provider, also mixed within a sentence), or to another model you pick. You pay the providers directly, per use. MAI-Transcribe 2.5 costs $0.10 per hour of audio at OpenRouter (December 2026), so half an hour of talking a day comes to about $1.50 a month. Live text, the built-in assistant and reading aloud cost extra. Every recording shows what it cost, as far as the provider reports it.
+Speech goes to MAI-Transcribe 2.5 by default (65 languages according to its provider, also mixed within a sentence), or to another model you pick. You pay the providers directly, per use. MAI-Transcribe 2.5 costs $0.10 per hour of audio at OpenRouter (December 2026), so half an hour of talking a day comes to about $1.50 a month. Live text, the built-in assistant and reading aloud cost extra. The first page shows what the month cost so far, and every recording what it cost. What a provider doesn't report is estimated from its list price and marked with ≈.
 
 ### Open source
 

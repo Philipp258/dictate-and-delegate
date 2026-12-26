@@ -1,6 +1,7 @@
 package app.driftdictation;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.util.ArrayDeque;
 import java.util.Map;
 import java.util.concurrent.Executors;
@@ -35,6 +36,9 @@ final class SpeechLine implements Hearing {
     String url() throws IOException;
 
     Map<String, String> headers() throws IOException;
+
+    /** What the connection to this service (TalkAccess's names) has cost since it was last told, in dollars, at list price. From any thread. */
+    default void used(String service, BigDecimal dollars) {}
   }
 
   /** Told in order, never with a lock of this class held. */
@@ -82,6 +86,8 @@ final class SpeechLine implements Hearing {
   static final String HELD = "credit_held";
   static volatile long[] HELD_MS = {5000, 15_000, 30_000, 60_000};
   private boolean creditHeld;
+  /** How often an open connection's cost so far is told. */
+  static volatile long COUNT_MS = 10_000;
   static volatile long PING_MS = 3000, DEAD_MS = 10_000, LAST_WORDS_MS = 3000, IDLE_MS = 5000;
 
   private final class Connection {
@@ -98,6 +104,44 @@ final class SpeechLine implements Hearing {
     long endedAt;
     long lastSent = System.currentTimeMillis(), lastPing = lastSent;
     final ArrayDeque<String> asks = new ArrayDeque<>();
+    /** For its cost: when it opened (0 not yet), how much sound went out, what was told already, and that it ended. */
+    private long openedAt, countedAt;
+    private volatile long sound;
+    private final Object costs = new Object();
+    private BigDecimal told = BigDecimal.ZERO;
+    private boolean counted;
+
+    void opened() {
+      synchronized (costs) {
+        openedAt = countedAt = System.nanoTime();
+      }
+    }
+
+    /** Tells what it cost: now and then while it's open, so little is missing if the app is killed, and at its end once. */
+    void count(boolean end) {
+      BigDecimal more;
+      synchronized (costs) {
+        long t = System.nanoTime();
+        if (openedAt == 0 || counted || !end && t - countedAt < COUNT_MS * 1_000_000) return;
+        counted = end;
+        countedAt = t;
+        BigDecimal all = speech.price(sound, (t - openedAt) / 1_000_000);
+        more = all.subtract(told);
+        told = all;
+      }
+      if (more.signum() > 0)
+        try {
+          service.used(speech.service(), more);
+        } catch (RuntimeException ex) { // Counting never stops the line.
+          android.util.Log.w("SpeechLine", "a cost couldn't be counted", ex);
+        }
+    }
+
+    /** Closed by the app. */
+    void close() {
+      if (socket != null) socket.close();
+      count(true);
+    }
 
     Connection(int number, LiveSpeech speech) {
       this.number = number;
@@ -248,7 +292,7 @@ final class SpeechLine implements Hearing {
       state = State.CLOSED;
       notifyAll();
     }
-    if (old != null && old.socket != null) old.socket.close();
+    if (old != null) old.close();
     start();
   }
 
@@ -309,7 +353,7 @@ final class SpeechLine implements Hearing {
       notifyAll();
     }
     timer.shutdownNow();
-    if (c != null && c.socket != null) c.socket.close();
+    if (c != null) c.close();
   }
 
   private void state(State s, String code, String detail) {
@@ -354,10 +398,11 @@ final class SpeechLine implements Hearing {
               },
               10_000);
       c.socket = socket;
+      c.opened();
       String hello = c.speech.hello();
       if (hello != null) socket.send(hello);
     } catch (IOException ex) {
-      if (c.socket != null) c.socket.close();
+      c.close();
       failed(ex, c.speech);
       return;
     }
@@ -365,7 +410,7 @@ final class SpeechLine implements Hearing {
     boolean back, again = true, renew, quietly;
     synchronized (this) {
       if (closed || state != State.CONNECTING) {
-        socket.close();
+        c.close();
         return;
       }
       long end = end(), from = done;
@@ -504,6 +549,7 @@ final class SpeechLine implements Hearing {
           if (i < kept.size() && !c.turning) {
             what = c.speech.audio(at(i));
             c.at += CHUNK_MS;
+            c.sound += CHUNK_MS;
             c.lastSent = t;
           } else if (!c.asks.isEmpty()) {
             what = c.asks.poll();
@@ -520,6 +566,7 @@ final class SpeechLine implements Hearing {
           } else if (t - c.lastSent > IDLE_MS && !c.ending && c.speech.keepAlive() != null) {
             c.lastSent = t;
             what = c.speech.keepAlive();
+            if (what instanceof byte[] quiet) c.sound += quiet.length / LiveSpeech.BYTES_PER_MS;
           } else if (t - c.lastPing > PING_MS) ping = true;
           else {
             wait(200);
@@ -556,6 +603,7 @@ final class SpeechLine implements Hearing {
       if (c.ending && t - c.endedAt > LAST_WORDS_MS) why = "";
       else if (t - Math.max(c.socket.lastFrameAt, c.lastSent > t - 1000 && c.at < end() ? t : 0) > DEAD_MS) why = "nothing came back for " + DEAD_MS / 1000 + " s";
     }
+    c.count(false);
     if (why == null) {
       rest(c);
       return;
@@ -577,7 +625,7 @@ final class SpeechLine implements Hearing {
       notifyAll();
     }
     events.log("speech: nobody spoke for " + QUIET_MS / 1000 + " s, disconnected until someone does");
-    c.socket.close();
+    c.close();
   }
 
   // ------------------------------------------------------------------ hearing
@@ -660,7 +708,7 @@ final class SpeechLine implements Hearing {
       if (brokenAt < 0) brokenAt = c.at;
       notifyAll();
     }
-    c.socket.close();
+    c.close();
     return true;
   }
 
@@ -695,7 +743,7 @@ final class SpeechLine implements Hearing {
       if (over) wasOpen = false;
       notifyAll();
     }
-    c.socket.close();
+    c.close();
     if (over) {
       events.drained(true);
       return;

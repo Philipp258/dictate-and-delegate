@@ -64,28 +64,88 @@ final class HistoryEntry {
     return json.optDouble("duration", 0);
   }
 
+  /** Live services paid from credit at Vercel, which gives some of it away: kept apart from what is paid. */
+  private static final String ON_CREDIT = TalkAccess.MAI;
+
+  /** What was paid for it: what the services reported, and the live text at list price. Not what came out of credit elsewhere (vercelCost, anthropicCost). */
   BigDecimal cost() {
-    return new BigDecimal(json.optString("knownCost", "0"));
+    BigDecimal all = reported();
+    JSONObject live = json.optJSONObject("live");
+    if (live != null) for (java.util.Iterator<String> i = live.keys(); i.hasNext(); ) {
+      String service = i.next();
+      if (!service.equals(ON_CREDIT)) all = all.add(liveCost(service));
+    }
+    return all;
+  }
+
+  /** A stored amount. One that can't be read must never keep a text from being saved or a page from opening: it counts as nothing. */
+  static BigDecimal number(JSONObject o, String key) {
+    try {
+      return new BigDecimal(o.optString(key, "0"));
+    } catch (NumberFormatException ex) {
+      return BigDecimal.ZERO;
+    }
+  }
+
+  private BigDecimal reported() {
+    return number(json, "knownCost");
+  }
+
+  /** What a live service (TalkAccess's names) cost at list price; none of them reports it. */
+  BigDecimal liveCost(String service) {
+    JSONObject live = json.optJSONObject("live");
+    return live == null ? BigDecimal.ZERO : number(live, service);
+  }
+
+  void addLive(String service, BigDecimal cost) throws Exception {
+    JSONObject live = json.optJSONObject("live");
+    if (live == null) json.put("live", live = new JSONObject());
+    live.put(service, liveCost(service).add(cost).toPlainString());
+  }
+
+  /** Used from the credit at Vercel (MAI), about. */
+  BigDecimal vercelCost() {
+    return liveCost(ON_CREDIT);
+  }
+
+  /** The part of cost() that is only estimated from list prices. */
+  boolean approximate() {
+    return cost().compareTo(reported()) != 0 || number(json, "voiceApprox").signum() > 0;
+  }
+
+  /** Recorded by 5.0 to 5.4, which didn't count what the live text and reading aloud cost. */
+  boolean liveUncounted() {
+    return json.has("chat") && json.has("parts") && duration() > 0 && !json.optBoolean("liveCounted");
+  }
+
+  /** The part of cost() that was paid with credits of the cloud (as dollars; 1,000 credits are one). */
+  BigDecimal cloudCost() {
+    return number(json, "cloudCost");
+  }
+
+  /** The part of cost() for translating line by line. */
+  BigDecimal translateCost() {
+    return number(json, "translateCost");
   }
 
   /** The part of cost() the text model charged; 0 for notes from before it was recorded. */
   BigDecimal textCost() {
-    return new BigDecimal(json.optString("textCost", "0"));
+    return number(json, "textCost");
   }
 
   /** The part of cost the request check of versions 2.0 and 2.1 charged. */
   BigDecimal routeCost() {
-    return new BigDecimal(json.optString("routeCost", "0"));
+    return number(json, "routeCost");
   }
 
   /** The part of cost the voice charged for reading the assistant's replies (hands-free). */
   BigDecimal voiceCost() {
-    return new BigDecimal(json.optString("voiceCost", "0"));
+    return number(json, "voiceCost");
   }
 
   /** The part of cost Jev charged. */
   BigDecimal jevCost() {
-    return new BigDecimal(json.optString("jevCost", "0"));
+    return number(json, "jevCost");
   }
 
   /**
@@ -93,13 +153,13 @@ final class HistoryEntry {
    * credits, so never part of cost().
    */
   BigDecimal anthropicCost() {
-    return new BigDecimal(json.optString("anthropicCost", "0"));
+    return number(json, "anthropicCost");
   }
 
   /** Adds to a cost kept apart ("textCost", "jevCost") for Usage; null adds nothing. */
   void addCost(String key, BigDecimal cost) throws Exception {
     if (cost != null)
-      json.put(key, new BigDecimal(json.optString(key, "0")).add(cost).toPlainString());
+      json.put(key, number(json, key).add(cost).toPlainString());
   }
 
   /**
@@ -135,7 +195,7 @@ final class HistoryEntry {
     return json.optInt("unpriced") > 0
         || json.optInt("estimated") > 0
         || json.optInt("unconfirmed") > 0
-        || json.optInt("requests") == 0;
+        || json.optInt("requests") == 0 && duration() > 0 && !json.optBoolean("liveCounted"); // Without sound (a text an assistant sent) nothing was asked.
   }
 
   void beginRequest() throws Exception {
@@ -153,6 +213,23 @@ final class HistoryEntry {
   /** Adds what OpenRouter reported for a call on this note; null: it reported nothing. */
   void charge(BigDecimal cost) throws Exception {
     if (cost == null) json.put("unpriced", json.optInt("unpriced") + 1);
-    else json.put("knownCost", cost().add(cost).toPlainString());
+    else {
+      json.put("knownCost", reported().add(cost).toPlainString());
+      if (Cloud.on()) addCost("cloudCost", cost);
+    }
+  }
+
+  /** Something read aloud, at list price until OpenRouter says what it was (voiceIs). */
+  void chargeVoice(String model, BigDecimal about) throws Exception {
+    charge(about);
+    addCost("voiceCost", about);
+    addCost("voiceApprox", about);
+    json.put("voiceModel", model);
+  }
+
+  void voiceIs(BigDecimal about, BigDecimal exact) throws Exception {
+    charge(exact.subtract(about));
+    addCost("voiceCost", exact.subtract(about));
+    addCost("voiceApprox", about.negate());
   }
 }

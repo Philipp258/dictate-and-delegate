@@ -11,7 +11,7 @@ import android.widget.*;
 /** The small view kit behind every screen: colours, type and controls from the Dictate & Delegate design. */
 final class Ui {
   /** The normal app is light only; the beta follows the phone (theme()). */
-  static int BG, SOFT_BG, PANEL, LINE, DIVIDER, INK, BODY, MUTED, TEAL, TEAL_SOFT, TEAL_TINT, BAR, REC, WARN;
+  static int BG, SOFT_BG, PANEL, LINE, DIVIDER, INK, BODY, MUTED, TEAL, TEAL_SOFT, TEAL_TINT, BAR, BAR2, REC, WARN;
 
   /** Behind a warning, and a switch that's off. */
   static int WARN_SOFT, OFF;
@@ -41,6 +41,7 @@ final class Ui {
     TEAL_SOFT = night ? 0xff17443a : 0xffd8f0e7;
     TEAL_TINT = night ? 0xff15302a : 0xfff2faf6;
     BAR = night ? 0xff2b6f5b : 0xffa8dcc8;
+    BAR2 = night ? 0xffd9a441 : 0xffe2a93b;
     REC = night ? 0xffff6b6f : 0xffe5484d;
     WARN = night ? 0xffffb59f : 0xff8a2a16;
     WARN_SOFT = night ? 0xff43241c : 0xfffde3d8;

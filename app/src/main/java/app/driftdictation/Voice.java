@@ -57,21 +57,21 @@ final class Voice {
   static final String MAI = "microsoft/mai-voice-2.1-flash", VOXTRAL = "mistralai/voxtral-mini-tts-3-0",
       HEYGEN = "heygen/heygen-voice-1-turbo", GEMINI = "google/gemini-3.8-flash-lite-tts", FISH = "fish-audio/drama-3";
 
-  static final Choice KOKORO = new Choice("kokoro", "Kokoro", "cheapest", "hexgrad/kokoro-82m", "af_heart", "0.00000062"),
+  static final Choice KOKORO = new Choice("kokoro", "Kokoro", "cheapest", "hexgrad/kokoro-82m", "af_heart", "0.00000099"),
       ELEVEN = new Choice("eleven", "ElevenLabs Flash v2.5", "best voice", "elevenlabs/eleven-flash-v2.5", "george", "0.00004"),
       ANDROID = new Choice("android", "Android's voice", "offline, free", "", "", "0");
 
   /**
    * Prices are OpenRouter's per character; Gemini's is per token (audio out at $6 a million), about
-   * $10 a million characters. Each voice answered once in about 0.5 to 2 s (October 2026).
+   * $10 a million characters. Each voice answered once in about 0.5 to 2 s (October 2026). Prices as of December 2026.
    */
   static final Choice[] CHOICES = {
     KOKORO,
     // Fish takes a voice's reference ID (fish.audio); without one each reply had another speaker.
-    new Choice("fish-drama", "Fish Audio Drama 3 · Sarah", "fast, cheap", FISH, "933563129e564b19a115bedd57b7406a", "0.000002"),
-    new Choice("fish-friendly", "Fish Audio Drama 3 · Friendly", "fast, cheap", FISH, "b545c585f631496c914815291da4e893", "0.000002"),
-    new Choice("fish-adrian", "Fish Audio Drama 3 · Adrian", "fast, cheap", FISH, "bf322df2096a46f18c579d0baa36f41d", "0.000002"),
-    new Choice("fish-ethan", "Fish Audio Drama 3 · Ethan", "fast, cheap", FISH, "536d3a5e000945adb7038665781a4aca", "0.000002"),
+    new Choice("fish-drama", "Fish Audio Drama 3 · Sarah", "fast, cheap", FISH, "933563129e564b19a115bedd57b7406a", "0.00001"),
+    new Choice("fish-friendly", "Fish Audio Drama 3 · Friendly", "fast, cheap", FISH, "b545c585f631496c914815291da4e893", "0.00001"),
+    new Choice("fish-adrian", "Fish Audio Drama 3 · Adrian", "fast, cheap", FISH, "bf322df2096a46f18c579d0baa36f41d", "0.00001"),
+    new Choice("fish-ethan", "Fish Audio Drama 3 · Ethan", "fast, cheap", FISH, "536d3a5e000945adb7038665781a4aca", "0.00001"),
     new Choice("gemini-kore", "Gemini Flash Lite TTS · Kore", "cheap", GEMINI, "Kore", "0.00001", "pcm"),
     new Choice("gemini-puck", "Gemini Flash Lite TTS · Puck", "cheap", GEMINI, "Puck", "0.00001", "pcm"),
     new Choice("gemini-charon", "Gemini Flash Lite TTS · Charon", "cheap", GEMINI, "Charon", "0.00001", "pcm"),
@@ -185,6 +185,20 @@ final class Voice {
       HttpURLConnection c = open[0];
       if (c != null && !task.isDone()) c.disconnect();
       task.cancel(true);
+    }
+  }
+
+  /** Told of each request given up, with OpenRouter's id for it ("" when none came): it may be billed all the same. */
+  volatile java.util.function.BiConsumer<Choice, String> givenUp = (c, g) -> {};
+
+  private void given(Choice choice, Attempt a) {
+    boolean nothing = a.open[0] == null || a.task.isDone() && a.generation[0].isEmpty(); // Never got through, or refused.
+    a.drop();
+    if (nothing) return;
+    try {
+      givenUp.accept(choice, a.generation[0]);
+    } catch (RuntimeException ex) { // Counting never stops the voice.
+      android.util.Log.w("Voice", "a request given up couldn't be counted", ex);
     }
   }
 
@@ -453,7 +467,7 @@ final class Voice {
         Attempt ready = a != null && a.ready() ? a : b != null && b.ready() ? b : null;
         if (ready != null) {
           Attempt other = ready == a ? b : a;
-          if (other != null) other.drop();
+          if (other != null) given(choice, other);
           String how = b == null ? "" : ready == b ? "second request won (sent after " + SECOND_REQUEST_MS + " ms)" : "first request won (a second was sent after " + SECOND_REQUEST_MS + " ms)";
           File file = ready.task.isDone() ? ready.task.get() : null;
           if (file == null) learn(ready.stream, text);
@@ -485,8 +499,8 @@ final class Voice {
           b = new Attempt(choice, text, asked);
           sent++;
         } else if (now >= deadline) {
-          if (a != null) a.drop();
-          if (b != null) b.drop();
+          if (a != null) given(choice, a);
+          if (b != null) given(choice, b);
           boolean answered = a != null && a.first[0] >= 0 || b != null && b.first[0] >= 0;
           return new Prepared(null, null, "", a == null ? -1 : a.first[0], -1,
               String.format(Locale.ROOT, answered ? "%1$s: its audio didn't start coming in %2$.1f s" : "%1$s: no answer in %2$.1f s", choice.name(), waitMs / 1000.0),
@@ -498,8 +512,8 @@ final class Voice {
       failed = ex.getCause(); // Can't be: a ready attempt's file was there.
     } catch (InterruptedException ex) {
       // The call ended: not downloaded on.
-      if (a != null) a.drop();
-      if (b != null) b.drop();
+      if (a != null) given(choice, a);
+      if (b != null) given(choice, b);
       Thread.currentThread().interrupt();
       failed = ex;
     }
@@ -1066,12 +1080,6 @@ final class Voice {
     }
     TextToSpeech t = tts;
     return t != null && t.isSpeaking();
-  }
-
-  /** What OpenRouter charged for a generation (GET /generation), or null if it can't say yet. */
-  static java.math.BigDecimal cost(Context context, String generation) {
-    Generation g = generation(context, generation);
-    return g == null ? null : g.cost();
   }
 
   /** What OpenRouter says about a generation: its cost and which provider served it. */

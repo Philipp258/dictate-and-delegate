@@ -5,9 +5,12 @@ import static app.driftdictation.I18n.tr;
 import android.content.Context;
 import android.content.SharedPreferences;
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.Map;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import org.json.JSONObject;
 
@@ -81,14 +84,19 @@ final class TalkAccess {
     return OpenRouter.ready(c);
   }
 
-  /** kind: what it's for in the cloud's usage list; speech: made anew for each connection, and says which service that one goes to. */
-  static SpeechLine.Service service(Context context, String kind, Supplier<LiveSpeech> speech) {
+  /** kind: what it's for in the cloud's usage list; speech: made anew for each connection, and says which service that one goes to; used: what own keys pay, told as it goes. */
+  static SpeechLine.Service service(Context context, String kind, Supplier<LiveSpeech> speech, BiConsumer<String, BigDecimal> used) {
     Context c = context.getApplicationContext();
     return new SpeechLine.Service() {
       private LiveSpeech now;
 
       public LiveSpeech speech() {
         return now = speech.get();
+      }
+
+      @Override
+      public void used(String service, BigDecimal dollars) {
+        if (!Cloud.on()) used.accept(service, dollars); // The cloud counts credits itself.
       }
 
       public String url() {
@@ -109,12 +117,15 @@ final class TalkAccess {
     };
   }
 
-  static TalkText.Models models(Context context) {
+  /** cost: told what each request cost, null when that wasn't said. */
+  static TalkText.Models models(Context context, Consumer<BigDecimal> cost) {
     if (!text(context)) return null;
     OpenRouter translate = new OpenRouter(context, "translate");
     return new TalkText.Models() {
       public JSONObject chat(JSONObject body, String kind) throws Exception {
-        return translate.once(body, 12_000);
+        JSONObject r = translate.once(body, 12_000);
+        cost.accept(OpenRouter.cost(r));
+        return r;
       }
 
       public boolean pointless(Exception ex) {

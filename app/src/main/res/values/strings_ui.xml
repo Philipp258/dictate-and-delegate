@@ -13,6 +13,7 @@
     <string name="t_0204f23e" formatted="false">Send a full report?</string>
     <string name="t_0255636d" formatted="false">OpenRouter key</string>
     <string name="t_02986d74" formatted="false">For example: Apartment application</string>
+    <string name="t_02ddb365" formatted="false">As of %1$s: %2$s</string>
     <string name="t_02eb1806" formatted="false">Add Dictate &amp; Delegate to Quick Settings</string>
     <string name="t_035b4948" formatted="false">Words that hadn\'t been sent yet couldn\'t be stored either.</string>
     <string name="t_03748cab" formatted="false">The model is busy or rate-limited (%1$s).</string>
@@ -96,7 +97,6 @@
     <string name="t_1959e611" formatted="false">Open source, MIT License · github.com/Philipp258/dictate-and-delegate</string>
     <string name="t_1964b988" formatted="false">Stop</string>
     <string name="t_1a0dd3f6" formatted="false">Request check · %1$s</string>
-    <string name="t_1a23d2a6" formatted="false">Anthropic credits used this month ≈%1$s (built-in assistant with your Anthropic key, at list price; not in the total)</string>
     <string name="t_1a4505f3" formatted="false">The app was closed before it was done.</string>
     <string name="t_1a703323" formatted="false">That isn\'t a complete link: it starts with https:// and has a # and a key at the end.</string>
     <string name="t_1aa15922" formatted="false">It also signs this phone out of the cloud. The cloud account stays, with its credits; delete it on its own page.</string>
@@ -136,6 +136,7 @@
     <string name="t_236a5def" formatted="false">What you said</string>
     <string name="t_237733d2" formatted="false">Your assistant needs a new link: paste it under Assistants.</string>
     <string name="t_237de5f1" formatted="false">no secure connection</string>
+    <string name="t_23d594b6" formatted="false">Credit at Vercel (MAI): %1$s used, %2$s left</string>
     <string name="t_23ee1c01" formatted="false">Android didn\'t let it be written down now: %1$s</string>
     <string name="t_244d0dc6" formatted="false">“Use my apartment application for the two-room flat on Hauptstraße 5, the viewing is on Saturday, and mention that I work from home.”</string>
     <string name="t_24c7367a" formatted="false">Paste what you copied</string>
@@ -173,6 +174,7 @@
     <string name="t_2d8e320f" formatted="false">Sending the report…</string>
     <string name="t_2dc29d4d" formatted="false">Later</string>
     <string name="t_2dd159ed" formatted="false">No browser available</string>
+    <string name="t_2dfdd758" formatted="false">Credit at Anthropic: %1$s used</string>
     <string name="t_2e1d9ca4" formatted="false">Each one over the internet: when, to whom, how long, what failed</string>
     <string name="t_2e5c65fd" formatted="false">via OpenRouter: %1$s</string>
     <string name="t_2ee54e8b" formatted="false">Read answers aloud</string>
@@ -185,7 +187,6 @@
     <string name="t_300e6242" formatted="false">Copy the text</string>
     <string name="t_3017cfb9" formatted="false">not passed on: %1$s</string>
     <string name="t_307f3342" formatted="false">The texts stay</string>
-    <string name="t_30a4185d" formatted="false">Spent</string>
     <string name="t_30a98a26" formatted="false">Could not update history.</string>
     <string name="t_30aa3c3e" formatted="false">your second assistant</string>
     <string name="t_30d70682" formatted="false">%1$s doesn\'t accept this link. It may have been taken back: ask for a new one.</string>
@@ -271,7 +272,6 @@
     <string name="t_47fbfb16" formatted="false">Change</string>
     <string name="t_48b31da3" formatted="false">The update couldn\'t be installed: %1$s</string>
     <string name="t_49807c01" formatted="false">Hand it to %1$s</string>
-    <string name="t_4a113fa0" formatted="false">What OpenRouter charged for each request. Some reported no cost, so the real total is a little higher.</string>
     <string name="t_4a14f028" formatted="false">Skipped, as they had unexpected values: %1$s.</string>
     <string name="t_4a1f77c1" formatted="false">Your Anthropic key</string>
     <string name="t_4a347160" formatted="false">It wasn\'t taken: %1$s.</string>
@@ -347,8 +347,8 @@
     <string name="t_5a366fb0" formatted="false">One saved on another phone or your Mac</string>
     <string name="t_5afff0dd" formatted="false">Swipe down, edit Quick Settings, then add Dictate &amp; Delegate.</string>
     <string name="t_5b299103" formatted="false">Written down by %1$s</string>
-    <string name="t_5b2a09dc" formatted="false">What OpenRouter charged for each request.</string>
     <string name="t_5b2b135d" formatted="false">Words from a call not sent</string>
+    <string name="t_5b47fc02" formatted="false">What is left isn\'t known: %1$s</string>
     <string name="t_5b973709" formatted="false">The settings file is damaged.</string>
     <string name="t_5bc4deda" formatted="false">$%1$s per million characters</string>
     <string name="t_5c2ddf3e" formatted="false">Tap to try again.</string>
@@ -358,10 +358,12 @@
     <string name="t_5cffefec" formatted="false">%1$s It\'s fetched again.</string>
     <string name="t_5d00536d" formatted="false">Copied</string>
     <string name="t_5da707be" formatted="false">Next month</string>
+    <string name="t_5dbc0406" formatted="false">Paid</string>
     <string name="t_5defafba" formatted="false">Written down from the recording</string>
     <string name="t_5e45383f" formatted="false">Send word</string>
     <string name="t_5e84bb28" formatted="false">%1$s/min</string>
     <string name="t_5e876ed1" formatted="false">%1$s. Open it</string>
+    <string name="t_5ead5a5a" formatted="false">Its cost isn\'t known</string>
     <string name="t_5eb87a8b" formatted="false">Start</string>
     <string name="t_5f0c4367" formatted="false">The cloud had a problem (%1$s).</string>
     <string name="t_5f15264b" formatted="false">Your history couldn\'t be read completely: %1$s</string>
@@ -378,7 +380,6 @@
     <string name="t_610978db" formatted="false">%1$s is answering…</string>
     <string name="t_613b77d8" formatted="false">This is the live text; writing it down more accurately failed: %1$s</string>
     <string name="t_61568d7c" formatted="false">The cloud\'s address is missing. Open the link you were sent.</string>
-    <string name="t_61710ff3" formatted="false">By model</string>
     <string name="t_6183a1b8" formatted="false">it isn\'t newer than this version</string>
     <string name="t_620fcc73" formatted="false">the model provider had a problem (HTTP %1$d)</string>
     <string name="t_626427b9" formatted="false">Your own keys</string>
@@ -392,6 +393,10 @@
     <string name="t_63db1307" formatted="false">No assistant is connected.</string>
     <string name="t_63f7db46" formatted="false">Change the password</string>
     <string name="t_644f10ce" formatted="false">%1$s credits left</string>
+    <string name="t_649cbcd2_few" formatted="false">Without the live text of %1$d recordings from before version 5.5</string>
+    <string name="t_649cbcd2_many" formatted="false">Without the live text of %1$d recordings from before version 5.5</string>
+    <string name="t_649cbcd2_one" formatted="false">Without the live text of %1$d recording from before version 5.5</string>
+    <string name="t_649cbcd2_other" formatted="false">Without the live text of %1$d recordings from before version 5.5</string>
     <string name="t_64b0e37a" formatted="false">Built-in assistant: Anthropic credits ≈%1$s</string>
     <string name="t_6515318d" formatted="false">Sent on</string>
     <string name="t_657ce781" formatted="false">No models match.</string>
@@ -399,6 +404,7 @@
     <string name="t_65c84835" formatted="false">No speech recognized</string>
     <string name="t_6670bbb9" formatted="false">Not kept any more.</string>
     <string name="t_66fadc54" formatted="false">Not written down or not sent</string>
+    <string name="t_672a25b3" formatted="false">(as of %1$s: %2$s)</string>
     <string name="t_67c5a895" formatted="false">Yesterday</string>
     <string name="t_681c74cc" formatted="false">Your second assistant needs a new link</string>
     <string name="t_68e294d0" formatted="false">Try it</string>
@@ -450,6 +456,7 @@
     <string name="t_775e9946" formatted="false">A recording ended by itself</string>
     <string name="t_777bc8c5" formatted="false">The microphone gets only silence: another app is using it, or Android\'s microphone access is off. Nothing is written down meanwhile.</string>
     <string name="t_7787a5b2" formatted="false">Sending to %1$s…</string>
+    <string name="t_77e12ffe" formatted="false">credits used</string>
     <string name="t_77e1dd28" formatted="false">Replaced with this text</string>
     <string name="t_783d9fbc" formatted="false">Could not read this image.</string>
     <string name="t_78686f20" formatted="false">Files aren\'t taken there: messages go without them.</string>
@@ -492,6 +499,7 @@
     <string name="t_80ee2574" formatted="false">This voice reads answers aloud when you switch that on in a chat. Made for English; German works too, other languages aren\'t tried. Android\'s own voice expects English.</string>
     <string name="t_8108fc2e" formatted="false">No connection to Anthropic.</string>
     <string name="t_811d12b9" formatted="false">Tap Start, say a sentence, tap Stop.</string>
+    <string name="t_8133d094" formatted="false">A recording counts in the month it was started.</string>
     <string name="t_814c5ad3" formatted="false">Instructions</string>
     <string name="t_81e2a271" formatted="false">Transcription</string>
     <string name="t_82a7b056" formatted="false">The text model returned nothing. Try again.</string>
@@ -503,6 +511,7 @@
     <string name="t_842cec6c" formatted="false">Invalid recording ID</string>
     <string name="t_842f0951" formatted="false">Use another link</string>
     <string name="t_8434d3e5" formatted="false">Soniox writes down, tells voices apart and translates while someone is still speaking: the best way to translate. Without this key, ElevenLabs Scribe over your OpenRouter key does it, line by line.</string>
+    <string name="t_848cdeda" formatted="false">(credit at Vercel)</string>
     <string name="t_8490116f" formatted="false">GitHub\'s limit for now; it checks again later</string>
     <string name="t_84dd077d" formatted="false">cheap</string>
     <string name="t_85004d41" formatted="false">Tap to record</string>
@@ -538,6 +547,7 @@
     <string name="t_8ff945d5" formatted="false">Redo failed: %1$s The text is unchanged; you can try again.</string>
     <string name="t_900e8667" formatted="false">Nothing this month.</string>
     <string name="t_905e4f75" formatted="false">You can change this later in Settings.</string>
+    <string name="t_9153ca96" formatted="false">%1$s so far</string>
     <string name="t_916bac28" formatted="false">No connection: it goes on recording, and is written down once it\'s back.</string>
     <string name="t_923f09db" formatted="false">Invite code</string>
     <string name="t_92bffd11" formatted="false">Conversation</string>
@@ -629,11 +639,11 @@
     <string name="t_a85cd08a" formatted="false">built-in mic</string>
     <string name="t_a8dca956" formatted="false">Not sent to %1$s: %2$s, so it waits for you. Read it, then Send or Don\'t send.</string>
     <string name="t_a9751db1" formatted="false">The microphone is heard</string>
+    <string name="t_a9bfad25" formatted="false">The last 14 days</string>
     <string name="t_aadc023e" formatted="false">Could not start microphone.</string>
     <string name="t_aaf410b8" formatted="false">Not signed in</string>
     <string name="t_ab317c24" formatted="false">After Stop, %1$s writes down what is missing (through OpenRouter).</string>
     <string name="t_ab7143b8" formatted="false">Permissions</string>
-    <string name="t_ab85795d" formatted="false">Without the live text: it counts against your credits.</string>
     <string name="t_ab93f81c" formatted="false">the release has no checksum</string>
     <string name="t_ac4182b4" formatted="false">Loading the models…</string>
     <string name="t_ac5e3616" formatted="false">Dictate &amp; Delegate uses Android\'s Accessibility permission for two things only: to put your text at the cursor when you tap Insert, and to notice when you hold the volume key you chose. It asks for no accessibility events and reads nothing on your screen; it looks up the text field you\'re typing in only when you tap Insert. Dictate &amp; Delegate is open source, so you can check.</string>
@@ -691,6 +701,7 @@
     <string name="t_ba9e20d4" formatted="false">Its sound is gone. The text so far is in the history.</string>
     <string name="t_bb72c083" formatted="false">Connect</string>
     <string name="t_bbb4c248" formatted="false">Anything else Dictate &amp; Delegate should know?</string>
+    <string name="t_bbed6caa" formatted="false">%1$s of your credit at Vercel</string>
     <string name="t_bc15ad0d" formatted="false">It replaces the text.</string>
     <string name="t_bc920590" formatted="false">its address wasn\'t found</string>
     <string name="t_bd15bda1" formatted="false">Missing: the microphone</string>
@@ -728,6 +739,7 @@
     <string name="t_c5af5d94" formatted="false">Chat</string>
     <string name="t_c5cdb8be" formatted="false">At most %1$d attachments at once.</string>
     <string name="t_c5cf792a" formatted="false">Not set</string>
+    <string name="t_c67a4d99" formatted="false">From credit, not in what you paid</string>
     <string name="t_c6adf6d4" formatted="false">Your name, devices, usage and remaining credits are deleted on the server. It can\'t be undone. Your history on this phone stays.</string>
     <string name="t_c705b630" formatted="false">This key isn\'t valid. Check that you copied all of it.</string>
     <string name="t_c7264dd3" formatted="false">The audio is kept: open it to retry.</string>
@@ -768,6 +780,7 @@
     <string name="t_cf8ea063" formatted="false">It was just being sent, so it may still arrive.</string>
     <string name="t_cfda8ee5" formatted="false">Missing: Insert, which puts the text where you type</string>
     <string name="t_d004f557" formatted="false">Use only the phone</string>
+    <string name="t_d012b390" formatted="false">credit at Vercel</string>
     <string name="t_d097b346" formatted="false">%1$s is being written down…</string>
     <string name="t_d0fac387" formatted="false">Sent to %1$s at %2$s</string>
     <string name="t_d1e4a3ee" formatted="false">Home</string>
@@ -778,7 +791,6 @@
     <string name="t_d427e0ec" formatted="false">%1$d min</string>
     <string name="t_d45dc655" formatted="false">Delete the kept sound</string>
     <string name="t_d48a6961" formatted="false">An old transcript couldn\'t be taken over</string>
-    <string name="t_d4a3e4ec" formatted="false">Without the live text, which Soniox or Vercel bills on its own.</string>
     <string name="t_d4b03270" formatted="false">Say more</string>
     <string name="t_d4b2bfd0" formatted="false">Connect to %1$s?</string>
     <string name="t_d56575b9" formatted="false">now with %1$s</string>
@@ -799,6 +811,7 @@
     <string name="t_d96579b7" formatted="false">Attach</string>
     <string name="t_d9d8ab1a" formatted="false">Not saved</string>
     <string name="t_da14a521" formatted="false">Tell %1$s when the app is slow or fails</string>
+    <string name="t_da68fd5c" formatted="false">Live text · %1$s</string>
     <string name="t_daecf35d" formatted="false">To share it or have it written down again</string>
     <string name="t_db812427" formatted="false">Sent %1$s.</string>
     <string name="t_dcf37f2a" formatted="false">Writing down, answering and reading aloud is done by services on the internet. This is how the app reaches them, and which ones it uses.</string>
@@ -821,9 +834,11 @@
     <string name="t_e16301de" formatted="false">Anthropic · %1$s</string>
     <string name="t_e19165b0" formatted="false">I have an account</string>
     <string name="t_e1a58ddc" formatted="false">Going to %1$s now.</string>
+    <string name="t_e210e4b0" formatted="false">Recorded</string>
     <string name="t_e2a700c2" formatted="false">under 1</string>
     <string name="t_e3337d96" formatted="false">%1$s is in the chat going on. Stop it first.</string>
     <string name="t_e35e00df" formatted="false">default</string>
+    <string name="t_e3c86f23" formatted="false">Some requests reported no cost, so the real total is a little higher.</string>
     <string name="t_e3e3bdf6" formatted="false">No text yet</string>
     <string name="t_e3ee070f" formatted="false">Could not read this file.</string>
     <string name="t_e48c652a" formatted="false">With an invite. No keys to set up: everything runs through the server you were invited to, and counts against your credits.</string>
@@ -835,13 +850,13 @@
     <string name="t_e5322398" formatted="false">A recording that wasn\'t written down, or a message that didn\'t reach your assistant.</string>
     <string name="t_e534f035" formatted="false">Code &amp; tech</string>
     <string name="t_e53d6024" formatted="false">sending</string>
-    <string name="t_e5a8e366" formatted="false">Talked</string>
     <string name="t_e607d124" formatted="false">Credits, devices, password</string>
     <string name="t_e613edc6" formatted="false">This invite code was used already. Sign in with your name and password, or ask for a new code.</string>
     <string name="t_e644f214" formatted="false">Chat with %1$s</string>
     <string name="t_e6483b67" formatted="false">you stopped it</string>
     <string name="t_e693fa27" formatted="false">This is too large for the cloud.</string>
     <string name="t_e6ace73a" formatted="false">Your templates stay on this device. Only the one you ask for is sent to the AI, together with what you said.</string>
+    <string name="t_e6e38efc" formatted="false">Versions 5.0 to 5.4 didn\'t count what the live text, translating and reading aloud cost.</string>
     <string name="t_e71a3a47" formatted="false">Create account</string>
     <string name="t_e7224453" formatted="false">New template</string>
     <string name="t_e73c424c" formatted="false">Another app…</string>
@@ -909,6 +924,7 @@
     <string name="t_f39d39d0" formatted="false">Cloud</string>
     <string name="t_f3a02ffa" formatted="false">Some of it can\'t be read from storage.</string>
     <string name="t_f3d1cc3c" formatted="false">A call is on this phone: Android gives the call the microphone, so this recording gets only silence until the call ends. Its sound can\'t be recorded either.</string>
+    <string name="t_f43772fa" formatted="false">Credit at Vercel (MAI): %1$s used</string>
     <string name="t_f43c716e" formatted="false">its sound can\'t be read from storage</string>
     <string name="t_f49e6d7a" formatted="false">Only silence (%1$s), not sent. Mic off in Quick Settings, or used by another app?</string>
     <string name="t_f4e1bc4b" formatted="false">for translating: %1$s</string>
@@ -919,6 +935,7 @@
     <string name="t_f747e8fc" formatted="false">Written down.</string>
     <string name="t_f7e960db" formatted="false">Not sent to %1$s</string>
     <string name="t_f8a28f83" formatted="false">Quick Settings tile</string>
+    <string name="t_f9250f25" formatted="false">Deleted recordings</string>
     <string name="t_f927dded" formatted="false">%1$s recorded</string>
     <string name="t_f9538cf1" formatted="false">Part of what you said in a call couldn\'t be written down.</string>
     <string name="t_f96ac9bf" formatted="false">%1$s (files aren\'t taken there)</string>
@@ -926,6 +943,7 @@
     <string name="t_f9db5ec8" formatted="false">it isn\'t this app</string>
     <string name="t_fabe887f" formatted="false">Signed out on this phone, but the server wasn\'t told: %1$s</string>
     <string name="t_fac75a8c" formatted="false">Credits and usage on openrouter.ai</string>
+    <string name="t_fb3fb5f1" formatted="false">Counted on this phone, from what OpenRouter reports for each request. The live services don\'t report it: that part (≈) is reckoned from their list prices of December 2026 and the time.</string>
     <string name="t_fb64486e" formatted="false">Copied, paste it with a long press: no text field has the cursor.</string>
     <string name="t_fb74ae1d" formatted="false">It can\'t be written down as a whole again: it holds more than one part, person or message.</string>
     <string name="t_fb836031" formatted="false">Something for %1$s may be lost</string>
@@ -934,8 +952,11 @@
     <string name="t_fbe762b5" formatted="false">History, templates, keys, your assistants\' links and settings</string>
     <string name="t_fc31df0c" formatted="false">%1$d messages</string>
     <string name="t_fc4b6317" formatted="false">✓  Allowed</string>
+    <string name="t_fc9eb2d8" formatted="false">Without the live text and reading aloud: they count against your credits.</string>
     <string name="t_fd25c726" formatted="false">Template saved</string>
     <string name="t_fd52a233" formatted="false">wired headset</string>
+    <string name="t_fd64c210" formatted="false">What for</string>
+    <string name="t_fd8eab38" formatted="false">paid</string>
     <string name="t_fe11d138" formatted="false">Name</string>
     <string name="t_fe5fde56" formatted="false">Listen through it, speak into the phone</string>
     <string name="t_fe626dae" formatted="false">the one key that is enough for everything</string>

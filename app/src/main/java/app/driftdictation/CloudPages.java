@@ -162,7 +162,11 @@ final class CloudPages {
     if (saved) {
       ui.add(c, ui.text(tr("✓  A key is saved on this phone, encrypted."), 14, Ui.TEAL), 16);
       TextView credit = result(c);
-      a.connecting(null, credit, tr("Asking Vercel for your credit…"), false, () -> credit(TalkAccess.vercelCredit(TalkAccess.vercelKey(a))));
+      a.connecting(null, credit, tr("Asking Vercel for your credit…"), false, () -> {
+        double left = TalkAccess.vercelCredit(TalkAccess.vercelKey(a));
+        MonthCard.vercelLeft(a, left);
+        return credit(left);
+      });
     }
     EditText input = ui.add(c, secret(saved ? tr("Paste a new key to replace it") : tr("Paste your key")), 16);
     TextView result = result(c);
@@ -188,6 +192,7 @@ final class CloudPages {
     if (!saved) return;
     Button remove = ui.button(tr("Remove key"), Ui.Kind.QUIET, v -> {
       new Vault(a).remove(TalkAccess.VERCEL_KEY);
+      MonthCard.forgetVercel(a);
       a.show("vercel");
     });
     remove.setTextColor(Ui.WARN);
@@ -212,6 +217,7 @@ final class CloudPages {
     a.connecting(check, result, tr("Checking…"), false, () -> {
       double left = TalkAccess.vercelCredit(key);
       new Vault(a).put(TalkAccess.VERCEL_KEY, key);
+      MonthCard.vercelLeft(a, left);
       TalkAccess.prefs(a).edit().putString(TalkAccess.SERVICE, TalkAccess.MAI).apply();
       a.main.post(() -> {
         if (a.isDestroyed()) return;
@@ -420,7 +426,7 @@ final class CloudPages {
     failed = "";
   }
 
-  private static String hours(double h) {
+  static String hours(double h) {
     return h < 1 ? tr("about %1$d min of translating", Math.round(h * 60)) : tr("about %1$s h of translating", new java.text.DecimalFormat("0.#").format(h));
   }
 

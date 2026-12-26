@@ -326,6 +326,7 @@ final class ChatHub {
     if (more && e == null) throw new IOException(tr("This was deleted."));
     if (more && DictationService.transcribing(goOn)) throw new IOException(tr("It's still being written down."));
     if (e == null) e = HistoryEntry.create(java.util.UUID.randomUUID().toString(), new Profile(prefs).fixedModel(), 0);
+    if (!more || !e.json.has("parts")) e.json.put("liveCounted", true); // New, or from before 5.0: its cost is all there. Going on in one of 5.0 to 5.4, a part of it stays unknown.
     Chat chat = chat(e);
     int part = more ? Math.max(1, e.json.optInt("parts", 1)) : 0;
     e.json.put("status", "recording").put("chat", chat.json()).put("parts", part + 1);
@@ -430,7 +431,8 @@ final class ChatHub {
     private volatile Speaker speaker;
     private final AtomicBoolean saveQueued = new AtomicBoolean();
     private volatile boolean over;
-    private BigDecimal cost = BigDecimal.ZERO;
+    /** Not in the note yet: by the part of the cost it belongs to ("" writing down), and by live service. */
+    private final java.util.Map<String, BigDecimal> costs = new java.util.HashMap<>(), live = new java.util.HashMap<>();
     private int unpriced;
     /** The call with an assistant that goes with reading aloud: its number (NOBODY none) and ID. On the sending thread. */
     private int callWith = Chat.NOBODY, calls;
@@ -463,7 +465,8 @@ final class ChatHub {
         if (saveError.isEmpty()) {
           saveError = tr("The sound can't be kept: %1$s", String.valueOf(ex.getMessage()));
           log("chat: " + saveError);
-          main.post(() -> stop(saveError));
+          String why = saveError; // A save that worked meanwhile empties it, and stop("") would mean that you stopped.
+          main.post(() -> stop(why));
         }
         return;
       }
@@ -512,7 +515,7 @@ final class ChatHub {
             if (service.equals(TalkAccess.SCRIBE)) return new LiveSpeech.Scribe(w.into().isEmpty() ? mine(prefs) : "");
             return new LiveSpeech.Soniox(w.into().isEmpty() ? null : w.into(), w.theirs().isEmpty() ? null : w.theirs(), 1500);
           };
-      return new SpeechLine(TalkAccess.service(app, "chat", speech), events, (u, h, l, ms) -> WebSocket.open("live text", u, h, l, ms));
+      return new SpeechLine(TalkAccess.service(app, "chat", speech, this::live), events, (u, h, l, ms) -> WebSocket.open("live text", u, h, l, ms));
     }
 
     public void writeDown(long from, long to, long maxMs, Consumer<String> then) {
@@ -535,7 +538,7 @@ final class ChatHub {
           () -> {
             String text = null;
             try {
-              text = transcribe(pcm, from, to, control, this::charge);
+              text = transcribe(pcm, from, to, control, c -> charge("", c));
             } catch (Exception ex) {
               if (!(ex instanceof OpenRouter.Cancelled)) log("chat: a part wasn't written down by the accurate model: " + ex.getMessage());
             }
@@ -544,7 +547,7 @@ final class ChatHub {
     }
 
     public void translate(String text, String from, String to, List<String> context, BiConsumer<String, String> then) {
-      TalkText.Models models = TalkAccess.models(app);
+      TalkText.Models models = TalkAccess.models(app, c -> charge("translateCost", c));
       if (models == null) {
         then.accept(null, tr("no key for translating"));
         return;
@@ -564,7 +567,7 @@ final class ChatHub {
           () -> {
             try {
               Jev.Verdict v = Jev.turn(app, said, SendWord.words(prefs, SendWord.SEND_WORDS, SendWord.DEFAULT_SEND), List.of(), ending);
-              charge(v.cost());
+              charge("jevCost", v.cost());
               then.accept(v, null);
             } catch (Exception ex) {
               then.accept(null, DictationService.friendly(ex));
@@ -589,7 +592,15 @@ final class ChatHub {
 
     /** Ready from when reading aloud is switched on, so the first answer doesn't wait for it. */
     synchronized Speaker speaker() {
-      if (speaker == null) speaker = new Speaker(app, ChatHub.this::log, this::voice);
+      if (speaker == null) speaker = new Speaker(app, ChatHub.this::log, this::voice, new Speaker.Paid() {
+        public void read(Voice.Choice by, int characters, String generation) {
+          ChatHub.this.read(id, by, characters, generation);
+        }
+
+        public void givenUp(Voice.Choice by, String generation) {
+          ChatHub.this.givenUp(id, by, generation);
+        }
+      });
       return speaker;
     }
 
@@ -631,9 +642,69 @@ final class ChatHub {
 
     // ---------------- keeping it
 
-    synchronized void charge(BigDecimal c) {
-      if (c == null) unpriced++;
-      else cost = cost.add(c);
+    private void charge(String part, BigDecimal c) {
+      synchronized (costs) {
+        if (c == null) unpriced++;
+        else costs.merge(part, c, BigDecimal::add);
+      }
+      late();
+    }
+
+    /** What the live text costs with your own keys. */
+    private void live(String service, BigDecimal c) {
+      synchronized (costs) {
+        live.merge(service, c, BigDecimal::add);
+      }
+      save(); // Also while nobody speaks: little is missing if the app is killed.
+      late();
+    }
+
+    /** It ended meanwhile: nothing else writes this down any more. */
+    private void late() {
+      if (!over) return;
+      work.execute(() -> {
+        Costs[] taken = {null};
+        try {
+          DictationService.update(app, id, e -> {
+            taken[0] = take();
+            taken[0].into(e);
+          });
+        } catch (Exception ex) {
+          if (taken[0] != null) back(taken[0]);
+          ChatHub.this.log("chat: a cost couldn't be written down: " + ex.getMessage());
+        }
+      });
+    }
+
+    /** What it cost since the last time, on its way into the note. */
+    private record Costs(java.util.Map<String, BigDecimal> parts, java.util.Map<String, BigDecimal> live, int unpriced) {
+      void into(HistoryEntry e) throws Exception {
+        for (java.util.Map.Entry<String, BigDecimal> c : parts.entrySet()) {
+          e.charge(c.getValue());
+          if (!c.getKey().isEmpty()) e.addCost(c.getKey(), c.getValue());
+        }
+        for (java.util.Map.Entry<String, BigDecimal> c : live.entrySet()) e.addLive(c.getKey(), c.getValue());
+        for (int i = 0; i < unpriced; i++) e.charge(null);
+      }
+    }
+
+    private Costs take() {
+      synchronized (costs) {
+        Costs t = new Costs(new java.util.HashMap<>(costs), new java.util.HashMap<>(live), unpriced);
+        costs.clear();
+        live.clear();
+        unpriced = 0;
+        return t;
+      }
+    }
+
+    /** The note couldn't be saved: they go with the next try. */
+    private void back(Costs t) {
+      synchronized (costs) {
+        t.parts().forEach((k, c) -> costs.merge(k, c, BigDecimal::add));
+        t.live().forEach((k, c) -> live.merge(k, c, BigDecimal::add));
+        unpriced += t.unpriced();
+      }
     }
 
     /** At most every two seconds. */
@@ -650,6 +721,7 @@ final class ChatHub {
     /** The chat and what is known about the recording, into its note. */
     boolean write(String status, DictationService.Change more) {
       Chat chat = session.view().chat();
+      Costs[] taken = {null};
       try {
         DictationService.update(
             app,
@@ -659,16 +731,14 @@ final class ChatHub {
               e.json.put("status", status).put("duration", (before + ms()) / 1000.0);
               if (part == 0) e.json.put("created", startedAt);
               if (!input.isEmpty()) e.json.put("input", input);
-              synchronized (this) {
-                if (cost.signum() > 0) e.charge(cost);
-                for (; unpriced > 0; unpriced--) e.charge(null);
-                cost = BigDecimal.ZERO;
-              }
+              taken[0] = take();
+              taken[0].into(e);
               more.apply(e);
             });
         if (!over) saveError = "";
         return true;
       } catch (Exception ex) {
+        if (taken[0] != null) back(taken[0]);
         saveError = tr("What is said couldn't be saved on this phone: %1$s", String.valueOf(ex.getMessage()));
         ChatHub.this.log("chat: " + saveError);
         return false;
@@ -1120,6 +1190,7 @@ final class ChatHub {
           else {
             e.charge(r.cost());
             e.addCost("textCost", r.cost());
+            e.json.put("textModel", r.model());
           }
           if (a.jev() != null) {
             e.charge(a.jev());
@@ -1131,15 +1202,53 @@ final class ChatHub {
         });
   }
 
+  /** One after another, so a long answer in many pieces doesn't ask for all of them at once. */
+  private final ExecutorService prices = Executors.newSingleThreadExecutor(r -> new Thread(r, "voice-cost"));
+
+  /** Something was read aloud: counted at list price at once, and as what OpenRouter charged once it says so. */
+  private void read(String id, Voice.Choice by, int characters, String generation) {
+    if (Cloud.on() || by.model().isEmpty()) return; // The cloud counts credits; the phone's own voice is free.
+    BigDecimal about = by.perCharacter().multiply(BigDecimal.valueOf(characters));
+    work.execute(() -> {
+      boolean noted = note(id, e -> e.chargeVoice(by.model(), about));
+      prices.execute(() -> {
+        Voice.Generation g = Voice.generation(app, generation);
+        if (!noted && !note(id, e -> e.chargeVoice(by.model(), about))) return;
+        if (g != null && g.cost() != null) note(id, e -> e.voiceIs(about, g.cost()));
+      });
+    });
+  }
+
+  /** Whether a request given up is billed only OpenRouter knows; when it doesn't say, the sum is marked as incomplete. */
+  private void givenUp(String id, Voice.Choice by, String generation) {
+    if (Cloud.on() || by.model().isEmpty()) return;
+    work.execute(() -> {
+      if (!note(id, e -> e.charge(null)) || generation.isEmpty()) return;
+      prices.execute(() -> {
+        Voice.Generation g = Voice.generation(app, generation);
+        if (g == null || g.cost() == null) return;
+        note(id, e -> {
+          e.json.put("unpriced", Math.max(0, e.json.optInt("unpriced") - 1));
+          if (g.cost().signum() == 0) return;
+          e.charge(g.cost());
+          e.addCost("voiceCost", g.cost());
+          e.json.put("voiceModel", by.model());
+        });
+      });
+    });
+  }
+
   private void cost(String id, BigDecimal c) {
     note(id, e -> e.charge(c));
   }
 
-  private void note(String id, DictationService.Change what) {
+  private boolean note(String id, DictationService.Change what) {
     try {
       DictationService.update(app, id, what);
+      return true;
     } catch (Exception ex) {
       log("chat: its note couldn't be changed: " + ex.getMessage());
+      return false;
     }
   }
 
@@ -1400,7 +1509,10 @@ final class ChatHub {
   }
 
   private void translate(String id, Chat.Item i) {
-    TalkText.Models models = TalkAccess.models(app);
+    TalkText.Models models = TalkAccess.models(app, c -> note(id, e -> {
+      e.charge(c);
+      e.addCost("translateCost", c);
+    }));
     change(id, c -> {
       Chat.Item x = same(c, i);
       if (x == null) return;

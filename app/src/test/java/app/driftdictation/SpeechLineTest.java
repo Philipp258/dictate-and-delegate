@@ -172,6 +172,14 @@ public class SpeechLineTest {
         public void log(String line) {}
       };
 
+  private final Map<String, java.math.BigDecimal> used = new java.util.HashMap<>();
+
+  private double used(String service) {
+    synchronized (used) {
+      return used.getOrDefault(service, java.math.BigDecimal.ZERO).doubleValue();
+    }
+  }
+
   @Before
   public void start() throws Exception {
     SpeechLine.RETRY_MS = new long[] {50, 100};
@@ -190,6 +198,14 @@ public class SpeechLineTest {
               public Map<String, String> headers() {
                 return Map.of("Authorization", "Bearer x");
               }
+
+              @Override
+              public void used(String service, java.math.BigDecimal dollars) {
+                assertTrue(dollars.signum() > 0);
+                synchronized (used) {
+                  used.merge(service, dollars, java.math.BigDecimal::add);
+                }
+              }
             },
             heard,
             WebSocket::open);
@@ -200,6 +216,7 @@ public class SpeechLineTest {
     line.close();
     SpeechLine.RETRY_MS = retry;
     SpeechLine.QUIET_MS = 150_000;
+    SpeechLine.COUNT_MS = 10_000;
     SpeechLine.PING_MS = 3000;
     SpeechLine.DEAD_MS = 10_000;
     SpeechLine.LAST_WORDS_MS = 3000;
@@ -262,6 +279,36 @@ public class SpeechLineTest {
     b.say("{\"tokens\":[" + token("Ich komme.", true, 300, 900) + ",{\"text\":\"<end>\",\"is_final\":true}]}");
     until("times go on, the voice is a new one", () -> events.contains("line Ich komme. 2.1 2200-2800"));
     assertTrue(events.contains("line Guten Tag. 1.1 100-1900"));
+  }
+
+  /** Its cost is told while it goes on, and once more at the end; what is sent again after a break is billed again. */
+  @Test
+  public void everyConnectionsCostIsTold() throws Exception {
+    mai = true;
+    SpeechLine.COUNT_MS = 100;
+    line.start();
+    Got a = connection(1);
+    sound(0, 100);
+    until("sent", () -> a.pieces.size() == 100);
+    until("told while it's open", () -> Math.abs(used(TalkAccess.MAI) - 10 * 0.54 / 3600) < 1e-7);
+    a.socket.close();
+    Got b = connection(2);
+    sound(100, 50);
+    until("sent", () -> !b.pieces.isEmpty() && b.pieces.get(b.pieces.size() - 1) == 149);
+    line.close();
+    double all = (a.pieces.size() + b.pieces.size()) / 10.0 * 0.54 / 3600;
+    assertEquals(all, used(TalkAccess.MAI), 1e-7);
+    line.close();
+    assertEquals("once", all, used(TalkAccess.MAI), 1e-7);
+  }
+
+  @Test
+  public void aRefusedConnectionCostsNothing() throws Exception {
+    server.refuse = "HTTP/1.1 402 Payment Required\r\nContent-Length: 0\r\n\r\n";
+    line.start();
+    until("tried", () -> events.stream().anyMatch(e -> e.startsWith("state RETRYING")));
+    line.close();
+    assertTrue(used.isEmpty());
   }
 
   @Test

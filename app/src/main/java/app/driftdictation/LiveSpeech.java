@@ -1,5 +1,6 @@
 package app.driftdictation;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashMap;
@@ -73,6 +74,16 @@ abstract class LiveSpeech {
     return null;
   }
 
+  /**
+   * About what this connection has cost so far, in dollars, at the service's list price of December
+   * 2026: none of them says it by itself. ms of sound sent (quiet that keeps it open too), and since it opened.
+   */
+  abstract BigDecimal price(long sentMs, long openMs);
+
+  private static BigDecimal dollars(double d) {
+    return BigDecimal.valueOf(d).setScale(8, java.math.RoundingMode.HALF_UP);
+  }
+
   /** Nothing more comes: the last words, then it closes. */
   abstract String end();
 
@@ -126,6 +137,8 @@ abstract class LiveSpeech {
     /** Words that won't change any more, not in a line yet, in the order they came. */
     private final List<Token> fixed = new ArrayList<>();
     private boolean finished;
+    /** Text that came back for good, which is billed beside the sound. */
+    private volatile int texts;
 
     /** mine, theirs: language codes; theirs null: listening, translated into mine; both null: only written down. */
     Soniox(String mine, String theirs, long silenceMs) {
@@ -166,6 +179,12 @@ abstract class LiveSpeech {
     @Override
     String hello() {
       return config.toString();
+    }
+
+    /** $2 a million for the sound (8.35 tokens a second of the longer of sound and connection), $4 for the text; checked against its usage log. */
+    @Override
+    BigDecimal price(long sentMs, long openMs) {
+      return dollars(Math.max(sentMs, openMs) / 1000.0 * 8.35 * 2e-6 + (60 + texts * 1.5) * 4e-6);
     }
 
     @Override
@@ -212,6 +231,7 @@ abstract class LiveSpeech {
           ended = true;
           continue;
         }
+        if (t.optBoolean("is_final")) texts++;
         Token x = new Token(text, t.optString("language"), t.optString("speaker"), t.optString("translation_status").equals("translation"), t.optLong("start_ms", -1), t.optLong("end_ms", -1));
         if (!t.optBoolean("is_final")) open.add(x);
         else if (x.translation() && words(fixed, false).isBlank()) out.moreTranslation(text, x.voice());
@@ -344,6 +364,12 @@ abstract class LiveSpeech {
       return "?model=" + MODEL + "&audio_format=pcm_16000&commit_strategy=vad&vad_silence_threshold_secs=0.5&include_language_detection=true" + (spoken.isEmpty() ? "" : "&language_code=" + spoken);
     }
 
+    /** $0.22 an hour, by the time it is open. */
+    @Override
+    BigDecimal price(long sentMs, long openMs) {
+      return dollars((openMs / 1000.0 + 1) * 0.22 / 3600);
+    }
+
     private static String chunk(byte[] pcm, boolean commit) {
       return "{\"message_type\":\"input_audio_chunk\",\"audio_base_64\":\"" + Base64.getEncoder().encodeToString(pcm) + "\",\"commit\":" + commit + ",\"sample_rate\":" + RATE + "}";
     }
@@ -468,6 +494,12 @@ abstract class LiveSpeech {
       hears();
       sent += pcm.length / BYTES_PER_MS;
       return pcm;
+    }
+
+    /** $0.54 an hour of sound; measured once: 30.1 s were billed as that. */
+    @Override
+    BigDecimal price(long sentMs, long openMs) {
+      return dollars(sentMs / 1000.0 * 0.54 / 3600);
     }
 
     /** About how much of the sound it has heard by now. */
