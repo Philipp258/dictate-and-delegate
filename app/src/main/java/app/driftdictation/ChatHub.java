@@ -822,7 +822,6 @@ final class ChatHub {
   /** The chat goes into its note, with what is still to be done for it. */
   private boolean finish(Recording r, String status, Chat chat, List<Integer> jobs, int to) {
     long ended = System.currentTimeMillis();
-    if (to == Chat.NOBODY) new Attachments(app).claimPending(r.id);
     return r.write(
         status,
         e -> {
@@ -834,7 +833,7 @@ final class ChatHub {
             new Attachments(app).claimPending(request);
             e.json.put("chatAsk", new JSONObject().put("to", to).put("request", request).put("at", ended));
             for (Chat.Item i : chat.items) if (i.request.isEmpty() && (i.person() || i.job || i.who == Chat.Who.GAP && i.part == r.part)) hand(i, request, to);
-          } else if (to != Chat.NOBODY) new Attachments(app).claimPending(r.id);
+          } else if (any) new Attachments(app).claimPending(r.id); // Nothing said: what you attached waits for what you say next.
           put(e, chat);
           e.json.put("endedAt", ended);
           if (!r.cut.isEmpty()) {
@@ -1176,8 +1175,8 @@ final class ChatHub {
           if (request[0].isEmpty()) return;
           try {
             Attachments a = new Attachments(app);
-            if (a.pending().isEmpty()) a.share(asked == null ? id : asked.optString("request"), request[0]);
-            else a.claimPending(request[0]);
+            a.share(asked == null ? id : asked.optString("request"), request[0]);
+            a.claimPending(request[0]);
           } catch (IOException ex) {
             run(() -> sent(id, request[0], Chat.Sent.FAILED, DictationService.friendly(ex)));
             return;

@@ -358,8 +358,11 @@ final class Chat {
     String given = "", failed = notMade() ? awaited().request : "";
     for (Item i : items) if (!i.dictated.isEmpty()) given = i.dictated;
     if (!failed.isEmpty() && awaited().dictated.isEmpty() && texts().isEmpty()) given = ""; // Said to it since.
-    if (!own && given.isEmpty() && failed.isEmpty()) return items;
     List<Item> out = new ArrayList<>();
+    if (!own && given.isEmpty() && failed.isEmpty()) {
+      for (Item i : items) if (!i.sound) out.add(i); // The line that hands over the sound was never said.
+      return out;
+    }
     for (Item i : items) if (own ? own(i) || i.who == Who.GAP && alone(i) : given.isEmpty() ? i.request.equals(failed) : i.dictated.equals(given)) out.add(i);
     return out;
   }

@@ -9,8 +9,8 @@ android {
         applicationId beta ? 'app.driftdictation.beta' : 'app.driftdictation'
         minSdk 34
         targetSdk 36
-        versionCode((project.findProperty('versionCode') ?: '108') as int)
-        versionName project.findProperty('versionName') ?: '5.3.0'
+        versionCode((project.findProperty('versionCode') ?: '109') as int)
+        versionName project.findProperty('versionName') ?: '5.3.1'
         manifestPlaceholders = [linkScheme: beta ? 'dictate-delegate-beta' : 'dictate-delegate']
         buildConfigField 'boolean', 'BETA', "${beta}"
         buildConfigField 'String', 'SCHEME', "\"${beta ? 'dictate-delegate-beta' : 'dictate-delegate'}\""

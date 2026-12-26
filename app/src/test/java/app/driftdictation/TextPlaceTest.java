@@ -136,6 +136,16 @@ public class TextPlaceTest {
   }
 
   @Test
+  public void theLineThatHandsOverTheSoundIsNoText() {
+    Chat c = new Chat();
+    said(c, Chat.Who.ME, 0, "Shall we meet at ten?", 0, "a");
+    said(c, Chat.Who.OTHER, 2, "Ten is fine for me, at the station.", 0, "a");
+    made(c, 0, "a", true, "", "See you at ten.");
+    said(c, Chat.Who.ME, 0, "The sound of this recording (0:20)", 0, "b").sound = true;
+    assertEquals("Me: Shall we meet at ten?\n\nPerson 2: Ten is fine for me, at the station.", c.mine(Chat::english));
+  }
+
+  @Test
   public void aTextTheBuiltInOneCouldNotMakeIsStillYours() {
     Chat c = new Chat();
     Chat.Item i = said(c, Chat.Who.ME, 0, "It drips.", Chat.BUILT_IN, "a");

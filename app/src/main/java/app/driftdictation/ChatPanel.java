@@ -319,6 +319,8 @@ final class ChatPanel implements ChatRow.Host {
     Chat.Item first = peek != 0 ? c.get(peek) : null, last = c.last();
     places.show(s, !expanded, first, hint(s));
     Chat.Item text = places.text() ? places.shown(s) : null;
+    // A text made with the answer stands after it as one line: the answer itself is what is seen here.
+    for (int i = c.items.size() - 1; i >= 0 && last.insert; i--) last = c.items.get(i);
     Chat.Item seen = places.text() ? text : first != null ? first : live == null ? last : null;
     List<Chat.Item> fresh = new ArrayList<>();
     Chat.Item ready = null;

@@ -107,16 +107,30 @@ final class Attachments {
     delete(folder("pending"));
   }
 
-  /** The finished dictation keeps what was attached while it was recorded. */
+  /** The finished dictation keeps what was attached while it was recorded, beside what it had already. */
   void claimPending(String note) {
-    File from = folder("pending"), to = folder(note);
     synchronized (Attachments.class) {
-      if (!from.exists() || read(from).isEmpty()) return;
-      delete(to);
       root().mkdirs();
-      //noinspection ResultOfMethodCallIgnored
-      from.renameTo(to); // Should it fail, it goes with the next one.
+      try {
+        claim(folder("pending"), folder(note));
+      } catch (Exception ex) {
+        ChatHub.get(context).log("attachments: they stay for the next message: " + ex);
+      }
     }
+  }
+
+  static void claim(File from, File to) throws Exception {
+    List<Item> more = read(from), all = read(to);
+    if (more.isEmpty()) return;
+    if (all.isEmpty()) {
+      delete(to);
+      if (!from.renameTo(to)) throw new IOException("not moved");
+      return;
+    }
+    for (Item i : more) Files.copy(new File(from, i.file()).toPath(), new File(to, i.file()).toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+    all.addAll(more);
+    write(to, all);
+    delete(from);
   }
 
   /** What was attached to a recording goes along with a message of it, too. */
@@ -347,7 +361,7 @@ final class Attachments {
     return out.toByteArray();
   }
 
-  private static List<Item> read(File folder) {
+  static List<Item> read(File folder) {
     List<Item> out = new ArrayList<>();
     try {
       JSONArray a = new JSONArray(new String(Files.readAllBytes(new File(folder, "items.json").toPath()), StandardCharsets.UTF_8));
@@ -358,7 +372,7 @@ final class Attachments {
     return out;
   }
 
-  private static void write(File folder, List<Item> list) throws Exception {
+  static void write(File folder, List<Item> list) throws Exception {
     JSONArray a = new JSONArray();
     for (Item i : list) a.put(i.json());
     folder.mkdirs();
