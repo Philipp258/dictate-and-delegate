@@ -53,7 +53,7 @@ final class SettingsFile {
     put(SendWord.VOICE_WAIT_MS, SendWord.DEFAULT_VOICE_WAIT_MS, whole(0, 600_000));
     put("retainAudio", true, SettingsFile::bool);
     put(ChatHub.MINE, "", v -> Languages.known(String.valueOf(v)) || "".equals(v) ? v : bool(v));
-    put(TalkAccess.SERVICE, TalkAccess.AUTO, oneOf(List.of(TalkAccess.AUTO, TalkAccess.SONIOX, TalkAccess.SCRIBE)));
+    put(TalkAccess.SERVICE, TalkAccess.AUTO, oneOf(List.of(TalkAccess.AUTO, TalkAccess.SONIOX, TalkAccess.SCRIBE, TalkAccess.MAI)));
     put(TalkAccessibility.KEY_CHOOSES, false, SettingsFile::bool);
     put(Telemetry.ON, true, SettingsFile::bool);
     // Only on Android.

@@ -17,6 +17,7 @@
     <string name="t_035b4948" formatted="false">Words that hadn\'t been sent yet couldn\'t be stored either.</string>
     <string name="t_03748cab" formatted="false">The model is busy or rate-limited (%1$s).</string>
     <string name="t_039fff92" formatted="false">it isn\'t signed with this app\'s key</string>
+    <string name="t_03ba1dfb" formatted="false">Credit left at Vercel: %1$s</string>
     <string name="t_03c09783" formatted="false">no key for translating</string>
     <string name="t_04528f67" formatted="false">Android gave no file to write to.</string>
     <string name="t_0454cf0f" formatted="false">Always the phone\'s; answers can play over Bluetooth</string>
@@ -33,6 +34,7 @@
     <string name="t_07f59b6d" formatted="false">and</string>
     <string name="t_08294947" formatted="false">The microphone stopped (Android error %1$d).</string>
     <string name="t_086f21f8" formatted="false">The password needs at least 8 characters.</string>
+    <string name="t_0880ea32" formatted="false">With it, Microsoft\'s MAI writes down while you talk, through your account at Vercel. In December 2026 that cost $0.54 an hour. MAI doesn\'t tell voices or languages apart: for translating, Soniox or ElevenLabs take over.</string>
     <string name="t_08db7524" formatted="false">From $%1$s / min</string>
     <string name="t_08e77a0c" formatted="false">Allow display over other apps</string>
     <string name="t_09222bc3" formatted="false">the service has a problem right now</string>
@@ -68,6 +70,7 @@
     <string name="t_11a0816f" formatted="false">Your templates couldn\'t be checked, so none was used. If you asked for one, ask again.</string>
     <string name="t_12713cd5" formatted="false">optional: the built-in assistant, paid from your credits there</string>
     <string name="t_12a53da0" formatted="false">(inside an HTTP %1$d answer)</string>
+    <string name="t_13af50f0" formatted="false">From the next recording on, what you say then goes to MAI through the Vercel account this key belongs to. Go on only if it is yours.</string>
     <string name="t_13f11ba3" formatted="false">Off</string>
     <string name="t_1430f124" formatted="false">Load settings from a file</string>
     <string name="t_14abf2c9" formatted="false">Forget this link?</string>
@@ -150,6 +153,7 @@
     <string name="t_271daf95" formatted="false">The model provider had a problem (%1$s).</string>
     <string name="t_2727ebfc" formatted="false">The cloud is busy. Try again in a moment.</string>
     <string name="t_272abb25" formatted="false">under 0.1 credits</string>
+    <string name="t_2770866d" formatted="false">Asking Vercel for your credit…</string>
     <string name="t_278a4a86" formatted="false">Credits per million tokens in / out.</string>
     <string name="t_27c5b8ea" formatted="false">Remove key</string>
     <string name="t_284c7994" formatted="false">Sign %1$s out?</string>
@@ -195,7 +199,6 @@
     <string name="t_339c2181" formatted="false">Dictate &amp; Delegate writes your application with these details, ready to paste.</string>
     <string name="t_33b89e9d" formatted="false">Not sent yet: %1$s It goes by itself when it can.</string>
     <string name="t_34087440" formatted="false">Text model</string>
-    <string name="t_340da5fb" formatted="false">Soniox can\'t be reached. Check your internet connection, then try again.</string>
     <string name="t_34c685f5" formatted="false">Optional: an assistant of your own, on your computer or a server.</string>
     <string name="t_34f63f9b" formatted="false">Report sent</string>
     <string name="t_367266d7" formatted="false">Sign in on another device</string>
@@ -217,6 +220,7 @@
     <string name="t_3b3d002e" formatted="false">So that they are spelled right in your texts.</string>
     <string name="t_3b45163d" formatted="false">Nothing sent yet.</string>
     <string name="t_3b71f15b" formatted="false">Best overall</string>
+    <string name="t_3b8abf1f" formatted="false">Your Vercel key</string>
     <string name="t_3b9938d1" formatted="false">Delete this template?</string>
     <string name="t_3bc0efae" formatted="false">What %1$s is told</string>
     <string name="t_3c361088" formatted="false">If something doesn\'t work</string>
@@ -238,7 +242,6 @@
     <string name="t_3fe74576" formatted="false">%1$s waits: %2$s</string>
     <string name="t_3ff3516d" formatted="false">Changed by you</string>
     <string name="t_400b4b63" formatted="false">You say</string>
-    <string name="t_4023ddf0" formatted="false">Without the live text, which Soniox bills on its own.</string>
     <string name="t_40848737" formatted="false">One moment…</string>
     <string name="t_4089d1d0" formatted="false">Text and costs stay. Those recordings can no longer be written down again.</string>
     <string name="t_40de4e2a" formatted="false">Copied. Paste it where you report the problem.</string>
@@ -282,10 +285,12 @@
     <string name="t_4b2ded64" formatted="false">Emails</string>
     <string name="t_4b346cb7" formatted="false">Say “%1$s” and your assistant gets what you said</string>
     <string name="t_4b3b3168" formatted="false">Part of it isn\'t written down</string>
+    <string name="t_4b8a7ff5" formatted="false">Vercel wants a payment method on your account before MAI writes.</string>
     <string name="t_4c1cd0fc" formatted="false">Optional. With your own Anthropic key, the built-in assistant uses Claude directly, paid from your Anthropic credits. Speech and Jev stay on OpenRouter. If Anthropic fails, it goes through OpenRouter instead.</string>
     <string name="t_4c2540de" formatted="false">Anthropic couldn\'t run this request (HTTP %1$d): %2$s</string>
     <string name="t_4c4a5c27" formatted="false">Your history and data</string>
     <string name="t_4c8985b5" formatted="false">What each month cost</string>
+    <string name="t_4c934f74" formatted="false">Key saved. MAI writes from the next recording on.</string>
     <string name="t_4ca91e62" formatted="false">%1$s is answering</string>
     <string name="t_4d228ab3" formatted="false">Sound, costs and log</string>
     <string name="t_4d425ba7" formatted="false">%1$s per 1,000 characters</string>
@@ -334,6 +339,7 @@
     <string name="t_590caa03" formatted="false">What you said earlier is written down now. It\'s in the history.</string>
     <string name="t_592f4b0e" formatted="false">It doesn\'t go by itself any more.</string>
     <string name="t_5945bfc8" formatted="false">Microphone does not support 16 kHz audio.</string>
+    <string name="t_595124a3" formatted="false">Your credit at Vercel is used up, so MAI doesn\'t write any more.</string>
     <string name="t_59661a4a" formatted="false">OpenRouter has set your credit aside for a moment</string>
     <string name="t_597ec35a" formatted="false">✓  Added</string>
     <string name="t_5992ec55" formatted="false">being written down…</string>
@@ -456,6 +462,7 @@
     <string name="t_7c42fa74" formatted="false">At least 8 characters</string>
     <string name="t_7c9032c3" formatted="false">Recordings that couldn\'t be written down: %1$d</string>
     <string name="t_7cfca66d" formatted="false">From any app, in one of two ways.</string>
+    <string name="t_7d2cdded" formatted="false">MAI is chosen, but there is no key for Vercel. Add it in Settings → Services and keys.</string>
     <string name="t_7d587bd0" formatted="false">What you said isn\'t written down</string>
     <string name="t_7d61e537" formatted="false">Turns what you said into the text you need, or answers a question</string>
     <string name="t_7d6b813e" formatted="false">Getting the sound ready…</string>
@@ -491,6 +498,7 @@
     <string name="t_82b71f87" formatted="false">Missing: the small window over other apps</string>
     <string name="t_8315a33b" formatted="false">Not kept: there wasn\'t enough room for it.</string>
     <string name="t_83a0a195" formatted="false">Nothing goes to %1$s any more until you paste a link again. Your history stays.</string>
+    <string name="t_841186e2" formatted="false">Use it</string>
     <string name="t_84119bba" formatted="false">Could not save encrypted data.</string>
     <string name="t_842cec6c" formatted="false">Invalid recording ID</string>
     <string name="t_842f0951" formatted="false">Use another link</string>
@@ -526,6 +534,7 @@
     <string name="t_8ed3beae" formatted="false">it can\'t be read</string>
     <string name="t_8f258278" formatted="false">The server passes on what you say and write, and keeps none of it. It keeps your name, your devices, and how many credits were used when and for what.</string>
     <string name="t_8fe78547" formatted="false">no speech</string>
+    <string name="t_8ff4a286" formatted="false">%1$s gave an answer the app doesn\'t understand.</string>
     <string name="t_8ff945d5" formatted="false">Redo failed: %1$s The text is unchanged; you can try again.</string>
     <string name="t_900e8667" formatted="false">Nothing this month.</string>
     <string name="t_905e4f75" formatted="false">You can change this later in Settings.</string>
@@ -563,6 +572,7 @@
     <string name="t_9ba06205" formatted="false">Texts you reuse, adapted by voice</string>
     <string name="t_9bb908f9" formatted="false">Text</string>
     <string name="t_9bef8b14" formatted="false">Ideas &amp; journaling</string>
+    <string name="t_9bf08f45" formatted="false">Your Vercel key has reached the spending limit set for it at Vercel.</string>
     <string name="t_9bfbe622" formatted="false">The phone\'s sound can\'t be used (%1$s). The microphone goes on.</string>
     <string name="t_9c15548d" formatted="false">In public, on GitHub</string>
     <string name="t_9c721b62" formatted="false">USB</string>
@@ -570,7 +580,6 @@
     <string name="t_9ccd1df4" formatted="false">Reading answers aloud</string>
     <string name="t_9cd8f163" formatted="false">Text from %1$s</string>
     <string name="t_9d82b626" formatted="false">Your keys</string>
-    <string name="t_9d837834" formatted="false">Soniox answered with an error (HTTP %1$d). Try again in a moment.</string>
     <string name="t_9e365b0a" formatted="false">No fallback: a busy model is tried 5 times over about a minute, then the recording waits for Retry.</string>
     <string name="t_9e4d5639" formatted="false">About you, your words and the template you name are added automatically.</string>
     <string name="t_9e68cad6" formatted="false">3 · Insert where you type</string>
@@ -590,6 +599,7 @@
     <string name="t_a16e6631" formatted="false">This phone is signed out of the cloud. Sign in again in Settings → Services and keys.</string>
     <string name="t_a1b47f25" formatted="false">Dictate &amp; Delegate can\'t dictate until you add a key again.</string>
     <string name="t_a23585a4" formatted="false">Read aloud</string>
+    <string name="t_a23a878d" formatted="false">needs a Vercel key</string>
     <string name="t_a25bd8f3" formatted="false">This file isn\'t a Dictate &amp; Delegate settings file.</string>
     <string name="t_a2878767" formatted="false">Choose a model first.</string>
     <string name="t_a2e6cadf" formatted="false">Android asks you to confirm the update.</string>
@@ -621,6 +631,7 @@
     <string name="t_a9751db1" formatted="false">The microphone is heard</string>
     <string name="t_aadc023e" formatted="false">Could not start microphone.</string>
     <string name="t_aaf410b8" formatted="false">Not signed in</string>
+    <string name="t_ab317c24" formatted="false">After Stop, %1$s writes down what is missing (through OpenRouter).</string>
     <string name="t_ab7143b8" formatted="false">Permissions</string>
     <string name="t_ab85795d" formatted="false">Without the live text: it counts against your credits.</string>
     <string name="t_ab93f81c" formatted="false">the release has no checksum</string>
@@ -643,9 +654,11 @@
     <string name="t_b0c515f3" formatted="false">✓  On</string>
     <string name="t_b1513f45" formatted="false">The voice models run through OpenRouter with your key; what they cost shows in each recording\'s details and under Costs. Android\'s voice works offline, and takes over when OpenRouter fails. When a voice model fails, the window says why.</string>
     <string name="t_b214280c" formatted="false">Delete template</string>
+    <string name="t_b23526a1" formatted="false">%1$s can\'t be reached. Check your internet connection, then try again.</string>
     <string name="t_b28b6f38" formatted="false">Account</string>
     <string name="t_b30347e8" formatted="false">not written down, and its audio is gone (%1$s).</string>
     <string name="t_b3122b82" formatted="false">Create a key there and copy it, then paste it above. Add a few dollars of credits on OpenRouter too: a one-minute recording usually costs well under one cent.</string>
+    <string name="t_b34f8181" formatted="false">your Vercel key</string>
     <string name="t_b35cde91" formatted="false">Search</string>
     <string name="t_b3772c36" formatted="false">Read aloud in part</string>
     <string name="t_b3c96125" formatted="false">What is used for what</string>
@@ -674,6 +687,7 @@
     <string name="t_b95f3f58" formatted="false">The phone\'s, or a Bluetooth headset\'s while answers are read aloud</string>
     <string name="t_b99de9e8" formatted="false">No Anthropic key is set.</string>
     <string name="t_b9ab862c" formatted="false">As in a phone call. For headsets.</string>
+    <string name="t_ba64550f" formatted="false">• With your own keys nothing goes through a server of this app. To write down what you said, your recording goes straight to OpenRouter with your key, and on to the speech model\'s provider. If you have templates, the text goes the same way to Jev, a fast model that picks the template you named, with your template names. When you give it to the built-in assistant, it goes to the text model, with what you told Dictate &amp; Delegate about you, your words, the template you named and what you attached.\n• With an assistant chosen, the text also goes to Jev when it ends with your send word, to tell whether you meant it.\n• While you record, the sound goes to the live service: Soniox with your key, MAI through Vercel with your key, or ElevenLabs through OpenRouter. What is translated or read aloud goes through OpenRouter to the models that do it.\n• With your own Anthropic key, the built-in assistant goes straight to Anthropic instead.</string>
     <string name="t_ba9e20d4" formatted="false">Its sound is gone. The text so far is in the history.</string>
     <string name="t_bb72c083" formatted="false">Connect</string>
     <string name="t_bbb4c248" formatted="false">Anything else Dictate &amp; Delegate should know?</string>
@@ -697,6 +711,7 @@
     <string name="t_c2609bc3" formatted="false">Insert</string>
     <string name="t_c2997cd1" formatted="false">assistant</string>
     <string name="t_c2ac4ac4" formatted="false">✓  A key is saved on this phone, encrypted.</string>
+    <string name="t_c2af5657" formatted="false">optional: MAI writes down while you talk</string>
     <string name="t_c2b7aeb3" formatted="false">Microphone: %1$s</string>
     <string name="t_c2f3561d" formatted="false">Address</string>
     <string name="t_c34fa500" formatted="false">Give the template a name and a text</string>
@@ -737,7 +752,6 @@
     <string name="t_ccb42483" formatted="false">Password</string>
     <string name="t_ccb64293" formatted="false">Share the sound</string>
     <string name="t_ccd1bf1c" formatted="false">the download is damaged (checksum)</string>
-    <string name="t_ccf3e2bb" formatted="false">• With your own keys nothing goes through a server of this app. To write down what you said, your recording goes straight to OpenRouter with your key, and on to the speech model\'s provider. If you have templates, the text goes the same way to Jev, a fast model that picks the template you named, with your template names. When you give it to the built-in assistant, it goes to the text model, with what you told Dictate &amp; Delegate about you, your words, the template you named and what you attached.\n• With an assistant chosen, the text also goes to Jev when it ends with your send word, to tell whether you meant it.\n• While you record, the sound goes to the live service: Soniox with your key, or ElevenLabs through OpenRouter. What is translated or read aloud goes through OpenRouter to the models that do it.\n• With your own Anthropic key, the built-in assistant goes straight to Anthropic instead.</string>
     <string name="t_cd04c276" formatted="false">Delete everything on this phone</string>
     <string name="t_cd6b4cd0" formatted="false">your assistant</string>
     <string name="t_cd782109" formatted="false">Paste your key first</string>
@@ -749,6 +763,7 @@
     <string name="t_cedd9d0a" formatted="false">For each request: when, how long it took, how much was sent, the kind of network, the model, and the error if it failed. For each recording: how long it was, how long it took and whether it worked.\n\nNever what you said, recordings, names, keys or addresses. It goes only to the address of your link, and waits here while there\'s no network.</string>
     <string name="t_cf0d8151" formatted="false">You are signed in as %1$s now; this phone then changes to the other account.</string>
     <string name="t_cf584634" formatted="false">Dictation</string>
+    <string name="t_cf59183f" formatted="false">Use this Vercel key for MAI?</string>
     <string name="t_cf684db1" formatted="false">OpenRouter couldn\'t run this request (HTTP %1$d): %2$s</string>
     <string name="t_cf8ea063" formatted="false">It was just being sent, so it may still arrive.</string>
     <string name="t_cfda8ee5" formatted="false">Missing: Insert, which puts the text where you type</string>
@@ -759,9 +774,11 @@
     <string name="t_d2be91b6" formatted="false">Writing it down, then it goes to %1$s</string>
     <string name="t_d2c0aec0" formatted="false">Close</string>
     <string name="t_d320ee21" formatted="false">When you talk</string>
+    <string name="t_d3753cb2" formatted="false">Open Vercel\'s AI Gateway</string>
     <string name="t_d427e0ec" formatted="false">%1$d min</string>
     <string name="t_d45dc655" formatted="false">Delete the kept sound</string>
     <string name="t_d48a6961" formatted="false">An old transcript couldn\'t be taken over</string>
+    <string name="t_d4a3e4ec" formatted="false">Without the live text, which Soniox or Vercel bills on its own.</string>
     <string name="t_d4b03270" formatted="false">Say more</string>
     <string name="t_d4b2bfd0" formatted="false">Connect to %1$s?</string>
     <string name="t_d56575b9" formatted="false">now with %1$s</string>
@@ -813,6 +830,7 @@
     <string name="t_e4b44b7c" formatted="false">Your other devices are signed out.</string>
     <string name="t_e4e14c45" formatted="false">Permission for the volume key and Insert</string>
     <string name="t_e4e46133" formatted="false">Not written down live: %1$s It goes on recording.</string>
+    <string name="t_e51efa51" formatted="false">%1$s answered with an error (HTTP %2$d). Try again in a moment.</string>
     <string name="t_e5251fab" formatted="false">Finish setup to start dictating</string>
     <string name="t_e5322398" formatted="false">A recording that wasn\'t written down, or a message that didn\'t reach your assistant.</string>
     <string name="t_e534f035" formatted="false">Code &amp; tech</string>
@@ -861,6 +879,7 @@
     <string name="t_eead0b91" formatted="false">✓  Connected to %1$s.</string>
     <string name="t_eeaf9f69" formatted="false">Keep the sound for 7 days</string>
     <string name="t_ef2aaaf9" formatted="false">Shown wherever something goes to it.</string>
+    <string name="t_ef5f854e" formatted="false">Key saved. It counts once you use your own keys instead of the cloud.</string>
     <string name="t_efb9f133" formatted="false">Only silence recorded</string>
     <string name="t_efcb8ba3" formatted="false">the connection was lost</string>
     <string name="t_eff6fd0a" formatted="false">its link was changed before the answer came</string>
@@ -886,11 +905,13 @@
     <string name="t_f31297cb" formatted="false">Your Soniox key</string>
     <string name="t_f31daf2d" formatted="false">Cost %1$s so far</string>
     <string name="t_f33f0653" formatted="false">You don\'t have enough credits left for this. Ask whoever invited you for more, or use your own keys (Settings → Services and keys).</string>
+    <string name="t_f3421c6f" formatted="false">It goes on recording.</string>
     <string name="t_f39d39d0" formatted="false">Cloud</string>
     <string name="t_f3a02ffa" formatted="false">Some of it can\'t be read from storage.</string>
     <string name="t_f3d1cc3c" formatted="false">A call is on this phone: Android gives the call the microphone, so this recording gets only silence until the call ends. Its sound can\'t be recorded either.</string>
     <string name="t_f43c716e" formatted="false">its sound can\'t be read from storage</string>
     <string name="t_f49e6d7a" formatted="false">Only silence (%1$s), not sent. Mic off in Quick Settings, or used by another app?</string>
+    <string name="t_f4e1bc4b" formatted="false">for translating: %1$s</string>
     <string name="t_f5053ffa" formatted="false">This recording already used the most accurate model.</string>
     <string name="t_f55495e0" formatted="false">Save</string>
     <string name="t_f5e73ad1" formatted="false">The connection to OpenRouter was lost. Check your internet connection, then retry.</string>

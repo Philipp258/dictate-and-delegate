@@ -42,6 +42,9 @@ abstract class LiveSpeech {
 
   static final int RATE = 16_000, BYTES_PER_MS = 32;
 
+  /** Which service it is (TalkAccess's names). */
+  abstract String service();
+
   /** What goes behind the address. */
   String query() {
     return "";
@@ -57,11 +60,16 @@ abstract class LiveSpeech {
     return pcm;
   }
 
-  /** Asks it to finish the words it has heard. */
+  /** Asks it to finish the words it has heard; null: it only does at its end, so it is ended and a new connection goes on. */
   abstract String finish();
 
+  /** What this service means by not taking a connection (HTTP status and body), null when it is what everybody means. */
+  String refused(int status, String body) {
+    return null;
+  }
+
   /** Keeps the connection open without sound, null if nothing is needed. */
-  String keepAlive() {
+  Object keepAlive() {
     return null;
   }
 
@@ -148,6 +156,11 @@ abstract class LiveSpeech {
       } catch (JSONException ex) {
         throw new IllegalStateException(ex);
       }
+    }
+
+    @Override
+    String service() {
+      return TalkAccess.SONIOX;
     }
 
     @Override
@@ -322,6 +335,11 @@ abstract class LiveSpeech {
     }
 
     @Override
+    String service() {
+      return TalkAccess.SCRIBE;
+    }
+
+    @Override
     String query() {
       return "?model=" + MODEL + "&audio_format=pcm_16000&commit_strategy=vad&vad_silence_threshold_secs=0.5&include_language_detection=true" + (spoken.isEmpty() ? "" : "&language_code=" + spoken);
     }
@@ -389,6 +407,179 @@ abstract class LiveSpeech {
           out.problem(key ? "key_refused" : credit ? "service_no_credit" : refused ? "provider_refused" : "provider_down", why, !refused);
         }
       }
+    }
+  }
+
+  // ------------------------------------------------------------------ MAI, over Vercel
+
+  /**
+   * Microsoft's MAI-Transcribe-2 live over Vercel's AI Gateway: only words, no languages, no voices,
+   * no times. One text grows from the first word to the last: its end still changes (partial), what
+   * comes as delta stays, two to three seconds after it was said. Lines are cut out of it here, at
+   * the ends of sentences and at pauses.
+   */
+  static final class Mai extends LiveSpeech {
+    static final String MODEL = "microsoft/mai-transcribe-2-streaming";
+    /** Its account has no credit left; it wants a payment method first. */
+    static final String NO_CREDIT = "vercel_no_credit", UNVERIFIED = "vercel_unverified", BUDGET = "vercel_budget";
+    /** Words are on the screen at least this long after they were said; and a pause this close to now may hide a word. */
+    private static final int SHOWN_AFTER_MS = 700, NEWS_MS = 1000;
+    /** Sound from before a break is sent at once; it hears it about five times as fast as it was said. */
+    private static final int CATCHES_UP = 4;
+    private static final java.util.regex.Pattern SENTENCE = java.util.regex.Pattern.compile("[.!?…。？！][\"'”“’»«)]*(?=\\s|$)");
+
+    private final java.util.function.LongSupplier clock;
+    /** Words that stay, not in a line yet; the item's words in lines before them, in characters. */
+    private final StringBuilder fixed = new StringBuilder();
+    private int before;
+    /** How long the text was when, in ms of the sound: tells roughly when a line ended. */
+    private final java.util.ArrayDeque<long[]> grew = new java.util.ArrayDeque<>();
+    private long sent, heard, heardAt = -1;
+    private int empty;
+    private boolean finished;
+    /** Asked for its last words: they come as one line, and nothing looks finished before. */
+    private volatile boolean last;
+
+    Mai() {
+      this(() -> System.nanoTime() / 1_000_000);
+    }
+
+    Mai(java.util.function.LongSupplier clock) {
+      this.clock = clock;
+    }
+
+    @Override
+    String service() {
+      return TalkAccess.MAI;
+    }
+
+    @Override
+    String query() {
+      return "?ai-model-id=" + MODEL;
+    }
+
+    @Override
+    String hello() {
+      return "{\"type\":\"transcription-stream.start\",\"inputAudioFormat\":{\"type\":\"audio/pcm\",\"rate\":" + RATE + "}}";
+    }
+
+    @Override
+    synchronized Object audio(byte[] pcm) {
+      hears();
+      sent += pcm.length / BYTES_PER_MS;
+      return pcm;
+    }
+
+    /** About how much of the sound it has heard by now. */
+    private synchronized long hears() {
+      long now = clock.getAsLong();
+      if (heardAt >= 0) heard = Math.min(sent, heard + (now - heardAt) * CATCHES_UP);
+      heardAt = now;
+      return heard;
+    }
+
+    @Override
+    String finish() {
+      last = true;
+      return null;
+    }
+
+    @Override
+    Object keepAlive() {
+      return new byte[100 * BYTES_PER_MS];
+    }
+
+    @Override
+    String end() {
+      return "{\"type\":\"transcription-stream.audio-done\"}";
+    }
+
+    @Override
+    boolean finished() {
+      return finished;
+    }
+
+    @Override
+    String refused(int status, String body) {
+      if (status == 402) return body.contains("quota_for_entity_exceeded") ? BUDGET : NO_CREDIT;
+      if (status == 403 && body.contains("verification_required")) return UNVERIFIED;
+      return null;
+    }
+
+    @Override
+    void message(JSONObject m, Out out) {
+      switch (m.optString("type")) {
+        case "transcript-delta" -> fixed.append(m.optString("delta"));
+        case "transcript-partial" -> {
+          String tail = m.optString("text");
+          long at = hears();
+          int length = before + fixed.length() + tail.stripTrailing().length();
+          if (grew.isEmpty() || length > grew.peekLast()[0]) grew.addLast(new long[] {length, at});
+          if (last) {
+            if (!(fixed + tail).isBlank()) out.partial((fixed + tail).trim(), "", "", null);
+            return;
+          }
+          empty = tail.isBlank() ? empty + 1 : 0;
+          sentences(tail, out);
+          // Quiet, and what was said has no full stop: it is a line all the same.
+          if (empty >= 2) cut(fixed.length(), out);
+          if (fixed.toString().isBlank() && tail.isBlank()) out.done(Math.max(0, at - NEWS_MS));
+          out.partial((fixed + tail).trim(), "", "", null);
+        }
+        case "transcript-final" -> {
+          // Everything once more: a piece that had not come by itself is taken from here.
+          String all = m.optString("text");
+          int have = before + fixed.length();
+          if (all.length() > have && (fixed.length() == 0 || all.startsWith(fixed.toString(), before))) fixed.append(all, have, all.length());
+          cut(fixed.length(), out);
+          before = 0;
+          grew.clear();
+          out.partial("", "", "", null);
+        }
+        case "finish" -> {
+          cut(fixed.length(), out);
+          finished = true;
+        }
+        case "error" -> problem(m.opt("error"), out);
+        default -> {
+          /* stream-start and what may come new. */
+        }
+      }
+    }
+
+    /** What it says in the middle: about credit by its words, as no kind is documented for it. */
+    private void problem(Object e, Out out) {
+      JSONObject o = e instanceof JSONObject j ? j : new JSONObject();
+      String type = o.optString("type", o.optString("name")), why = (type + " " + (e instanceof JSONObject ? o.optString("message") : String.valueOf(e))).trim();
+      String low = why.toLowerCase(java.util.Locale.ROOT);
+      String code =
+          low.contains("quota_for_entity_exceeded") ? BUDGET
+              : low.contains("verification_required") ? UNVERIFIED
+              : low.contains("credit") && !low.contains("credential") || low.contains("insufficient") && low.contains("fund") || low.contains("payment required") ? NO_CREDIT
+              : type.equals("authentication_error") || type.equals("forbidden") ? "key_refused"
+              : type.equals("invalid_request_error") || type.equals("model_not_found") ? "provider_refused"
+              : "provider_down";
+      out.problem(code, why, code.equals("provider_down"));
+    }
+
+    private void sentences(String tail, Out out) {
+      int end = 0;
+      java.util.regex.Matcher s = SENTENCE.matcher(fixed);
+      while (s.find()) if (s.end() < fixed.length() || tail.isEmpty() || Character.isWhitespace(tail.charAt(0))) end = s.end();
+      if (end > 0) cut(end, out);
+    }
+
+    /** The first characters of what stays are a line. */
+    private void cut(int length, Out out) {
+      String text = fixed.substring(0, length), line = text.trim();
+      fixed.delete(0, length);
+      int words = before + text.length();
+      while (words > before && !Character.isLetterOrDigit(text.charAt(words - before - 1))) words--; // Its full stop comes later.
+      before += length;
+      long end = -1;
+      while (!grew.isEmpty() && end < 0) if (grew.peekFirst()[0] >= words) end = Math.max(0, grew.peekFirst()[1] - SHOWN_AFTER_MS);
+        else grew.removeFirst();
+      if (!line.isEmpty()) out.line(new Line(line, "", "", null, -1, end >= 0 ? end : Math.max(0, hears() - NEWS_MS)));
     }
   }
 }

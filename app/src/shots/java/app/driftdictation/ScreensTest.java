@@ -125,7 +125,10 @@ public class ScreensTest {
     MainActivity a = main();
     whole(a, "settings", "12-de-settings");
     whole(a, "access", "12-de-access");
-    for (String p : new String[] {"sound", "voices", "service", "send", "words", "start", "setup", "netlog"}) {
+    prefs.edit().putString(TalkAccess.SERVICE, TalkAccess.MAI).commit();
+    whole(a, "access", "12-de-mai-access");
+    whole(a, "vercel", "12-de-vercel");
+    for (String p : new String[] {"service", "sound", "voices", "send", "words", "start", "setup", "netlog"}) {
       a.show(p);
       shoot(a.getWindow().getDecorView(), "12-de-" + p);
     }

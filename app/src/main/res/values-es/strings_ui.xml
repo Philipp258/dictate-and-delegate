@@ -17,6 +17,7 @@
     <string name="t_035b4948" formatted="false">Tampoco se pudieron guardar palabras que aún no se habían enviado.</string>
     <string name="t_03748cab" formatted="false">El modelo está ocupado o limitado (%1$s).</string>
     <string name="t_039fff92" formatted="false">no está firmada con la clave de esta app</string>
+    <string name="t_03ba1dfb" formatted="false">Crédito restante en Vercel: %1$s</string>
     <string name="t_03c09783" formatted="false">no hay clave para traducir</string>
     <string name="t_04528f67" formatted="false">Android no dio ningún archivo donde escribir.</string>
     <string name="t_0454cf0f" formatted="false">Siempre el del teléfono; las respuestas pueden sonar por Bluetooth</string>
@@ -33,6 +34,7 @@
     <string name="t_07f59b6d" formatted="false">y</string>
     <string name="t_08294947" formatted="false">El micrófono se detuvo (error de Android %1$d).</string>
     <string name="t_086f21f8" formatted="false">La contraseña debe tener al menos 8 caracteres.</string>
+    <string name="t_0880ea32" formatted="false">Con ella, MAI de Microsoft escribe mientras hablas, a través de tu cuenta de Vercel. En diciembre de 2026 costaba 0,54 $ por hora. MAI no distingue voces ni idiomas: para traducir, se encargan Soniox o ElevenLabs.</string>
     <string name="t_08db7524" formatted="false">Desde %1$s $/min</string>
     <string name="t_08e77a0c" formatted="false">Permitir mostrar sobre otras apps</string>
     <string name="t_09222bc3" formatted="false">el servicio tiene un problema ahora mismo</string>
@@ -68,6 +70,7 @@
     <string name="t_11a0816f" formatted="false">No se pudieron comprobar tus plantillas, así que no se usó ninguna. Si pediste una, pídela otra vez.</string>
     <string name="t_12713cd5" formatted="false">opcional: el asistente integrado, pagado con tu saldo allí</string>
     <string name="t_12a53da0" formatted="false">(dentro de una respuesta HTTP %1$d)</string>
+    <string name="t_13af50f0" formatted="false">A partir de la próxima grabación, lo que digas irá a MAI a través de la cuenta de Vercel a la que pertenece esta clave. Continúa solo si es la tuya.</string>
     <string name="t_13f11ba3" formatted="false">Desactivado</string>
     <string name="t_1430f124" formatted="false">Cargar los ajustes de un archivo</string>
     <string name="t_14abf2c9" formatted="false">¿Olvidar este enlace?</string>
@@ -150,6 +153,7 @@
     <string name="t_271daf95" formatted="false">El proveedor del modelo tuvo un problema (%1$s).</string>
     <string name="t_2727ebfc" formatted="false">La nube está ocupada. Vuelve a intentarlo en un momento.</string>
     <string name="t_272abb25" formatted="false">menos de 0,1 créditos</string>
+    <string name="t_2770866d" formatted="false">Consultando tu crédito en Vercel…</string>
     <string name="t_278a4a86" formatted="false">Créditos por millón de tókenes de entrada / salida.</string>
     <string name="t_27c5b8ea" formatted="false">Eliminar clave</string>
     <string name="t_284c7994" formatted="false">¿Cerrar sesión en %1$s?</string>
@@ -194,7 +198,6 @@
     <string name="t_339c2181" formatted="false">Dictate &amp; Delegate redacta tu solicitud con estos detalles, lista para pegar.</string>
     <string name="t_33b89e9d" formatted="false">Aún no enviado: %1$s Se enviará solo cuando se pueda.</string>
     <string name="t_34087440" formatted="false">Modelo de texto</string>
-    <string name="t_340da5fb" formatted="false">No se puede conectar con Soniox. Comprueba tu conexión a internet y vuelve a intentarlo.</string>
     <string name="t_34c685f5" formatted="false">Opcional: un asistente propio, en tu ordenador o en un servidor.</string>
     <string name="t_34f63f9b" formatted="false">Informe enviado</string>
     <string name="t_367266d7" formatted="false">Iniciar sesión en otro dispositivo</string>
@@ -216,6 +219,7 @@
     <string name="t_3b3d002e" formatted="false">Para que salgan bien escritas en tus textos.</string>
     <string name="t_3b45163d" formatted="false">Aún no se ha enviado nada.</string>
     <string name="t_3b71f15b" formatted="false">El más equilibrado</string>
+    <string name="t_3b8abf1f" formatted="false">Tu clave de Vercel</string>
     <string name="t_3b9938d1" formatted="false">¿Eliminar esta plantilla?</string>
     <string name="t_3bc0efae" formatted="false">Qué recibe %1$s</string>
     <string name="t_3c361088" formatted="false">Si algo no funciona</string>
@@ -237,7 +241,6 @@
     <string name="t_3fe74576" formatted="false">%1$s espera: %2$s</string>
     <string name="t_3ff3516d" formatted="false">Cambiado por ti</string>
     <string name="t_400b4b63" formatted="false">Tú dices</string>
-    <string name="t_4023ddf0" formatted="false">Sin el texto en directo, que Soniox cobra aparte.</string>
     <string name="t_40848737" formatted="false">Un momento…</string>
     <string name="t_4089d1d0" formatted="false">El texto y los costes se quedan. Esas grabaciones ya no se pueden volver a escribir.</string>
     <string name="t_40de4e2a" formatted="false">Copiado. Pégalo donde informes del problema.</string>
@@ -281,10 +284,12 @@
     <string name="t_4b2ded64" formatted="false">Correos</string>
     <string name="t_4b346cb7" formatted="false">Di «%1$s» y tu asistente recibe lo que dijiste</string>
     <string name="t_4b3b3168" formatted="false">Una parte no está escrita</string>
+    <string name="t_4b8a7ff5" formatted="false">Vercel pide un método de pago en tu cuenta antes de que MAI escriba.</string>
     <string name="t_4c1cd0fc" formatted="false">Opcional. Con tu propia clave de Anthropic, el asistente integrado usa Claude directamente, pagado con tus créditos de Anthropic. La voz y Jev siguen en OpenRouter. Si Anthropic falla, va por OpenRouter.</string>
     <string name="t_4c2540de" formatted="false">Anthropic no pudo procesar esta solicitud (HTTP %1$d): %2$s</string>
     <string name="t_4c4a5c27" formatted="false">Tu historial y tus datos</string>
     <string name="t_4c8985b5" formatted="false">Coste mensual</string>
+    <string name="t_4c934f74" formatted="false">Clave guardada. MAI escribe a partir de la próxima grabación.</string>
     <string name="t_4ca91e62" formatted="false">%1$s está respondiendo</string>
     <string name="t_4d228ab3" formatted="false">Sonido, costes y registro</string>
     <string name="t_4d425ba7" formatted="false">%1$s por cada 1.000 caracteres</string>
@@ -333,6 +338,7 @@
     <string name="t_590caa03" formatted="false">Lo que dijiste antes ya está escrito. Está en el historial.</string>
     <string name="t_592f4b0e" formatted="false">Ya no se envía sola.</string>
     <string name="t_5945bfc8" formatted="false">El micrófono no admite audio a 16 kHz.</string>
+    <string name="t_595124a3" formatted="false">Tu crédito en Vercel se ha agotado, así que MAI ya no escribe.</string>
     <string name="t_59661a4a" formatted="false">OpenRouter ha apartado tu crédito por un momento</string>
     <string name="t_597ec35a" formatted="false">✓  Añadido</string>
     <string name="t_5992ec55" formatted="false">transcribiéndose…</string>
@@ -455,6 +461,7 @@
     <string name="t_7c42fa74" formatted="false">Al menos 8 caracteres</string>
     <string name="t_7c9032c3" formatted="false">Grabaciones que no se pudieron transcribir: %1$d</string>
     <string name="t_7cfca66d" formatted="false">Desde cualquier app, de dos maneras.</string>
+    <string name="t_7d2cdded" formatted="false">MAI está elegido, pero no hay clave de Vercel. Añádela en Ajustes → Servicios y claves.</string>
     <string name="t_7d587bd0" formatted="false">Lo que dijiste no está escrito</string>
     <string name="t_7d61e537" formatted="false">Convierte lo que dijiste en el texto que necesitas, o responde una pregunta</string>
     <string name="t_7d6b813e" formatted="false">Preparando el sonido…</string>
@@ -489,6 +496,7 @@
     <string name="t_82b71f87" formatted="false">Falta: la ventana pequeña sobre otras apps</string>
     <string name="t_8315a33b" formatted="false">No guardado: no había espacio suficiente.</string>
     <string name="t_83a0a195" formatted="false">Nada más llega a %1$s hasta que pegues otro enlace. Tu historial se queda.</string>
+    <string name="t_841186e2" formatted="false">Usarla</string>
     <string name="t_84119bba" formatted="false">No se pudieron guardar los datos cifrados.</string>
     <string name="t_842cec6c" formatted="false">ID de grabación no válido</string>
     <string name="t_842f0951" formatted="false">Usar otro enlace</string>
@@ -524,6 +532,7 @@
     <string name="t_8ed3beae" formatted="false">no se puede leer</string>
     <string name="t_8f258278" formatted="false">El servidor transmite lo que dices y escribes, y no guarda nada de ello. Conserva tu nombre, tus dispositivos y cuántos créditos se usaron, cuándo y para qué.</string>
     <string name="t_8fe78547" formatted="false">sin voz</string>
+    <string name="t_8ff4a286" formatted="false">%1$s dio una respuesta que la app no entiende.</string>
     <string name="t_8ff945d5" formatted="false">Volver a escribir falló: %1$s El texto no ha cambiado; puedes intentarlo de nuevo.</string>
     <string name="t_900e8667" formatted="false">Nada este mes.</string>
     <string name="t_905e4f75" formatted="false">Puedes cambiar esto más tarde en Ajustes.</string>
@@ -561,6 +570,7 @@
     <string name="t_9ba06205" formatted="false">Textos que reutilizas, adaptados por voz</string>
     <string name="t_9bb908f9" formatted="false">Texto</string>
     <string name="t_9bef8b14" formatted="false">Ideas y diario</string>
+    <string name="t_9bf08f45" formatted="false">Tu clave de Vercel ha alcanzado el límite de gasto fijado para ella en Vercel.</string>
     <string name="t_9bfbe622" formatted="false">No se puede usar el audio del teléfono (%1$s). Se mantiene el micrófono.</string>
     <string name="t_9c15548d" formatted="false">En público, en GitHub</string>
     <string name="t_9c721b62" formatted="false">USB</string>
@@ -568,7 +578,6 @@
     <string name="t_9ccd1df4" formatted="false">Leer las respuestas en voz alta</string>
     <string name="t_9cd8f163" formatted="false">Texto de %1$s</string>
     <string name="t_9d82b626" formatted="false">Tus claves</string>
-    <string name="t_9d837834" formatted="false">Soniox respondió con un error (HTTP %1$d). Vuelve a intentarlo en un momento.</string>
     <string name="t_9e365b0a" formatted="false">Sin alternativa: un modelo ocupado se intenta 5 veces durante cerca de un minuto y luego la grabación espera a Reintentar.</string>
     <string name="t_9e4d5639" formatted="false">Los datos sobre ti, tus palabras y la plantilla que nombres se añaden automáticamente.</string>
     <string name="t_9e68cad6" formatted="false">3 · Insertar donde escribes</string>
@@ -588,6 +597,7 @@
     <string name="t_a16e6631" formatted="false">Este teléfono ha cerrado sesión en la nube. Inicia sesión de nuevo en Ajustes → Servicios y claves.</string>
     <string name="t_a1b47f25" formatted="false">Dictate &amp; Delegate no puede dictar hasta que vuelvas a añadir una clave.</string>
     <string name="t_a23585a4" formatted="false">Leer en voz alta</string>
+    <string name="t_a23a878d" formatted="false">necesita una clave de Vercel</string>
     <string name="t_a25bd8f3" formatted="false">Este archivo no es un archivo de ajustes de Dictate &amp; Delegate.</string>
     <string name="t_a2878767" formatted="false">Elige un modelo primero.</string>
     <string name="t_a2e6cadf" formatted="false">Android te pedirá que confirmes la actualización.</string>
@@ -619,6 +629,7 @@
     <string name="t_a9751db1" formatted="false">Se oye el micrófono</string>
     <string name="t_aadc023e" formatted="false">No se pudo iniciar el micrófono.</string>
     <string name="t_aaf410b8" formatted="false">Sesión no iniciada</string>
+    <string name="t_ab317c24" formatted="false">Tras Parar, %1$s escribe lo que falta (a través de OpenRouter).</string>
     <string name="t_ab7143b8" formatted="false">Permisos</string>
     <string name="t_ab85795d" formatted="false">Sin el texto en directo: cuenta contra tus créditos.</string>
     <string name="t_ab93f81c" formatted="false">la versión no tiene suma de comprobación</string>
@@ -641,9 +652,11 @@
     <string name="t_b0c515f3" formatted="false">✓  Activado</string>
     <string name="t_b1513f45" formatted="false">Las voces funcionan por OpenRouter con tu clave; lo que cuestan está en los detalles de cada grabación y en Costes. La voz de Android funciona sin internet y entra cuando falla OpenRouter. Si falla una voz, la ventana dice por qué.</string>
     <string name="t_b214280c" formatted="false">Eliminar plantilla</string>
+    <string name="t_b23526a1" formatted="false">No se puede contactar con %1$s. Comprueba tu conexión a internet e inténtalo de nuevo.</string>
     <string name="t_b28b6f38" formatted="false">Cuenta</string>
     <string name="t_b30347e8" formatted="false">no transcrita y su audio ya no está (%1$s).</string>
     <string name="t_b3122b82" formatted="false">Crea allí una clave, cópiala y pégala arriba. Añade también unos dólares de crédito en OpenRouter: un minuto de grabación suele costar mucho menos de un céntimo.</string>
+    <string name="t_b34f8181" formatted="false">tu clave de Vercel</string>
     <string name="t_b35cde91" formatted="false">Buscar</string>
     <string name="t_b3772c36" formatted="false">Leído en parte</string>
     <string name="t_b3c96125" formatted="false">Qué se usa para qué</string>
@@ -671,6 +684,10 @@
     <string name="t_b95f3f58" formatted="false">El del teléfono, o el de unos auriculares Bluetooth mientras se leen las respuestas</string>
     <string name="t_b99de9e8" formatted="false">No hay ninguna clave de Anthropic configurada.</string>
     <string name="t_b9ab862c" formatted="false">Como en una llamada. Para auriculares.</string>
+    <string name="t_ba64550f" formatted="false">• Con tus propias claves nada pasa por un servidor de esta aplicación. Para escribir lo que dijiste, tu grabación va directamente a OpenRouter con tu clave y de ahí al proveedor del modelo de voz. Si tienes plantillas, el texto va por el mismo camino a Jev, un modelo rápido que elige la plantilla que nombraste, con los nombres de tus plantillas. Cuando se lo das al asistente integrado, va al modelo de texto, con lo que contaste de ti a Dictate &amp; Delegate, tus palabras, la plantilla que nombraste y lo que adjuntaste.
+• Con un asistente elegido, el texto también va a Jev cuando acaba con tu palabra de envío, para saber si lo decías en serio.
+• Mientras grabas, el sonido va al servicio en directo: Soniox con tu clave, MAI a través de Vercel con tu clave o ElevenLabs por OpenRouter. Lo que se traduce o se lee en voz alta va por OpenRouter a los modelos que lo hacen.
+• Con tu propia clave de Anthropic, el asistente integrado va directamente a Anthropic.</string>
     <string name="t_ba9e20d4" formatted="false">El sonido ya no está. El texto hasta ese punto está en el historial.</string>
     <string name="t_bb72c083" formatted="false">Conectar</string>
     <string name="t_bbb4c248" formatted="false">¿Algo más que Dictate &amp; Delegate deba saber?</string>
@@ -693,6 +710,7 @@
     <string name="t_c2609bc3" formatted="false">Insertar</string>
     <string name="t_c2997cd1" formatted="false">asistente</string>
     <string name="t_c2ac4ac4" formatted="false">✓  Hay una clave guardada en este teléfono, cifrada.</string>
+    <string name="t_c2af5657" formatted="false">opcional: MAI escribe mientras hablas</string>
     <string name="t_c2b7aeb3" formatted="false">Micrófono: %1$s</string>
     <string name="t_c2f3561d" formatted="false">Dirección</string>
     <string name="t_c34fa500" formatted="false">Ponle un nombre y un texto a la plantilla</string>
@@ -733,7 +751,6 @@
     <string name="t_ccb42483" formatted="false">Contraseña</string>
     <string name="t_ccb64293" formatted="false">Compartir el sonido</string>
     <string name="t_ccd1bf1c" formatted="false">la descarga está dañada (suma de comprobación)</string>
-    <string name="t_ccf3e2bb" formatted="false">• Con tus propias claves nada pasa por un servidor de esta aplicación. Para escribir lo que dijiste, tu grabación va directamente a OpenRouter con tu clave y de ahí al proveedor del modelo de voz. Si tienes plantillas, el texto va por el mismo camino a Jev, un modelo rápido que elige la plantilla que nombraste, con los nombres de tus plantillas. Cuando se lo das al asistente integrado, va al modelo de texto, con lo que contaste de ti a Dictate &amp; Delegate, tus palabras, la plantilla que nombraste y lo que adjuntaste.\n• Con un asistente elegido, el texto también va a Jev cuando acaba con tu palabra de envío, para saber si lo decías en serio.\n• Mientras grabas, el sonido va al servicio en directo: Soniox con tu clave, o ElevenLabs por OpenRouter. Lo que se traduce o se lee en voz alta va por OpenRouter a los modelos que lo hacen.\n• Con tu propia clave de Anthropic, el asistente integrado va directamente a Anthropic.</string>
     <string name="t_cd04c276" formatted="false">Eliminar todo en este teléfono</string>
     <string name="t_cd6b4cd0" formatted="false">tu asistente</string>
     <string name="t_cd782109" formatted="false">Pega tu clave primero</string>
@@ -745,6 +762,7 @@
     <string name="t_cedd9d0a" formatted="false">De cada petición: cuándo, cuánto tardó, cuánto se envió, el tipo de red, el modelo y el error si falló. De cada grabación: cuánto duró, cuánto tardó y si funcionó.\n\nNunca lo que dijiste, grabaciones, nombres, claves ni direcciones. Solo va a la dirección de tu enlace y espera aquí mientras no haya red.</string>
     <string name="t_cf0d8151" formatted="false">Has iniciado sesión como %1$s; este teléfono cambiará a la otra cuenta.</string>
     <string name="t_cf584634" formatted="false">Dictado</string>
+    <string name="t_cf59183f" formatted="false">¿Usar esta clave de Vercel para MAI?</string>
     <string name="t_cf684db1" formatted="false">OpenRouter no pudo procesar esta petición (HTTP %1$d): %2$s</string>
     <string name="t_cf8ea063" formatted="false">Se estaba enviando, así que aún puede llegar.</string>
     <string name="t_cfda8ee5" formatted="false">Falta: Insertar, que pone el texto donde escribes</string>
@@ -755,9 +773,11 @@
     <string name="t_d2be91b6" formatted="false">Se escribe y luego va a %1$s</string>
     <string name="t_d2c0aec0" formatted="false">Cerrar</string>
     <string name="t_d320ee21" formatted="false">Cuando hablas</string>
+    <string name="t_d3753cb2" formatted="false">Abrir AI Gateway de Vercel</string>
     <string name="t_d427e0ec" formatted="false">%1$d min</string>
     <string name="t_d45dc655" formatted="false">Eliminar el sonido conservado</string>
     <string name="t_d48a6961" formatted="false">Una transcripción antigua no se pudo pasar</string>
+    <string name="t_d4a3e4ec" formatted="false">Sin el texto en directo, que Soniox o Vercel cobra por su cuenta.</string>
     <string name="t_d4b03270" formatted="false">Decir más</string>
     <string name="t_d4b2bfd0" formatted="false">¿Conectar con %1$s?</string>
     <string name="t_d56575b9" formatted="false">ahora con %1$s</string>
@@ -809,6 +829,7 @@
     <string name="t_e4b44b7c" formatted="false">Se ha cerrado sesión en tus otros dispositivos.</string>
     <string name="t_e4e14c45" formatted="false">Permiso para la tecla de volumen e Insertar</string>
     <string name="t_e4e46133" formatted="false">Sin texto en directo: %1$s Sigue grabando.</string>
+    <string name="t_e51efa51" formatted="false">%1$s respondió con un error (HTTP %2$d). Inténtalo de nuevo en un momento.</string>
     <string name="t_e5251fab" formatted="false">Completa la configuración para empezar a dictar</string>
     <string name="t_e5322398" formatted="false">Una grabación que no se escribió, o un mensaje que no llegó a tu asistente.</string>
     <string name="t_e534f035" formatted="false">Código y tecnología</string>
@@ -857,6 +878,7 @@
     <string name="t_eead0b91" formatted="false">✓  Conectado con %1$s.</string>
     <string name="t_eeaf9f69" formatted="false">Conservar el sonido 7 días</string>
     <string name="t_ef2aaaf9" formatted="false">Se muestra allí donde algo va a él.</string>
+    <string name="t_ef5f854e" formatted="false">Clave guardada. Se usará cuando uses tus propias claves en lugar de la nube.</string>
     <string name="t_efb9f133" formatted="false">Solo se grabó silencio</string>
     <string name="t_efcb8ba3" formatted="false">se perdió la conexión</string>
     <string name="t_eff6fd0a" formatted="false">el enlace se cambió antes de que llegara la respuesta</string>
@@ -882,11 +904,13 @@
     <string name="t_f31297cb" formatted="false">Tu clave de Soniox</string>
     <string name="t_f31daf2d" formatted="false">Coste hasta ahora %1$s</string>
     <string name="t_f33f0653" formatted="false">No te quedan créditos suficientes para esto. Pide más a quien te invitó o usa tus propias claves (Ajustes → Servicios y claves).</string>
+    <string name="t_f3421c6f" formatted="false">La grabación continúa.</string>
     <string name="t_f39d39d0" formatted="false">Nube</string>
     <string name="t_f3a02ffa" formatted="false">Una parte no se puede leer del almacenamiento.</string>
     <string name="t_f3d1cc3c" formatted="false">Hay una llamada en este teléfono: Android le da el micrófono a la llamada, así que esta grabación solo recibe silencio hasta que termine. Su sonido tampoco se puede grabar.</string>
     <string name="t_f43c716e" formatted="false">el audio no se puede leer del almacenamiento</string>
     <string name="t_f49e6d7a" formatted="false">Solo silencio (%1$s), no enviado. ¿Micro desactivado en Ajustes rápidos o en uso por otra app?</string>
+    <string name="t_f4e1bc4b" formatted="false">para traducir: %1$s</string>
     <string name="t_f5053ffa" formatted="false">Esta grabación ya usó el modelo más preciso.</string>
     <string name="t_f55495e0" formatted="false">Guardar</string>
     <string name="t_f5e73ad1" formatted="false">Se perdió la conexión con OpenRouter. Comprueba tu conexión a internet y reinténtalo.</string>

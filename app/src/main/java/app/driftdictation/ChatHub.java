@@ -338,7 +338,7 @@ final class ChatHub {
     if (assistant != Chat.NOBODY) r.session.choose(assistant);
     r.session.start();
     Link.warm(app);
-    log("chat: recording started, " + (TalkAccess.soniox(app) ? "Soniox" : "Scribe") + (Cloud.on() ? " through the cloud" : " with own key") + (more ? ", going on" : ""));
+    log("chat: recording started, " + TalkAccess.title(TalkAccess.which(app, false)) + (Cloud.on() ? " through the cloud" : " with own key") + (more ? ", going on" : ""));
     changed();
     return r;
   }
@@ -477,7 +477,13 @@ final class ChatHub {
       String l = "";
       if (v.line() == SpeechLine.State.RETRYING) l = tr("No connection: it goes on recording, and is written down once it's back.");
       if (v.code().equals(SpeechLine.HELD)) l = tr("No live text: OpenRouter needs about $1 of credit that isn't in use. It goes on recording and keeps trying; what's missing is written down after Stop.");
-      if (v.line() == SpeechLine.State.REFUSED) l = tr("Not written down live: %1$s It goes on recording.", words(v.code(), v.detail()));
+      if (v.line() == SpeechLine.State.REFUSED) {
+        String why = words(v.code(), v.detail());
+        // The small window has one line: what happened stands first in it.
+        l = v.code().startsWith("vercel_") ? why + " " + tr("It goes on recording.") : tr("Not written down live: %1$s It goes on recording.", why);
+        // Another service writes it down then: said before it does.
+        if (OpenRouter.ready(app)) l += " " + tr("After Stop, %1$s writes down what is missing (through OpenRouter).", new Profile(prefs).fixedModel().replaceFirst("^.*/", ""));
+      }
       String notice = v.notice();
       for (String w : new String[] {saveError, warning, l, phoneNote, v.assistant() >= 0 ? away : "", voiceNote, notice}) if (!w.isEmpty()) return w;
       return "";
@@ -498,14 +504,15 @@ final class ChatHub {
     }
 
     public Hearing hearing(SpeechLine.Events events, Supplier<ChatSession.Want> want) {
-      boolean soniox = TalkAccess.soniox(app);
       Supplier<LiveSpeech> speech =
           () -> {
             ChatSession.Want w = want.get();
-            if (!soniox) return new LiveSpeech.Scribe(w.into().isEmpty() ? mine(prefs) : "");
+            String service = TalkAccess.which(app, !w.into().isEmpty());
+            if (service.equals(TalkAccess.MAI)) return new LiveSpeech.Mai();
+            if (service.equals(TalkAccess.SCRIBE)) return new LiveSpeech.Scribe(w.into().isEmpty() ? mine(prefs) : "");
             return new LiveSpeech.Soniox(w.into().isEmpty() ? null : w.into(), w.theirs().isEmpty() ? null : w.theirs(), 1500);
           };
-      return new SpeechLine(TalkAccess.service(app, soniox, "chat", speech), events, (u, h, l, ms) -> WebSocket.open("live text", u, h, l, ms));
+      return new SpeechLine(TalkAccess.service(app, "chat", speech), events, (u, h, l, ms) -> WebSocket.open("live text", u, h, l, ms));
     }
 
     public void writeDown(long from, long to, long maxMs, Consumer<String> then) {
@@ -710,6 +717,9 @@ final class ChatHub {
       case "service_no_credit" -> tr("Your account at the service has no credit left. Add some there, then resume.");
       case "key_limit" -> tr("Your OpenRouter key has reached its spending limit. Raise it on openrouter.ai.");
       case SpeechLine.HELD -> tr("OpenRouter needs about $1 of credit that isn't in use for live text.");
+      case LiveSpeech.Mai.NO_CREDIT -> tr("Your credit at Vercel is used up, so MAI doesn't write any more.");
+      case LiveSpeech.Mai.BUDGET -> tr("Your Vercel key has reached the spending limit set for it at Vercel.");
+      case LiveSpeech.Mai.UNVERIFIED -> tr("Vercel wants a payment method on your account before MAI writes.");
       case "certificate" -> tr("The connection isn't safe: the server's certificate is wrong. Are you in a network with a login page?");
       case "provider_down" -> tr("the service has a problem right now");
       case "provider_refused" -> tr("The service refused the conversation: %1$s", detail);

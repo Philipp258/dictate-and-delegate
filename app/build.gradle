@@ -9,14 +9,15 @@ android {
         applicationId beta ? 'app.driftdictation.beta' : 'app.driftdictation'
         minSdk 34
         targetSdk 36
-        versionCode((project.findProperty('versionCode') ?: '111') as int)
-        versionName project.findProperty('versionName') ?: '5.3.3'
+        versionCode((project.findProperty('versionCode') ?: '112') as int)
+        versionName project.findProperty('versionName') ?: '5.4.0'
         manifestPlaceholders = [linkScheme: beta ? 'dictate-delegate-beta' : 'dictate-delegate']
         buildConfigField 'boolean', 'BETA', "${beta}"
         buildConfigField 'String', 'SCHEME', "\"${beta ? 'dictate-delegate-beta' : 'dictate-delegate'}\""
         buildConfigField 'String', 'CLOUD_HOST', "\"${project.findProperty('cloudHost') ?: ''}\""
         // The translator's live services. Tests: -PsonioxUrl=ws://127.0.0.1:8801 -PscribeUrl=ws://127.0.0.1:8801/realtime
         buildConfigField 'String', 'SONIOX_URL', "\"${project.findProperty('sonioxUrl') ?: 'wss://stt-rt.soniox.com/transcribe-websocket'}\""
+        buildConfigField 'String', 'MAI_URL', "\"${project.findProperty('maiUrl') ?: 'wss://ai-gateway.vercel.sh/v4/ai/transcription-model'}\""
         buildConfigField 'String', 'SCRIBE_URL', "\"${project.findProperty('scribeUrl') ?: 'wss://openrouter.ai/api/alpha/realtime'}\""
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         // OpenRouter's API. Tests point debug builds at a local fake: -PopenrouterUrl=http://127.0.0.1:8797/api/v1

@@ -71,6 +71,8 @@ final class CloudPages {
       keys.addView(ui.divider());
       keys.addView(ui.row("Soniox", (TalkAccess.sonioxKey(a).isEmpty() ? tr("Not set") : saved) + " · " + tr("optional: writes down while you talk, tells voices apart, translates at once"), null, v -> a.open("soniox")));
       keys.addView(ui.divider());
+      keys.addView(ui.row("Vercel", (TalkAccess.vercelKey(a).isEmpty() ? tr("Not set") : saved) + " · " + tr("optional: MAI writes down while you talk"), null, v -> a.open("vercel")));
+      keys.addView(ui.divider());
       keys.addView(ui.row("Anthropic", (Anthropic.hasKey(a) ? saved : tr("Not set")) + " · " + tr("optional: the built-in assistant, paid from your credits there"), null, v -> a.open("anthropic")));
     }
     a.whoDoesWhat(rows(c, tr("What is used for what")));
@@ -149,6 +151,81 @@ final class CloudPages {
       remove.setTextColor(Ui.WARN);
       ui.add(c, remove, 18);
     }
+  }
+
+  // ------------------------------------------------------------------ own Vercel key, for MAI
+
+  void vercel() {
+    boolean saved = !TalkAccess.vercelKey(a).isEmpty();
+    a.heading(tr("Back"), tr("Your Vercel key"), tr("With it, Microsoft's MAI writes down while you talk, through your account at Vercel. In December 2026 that cost $0.54 an hour. MAI doesn't tell voices or languages apart: for translating, Soniox or ElevenLabs take over."));
+    LinearLayout c = a.content;
+    if (saved) {
+      ui.add(c, ui.text(tr("✓  A key is saved on this phone, encrypted."), 14, Ui.TEAL), 16);
+      TextView credit = result(c);
+      a.connecting(null, credit, tr("Asking Vercel for your credit…"), false, () -> credit(TalkAccess.vercelCredit(TalkAccess.vercelKey(a))));
+    }
+    EditText input = ui.add(c, secret(saved ? tr("Paste a new key to replace it") : tr("Paste your key")), 16);
+    TextView result = result(c);
+    Button check = ui.button(tr("Check and save"), saved ? Ui.Kind.OUTLINE : Ui.Kind.PRIMARY, null);
+    check.setOnClickListener(
+        v -> {
+          String key = input.getText().toString().trim();
+          if (key.isEmpty()) a.toast(tr("Paste your key first"));
+          else useVercel(key, check, result);
+        });
+    ui.add(c, check, 10);
+    ui.add(c, ui.button(tr("Open Vercel's AI Gateway"), Ui.Kind.QUIET, v -> a.openUrl("https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai-gateway&title=Go+to+AI+Gateway")), 4);
+    if (offered != null) {
+      String key = offered;
+      offered = null;
+      new AlertDialog.Builder(a)
+          .setTitle(tr("Use this Vercel key for MAI?"))
+          .setMessage(tr("From the next recording on, what you say then goes to MAI through the Vercel account this key belongs to. Go on only if it is yours."))
+          .setPositiveButton(tr("Use it"), (d, w) -> useVercel(key, check, result))
+          .setNegativeButton(tr("Cancel"), null)
+          .show();
+    }
+    if (!saved) return;
+    Button remove = ui.button(tr("Remove key"), Ui.Kind.QUIET, v -> {
+      new Vault(a).remove(TalkAccess.VERCEL_KEY);
+      a.show("vercel");
+    });
+    remove.setTextColor(Ui.WARN);
+    ui.add(c, remove, 18);
+  }
+
+  /** The key of a link that was opened, until its page asks about it. */
+  private String offered;
+
+  /** dictate-delegate://key/vercel#KEY; null when it's another link. */
+  static String vercelKey(String link) {
+    java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?i)^[a-z-]+://key/vercel/?#([\\x21-\\x7e]+)$").matcher(link.trim());
+    return m.matches() ? m.group(1) : null;
+  }
+
+  void offerVercel(String key) {
+    offered = key;
+  }
+
+  /** Checked, saved, and MAI writes from the next recording on. */
+  private void useVercel(String key, Button check, TextView result) {
+    a.connecting(check, result, tr("Checking…"), false, () -> {
+      double left = TalkAccess.vercelCredit(key);
+      new Vault(a).put(TalkAccess.VERCEL_KEY, key);
+      TalkAccess.prefs(a).edit().putString(TalkAccess.SERVICE, TalkAccess.MAI).apply();
+      a.main.post(() -> {
+        if (a.isDestroyed()) return;
+        a.toast(Cloud.on() ? tr("Key saved. It counts once you use your own keys instead of the cloud.") : tr("Key saved. MAI writes from the next recording on."));
+        a.show("vercel");
+      });
+      return credit(left);
+    });
+  }
+
+  private static String credit(double left) {
+    java.text.NumberFormat f = java.text.NumberFormat.getCurrencyInstance();
+    f.setCurrency(java.util.Currency.getInstance("USD"));
+    return left > 0 ? tr("Credit left at Vercel: %1$s", f.format(left)) : tr("Your credit at Vercel is used up, so MAI doesn't write any more.");
   }
 
   private EditText secret(String hint) {
@@ -569,7 +646,7 @@ final class CloudPages {
   static String facts() {
     String here = tr("• Your history, words and templates stay on this phone.");
     String own =
-        tr("• With your own keys nothing goes through a server of this app. To write down what you said, your recording goes straight to OpenRouter with your key, and on to the speech model's provider. If you have templates, the text goes the same way to Jev, a fast model that picks the template you named, with your template names. When you give it to the built-in assistant, it goes to the text model, with what you told Dictate & Delegate about you, your words, the template you named and what you attached.\n• With an assistant chosen, the text also goes to Jev when it ends with your send word, to tell whether you meant it.\n• While you record, the sound goes to the live service: Soniox with your key, or ElevenLabs through OpenRouter. What is translated or read aloud goes through OpenRouter to the models that do it.\n• With your own Anthropic key, the built-in assistant goes straight to Anthropic instead.");
+        tr("• With your own keys nothing goes through a server of this app. To write down what you said, your recording goes straight to OpenRouter with your key, and on to the speech model's provider. If you have templates, the text goes the same way to Jev, a fast model that picks the template you named, with your template names. When you give it to the built-in assistant, it goes to the text model, with what you told Dictate & Delegate about you, your words, the template you named and what you attached.\n• With an assistant chosen, the text also goes to Jev when it ends with your send word, to tell whether you meant it.\n• While you record, the sound goes to the live service: Soniox with your key, MAI through Vercel with your key, or ElevenLabs through OpenRouter. What is translated or read aloud goes through OpenRouter to the models that do it.\n• With your own Anthropic key, the built-in assistant goes straight to Anthropic instead.");
     String cloud =
         tr("• In cloud mode, what you record and give to the built-in assistant goes through the server you were invited to, and from there to the same providers. The server keeps no speech and no text, only your name, your devices, and how many credits were used when and for what.");
     return here

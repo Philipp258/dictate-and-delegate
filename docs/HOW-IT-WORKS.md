@@ -6,7 +6,7 @@ The short version is in the [README](../README.md), how to use it in the [guide]
 
 ```mermaid
 flowchart LR
-    rec["🎙️ You talk<br/>(and others, or the phone's sound)"] --> live["Live service<br/>Soniox, or ElevenLabs Scribe"]
+    rec["🎙️ You talk<br/>(and others, or the phone's sound)"] --> live["Live service<br/>Soniox, MAI or ElevenLabs Scribe"]
     live --> text["📄 The text<br/>what you said"]
     live --> chat["💬 The chat<br/>a bubble for each voice"]
     chat -. "🌐 on" .-> tr["The other language<br/>below the words"]
@@ -48,7 +48,8 @@ flowchart TB
     app["📱 Dictate & Delegate"]
     subgraph cloud["Internet"]
         so["Soniox (optional)<br/>live text, voices, translation"]
-        or["OpenRouter<br/>live text without Soniox, what it missed,<br/>Jev, the built-in assistant, voices"]
+        ve["Vercel AI Gateway (optional)<br/>live text from Microsoft's MAI"]
+        or["OpenRouter<br/>live text from ElevenLabs, what it missed,<br/>Jev, the built-in assistant, voices"]
         an["Anthropic (optional)<br/>the built-in assistant with your own key"]
     end
     subgraph mac["💻 Your computer or server"]
@@ -56,6 +57,7 @@ flowchart TB
         agent["Your agent"]
     end
     app -- "sound while it's said,<br/>your key" --> so
+    app -- "sound while it's said,<br/>your key" --> ve
     app -- "sound and text,<br/>your key" --> or
     app -. "text,<br/>your key" .-> an
     app <-- "one connection, your link's key:<br/>what you say, files, answers" --> svc

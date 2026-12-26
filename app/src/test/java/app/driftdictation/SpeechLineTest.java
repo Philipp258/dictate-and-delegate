@@ -130,6 +130,7 @@ public class SpeechLineTest {
   private Server server;
   private final long[] retry = SpeechLine.RETRY_MS;
   private SpeechLine line;
+  private volatile boolean mai;
 
   private final List<String> events = new CopyOnWriteArrayList<>();
   private final SpeechLine.Events heard =
@@ -179,7 +180,7 @@ public class SpeechLineTest {
         new SpeechLine(
             new SpeechLine.Service() {
               public LiveSpeech speech() {
-                return new LiveSpeech.Soniox("de", "es", 2000);
+                return mai ? new LiveSpeech.Mai() : new LiveSpeech.Soniox("de", "es", 2000);
               }
 
               public String url() {
@@ -440,5 +441,78 @@ public class SpeechLineTest {
     line.drain();
     until("drained", () -> events.contains("drained true"));
     assertEquals(1, server.connections.size());
+  }
+
+  /** MAI only finishes its words at its end: it is ended, and a new connection goes on with what was said meanwhile. */
+  @Test
+  public void finishingByAnotherConnectionLosesNothing() throws Exception {
+    mai = true;
+    line.start();
+    Got a = connection(1);
+    sound(0, 20);
+    until("sent", () -> a.pieces.size() == 20);
+    a.say("{\"type\":\"transcript-partial\",\"text\":\"Send this\"}");
+    line.finish();
+    until("asked", () -> a.texts.size() == 2);
+    line.finish();
+    sound(20, 5);
+    assertEquals(SpeechLine.State.OPEN, line.state());
+    a.say("{\"type\":\"transcript-final\",\"text\":\"Send this.\"}");
+    a.say("{\"type\":\"finish\"}");
+    until("its words", () -> events.stream().anyMatch(e -> e.startsWith("line Send this. ")) && events.contains("nothing"));
+    Got b = connection(2);
+    sound(25, 5);
+    until("the sound since then", () -> b.pieces.size() == 10);
+    assertEquals(range(20, 30), b.pieces);
+    assertEquals("the first asked for the end once", 2, a.texts.size());
+    assertEquals(range(0, 20), a.pieces);
+    assertFalse(events.toString(), events.contains("back true") || events.contains("back false") || events.toString().contains("RETRYING"));
+    line.drain();
+    until("the end", () -> b.texts.size() == 2);
+    b.say("{\"type\":\"finish\"}");
+    until("drained", () -> events.contains("drained true"));
+  }
+
+  @Test
+  public void aBreakWhileFinishingIsHeardAgain() throws Exception {
+    mai = true;
+    line.start();
+    Got a = connection(1);
+    sound(0, 20);
+    a.say("{\"type\":\"transcript-partial\",\"text\":\"Send this\"}");
+    until("sent", () -> a.pieces.size() == 20 && events.contains("partial Send this"));
+    line.finish();
+    until("asked", () -> a.texts.size() == 2);
+    a.socket.close();
+    Got b = connection(2);
+    until("all of it again", () -> b.pieces.equals(range(0, 20)));
+    assertTrue(events.toString(), events.contains("state RETRYING offline"));
+  }
+
+  @Test
+  public void stoppingWhileFinishingEnds() throws Exception {
+    mai = true;
+    line.start();
+    Got a = connection(1);
+    sound(0, 10);
+    line.finish();
+    until("asked", () -> a.texts.size() == 2);
+    line.drain();
+    a.say("{\"type\":\"finish\"}");
+    until("drained", () -> events.contains("drained true"));
+    Thread.sleep(100);
+    assertEquals(1, server.connections.size());
+  }
+
+  @Test
+  public void vercelsCreditIsUsedUp() throws Exception {
+    mai = true;
+    String body = "{\"error\":{\"message\":\"x\",\"type\":\"insufficient\"}}";
+    server.refuse = "HTTP/1.1 402 Payment Required\r\nContent-Length: " + body.length() + "\r\n\r\n" + body;
+    line.start();
+    until("refused, not tried again", () -> events.contains("state REFUSED vercel_no_credit"));
+    sound(0, 5);
+    line.drain();
+    until("left for the recording", () -> events.contains("drained false"));
   }
 }

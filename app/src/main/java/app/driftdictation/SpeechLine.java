@@ -93,6 +93,8 @@ final class SpeechLine implements Hearing {
     /** Sent so far. */
     long at;
     boolean ending;
+    /** It ends so that the service finishes its words; a new connection goes on right behind it. */
+    boolean turning, turn;
     long endedAt;
     long lastSent = System.currentTimeMillis(), lastPing = lastSent;
     final ArrayDeque<String> asks = new ArrayDeque<>();
@@ -124,6 +126,8 @@ final class SpeechLine implements Hearing {
   private boolean draining, closed, wasOpen;
   /** Closed because nobody speaks; not an error. */
   private boolean resting;
+  /** Between two connections of its own making (finish), not a break. */
+  private boolean turned;
   private final Vad vad = new Vad();
   private int voiced;
   private long lastVoice;
@@ -144,7 +148,7 @@ final class SpeechLine implements Hearing {
   }
 
   public synchronized State state() {
-    return state;
+    return turned ? State.OPEN : state;
   }
 
   /** ms of sound with a voice in it that no connection got: what ending at once would lose. */
@@ -236,7 +240,7 @@ final class SpeechLine implements Hearing {
     Connection old;
     synchronized (this) {
       if (closed) return;
-      draining = resting = false;
+      draining = resting = turned = false;
       lastVoice = end();
       if (retry != null) retry.cancel(false);
       old = now;
@@ -266,7 +270,9 @@ final class SpeechLine implements Hearing {
   /** Has the service finish the words it has heard. */
   public synchronized void finish() {
     if (now == null || now.ending) return;
-    now.asks.add(now.speech.finish());
+    String ask = now.speech.finish();
+    if (ask == null) now.turn = true;
+    else now.asks.add(ask);
     notifyAll();
   }
 
@@ -296,6 +302,7 @@ final class SpeechLine implements Hearing {
     Connection c;
     synchronized (this) {
       closed = true;
+      turned = false;
       c = now;
       now = null;
       state = State.CLOSED;
@@ -307,6 +314,7 @@ final class SpeechLine implements Hearing {
 
   private void state(State s, String code, String detail) {
     synchronized (this) {
+      turned = false;
       state = s;
     }
     events.state(s, code, detail);
@@ -350,11 +358,11 @@ final class SpeechLine implements Hearing {
       if (hello != null) socket.send(hello);
     } catch (IOException ex) {
       if (c.socket != null) c.socket.close();
-      failed(ex);
+      failed(ex, c.speech);
       return;
     }
     long lostFrom = 0, lostTo = 0;
-    boolean back, again = true, renew;
+    boolean back, again = true, renew, quietly;
     synchronized (this) {
       if (closed || state != State.CONNECTING) {
         socket.close();
@@ -372,7 +380,9 @@ final class SpeechLine implements Hearing {
       again = !open || Math.max(from, keptFrom) <= done + CHUNK_MS;
       from = Math.min(end, Math.max(from, keptFrom)) / CHUNK_MS * CHUNK_MS;
       c.from = c.at = Math.max(keptFrom, from);
-      back = wasOpen;
+      quietly = turned;
+      turned = false;
+      back = wasOpen && !quietly;
       open = false;
       wasOpen = true;
       brokenAt = -1;
@@ -383,7 +393,7 @@ final class SpeechLine implements Hearing {
     }
     if (lostTo > lostFrom) events.lost(lostFrom, lostTo);
     if (back) events.back(again);
-    events.state(State.OPEN, "", "");
+    if (!quietly) events.state(State.OPEN, "", "");
     if (!socket.open()) { // It ended before it was taken up.
       lost(c, "closed at once");
       return;
@@ -418,15 +428,18 @@ final class SpeechLine implements Hearing {
     return new String[] {code, m};
   }
 
-  private void failed(IOException ex) {
+  private void failed(IOException ex, LiveSpeech speech) {
     String[] no = refusal(ex);
+    java.util.regex.Matcher status = java.util.regex.Pattern.compile("^HTTP (\\d{3})").matcher(String.valueOf(ex.getMessage()));
+    String own = status.find() ? speech.refused(Integer.parseInt(status.group(1)), ex.getMessage()) : null;
+    if (own != null) no = new String[] {own, ex.getMessage()};
     if (no != null && !code(no[0])) refuse(no[0], no[1]);
     else again(no == null ? "offline" : no[0], no == null ? String.valueOf(ex.getMessage()) : no[1]);
   }
 
   /** Is this worth trying again by itself? */
   private static boolean code(String code) {
-    return !code.equals("key_refused") && !code.equals("key_limit") && !code.equals("service_no_credit") && !code.equals("no_key") && !code.equals("certificate") && LiveSpeech.again(code);
+    return !code.equals("key_refused") && !code.equals("key_limit") && !code.equals("service_no_credit") && !code.equals("no_key") && !code.equals("certificate") && !code.startsWith("vercel_") && LiveSpeech.again(code);
   }
 
   private void again(String code, String detail) {
@@ -435,6 +448,7 @@ final class SpeechLine implements Hearing {
     boolean stopped;
     synchronized (this) {
       if (closed) return;
+      turned = false;
       creditHeld = code.equals(HELD);
       stopped = creditHeld && draining; // The rest is written down from the recording: nobody waits for this.
       if (!stopped) {
@@ -487,12 +501,16 @@ final class SpeechLine implements Hearing {
             i = 0;
           }
           long t = System.currentTimeMillis();
-          if (i < kept.size()) {
+          if (i < kept.size() && !c.turning) {
             what = c.speech.audio(at(i));
             c.at += CHUNK_MS;
             c.lastSent = t;
           } else if (!c.asks.isEmpty()) {
             what = c.asks.poll();
+          } else if (c.turn && !draining && !c.ending) {
+            c.ending = c.turning = true;
+            c.endedAt = t;
+            what = c.speech.end();
           } else if (draining && !c.ending) {
             c.ending = true;
             c.endedAt = t;
@@ -542,7 +560,10 @@ final class SpeechLine implements Hearing {
       rest(c);
       return;
     }
-    if (why.isEmpty()) drained(c, false);
+    if (why.isEmpty()) {
+      if (c.turning) lost(c, "the last words didn't come");
+      else drained(c, false);
+    }
     else lost(c, why);
   }
 
@@ -624,7 +645,10 @@ final class SpeechLine implements Hearing {
             return v == null || v.isEmpty() ? "" : c.number + "." + v;
           }
         });
-    if (c.speech.finished() && c.ending) drained(c, true);
+    if (c.speech.finished() && c.ending) {
+      if (c.turning) turned(c);
+      else drained(c, true);
+    }
   }
 
   /** This connection is over: taken away, once. */
@@ -647,13 +671,37 @@ final class SpeechLine implements Hearing {
   private void lost(Connection c, String code, String why) {
     boolean ending;
     synchronized (this) {
-      ending = c.ending && c == now;
+      ending = c.ending && !c.turning && c == now;
     }
     if (ending) { // The service closes after the last words.
       drained(c, true);
       return;
     }
     if (leave(c)) again(code, why);
+  }
+
+  /** Its words are finished: what was said since it was asked goes to a new connection. */
+  private void turned(Connection c) {
+    boolean over;
+    synchronized (this) {
+      if (closed || c != now) return;
+      now = null;
+      done = Math.max(done, c.at);
+      brokenAt = -1;
+      open = false;
+      over = draining && end() <= done;
+      turned = !over;
+      state = over ? State.CLOSED : State.CONNECTING;
+      if (over) wasOpen = false;
+      notifyAll();
+    }
+    c.socket.close();
+    if (over) {
+      events.drained(true);
+      return;
+    }
+    events.nothing();
+    daemon(this::open, "speech-connect").start();
   }
 
   private void drained(Connection c, boolean complete) {

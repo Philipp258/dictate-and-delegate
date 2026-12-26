@@ -17,6 +17,7 @@
     <string name="t_035b4948" formatted="false">Woorden die nog niet verstuurd waren, konden ook niet worden opgeslagen.</string>
     <string name="t_03748cab" formatted="false">Het model is overbelast of beperkt verzoeken (%1$s).</string>
     <string name="t_039fff92" formatted="false">hij is niet ondertekend met de sleutel van deze app</string>
+    <string name="t_03ba1dfb" formatted="false">Tegoed over bij Vercel: %1$s</string>
     <string name="t_03c09783" formatted="false">geen sleutel om te vertalen</string>
     <string name="t_04528f67" formatted="false">Android gaf geen bestand om in te schrijven.</string>
     <string name="t_0454cf0f" formatted="false">Altijd die van de telefoon; antwoorden kunnen via Bluetooth klinken</string>
@@ -33,6 +34,7 @@
     <string name="t_07f59b6d" formatted="false">en</string>
     <string name="t_08294947" formatted="false">De microfoon is gestopt (Android-fout %1$d).</string>
     <string name="t_086f21f8" formatted="false">Het wachtwoord moet minstens 8 tekens lang zijn.</string>
+    <string name="t_0880ea32" formatted="false">Hiermee schrijft MAI van Microsoft mee terwijl je praat, via je account bij Vercel. In december 2026 kostte dat $ 0,54 per uur. MAI houdt stemmen en talen niet uit elkaar: bij vertalen nemen Soniox of ElevenLabs het over.</string>
     <string name="t_08db7524" formatted="false">Vanaf $%1$s / min</string>
     <string name="t_08e77a0c" formatted="false">Weergeven over andere apps toestaan</string>
     <string name="t_09222bc3" formatted="false">de dienst heeft momenteel een probleem</string>
@@ -68,6 +70,7 @@
     <string name="t_11a0816f" formatted="false">Je sjablonen konden niet worden gecontroleerd, dus er is er geen gebruikt. Vroeg je om een sjabloon, vraag het dan opnieuw.</string>
     <string name="t_12713cd5" formatted="false">optioneel: de ingebouwde assistent, betaald van je tegoed daar</string>
     <string name="t_12a53da0" formatted="false">(in een HTTP %1$d-antwoord)</string>
+    <string name="t_13af50f0" formatted="false">Vanaf de volgende opname gaat wat je zegt naar MAI via het Vercel-account waar deze sleutel bij hoort. Ga alleen verder als het van jou is.</string>
     <string name="t_13f11ba3" formatted="false">Uit</string>
     <string name="t_1430f124" formatted="false">Instellingen uit een bestand laden</string>
     <string name="t_14abf2c9" formatted="false">Deze link vergeten?</string>
@@ -150,6 +153,7 @@
     <string name="t_271daf95" formatted="false">Er was een probleem bij de modelprovider (%1$s).</string>
     <string name="t_2727ebfc" formatted="false">De cloud is bezet. Probeer het zo meteen opnieuw.</string>
     <string name="t_272abb25" formatted="false">minder dan 0,1 credits</string>
+    <string name="t_2770866d" formatted="false">Je tegoed wordt bij Vercel opgevraagd…</string>
     <string name="t_278a4a86" formatted="false">Credits per miljoen tokens in / uit.</string>
     <string name="t_27c5b8ea" formatted="false">Sleutel verwijderen</string>
     <string name="t_284c7994" formatted="false">%1$s uitloggen?</string>
@@ -193,7 +197,6 @@
     <string name="t_339c2181" formatted="false">Dictate &amp; Delegate schrijft je sollicitatie met deze gegevens, klaar om te plakken.</string>
     <string name="t_33b89e9d" formatted="false">Nog niet verstuurd: %1$s Het gaat vanzelf zodra het kan.</string>
     <string name="t_34087440" formatted="false">Tekstmodel</string>
-    <string name="t_340da5fb" formatted="false">Soniox is onbereikbaar. Controleer je internetverbinding en probeer het opnieuw.</string>
     <string name="t_34c685f5" formatted="false">Optioneel: een eigen assistent, op je computer of een server.</string>
     <string name="t_34f63f9b" formatted="false">Rapport verstuurd</string>
     <string name="t_367266d7" formatted="false">Inloggen op een ander apparaat</string>
@@ -215,6 +218,7 @@
     <string name="t_3b3d002e" formatted="false">Zodat ze goed gespeld in je teksten staan.</string>
     <string name="t_3b45163d" formatted="false">Nog niets verstuurd.</string>
     <string name="t_3b71f15b" formatted="false">Beste allround</string>
+    <string name="t_3b8abf1f" formatted="false">Je Vercel-sleutel</string>
     <string name="t_3b9938d1" formatted="false">Dit sjabloon verwijderen?</string>
     <string name="t_3bc0efae" formatted="false">Wat %1$s te weten komt</string>
     <string name="t_3c361088" formatted="false">Als iets niet werkt</string>
@@ -236,7 +240,6 @@
     <string name="t_3fe74576" formatted="false">%1$s wacht: %2$s</string>
     <string name="t_3ff3516d" formatted="false">Door jou gewijzigd</string>
     <string name="t_400b4b63" formatted="false">Jij zegt</string>
-    <string name="t_4023ddf0" formatted="false">Zonder de livetekst, die Soniox zelf rekent.</string>
     <string name="t_40848737" formatted="false">Een moment…</string>
     <string name="t_4089d1d0" formatted="false">Tekst en kosten blijven. Die opnamen kunnen niet meer opnieuw worden opgeschreven.</string>
     <string name="t_40de4e2a" formatted="false">Gekopieerd. Plak het waar je het probleem meldt.</string>
@@ -280,10 +283,12 @@
     <string name="t_4b2ded64" formatted="false">E-mails</string>
     <string name="t_4b346cb7" formatted="false">Zeg ‘%1$s’ en je assistent krijgt wat je zei</string>
     <string name="t_4b3b3168" formatted="false">Een deel is niet opgeschreven</string>
+    <string name="t_4b8a7ff5" formatted="false">Vercel wil een betaalmethode op je account voordat MAI schrijft.</string>
     <string name="t_4c1cd0fc" formatted="false">Optioneel. Met je eigen Anthropic-sleutel gebruikt de ingebouwde assistent Claude rechtstreeks, betaald van je Anthropic-tegoed. Spraak en Jev blijven bij OpenRouter. Valt Anthropic uit, dan gaat het via OpenRouter.</string>
     <string name="t_4c2540de" formatted="false">Anthropic kon dit verzoek niet uitvoeren (HTTP %1$d): %2$s</string>
     <string name="t_4c4a5c27" formatted="false">Je geschiedenis en gegevens</string>
     <string name="t_4c8985b5" formatted="false">Kosten per maand</string>
+    <string name="t_4c934f74" formatted="false">Sleutel opgeslagen. MAI schrijft vanaf de volgende opname.</string>
     <string name="t_4ca91e62" formatted="false">%1$s antwoordt</string>
     <string name="t_4d228ab3" formatted="false">Geluid, kosten en logboek</string>
     <string name="t_4d425ba7" formatted="false">%1$s per 1.000 tekens</string>
@@ -332,6 +337,7 @@
     <string name="t_590caa03" formatted="false">Wat je eerder zei, is nu uitgeschreven. Het staat in de geschiedenis.</string>
     <string name="t_592f4b0e" formatted="false">Hij gaat niet meer vanzelf.</string>
     <string name="t_5945bfc8" formatted="false">Microfoon ondersteunt geen 16kHz-audio.</string>
+    <string name="t_595124a3" formatted="false">Je tegoed bij Vercel is op, dus MAI schrijft niet meer.</string>
     <string name="t_59661a4a" formatted="false">OpenRouter heeft je tegoed even opzijgezet</string>
     <string name="t_597ec35a" formatted="false">✓  Toegevoegd</string>
     <string name="t_5992ec55" formatted="false">wordt uitgeschreven…</string>
@@ -454,6 +460,7 @@
     <string name="t_7c42fa74" formatted="false">Minimaal 8 tekens</string>
     <string name="t_7c9032c3" formatted="false">Opnames die niet uitgeschreven konden worden: %1$d</string>
     <string name="t_7cfca66d" formatted="false">Vanuit elke app, op twee manieren.</string>
+    <string name="t_7d2cdded" formatted="false">MAI is gekozen, maar er is geen sleutel voor Vercel. Voeg die toe bij Instellingen → Diensten en sleutels.</string>
     <string name="t_7d587bd0" formatted="false">Wat je zei is niet uitgeschreven</string>
     <string name="t_7d61e537" formatted="false">Maakt van wat je zei de tekst die je nodig hebt, of beantwoordt een vraag</string>
     <string name="t_7d6b813e" formatted="false">Geluid wordt klaargemaakt…</string>
@@ -487,6 +494,7 @@
     <string name="t_82b71f87" formatted="false">Ontbreekt: het kleine venster over andere apps</string>
     <string name="t_8315a33b" formatted="false">Niet bewaard: er was niet genoeg ruimte.</string>
     <string name="t_83a0a195" formatted="false">Er gaat niets meer naar %1$s tot je weer een link plakt. Je geschiedenis blijft.</string>
+    <string name="t_841186e2" formatted="false">Gebruiken</string>
     <string name="t_84119bba" formatted="false">Kon versleutelde gegevens niet opslaan.</string>
     <string name="t_842cec6c" formatted="false">Ongeldige opname-ID</string>
     <string name="t_842f0951" formatted="false">Andere link gebruiken</string>
@@ -522,6 +530,7 @@
     <string name="t_8ed3beae" formatted="false">ze kan niet worden gelezen</string>
     <string name="t_8f258278" formatted="false">De server geeft door wat je zegt en schrijft en slaat niets op. Hij bewaart alleen je naam, je apparaten en hoeveel credits er wanneer en waarvoor zijn gebruikt.</string>
     <string name="t_8fe78547" formatted="false">geen spraak</string>
+    <string name="t_8ff4a286" formatted="false">%1$s gaf een antwoord dat de app niet begrijpt.</string>
     <string name="t_8ff945d5" formatted="false">Opnieuw opschrijven mislukt: %1$s De tekst is ongewijzigd; je kunt het opnieuw proberen.</string>
     <string name="t_900e8667" formatted="false">Niets deze maand.</string>
     <string name="t_905e4f75" formatted="false">Je kunt dit later aanpassen in Instellingen.</string>
@@ -559,6 +568,7 @@
     <string name="t_9ba06205" formatted="false">Herbruikbare teksten, aangepast met je stem</string>
     <string name="t_9bb908f9" formatted="false">Tekst</string>
     <string name="t_9bef8b14" formatted="false">Ideeën &amp; dagboek</string>
+    <string name="t_9bf08f45" formatted="false">Je Vercel-sleutel heeft de bestedingslimiet bereikt die er bij Vercel voor is ingesteld.</string>
     <string name="t_9bfbe622" formatted="false">Het telefoongeluid kan niet worden gebruikt (%1$s). De microfoon blijft aan.</string>
     <string name="t_9c15548d" formatted="false">Openbaar, op GitHub</string>
     <string name="t_9c721b62" formatted="false">USB</string>
@@ -566,7 +576,6 @@
     <string name="t_9ccd1df4" formatted="false">Antwoorden voorlezen</string>
     <string name="t_9cd8f163" formatted="false">Tekst van %1$s</string>
     <string name="t_9d82b626" formatted="false">Je sleutels</string>
-    <string name="t_9d837834" formatted="false">Soniox gaf een foutmelding (HTTP %1$d). Probeer het zo meteen opnieuw.</string>
     <string name="t_9e365b0a" formatted="false">Geen uitwijkmodel: een overbelast model wordt in ongeveer een minuut 5 keer geprobeerd, daarna wacht de opname op Opnieuw proberen.</string>
     <string name="t_9e4d5639" formatted="false">Gegevens over jou, je woorden en het sjabloon dat je noemt worden automatisch toegevoegd.</string>
     <string name="t_9e68cad6" formatted="false">3 · Invoegen waar je typt</string>
@@ -586,6 +595,7 @@
     <string name="t_a16e6631" formatted="false">Deze telefoon is uitgelogd bij de cloud. Log opnieuw in via Instellingen → Diensten en sleutels.</string>
     <string name="t_a1b47f25" formatted="false">Dictate &amp; Delegate kan pas weer dicteren als je een sleutel toevoegt.</string>
     <string name="t_a23585a4" formatted="false">Voorlezen</string>
+    <string name="t_a23a878d" formatted="false">heeft een Vercel-sleutel nodig</string>
     <string name="t_a25bd8f3" formatted="false">Dit bestand is geen instellingenbestand van Dictate &amp; Delegate.</string>
     <string name="t_a2878767" formatted="false">Kies eerst een model.</string>
     <string name="t_a2e6cadf" formatted="false">Android vraagt je de update te bevestigen.</string>
@@ -617,6 +627,7 @@
     <string name="t_a9751db1" formatted="false">De microfoon luistert</string>
     <string name="t_aadc023e" formatted="false">Kon microfoon niet starten.</string>
     <string name="t_aaf410b8" formatted="false">Niet ingelogd</string>
+    <string name="t_ab317c24" formatted="false">Na Stop schrijft %1$s op wat ontbreekt (via OpenRouter).</string>
     <string name="t_ab7143b8" formatted="false">Machtigingen</string>
     <string name="t_ab85795d" formatted="false">Zonder de livetekst: die gaat van je credits af.</string>
     <string name="t_ab93f81c" formatted="false">de release heeft geen controlesom</string>
@@ -639,9 +650,11 @@
     <string name="t_b0c515f3" formatted="false">✓  Aan</string>
     <string name="t_b1513f45" formatted="false">De stemmen lopen via OpenRouter met je sleutel; wat ze kosten staat in de details van elke opname en onder Kosten. De stem van Android werkt zonder internet en neemt het over als OpenRouter faalt. Als een stem faalt, zegt het venster waarom.</string>
     <string name="t_b214280c" formatted="false">Sjabloon verwijderen</string>
+    <string name="t_b23526a1" formatted="false">%1$s is niet bereikbaar. Controleer je internetverbinding en probeer het opnieuw.</string>
     <string name="t_b28b6f38" formatted="false">Account</string>
     <string name="t_b30347e8" formatted="false">niet uitgeschreven, en de audio is weg (%1$s).</string>
     <string name="t_b3122b82" formatted="false">Maak daar een sleutel, kopieer hem en plak hem hierboven. Zet ook een paar dollar tegoed op OpenRouter: een minuut opname kost meestal ruim minder dan een cent.</string>
+    <string name="t_b34f8181" formatted="false">je Vercel-sleutel</string>
     <string name="t_b35cde91" formatted="false">Zoeken</string>
     <string name="t_b3772c36" formatted="false">Deels voorgelezen</string>
     <string name="t_b3c96125" formatted="false">Wat waarvoor wordt gebruikt</string>
@@ -668,6 +681,10 @@
     <string name="t_b95f3f58" formatted="false">Die van de telefoon, of van een Bluetooth-headset terwijl antwoorden worden voorgelezen</string>
     <string name="t_b99de9e8" formatted="false">Geen Anthropic-sleutel ingesteld.</string>
     <string name="t_b9ab862c" formatted="false">Zoals bij bellen. Voor headsets.</string>
+    <string name="t_ba64550f" formatted="false">• Met je eigen sleutels gaat niets via een server van deze app. Om op te schrijven wat je zei, gaat je opname met jouw sleutel rechtstreeks naar OpenRouter en van daar naar de aanbieder van het spraakmodel. Heb je sjablonen, dan gaat de tekst op dezelfde manier naar Jev, een snel model dat het genoemde sjabloon kiest, met de namen van je sjablonen. Geef je de tekst aan de ingebouwde assistent, dan gaat die naar het tekstmodel, met wat je Dictate &amp; Delegate over jezelf hebt verteld, je woorden, het genoemde sjabloon en wat je hebt bijgevoegd.
+• Is er een assistent gekozen, dan gaat de tekst ook naar Jev als hij eindigt met je verzendwoord, om te zien of je het zo bedoelde.
+• Terwijl je opneemt gaat het geluid naar de livedienst: Soniox met jouw sleutel, MAI via Vercel met jouw sleutel of ElevenLabs via OpenRouter. Wat vertaald of voorgelezen wordt, gaat via OpenRouter naar de modellen die dat doen.
+• Met je eigen Anthropic-sleutel gaat de ingebouwde assistent rechtstreeks naar Anthropic.</string>
     <string name="t_ba9e20d4" formatted="false">Het geluid is weg. De tekst tot dan toe staat in de geschiedenis.</string>
     <string name="t_bb72c083" formatted="false">Verbinden</string>
     <string name="t_bbb4c248" formatted="false">Is er nog iets dat Dictate &amp; Delegate moet weten?</string>
@@ -689,6 +706,7 @@
     <string name="t_c2609bc3" formatted="false">Invoegen</string>
     <string name="t_c2997cd1" formatted="false">assistent</string>
     <string name="t_c2ac4ac4" formatted="false">✓  Er is een sleutel op deze telefoon opgeslagen, versleuteld.</string>
+    <string name="t_c2af5657" formatted="false">optioneel: MAI schrijft mee terwijl je praat</string>
     <string name="t_c2b7aeb3" formatted="false">Microfoon: %1$s</string>
     <string name="t_c2f3561d" formatted="false">Adres</string>
     <string name="t_c34fa500" formatted="false">Geef het sjabloon een naam en een tekst</string>
@@ -729,7 +747,6 @@
     <string name="t_ccb42483" formatted="false">Wachtwoord</string>
     <string name="t_ccb64293" formatted="false">Geluid delen</string>
     <string name="t_ccd1bf1c" formatted="false">de download is beschadigd (controlesom)</string>
-    <string name="t_ccf3e2bb" formatted="false">• Met je eigen sleutels gaat niets via een server van deze app. Om op te schrijven wat je zei, gaat je opname met jouw sleutel rechtstreeks naar OpenRouter en van daar naar de aanbieder van het spraakmodel. Heb je sjablonen, dan gaat de tekst op dezelfde manier naar Jev, een snel model dat het genoemde sjabloon kiest, met de namen van je sjablonen. Geef je de tekst aan de ingebouwde assistent, dan gaat die naar het tekstmodel, met wat je Dictate &amp; Delegate over jezelf hebt verteld, je woorden, het genoemde sjabloon en wat je hebt bijgevoegd.\n• Is er een assistent gekozen, dan gaat de tekst ook naar Jev als hij eindigt met je verzendwoord, om te zien of je het zo bedoelde.\n• Terwijl je opneemt gaat het geluid naar de livedienst: Soniox met jouw sleutel, of ElevenLabs via OpenRouter. Wat vertaald of voorgelezen wordt, gaat via OpenRouter naar de modellen die dat doen.\n• Met je eigen Anthropic-sleutel gaat de ingebouwde assistent rechtstreeks naar Anthropic.</string>
     <string name="t_cd04c276" formatted="false">Alles op deze telefoon verwijderen</string>
     <string name="t_cd6b4cd0" formatted="false">je assistent</string>
     <string name="t_cd782109" formatted="false">Plak eerst je sleutel</string>
@@ -741,6 +758,7 @@
     <string name="t_cedd9d0a" formatted="false">Van elk verzoek: wanneer, hoe lang het duurde, hoeveel er verzonden werd, het soort netwerk, het model en de fout als het mislukte. Van elke opname: hoe lang die was, hoe lang het duurde en of het lukte.\n\nNooit wat je zei, opnamen, namen, sleutels of adressen. Het gaat alleen naar het adres van je link en wacht hier zolang er geen netwerk is.</string>
     <string name="t_cf0d8151" formatted="false">Je bent nu ingelogd als %1$s; deze telefoon schakelt dan over naar het andere account.</string>
     <string name="t_cf584634" formatted="false">Dictaat</string>
+    <string name="t_cf59183f" formatted="false">Deze Vercel-sleutel voor MAI gebruiken?</string>
     <string name="t_cf684db1" formatted="false">OpenRouter kon dit verzoek niet uitvoeren (HTTP %1$d): %2$s</string>
     <string name="t_cf8ea063" formatted="false">Het werd net verstuurd, dus het kan nog aankomen.</string>
     <string name="t_cfda8ee5" formatted="false">Ontbreekt: Invoegen, dat de tekst zet waar je typt</string>
@@ -751,9 +769,11 @@
     <string name="t_d2be91b6" formatted="false">Wordt opgeschreven, dan gaat het naar %1$s</string>
     <string name="t_d2c0aec0" formatted="false">Sluiten</string>
     <string name="t_d320ee21" formatted="false">Als je praat</string>
+    <string name="t_d3753cb2" formatted="false">AI Gateway van Vercel openen</string>
     <string name="t_d427e0ec" formatted="false">%1$d min</string>
     <string name="t_d45dc655" formatted="false">Het bewaarde geluid verwijderen</string>
     <string name="t_d48a6961" formatted="false">Een oud transcript kon niet worden overgenomen</string>
+    <string name="t_d4a3e4ec" formatted="false">Zonder de live tekst, die Soniox of Vercel zelf in rekening brengt.</string>
     <string name="t_d4b03270" formatted="false">Meer zeggen</string>
     <string name="t_d4b2bfd0" formatted="false">Verbinden met %1$s?</string>
     <string name="t_d56575b9" formatted="false">nu met %1$s</string>
@@ -805,6 +825,7 @@
     <string name="t_e4b44b7c" formatted="false">Je andere apparaten worden uitgelogd.</string>
     <string name="t_e4e14c45" formatted="false">Toestemming voor de volumetoets en Invoegen</string>
     <string name="t_e4e46133" formatted="false">Geen livetekst: %1$s Het opnemen gaat door.</string>
+    <string name="t_e51efa51" formatted="false">%1$s gaf een fout terug (HTTP %2$d). Probeer het zo nog eens.</string>
     <string name="t_e5251fab" formatted="false">Voltooi configuratie om te starten met dicteren</string>
     <string name="t_e5322398" formatted="false">Een opname die niet is opgeschreven, of een bericht dat je assistent niet heeft bereikt.</string>
     <string name="t_e534f035" formatted="false">Code &amp; tech</string>
@@ -853,6 +874,7 @@
     <string name="t_eead0b91" formatted="false">✓  Verbonden met %1$s.</string>
     <string name="t_eeaf9f69" formatted="false">Geluid 7 dagen bewaren</string>
     <string name="t_ef2aaaf9" formatted="false">Wordt getoond waar iets naar hem gaat.</string>
+    <string name="t_ef5f854e" formatted="false">Sleutel opgeslagen. Hij telt zodra je eigen sleutels gebruikt in plaats van de cloud.</string>
     <string name="t_efb9f133" formatted="false">Alleen stilte opgenomen</string>
     <string name="t_efcb8ba3" formatted="false">de verbinding is verbroken</string>
     <string name="t_eff6fd0a" formatted="false">de link is gewijzigd voordat het antwoord kwam</string>
@@ -878,11 +900,13 @@
     <string name="t_f31297cb" formatted="false">Je Soniox-sleutel</string>
     <string name="t_f31daf2d" formatted="false">Kosten tot nu toe %1$s</string>
     <string name="t_f33f0653" formatted="false">Je tegoed is hiervoor niet genoeg. Vraag degene die je heeft uitgenodigd om meer, of gebruik je eigen sleutels (Instellingen → Diensten en sleutels).</string>
+    <string name="t_f3421c6f" formatted="false">De opname gaat door.</string>
     <string name="t_f39d39d0" formatted="false">Cloud</string>
     <string name="t_f3a02ffa" formatted="false">Een deel ervan kan niet uit de opslag worden gelezen.</string>
     <string name="t_f3d1cc3c" formatted="false">Er is een gesprek op deze telefoon: Android geeft de microfoon aan het gesprek, dus deze opname krijgt alleen stilte tot het gesprek voorbij is. Het geluid ervan kan ook niet opgenomen worden.</string>
     <string name="t_f43c716e" formatted="false">het geluid kan niet uit de opslag worden gelezen</string>
     <string name="t_f49e6d7a" formatted="false">Alleen stilte (%1$s), niet verstuurd. Microfoon uit in Snelle instellingen of in gebruik door een andere app?</string>
+    <string name="t_f4e1bc4b" formatted="false">voor vertalen: %1$s</string>
     <string name="t_f5053ffa" formatted="false">Deze opname gebruikte al het nauwkeurigste model.</string>
     <string name="t_f55495e0" formatted="false">Opslaan</string>
     <string name="t_f5e73ad1" formatted="false">De verbinding met OpenRouter is verbroken. Controleer je internetverbinding en probeer het opnieuw.</string>

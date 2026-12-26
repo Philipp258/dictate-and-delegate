@@ -9,7 +9,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.Test;
 
-/** The live services' protocols, with real answers to 36 s of made-up speech (German and Spanish, two voices). */
+/** The live services' protocols, with real answers to 36 s of made-up speech (German and Spanish, two voices); MAI's to 40 s of the AMI Meeting Corpus (CC BY 4.0). */
 public class LiveSpeechTest {
   static class Heard implements LiveSpeech.Out {
     final List<LiveSpeech.Line> lines = new ArrayList<>();
@@ -163,5 +163,128 @@ public class LiveSpeechTest {
     List<Object> out = new java.util.ArrayList<>();
     for (int i = 0; i < a.length(); i++) out.add(a.get(i));
     return out;
+  }
+
+  private final long[] clock = {0};
+
+  private LiveSpeech.Mai mai() {
+    return new LiveSpeech.Mai(() -> clock[0]);
+  }
+
+  private static String part(String type, String key, String text) {
+    return new JSONObject(java.util.Map.of("type", type, key, text)).toString();
+  }
+
+  @Test
+  public void maiRealAnswer() throws Exception {
+    LiveSpeech.Mai s = mai();
+    Heard h = new Heard();
+    StringBuilder all = new StringBuilder();
+    JSONArray a = answers("mai");
+    long sent = 0;
+    for (int i = 0; i < a.length(); i++) {
+      JSONObject e = a.getJSONObject(i), m = e.getJSONObject("m");
+      for (; sent < e.getLong("at"); sent += 100) {
+        clock[0] = sent;
+        s.audio(new byte[3200]);
+      }
+      clock[0] = e.getLong("at");
+      all.append(m.optString("delta"));
+      s.message(m.toString(), h);
+    }
+    int lines = h.lines.size();
+    assertTrue("sentences are lines while it goes on: " + lines, lines >= 4);
+    s.message(part("transcript-final", "text", all + " And its end."), h);
+    assertFalse(s.finished());
+    s.message("{\"type\":\"finish\"}", h);
+    assertTrue(s.finished());
+    StringBuilder said = new StringBuilder();
+    long before = 0;
+    for (LiveSpeech.Line l : h.lines) {
+      said.append(' ').append(l.text());
+      assertTrue(l.endMs() >= before && l.endMs() <= sent);
+      before = l.endMs();
+    }
+    assertEquals("not a word lost or twice", (all + " And its end.").trim(), said.toString().trim());
+    assertEquals(List.of(), h.problems);
+  }
+
+  @Test
+  public void maiCutsAtSentencesAndPauses() {
+    LiveSpeech.Mai s = mai();
+    Heard h = new Heard();
+    s.audio(new byte[3200]);
+    s.message(part("transcript-delta", "delta", "It costs 3."), h);
+    s.message(part("transcript-partial", "text", "50 euros. Is"), h);
+    assertEquals("a number isn't an end", 0, h.lines.size());
+    assertEquals("It costs 3.50 euros. Is", h.partials.get(0));
+    s.message(part("transcript-delta", "delta", "50 euros."), h);
+    s.message(part("transcript-partial", "text", " Is that much"), h);
+    assertEquals("It costs 3.50 euros.", h.lines.get(0).text());
+    assertEquals("Is that much", h.partials.get(1));
+    s.message(part("transcript-delta", "delta", " Is that much"), h);
+    s.message(part("transcript-partial", "text", ""), h);
+    assertEquals(1, h.lines.size());
+    s.message(part("transcript-partial", "text", ""), h);
+    assertEquals("quiet ends a line without a full stop", "Is that much", h.lines.get(1).text());
+  }
+
+  @Test
+  public void maiKnowsAboutHowFarItHasHeard() {
+    LiveSpeech.Mai s = mai();
+    Heard h = new Heard();
+    // 20 s from before a break, sent at once: it hasn't heard them yet.
+    for (int i = 0; i < 200; i++) s.audio(new byte[3200]);
+    clock[0] = 1000;
+    s.message(part("transcript-partial", "text", ""), h);
+    assertEquals(3000, h.done);
+    clock[0] = 9000;
+    s.message(part("transcript-partial", "text", ""), h);
+    assertEquals(19_000, h.done);
+  }
+
+  @Test
+  public void maiSaysWhyItStops() {
+    Heard h = new Heard();
+    LiveSpeech.Mai s = mai();
+    for (String e : new String[] {
+      "{\"message\":\"Authentication failed. Check your credential.\",\"type\":\"authentication_error\"}",
+      "{\"message\":\"No positive credit balance\",\"type\":\"whatever\"}",
+      "{\"message\":\"Rate limit exceeded\",\"type\":\"rate_limit_exceeded\"}",
+      "{\"message\":\"x\",\"type\":\"internal_server_error\"}",
+      "{\"message\":\"x\",\"type\":\"invalid_request_error\"}",
+      "\"just words\""
+    }) s.message("{\"type\":\"error\",\"error\":" + e + "}", h);
+    assertEquals(List.of("key_refused false", "vercel_no_credit false", "provider_down true", "provider_down true", "provider_refused false", "provider_down true"), h.problems);
+    assertEquals("vercel_no_credit", s.refused(402, "HTTP 402"));
+    assertEquals("vercel_budget", s.refused(402, "{\"type\":\"quota_for_entity_exceeded\"}"));
+    assertEquals("vercel_unverified", s.refused(403, "{\"type\":\"customer_verification_required\"}"));
+    assertNull(s.refused(401, ""));
+    assertFalse("the key goes in the header, never in a message", s.hello().contains("auth"));
+  }
+
+  /** The first line after Send sends: the last words may not come in two. */
+  @Test
+  public void maisLastWordsAreOneLine() {
+    LiveSpeech.Mai s = mai();
+    Heard h = new Heard();
+    s.message(part("transcript-partial", "text", "Yes. Do"), h);
+    assertNull(s.finish());
+    s.message(part("transcript-delta", "delta", "Yes."), h);
+    s.message(part("transcript-partial", "text", " Do it."), h);
+    s.message(part("transcript-delta", "delta", " Do it."), h);
+    s.message(part("transcript-partial", "text", ""), h);
+    assertEquals(0, h.lines.size());
+    assertFalse("nothing looks finished yet", h.partials.contains(""));
+    s.message(part("transcript-final", "text", "Yes. Do it."), h);
+    assertEquals(1, h.lines.size());
+    assertEquals("Yes. Do it.", h.lines.get(0).text());
+  }
+
+  @Test
+  public void theLinkWithAKey() {
+    assertEquals("vck_Ab1", CloudPages.vercelKey("dictate-delegate://key/vercel#vck_Ab1"));
+    assertNull(CloudPages.vercelKey("dictate-delegate://key/vercel"));
+    assertNull(CloudPages.vercelKey("dictate-delegate://host.example/#abc"));
   }
 }

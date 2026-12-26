@@ -79,7 +79,7 @@ On Android (from version 5.0) there are no modes. You talk, and get a text to in
 - **A conversation in two languages:** tap the globe. Your language is set once, the other is recognised, and both stand below each other while you speak.
 - **Subtitles:** add the phone's sound.
 
-Live text comes from [Soniox](https://soniox.com) with your own key, or from ElevenLabs through your OpenRouter key. The Mac app still has calls, live transcripts and conversations as separate things ([how](macos/README.md)).
+Live text comes from [Soniox](https://soniox.com) or from Microsoft's MAI through [Vercel's AI Gateway](https://vercel.com/ai-gateway), each with your own key, or from ElevenLabs through your OpenRouter key. The Mac app still has calls, live transcripts and conversations as separate things ([how](macos/README.md)).
 
 ## How it works
 
@@ -123,7 +123,7 @@ How the app has to behave, each rule with its reason and how to check it, is in 
 
 ## Install
 
-**You need** an [OpenRouter](https://openrouter.ai) key with a few dollars of credit. Everything else is optional: a Soniox key for live text that tells voices apart and translates while someone speaks, an Anthropic key for the built-in assistant, a link to your own agent (on the Mac also an AssemblyAI or ElevenLabs key for live words in calls).
+**You need** an [OpenRouter](https://openrouter.ai) key with a few dollars of credit. Everything else is optional: a Soniox key for live text that tells voices apart and translates while someone speaks, a Vercel key for live text from MAI, an Anthropic key for the built-in assistant, a link to your own agent (on the Mac also an AssemblyAI or ElevenLabs key for live words in calls).
 
 Both apps are on one [Releases](https://github.com/Philipp258/dictate-and-delegate/releases) page. Versions with the tag **`v…`** (like `v4.1.1`) are for Android, those with **`mac-v…`** (like `mac-v1.1.0`) for the Mac. The one GitHub marks as "Latest" may be for the other platform, so go by the tag.
 

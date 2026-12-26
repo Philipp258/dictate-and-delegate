@@ -153,7 +153,14 @@ public final class MainActivity extends Activity {
     if (link != null && LinkClient.Address.SCHEME.equalsIgnoreCase(link.getScheme())) {
       intent.setData(null);
       Cloud.Link cloud = Cloud.Link.parse(link.toString());
-      if (cloud != null) cloudPages.opened(cloud);
+      String vercel = CloudPages.vercelKey(link.toString());
+      if (vercel != null) {
+        stack.clear();
+        stack.push("home");
+        stack.push("access");
+        cloudPages.offerVercel(vercel);
+        show("vercel");
+      } else if (cloud != null) cloudPages.opened(cloud);
       else linkOpened(link.toString());
       return;
     }
@@ -187,11 +194,11 @@ public final class MainActivity extends Activity {
         show("connect");
         return;
       }
-      if (List.of("access", "soniox", "cloud").contains(target)) {
+      if (List.of("access", "soniox", "vercel", "cloud").contains(target)) {
         stack.push("settings");
         cloudPages.forgetShown();
       }
-      show(List.of("key", "access", "soniox", "cloud").contains(target) ? target : "home");
+      show(List.of("key", "access", "soniox", "vercel", "cloud").contains(target) ? target : "home");
       if (message != null) toast(message);
     }
   }
@@ -253,6 +260,7 @@ public final class MainActivity extends Activity {
       case "access" -> cloudPages.access(false);
       case "cloud" -> cloudPages.cloud(false);
       case "soniox" -> cloudPages.soniox(false);
+      case "vercel" -> cloudPages.vercel();
       case "key" -> keyPage(false);
       case "anthropic" -> anthropicKeyPage();
       case "usage" -> usagePage();
@@ -1951,6 +1959,7 @@ public final class MainActivity extends Activity {
                 vault.remove("assemblyaiKey");
                 vault.remove("elevenlabsKey");
                 vault.remove(TalkAccess.SONIOX_KEY);
+                vault.remove(TalkAccess.VERCEL_KEY);
                 ChatHub.deleteAll(this);
                 vault.remove("templates");
                 new Attachments(this).deleteAll();
@@ -2741,7 +2750,7 @@ public final class MainActivity extends Activity {
     if (e.json.has("input")) ui.add(content, ui.text(tr("Microphone: %1$s", e.json.optString("input")), 13, Ui.MUTED), 2);
     LinearLayout cost = ui.add(content, ui.card(Ui.PANEL, 0), 16);
     cost.addView(ui.strong(!n.incompleteCost() ? tr("Cost %1$s", money(n.cost(), 4)) : n.cost().signum() > 0 ? tr("Cost %1$s so far", money(n.cost(), 4)) : tr("No cost was reported for it yet"), 16));
-    if (e.json.has("chat")) ui.add(cost, ui.text(Cloud.on() ? tr("Without the live text: it counts against your credits.") : tr("Without the live text, which Soniox bills on its own."), 13, Ui.MUTED), 2);
+    if (e.json.has("chat")) ui.add(cost, ui.text(Cloud.on() ? tr("Without the live text: it counts against your credits.") : tr("Without the live text, which Soniox or Vercel bills on its own."), 13, Ui.MUTED), 2);
     if (n.anthropicCost().signum() > 0) ui.add(cost, ui.text(tr("Built-in assistant: Anthropic credits ≈%1$s", exact(n.anthropicCost())), 13, Ui.MUTED), 2);
     for (HistoryEntry v : n.versions()) {
       org.json.JSONArray steps = v.json.optJSONArray("steps");
@@ -2867,14 +2876,18 @@ public final class MainActivity extends Activity {
     List<String> keys = new ArrayList<>();
     if (OpenRouter.hasKey(this)) keys.add("OpenRouter");
     if (!TalkAccess.sonioxKey(this).isEmpty()) keys.add("Soniox");
+    if (!TalkAccess.vercelKey(this).isEmpty()) keys.add("Vercel");
     if (Anthropic.hasKey(this)) keys.add("Anthropic");
     return keys.isEmpty() ? tr("No key yet") : tr("Your own keys: %1$s", String.join(", ", keys));
   }
 
   /** What each service does for you, and which one it is: all in one place, below the keys. */
   void whoDoesWhat(LinearLayout box) {
-    boolean noKey = !Cloud.on() && TalkAccess.soniox(this) && TalkAccess.sonioxKey(this).isEmpty();
-    entry(box, tr("Writing down while you talk"), noKey ? "Soniox · " + tr("needs a Soniox key") : TalkAccess.name(this), () -> open("service"));
+    String live = TalkAccess.which(this, false), translating = TalkAccess.which(this, true);
+    boolean mai = live.equals(TalkAccess.MAI);
+    String name = noKey(live) ? TalkAccess.title(live) + " · " + (mai ? tr("needs a Vercel key") : tr("needs a Soniox key")) : TalkAccess.name(this, false);
+    if (mai) name += " · " + tr("for translating: %1$s", TalkAccess.title(translating));
+    entry(box, tr("Writing down while you talk"), name, () -> open("service"));
     entry(box, tr("Writing down what was missed"), modelName(profile.fixedModel()) + " · " + tr("from the recording, for example after a lost connection"), () -> open("models"));
     entry(box, tr("The built-in assistant"), refineModelLabel(), () -> open("refineModel"));
     entry(box, tr("Reading answers aloud"), voiceLabel(), () -> open("voices"));
@@ -2899,20 +2912,26 @@ public final class MainActivity extends Activity {
   private void servicePage() {
     heading(tr("Back"), tr("Writing down while you talk"), tr("The text you see while you talk comes from one of these. A change counts from the next recording on."));
     LinearLayout box = group(null);
-    boolean soniox = TalkAccess.soniox(this);
-    boolean key = Cloud.on() || !TalkAccess.sonioxKey(this).isEmpty();
-    entry(box, (soniox ? "✓  " : "") + "Soniox", (Cloud.on() ? "" : (key ? tr("your key") : tr("needs a Soniox key")) + " · ") + tr("Tells voices and languages apart and translates while someone is still speaking"), () -> {
-      if (!key) {
-        open("soniox");
-        return;
-      }
-      prefs.edit().putString(TalkAccess.SERVICE, TalkAccess.SONIOX).apply();
-      show(page);
-    });
-    entry(box, (soniox ? "" : "✓  ") + "ElevenLabs Scribe", tr("Through OpenRouter. Doesn't tell voices apart; translates line by line"), () -> {
-      prefs.edit().putString(TalkAccess.SERVICE, TalkAccess.SCRIBE).apply();
-      show(page);
-    });
+    String chosen = TalkAccess.which(this, false);
+    boolean key = Cloud.on() || !noKey(TalkAccess.SONIOX), vercel = !noKey(TalkAccess.MAI);
+    if (!Cloud.on())
+      entry(box, (chosen.equals(TalkAccess.MAI) ? "✓  " : "") + "MAI", (vercel ? tr("your Vercel key") : tr("needs a Vercel key")) + " · " + tr("for translating: %1$s", TalkAccess.title(TalkAccess.sonioxKey(this).isEmpty() ? TalkAccess.SCRIBE : TalkAccess.SONIOX)), () -> service(TalkAccess.MAI, vercel, "vercel"));
+    entry(box, (chosen.equals(TalkAccess.SONIOX) ? "✓  " : "") + "Soniox", (Cloud.on() ? "" : (key ? tr("your key") : tr("needs a Soniox key")) + " · ") + tr("Tells voices and languages apart and translates while someone is still speaking"), () -> service(TalkAccess.SONIOX, key, "soniox"));
+    entry(box, (chosen.equals(TalkAccess.SCRIBE) ? "✓  " : "") + "ElevenLabs Scribe", tr("Through OpenRouter. Doesn't tell voices apart; translates line by line"), () -> service(TalkAccess.SCRIBE, true, ""));
+  }
+
+  private boolean noKey(String service) {
+    return !Cloud.on() && (service.equals(TalkAccess.MAI) ? TalkAccess.vercelKey(this).isEmpty() : service.equals(TalkAccess.SONIOX) && TalkAccess.sonioxKey(this).isEmpty());
+  }
+
+  /** Chosen; without its key, the page for that. */
+  private void service(String which, boolean key, String keyPage) {
+    if (!key) {
+      open(keyPage);
+      return;
+    }
+    prefs.edit().putString(TalkAccess.SERVICE, which).apply();
+    show(page);
   }
 
   private void sendWordPage() {
