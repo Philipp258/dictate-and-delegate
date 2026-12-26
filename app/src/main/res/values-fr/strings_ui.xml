@@ -513,6 +513,7 @@
     <string name="t_84dd077d" formatted="false">économique</string>
     <string name="t_85004d41" formatted="false">Appuie pour enregistrer</string>
     <string name="t_850a2c8e" formatted="false">Le son du téléphone n\'est plus enregistré : Android a arrêté le partage (écran verrouillé, ou arrêt depuis la barre d\'état). Le micro continue.</string>
+    <string name="t_8541c9a1" formatted="false">Les versions avant 5.5 n\'ont pas tout compté : il manque le coût du texte en direct, de la traduction et de la lecture à voix haute.</string>
     <string name="t_859034c6" formatted="false">Facultatif. Si Android bloque l\'activation, va dans Infos sur l\'appli → ⋮ → Autoriser les paramètres restreints, puis réessaie.</string>
     <string name="t_8636cba2" formatted="false">Chargement…</string>
     <string name="t_8659ee18" formatted="false">Ce qui n\'est pas encore envoyé n\'a pas pu être conservé comme enregistrement. Vérifie l\'espace libre, puis réessaie.</string>
@@ -851,7 +852,6 @@
     <string name="t_e6483b67" formatted="false">tu l\'as arrêté</string>
     <string name="t_e693fa27" formatted="false">C\'est trop volumineux pour le cloud.</string>
     <string name="t_e6ace73a" formatted="false">Tes modèles restent sur cet appareil. Seul celui que tu demandes est envoyé à l\'IA, avec ce que tu as dit.</string>
-    <string name="t_e6e38efc" formatted="false">Les versions 5.0 à 5.4 n\'ont pas compté le coût du texte en direct, de la traduction et de la lecture à voix haute.</string>
     <string name="t_e71a3a47" formatted="false">Créer un compte</string>
     <string name="t_e7224453" formatted="false">Nouveau modèle</string>
     <string name="t_e73c424c" formatted="false">Autre application…</string>
@@ -947,7 +947,6 @@
     <string name="t_fbe762b5" formatted="false">Historique, modèles, clés, liens de tes assistants et réglages</string>
     <string name="t_fc31df0c" formatted="false">%1$d messages</string>
     <string name="t_fc4b6317" formatted="false">✓  Autorisé</string>
-    <string name="t_fc9eb2d8" formatted="false">Sans le texte en direct ni la lecture à voix haute : ils sont déduits de tes crédits.</string>
     <string name="t_fd25c726" formatted="false">Modèle enregistré</string>
     <string name="t_fd52a233" formatted="false">casque filaire</string>
     <string name="t_fd64c210" formatted="false">Pour quoi</string>

@@ -513,6 +513,7 @@
     <string name="t_84dd077d" formatted="false">barato</string>
     <string name="t_85004d41" formatted="false">Toca para gravar</string>
     <string name="t_850a2c8e" formatted="false">O som do telemóvel já não é gravado: o Android parou a partilha (ecrã bloqueado, ou parada pela barra de estado). O microfone continua.</string>
+    <string name="t_8541c9a1" formatted="false">As versões anteriores à 5.5 não contaram tudo: falta o custo do texto ao vivo, da tradução e da leitura em voz alta.</string>
     <string name="t_859034c6" formatted="false">Opcional. Se o Android não permitir ativar, abre Info da app → ⋮ → Permitir definições restritas e tenta novamente.</string>
     <string name="t_8636cba2" formatted="false">A carregar…</string>
     <string name="t_8659ee18" formatted="false">O que ainda não foi enviado não pôde ser guardado como gravação. Verifica o espaço livre e tenta de novo.</string>
@@ -851,7 +852,6 @@
     <string name="t_e6483b67" formatted="false">paraste-a</string>
     <string name="t_e693fa27" formatted="false">Tamanho excessivo para a nuvem.</string>
     <string name="t_e6ace73a" formatted="false">Os teus modelos ficam neste dispositivo. Só o que pedes é enviado à IA, com o que disseste.</string>
-    <string name="t_e6e38efc" formatted="false">As versões 5.0 a 5.4 não contaram o custo do texto ao vivo, da tradução e da leitura em voz alta.</string>
     <string name="t_e71a3a47" formatted="false">Criar conta</string>
     <string name="t_e7224453" formatted="false">Novo modelo</string>
     <string name="t_e73c424c" formatted="false">Outro app…</string>
@@ -947,7 +947,6 @@
     <string name="t_fbe762b5" formatted="false">Histórico, modelos, chaves, links dos teus assistentes e definições</string>
     <string name="t_fc31df0c" formatted="false">%1$d mensagens</string>
     <string name="t_fc4b6317" formatted="false">✓  Permitido</string>
-    <string name="t_fc9eb2d8" formatted="false">Sem o texto ao vivo e a leitura em voz alta: são descontados dos teus créditos.</string>
     <string name="t_fd25c726" formatted="false">Modelo guardado</string>
     <string name="t_fd52a233" formatted="false">auscultadores com fio</string>
     <string name="t_fd64c210" formatted="false">Para quê</string>

@@ -38,7 +38,7 @@ public class SpendingTest {
     assertTrue(s.approximate());
     assertEquals(0, s.uncounted);
     assertEquals(0.16, s.paidByDay[13], 1e-9);
-    assertEquals(0.009, s.vercelByDay[13], 1e-9);
+    assertEquals(0.009, s.creditByDay[13], 1e-9);
   }
 
   @Test
@@ -58,7 +58,7 @@ public class SpendingTest {
     Spending s = of(List.of(e), new JSONObject());
     assertEquals(1, s.uncounted);
     assertTrue(s.approximate());
-    e.json.put("liveCounted", true);
+    e.counted();
     assertFalse(e.incompleteCost());
     assertEquals(0, of(List.of(e), new JSONObject()).uncounted);
   }
@@ -117,5 +117,60 @@ public class SpendingTest {
     Spending s = of(List.of(entry(0, "0.10")), deleted);
     assertEquals(0, new BigDecimal("0.35").compareTo(s.paid));
     assertEquals(0, new BigDecimal("0.25").compareTo(s.ofDeleted));
+  }
+
+  @Test
+  public void oneRecordingsPriceHoldsAllOfIt() throws Exception {
+    HistoryEntry e = entry(0, "0.01");
+    e.json.put("chat", new JSONObject()).put("parts", 1);
+    e.counted();
+    Spending.Price p = Spending.Price.of(List.of(e));
+    assertFalse(p.about());
+    assertFalse(p.missing());
+    e.addLive(TalkAccess.SONIOX, new BigDecimal("0.02"));
+    e.addLive(TalkAccess.MAI, new BigDecimal("0.03"));
+    e.chargeVoice("voice", new BigDecimal("0.04"));
+    e.addCost("anthropicCost", new BigDecimal("0.05"));
+    p = Spending.Price.of(List.of(e, entry(0, "1"))); // Two versions of it.
+    assertEquals(0, new BigDecimal("1.07").compareTo(p.own()));
+    assertEquals(0, new BigDecimal("0.08").compareTo(p.credit()));
+    assertTrue(p.about());
+    assertEquals(0, new BigDecimal("0.01").compareTo(e.speechCost()));
+  }
+
+  @Test
+  public void whatWentThroughTheCloudIsNotPaid() throws Exception {
+    HistoryEntry e = entry(0, "0.01");
+    e.json.put("chat", new JSONObject()).put("parts", 1).put("liveCounted", true).put("cloudCounted", true).put("cloudCost", "0.01").put("cloudLive", "0.02").put("unpriced", 1);
+    Spending.Price p = Spending.Price.of(List.of(e));
+    assertEquals(0, p.own().signum());
+    assertEquals(0, new BigDecimal("0.03").compareTo(p.cloud()));
+    Spending s = of(List.of(e), new JSONObject());
+    assertEquals(0, s.paid.signum());
+    assertFalse(s.approximate());
+  }
+
+  @Test
+  public void aRecordingOfFiveZeroSaysThatItCostMore() throws Exception {
+    HistoryEntry e = entry(0, "0.01");
+    e.json.put("chat", new JSONObject()).put("parts", 1);
+    assertTrue(Spending.Price.of(List.of(e)).missing());
+  }
+
+  @Test
+  public void whatEarlierVersionsLeftOutIsKnown() throws Exception {
+    HistoryEntry cloud = entry(0, "0.01"); // 5.5.0 through the cloud.
+    cloud.json.put("chat", new JSONObject()).put("parts", 1).put("liveCounted", true);
+    assertTrue(cloud.liveUncounted());
+    cloud.json.put("live", new JSONObject().put(TalkAccess.MAI, "0.01")); // With own keys.
+    assertFalse(cloud.liveUncounted());
+    HistoryEntry call = entry(0, "0.01"); // Of 4.x.
+    call.json.put("call", "c").put("handsFreeLog", new org.json.JSONArray().put("10:00:00 a reply"));
+    assertFalse(call.liveUncounted());
+    call.json.getJSONArray("handsFreeLog").put("10:00:02 live text: first words 700 ms after you started speaking");
+    assertTrue(call.liveUncounted());
+    HistoryEntry credit = entry(0, "0"); // A voice request nobody named a price for, the rest from credit.
+    credit.json.put("unpriced", 1).put("live", new JSONObject().put(TalkAccess.MAI, "0.01"));
+    assertTrue(Spending.Price.of(List.of(credit)).unreported());
   }
 }

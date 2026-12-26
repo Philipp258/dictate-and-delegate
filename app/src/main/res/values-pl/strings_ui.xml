@@ -516,6 +516,7 @@
     <string name="t_84dd077d" formatted="false">tani</string>
     <string name="t_85004d41" formatted="false">Dotknij, aby nagrać</string>
     <string name="t_850a2c8e" formatted="false">Dźwięk telefonu nie jest już nagrywany: Android zatrzymał udostępnianie (ekran zablokowany lub zatrzymane z paska stanu). Mikrofon działa dalej.</string>
+    <string name="t_8541c9a1" formatted="false">Wersje przed 5.5 nie liczyły wszystkiego: brakuje kosztu tekstu na żywo, tłumaczenia i czytania na głos.</string>
     <string name="t_859034c6" formatted="false">Opcjonalnie. Jeśli Android na to nie pozwala, otwórz Informacje o aplikacji → ⋮ → Zezwól na ustawienia z ograniczeniami, a potem spróbuj ponownie.</string>
     <string name="t_8636cba2" formatted="false">Ładowanie…</string>
     <string name="t_8659ee18" formatted="false">Tego, co jeszcze nie zostało wysłane, nie udało się zachować jako nagrania. Sprawdź wolne miejsce i spróbuj ponownie.</string>
@@ -856,7 +857,6 @@
     <string name="t_e6483b67" formatted="false">zatrzymałeś je</string>
     <string name="t_e693fa27" formatted="false">To jest zbyt duże dla chmury.</string>
     <string name="t_e6ace73a" formatted="false">Twoje szablony zostają na tym urządzeniu. Do AI trafia tylko ten, o który prosisz, razem z tym, co powiedziałeś.</string>
-    <string name="t_e6e38efc" formatted="false">Wersje od 5.0 do 5.4 nie liczyły kosztu tekstu na żywo, tłumaczenia i czytania na głos.</string>
     <string name="t_e71a3a47" formatted="false">Utwórz konto</string>
     <string name="t_e7224453" formatted="false">Nowy szablon</string>
     <string name="t_e73c424c" formatted="false">Inna aplikacja…</string>
@@ -952,7 +952,6 @@
     <string name="t_fbe762b5" formatted="false">Historia, szablony, klucze, linki twoich asystentów i ustawienia</string>
     <string name="t_fc31df0c" formatted="false">%1$d wiadomości</string>
     <string name="t_fc4b6317" formatted="false">✓  Zezwolono</string>
-    <string name="t_fc9eb2d8" formatted="false">Bez tekstu na żywo i czytania na głos: są odliczane od twoich kredytów.</string>
     <string name="t_fd25c726" formatted="false">Szablon zapisany</string>
     <string name="t_fd52a233" formatted="false">przewodowy zestaw słuchawkowy</string>
     <string name="t_fd64c210" formatted="false">Na co</string>

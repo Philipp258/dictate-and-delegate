@@ -1227,7 +1227,7 @@ public final class MainActivity extends Activity {
           new LinearLayout.LayoutParams(0, -2, 1));
       head.addView(
           ui.mono(
-              e.cost().signum() == 0 && e.incompleteCost() ? "–" : (e.approximate() ? "≈" : "") + exact(e.cost()), 12, Ui.INK));
+              MonthCard.price(List.of(e)), 12, Ui.INK));
       card.addView(head);
       String text = e.text().replaceAll("\\s+", " ").trim();
       TextView preview = ui.text(text.isEmpty() ? tr("No text yet") : text, 15, Ui.INK);
@@ -1247,7 +1247,7 @@ public final class MainActivity extends Activity {
       else
         for (int i = 0; i < steps.length(); i++) {
           JSONObject step = steps.optJSONObject(i);
-          if (step != null) ui.add(card, stepRow(step), 6);
+          if (step != null) ui.add(card, stepRow(e, step), 6);
         }
       costRows(card, e, 6);
       card.setOnClickListener(v -> startActivity(ChatActivity.open(this, e.recordingId())));
@@ -1258,7 +1258,7 @@ public final class MainActivity extends Activity {
   static final String LEGACY_CHECK = "deepseek/deepseek-v4.1-flash", LEGACY_CHECK_NAME = "DeepSeek V4.1 Flash";
 
   /** "Jev · 0.4 s · $0.00002 → refine 0.97", "Refine · Claude Sonnet 5.5 · 2.1 s · $0.0003". */
-  private View stepRow(JSONObject step) {
+  private View stepRow(HistoryEntry e, JSONObject step) {
     String kind = step.optString("kind"), model = step.optString("model");
     String detail = step.optString("detail");
     String label =
@@ -1291,7 +1291,7 @@ public final class MainActivity extends Activity {
             + " · "
             + String.format(Locale.getDefault(), "%.1f s", step.optLong("ms") / 1000.0)
             + (step.has("cost")
-                ? " · " + (step.optBoolean("approx") ? "≈" : "") + exact(new BigDecimal(step.optString("cost")))
+                ? " · " + (step.optBoolean("approx") ? "≈" : "") + (step.optBoolean("approx") ? dollarsExact(new BigDecimal(step.optString("cost"))) : MonthCard.part(e, new BigDecimal(step.optString("cost"))))
                 : "")
             + (step.optBoolean("approx") ? " " + tr("(Anthropic credits)") : "")
             + (failed ? " · " + detail : answer != null && !answer.isEmpty() ? " → " + answer : "")
@@ -1395,7 +1395,7 @@ public final class MainActivity extends Activity {
               spent(byModel, modelName(e.model()), false, Spending.paid(e).subtract(live));
               continue;
             }
-            BigDecimal speech = e.cost().subtract(live).subtract(e.textCost()).subtract(e.routeCost()).subtract(e.jevCost()).subtract(e.voiceCost()).subtract(e.translateCost());
+            BigDecimal speech = e.speechCost();
             // What was written down live never went to the model for recordings.
             if (speech.signum() > 0 || !e.json.has("chat") && e.duration() > 0) {
               double[] m = byModel.computeIfAbsent(modelName(e.model()), k -> new double[3]);
@@ -1480,20 +1480,21 @@ public final class MainActivity extends Activity {
   private void costRows(LinearLayout card, HistoryEntry e, int gap) {
     for (String service : new String[] {TalkAccess.MAI, TalkAccess.SONIOX, TalkAccess.SCRIBE})
       if (e.liveCost(service).signum() > 0)
-        ui.add(card, ui.text(tr("Live text · %1$s", TalkAccess.title(service)) + " · ≈" + exact(e.liveCost(service)) + (service.equals(TalkAccess.MAI) ? " " + tr("(credit at Vercel)") : ""), 13, Ui.BODY), gap);
-    if (e.json.has("parts") && !Cloud.on()) { // In a chat these are no steps of their own.
-      BigDecimal speech = e.cost().subtract(e.liveCost(TalkAccess.SONIOX)).subtract(e.liveCost(TalkAccess.SCRIBE)).subtract(e.textCost()).subtract(e.routeCost()).subtract(e.jevCost()).subtract(e.voiceCost()).subtract(e.translateCost());
+        ui.add(card, ui.text(tr("Live text · %1$s", TalkAccess.title(service)) + " · ≈" + dollarsExact(e.liveCost(service)) + (service.equals(TalkAccess.MAI) ? " " + tr("(credit at Vercel)") : ""), 13, Ui.BODY), gap);
+    if (e.cloudLive().signum() > 0) ui.add(card, ui.text(tr("Live text · %1$s", tr("cloud")) + " · ≈" + credits(e.cloudLive()), 13, Ui.BODY), gap);
+    if (e.json.has("parts")) { // In a chat these are no steps of their own.
+      BigDecimal speech = e.speechCost();
       org.json.JSONArray all = e.json.optJSONArray("steps");
       boolean own = false;
       for (int i = 0; all != null && i < all.length(); i++) own |= all.optJSONObject(i) != null && (all.optJSONObject(i).optString("kind").equals("speech") || all.optJSONObject(i).optString("kind").equals("jev"));
-      if (!own && speech.signum() > 0) ui.add(card, ui.text(modelName(e.model()) + " · " + exact(speech), 13, Ui.BODY), gap);
-      if (!own && e.jevCost().signum() > 0) ui.add(card, ui.text("Jev · " + exact(e.jevCost()), 13, Ui.BODY), gap);
+      if (!own && speech.signum() > 0) ui.add(card, ui.text(modelName(e.model()) + " · " + MonthCard.part(e, speech), 13, Ui.BODY), gap);
+      if (!own && e.jevCost().signum() > 0) ui.add(card, ui.text("Jev · " + MonthCard.part(e, e.jevCost()), 13, Ui.BODY), gap);
     }
-    if (e.translateCost().signum() > 0) ui.add(card, ui.text(tr("Translating") + " · " + exact(e.translateCost()), 13, Ui.BODY), gap);
+    if (e.translateCost().signum() > 0) ui.add(card, ui.text(tr("Translating") + " · " + MonthCard.part(e, e.translateCost()), 13, Ui.BODY), gap);
     org.json.JSONArray steps = e.json.optJSONArray("steps");
     for (int i = 0; steps != null && i < steps.length(); i++) if (steps.optJSONObject(i) != null && steps.optJSONObject(i).optString("kind").equals("voice")) return; // Of a call before 5.0.
     if (e.voiceCost().signum() > 0)
-      ui.add(card, ui.text(tr("Reading aloud") + " · " + voiceName(e.json.optString("voiceModel")) + " · " + (HistoryEntry.number(e.json, "voiceApprox").signum() > 0 ? "≈" : "") + exact(e.voiceCost()), 13, Ui.BODY), gap);
+      ui.add(card, ui.text(tr("Reading aloud") + " · " + voiceName(e.json.optString("voiceModel")) + " · " + (HistoryEntry.number(e.json, "voiceApprox").signum() > 0 ? "≈" : "") + MonthCard.part(e, e.voiceCost()), 13, Ui.BODY), gap);
   }
 
   private TextView everythingLine;
@@ -2521,13 +2522,12 @@ public final class MainActivity extends Activity {
   }
 
   /** Charges to the last cent fraction that isn't zero, up to six decimals ("$0.000015"). */
-  static String exact(BigDecimal value) {
-    int decimals = Math.max(4, Math.min(6, value.stripTrailingZeros().scale()));
-    return money(value, decimals);
+  static String dollarsExact(BigDecimal value) {
+    return dollars(value, Math.max(4, Math.min(6, value.stripTrailingZeros().scale())));
   }
 
   /** 1,000 credits are one dollar of what the services cost; next to nothing isn't shown as 0. */
-  private static String credits(BigDecimal dollars) {
+  static String credits(BigDecimal dollars) {
     BigDecimal n = dollars.movePointRight(3);
     if (n.signum() > 0 && n.compareTo(new BigDecimal("0.05")) < 0) return tr("under 0.1 credits");
     java.text.NumberFormat f = java.text.NumberFormat.getNumberInstance(Locale.getDefault());
@@ -2770,19 +2770,17 @@ public final class MainActivity extends Activity {
     ui.add(content, ui.text(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(new Date(n.created())) + (e.duration() > 0 ? " · " + tr("%1$s recorded", ChatRow.clock(Math.round(e.duration() * 1000))) : ""), 13, Ui.MUTED), 6);
     if (e.json.has("input")) ui.add(content, ui.text(tr("Microphone: %1$s", e.json.optString("input")), 13, Ui.MUTED), 2);
     LinearLayout cost = ui.add(content, ui.card(Ui.PANEL, 0), 16);
-    boolean about = n.versions().stream().anyMatch(HistoryEntry::approximate);
     BigDecimal onVercel = n.versions().stream().map(HistoryEntry::vercelCost).reduce(BigDecimal.ZERO, BigDecimal::add);
-    String all = (about ? "≈" : "") + money(n.cost(), 4);
+    String all = MonthCard.paid(Spending.Price.of(n.versions())); // As in the history.
     boolean uncounted = n.versions().stream().anyMatch(HistoryEntry::liveUncounted);
-    if (n.cost().signum() > 0 || onVercel.signum() == 0)
-      cost.addView(ui.strong(!n.incompleteCost() ? tr("Cost %1$s", all) : n.cost().signum() > 0 ? tr("Cost %1$s so far", all) : uncounted ? tr("Its cost isn't known") : tr("No cost was reported for it yet"), 16));
+    if (!all.isEmpty())
+      cost.addView(ui.strong(!n.incompleteCost() || uncounted && n.cost().signum() > 0 ? tr("Cost %1$s", all) : n.cost().signum() > 0 ? tr("Cost %1$s so far", all) : uncounted ? tr("Its cost isn't known") : tr("No cost was reported for it yet"), 16));
     if (onVercel.signum() > 0) cost.addView(ui.strong(tr("%1$s of your credit at Vercel", "≈" + dollars(onVercel, 4)), 16));
-    if (Cloud.on() && e.json.has("chat")) ui.add(cost, ui.text(tr("Without the live text and reading aloud: they count against your credits."), 13, Ui.MUTED), 2);
-    else if (uncounted) ui.add(cost, ui.text(tr("Versions 5.0 to 5.4 didn't count what the live text, translating and reading aloud cost."), 13, Ui.MUTED), 2);
-    if (n.anthropicCost().signum() > 0) ui.add(cost, ui.text(tr("Built-in assistant: Anthropic credits ≈%1$s", exact(n.anthropicCost())), 13, Ui.MUTED), 2);
+    if (uncounted) ui.add(cost, ui.text(tr("Versions before 5.5 didn't count all of it: what the live text, translating and reading aloud cost is missing."), 13, Ui.MUTED), 2);
+    if (n.anthropicCost().signum() > 0) ui.add(cost, ui.text(tr("Built-in assistant: Anthropic credits ≈%1$s", dollarsExact(n.anthropicCost())), 13, Ui.MUTED), 2);
     for (HistoryEntry v : n.versions()) {
       org.json.JSONArray steps = v.json.optJSONArray("steps");
-      for (int i = 0; steps != null && i < steps.length(); i++) if (steps.optJSONObject(i) != null) ui.add(cost, stepRow(steps.optJSONObject(i)), 8);
+      for (int i = 0; steps != null && i < steps.length(); i++) if (steps.optJSONObject(i) != null) ui.add(cost, stepRow(v, steps.optJSONObject(i)), 8);
       costRows(cost, v, 8);
     }
     boolean audio;

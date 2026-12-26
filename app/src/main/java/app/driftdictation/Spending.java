@@ -19,16 +19,16 @@ final class Spending {
   boolean about;
   /** Some request didn't say what it cost. */
   boolean unpriced;
-  /** Recordings whose live text wasn't counted (by 5.0 to 5.4). */
+  /** Recordings whose live text wasn't counted (before 5.5). */
   int uncounted;
   int recordings;
   double seconds;
   /** By day, the last one today. */
-  final double[] paidByDay, vercelByDay;
+  final double[] paidByDay, creditByDay;
 
   private Spending(int days) {
     paidByDay = new double[days];
-    vercelByDay = new double[days];
+    creditByDay = new double[days];
   }
 
   /** The real sum differs a little: say so. */
@@ -46,13 +46,13 @@ final class Spending {
     long today = dayStart.start(now);
     for (HistoryEntry e : entries) {
       BigDecimal paid = paid(e), vercel = e.vercelCost();
-      s.day(dayStart.start(e.created()), today, paid, vercel);
+      s.day(dayStart.start(e.created()), today, paid, vercel.add(e.anthropicCost()));
       if (e.created() < from || e.created() >= to) continue;
-      s.add(paid, vercel, e.anthropicCost(), e.approximate(), e.incompleteCost() && !e.liveUncounted());
+      s.add(paid, vercel, e.anthropicCost(), e.approximate() && paid.signum() > 0, e.incompleteCost() && !e.liveUncounted() && !(e.byCloud() && paid.signum() == 0));
       if (!e.recordingId().equals(e.id()) || e.duration() <= 0) continue; // Another version of it, or a text without sound.
       s.seconds += e.duration();
       s.recordings++;
-      if (e.liveUncounted()) s.uncounted++;
+      if (e.liveUncounted() && !(e.byCloud() && paid.signum() == 0)) s.uncounted++;
     }
     for (java.util.Iterator<String> i = deleted.keys(); i.hasNext(); ) {
       String day = i.next();
@@ -65,7 +65,7 @@ final class Spending {
         continue;
       }
       BigDecimal paid = number(d, "paid"), vercel = number(d, "vercel");
-      s.day(dayStart.start(at), today, paid, vercel);
+      s.day(dayStart.start(at), today, paid, vercel.add(number(d, "anthropic")));
       if (at < from || at >= to) continue;
       s.add(paid, vercel, number(d, "anthropic"), d.optBoolean("about"), d.optBoolean("unpriced"));
       s.ofDeleted = s.ofDeleted.add(paid);
@@ -92,11 +92,36 @@ final class Spending {
     int ago = (int) Math.round((today - day) / 86_400_000.0); // A day can have 23 or 25 hours.
     if (ago < 0 || ago >= paidByDay.length) return;
     paidByDay[paidByDay.length - 1 - ago] += p.doubleValue();
-    vercelByDay[vercelByDay.length - 1 - ago] += v.doubleValue();
+    creditByDay[creditByDay.length - 1 - ago] += v.doubleValue();
   }
 
   private static BigDecimal number(JSONObject o, String key) {
     return HistoryEntry.number(o, key);
+  }
+
+  /**
+   * What one recording cost, or the messages of a call: paid with your own keys, with the cloud's
+   * credits (as dollars), and from credit elsewhere (Vercel, Anthropic). about: a part is
+   * estimated or, unreported, nobody said what it cost. missing: a version before 5.5 didn't count all of it, so it was more.
+   */
+  record Price(BigDecimal own, BigDecimal cloud, BigDecimal credit, boolean about, boolean unreported, boolean missing) {
+    static Price of(List<HistoryEntry> entries) {
+      BigDecimal own = BigDecimal.ZERO, cloud = BigDecimal.ZERO, credit = BigDecimal.ZERO;
+      boolean about = false, unreported = false, missing = false;
+      for (HistoryEntry e : entries) {
+        own = own.add(paid(e));
+        cloud = cloud.add(e.cloudCost());
+        credit = credit.add(e.vercelCost()).add(e.anthropicCost());
+        about |= e.approximate();
+        unreported |= e.incompleteCost() && !e.liveUncounted();
+        missing |= e.liveUncounted();
+      }
+      return new Price(own, cloud, credit, about || unreported, unreported, missing);
+    }
+
+    boolean nothing() {
+      return own.signum() == 0 && cloud.signum() == 0 && credit.signum() == 0;
+    }
   }
 
   /** A recording is deleted: what it cost stays, by the time it was made. Nothing else of it. */
@@ -109,7 +134,7 @@ final class Spending {
     d.put("paid", number(d, "paid").add(paid).toPlainString());
     d.put("vercel", number(d, "vercel").add(vercel).toPlainString());
     d.put("anthropic", number(d, "anthropic").add(anthropic).toPlainString());
-    d.put("about", d.optBoolean("about") || e.approximate());
+    d.put("about", d.optBoolean("about") || e.approximate() && paid.signum() > 0);
     d.put("unpriced", d.optBoolean("unpriced") || e.incompleteCost());
   }
 }

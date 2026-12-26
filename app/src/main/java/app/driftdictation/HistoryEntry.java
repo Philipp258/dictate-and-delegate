@@ -69,7 +69,7 @@ final class HistoryEntry {
 
   /** What was paid for it: what the services reported, and the live text at list price. Not what came out of credit elsewhere (vercelCost, anthropicCost). */
   BigDecimal cost() {
-    BigDecimal all = reported();
+    BigDecimal all = reported().add(cloudLive());
     JSONObject live = json.optJSONObject("live");
     if (live != null) for (java.util.Iterator<String> i = live.keys(); i.hasNext(); ) {
       String service = i.next();
@@ -97,7 +97,16 @@ final class HistoryEntry {
     return live == null ? BigDecimal.ZERO : number(live, service);
   }
 
+  /** The live text through the cloud: its server takes credits for it by the same prices, but doesn't say how many for which recording. */
+  BigDecimal cloudLive() {
+    return number(json, "cloudLive");
+  }
+
   void addLive(String service, BigDecimal cost) throws Exception {
+    if (Cloud.on()) {
+      addCost("cloudLive", cost);
+      return;
+    }
     JSONObject live = json.optJSONObject("live");
     if (live == null) json.put("live", live = new JSONObject());
     live.put(service, liveCost(service).add(cost).toPlainString());
@@ -113,14 +122,42 @@ final class HistoryEntry {
     return cost().compareTo(reported()) != 0 || number(json, "voiceApprox").signum() > 0;
   }
 
-  /** Recorded by 5.0 to 5.4, which didn't count what the live text and reading aloud cost. */
+  /**
+   * Its live text isn't in its cost: of 5.0 to 5.4, a transcript of an earlier version, a call of
+   * 4.x with live words, or of 5.5.0 through the cloud.
+   */
   boolean liveUncounted() {
-    return json.has("chat") && json.has("parts") && duration() > 0 && !json.optBoolean("liveCounted");
+    if (duration() <= 0) return false;
+    if (!json.has("parts")) return oldLiveCall();
+    if (!json.optBoolean("liveCounted")) return true;
+    return !json.optBoolean("cloudCounted") && !json.has("live"); // 5.5.0 counted live text only with own keys.
+  }
+
+  /** 4.x wrote what live words cost in a call only into its log. */
+  private boolean oldLiveCall() {
+    JSONArray log = json.has("call") ? json.optJSONArray("handsFreeLog") : null;
+    for (int i = 0; log != null && i < log.length(); i++) if (log.optString(i).contains("live text: first words")) return true;
+    return false;
+  }
+
+  /** Every part of what it costs is counted from here on. */
+  void counted() throws Exception {
+    json.put("liveCounted", true).put("cloudCounted", true);
+  }
+
+  /** It went through the cloud. Versions before 5.5 didn't note that. */
+  boolean byCloud() {
+    return cloudCost().signum() > 0;
   }
 
   /** The part of cost() that was paid with credits of the cloud (as dollars; 1,000 credits are one). */
   BigDecimal cloudCost() {
-    return number(json, "cloudCost");
+    return number(json, "cloudCost").add(cloudLive());
+  }
+
+  /** The part of cost() for writing down sound that was recorded, not live. */
+  BigDecimal speechCost() {
+    return reported().subtract(textCost()).subtract(routeCost()).subtract(jevCost()).subtract(voiceCost()).subtract(translateCost());
   }
 
   /** The part of cost() for translating line by line. */

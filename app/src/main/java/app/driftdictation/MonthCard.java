@@ -3,6 +3,9 @@ package app.driftdictation;
 import static app.driftdictation.I18n.tr;
 
 import android.content.SharedPreferences;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
@@ -10,6 +13,7 @@ import android.widget.TextView;
 import java.math.BigDecimal;
 import java.text.DateFormat;
 import java.util.Date;
+import java.util.List;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -87,15 +91,55 @@ final class MonthCard {
       line(unread, 0, Ui.WARN);
       return;
     }
-    figure(paid(month), tr("paid"), month.paidByDay, month.vercelByDay);
+    figure(paid(month), tr("paid"), month.paidByDay, month.creditByDay);
     if (vercelKey || month.vercel.signum() > 0) line(vercelLine(a, month.vercel), Ui.BAR2, TalkAccess.prefs(a).getString(VERCEL_FAILED, "").isEmpty() ? Ui.BODY : Ui.WARN);
-    if (month.anthropic.signum() > 0) line(tr("Credit at Anthropic: %1$s used", about(month.anthropic)), 0, Ui.BODY);
-    if (month.uncounted > 0) line(uncounted(month.uncounted), 0, Ui.MUTED);
+    if (month.anthropic.signum() > 0) line(tr("Credit at Anthropic: %1$s used", about(month.anthropic)), Ui.BAR2, Ui.BODY);
+    if (month.uncounted > 0) line(MISSING + "  " + uncounted(month.uncounted), 0, Ui.MUTED);
   }
 
   static String paid(Spending s) {
     if (!s.approximate()) return MainActivity.amount(s.paid);
     return s.paid.signum() == 0 ? "≈" + MainActivity.amount(s.paid) : about(s.paid);
+  }
+
+  /** Behind an amount in the history: it was more, but how much isn't known. */
+  static final String MISSING = "+ ?";
+
+  /** What it cost, for its line in the history: "≈$0.02", "$0.0012 + ?", "≈18 credits", and behind a yellow dot what came from credit. "" for what costs nothing. */
+  static CharSequence price(List<HistoryEntry> entries) {
+    Spending.Price p = Spending.Price.of(entries);
+    if (p.nothing() && !p.missing() && !p.unreported() && entries.stream().noneMatch(e -> e.duration() > 0)) return "";
+    SpannableStringBuilder s = new SpannableStringBuilder(paid(p));
+    if (p.credit().signum() > 0) {
+      if (s.length() > 0) s.append("  ");
+      int at = s.length();
+      s.append("●").setSpan(new ForegroundColorSpan(Ui.BAR2), at, at + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+      s.append(" ").append(about(p.credit()));
+    }
+    return s;
+  }
+
+  /** What was paid for it, in dollars, in credits of the cloud, or both; "" when all of it came from credit. */
+  static String paid(Spending.Price p) {
+    String own = "", cloud = "";
+    if (p.own().signum() != 0) {
+      // Versions before 5.5 didn't note what went through the cloud: there it's shown as credits as long as the cloud is on.
+      if (Cloud.on() && p.missing()) own = (p.about() ? "≈" : "") + MainActivity.credits(p.own());
+      else own = p.about() ? about(p.own()) : MainActivity.dollars(p.own(), p.own().compareTo(BigDecimal.ONE) >= 0 ? 2 : tiny(p.own()) ? 6 : 4);
+    }
+    if (p.cloud().signum() != 0) cloud = (p.about() ? "≈" : "") + MainActivity.credits(p.cloud());
+    String all = own.isEmpty() || cloud.isEmpty() ? own + cloud : own + " + " + cloud;
+    if (all.isEmpty() && p.credit().signum() > 0 && !p.missing() && !p.unreported()) return "";
+    if (all.isEmpty()) {
+      String zero = Cloud.on() ? MainActivity.credits(BigDecimal.ZERO) : MainActivity.dollars(BigDecimal.ZERO, 2);
+      return p.missing() || p.unreported() ? zero.replaceAll("\\d+([.,]\\d+)?", "?") : zero;
+    }
+    return p.missing() ? all + " " + MISSING : all;
+  }
+
+  /** A part of what this one cost, in what it was paid with, whichever is on now. */
+  static String part(HistoryEntry e, BigDecimal value) {
+    return e.byCloud() || Cloud.on() && e.liveUncounted() ? MainActivity.credits(value) : MainActivity.dollarsExact(value);
   }
 
   static String uncounted(int n) {
@@ -104,7 +148,12 @@ final class MonthCard {
 
   /** An estimate, in cents; four decimals only for less than one. */
   static String about(BigDecimal value) {
-    return value.signum() == 0 ? MainActivity.amount(value) : "≈" + MainActivity.dollars(value, value.compareTo(new BigDecimal("0.01")) < 0 ? 4 : 2);
+    return value.signum() == 0 ? MainActivity.dollars(value, 2) : "≈" + MainActivity.dollars(value, tiny(value) ? 6 : value.compareTo(new BigDecimal("0.01")) < 0 ? 4 : 2);
+  }
+
+  /** Would read as $0.0000. */
+  private static boolean tiny(BigDecimal value) {
+    return value.abs().compareTo(new BigDecimal("0.0001")) < 0;
   }
 
   /** "Credit at Vercel (MAI): ≈$0.31 used, $3.38 left". */

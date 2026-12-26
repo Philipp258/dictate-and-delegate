@@ -84,7 +84,7 @@ final class TalkAccess {
     return OpenRouter.ready(c);
   }
 
-  /** kind: what it's for in the cloud's usage list; speech: made anew for each connection, and says which service that one goes to; used: what own keys pay, told as it goes. */
+  /** kind: what it's for in the cloud's usage list; speech: made anew for each connection, and says which service that one goes to; used: what it costs, told as it goes. */
   static SpeechLine.Service service(Context context, String kind, Supplier<LiveSpeech> speech, BiConsumer<String, BigDecimal> used) {
     Context c = context.getApplicationContext();
     return new SpeechLine.Service() {
@@ -96,7 +96,7 @@ final class TalkAccess {
 
       @Override
       public void used(String service, BigDecimal dollars) {
-        if (!Cloud.on()) used.accept(service, dollars); // The cloud counts credits itself.
+        used.accept(service, dollars);
       }
 
       public String url() {

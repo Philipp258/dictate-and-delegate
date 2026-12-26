@@ -326,7 +326,7 @@ final class ChatHub {
     if (more && e == null) throw new IOException(tr("This was deleted."));
     if (more && DictationService.transcribing(goOn)) throw new IOException(tr("It's still being written down."));
     if (e == null) e = HistoryEntry.create(java.util.UUID.randomUUID().toString(), new Profile(prefs).fixedModel(), 0);
-    if (!more || !e.json.has("parts")) e.json.put("liveCounted", true); // New, or from before 5.0: its cost is all there. Going on in one of 5.0 to 5.4, a part of it stays unknown.
+    if (!more || !e.json.has("parts")) e.counted(); // New, or from before 5.0: its cost is all there. Going on in one of 5.0 to 5.4, a part of it stays unknown.
     Chat chat = chat(e);
     int part = more ? Math.max(1, e.json.optInt("parts", 1)) : 0;
     e.json.put("status", "recording").put("chat", chat.json()).put("parts", part + 1);
@@ -650,7 +650,7 @@ final class ChatHub {
       late();
     }
 
-    /** What the live text costs with your own keys. */
+    /** What the live text costs. */
     private void live(String service, BigDecimal c) {
       synchronized (costs) {
         live.merge(service, c, BigDecimal::add);
@@ -1207,7 +1207,7 @@ final class ChatHub {
 
   /** Something was read aloud: counted at list price at once, and as what OpenRouter charged once it says so. */
   private void read(String id, Voice.Choice by, int characters, String generation) {
-    if (Cloud.on() || by.model().isEmpty()) return; // The cloud counts credits; the phone's own voice is free.
+    if (by.model().isEmpty()) return; // The phone's own voice is free.
     BigDecimal about = by.perCharacter().multiply(BigDecimal.valueOf(characters));
     work.execute(() -> {
       boolean noted = note(id, e -> e.chargeVoice(by.model(), about));
@@ -1221,7 +1221,7 @@ final class ChatHub {
 
   /** Whether a request given up is billed only OpenRouter knows; when it doesn't say, the sum is marked as incomplete. */
   private void givenUp(String id, Voice.Choice by, String generation) {
-    if (Cloud.on() || by.model().isEmpty()) return;
+    if (by.model().isEmpty()) return;
     work.execute(() -> {
       if (!note(id, e -> e.charge(null)) || generation.isEmpty()) return;
       prices.execute(() -> {

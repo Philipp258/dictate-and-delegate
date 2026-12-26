@@ -1087,7 +1087,7 @@ final class Voice {
 
   /** The generation's details (GET /generation), or null if OpenRouter can't say yet. */
   static Generation generation(Context context, String generation) {
-    if (generation == null || generation.isEmpty() || Cloud.on()) return null; // The cloud counts credits.
+    if (generation == null || generation.isEmpty()) return null; // The cloud answers this too, for what went through it.
     for (int attempt = 0; attempt < 4; attempt++) {
       try {
         Thread.sleep(1500L * (attempt + 1)); // It shows up a moment after the call.

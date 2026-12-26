@@ -510,6 +510,7 @@
     <string name="t_84dd077d" formatted="false">goedkoop</string>
     <string name="t_85004d41" formatted="false">Tik om op te nemen</string>
     <string name="t_850a2c8e" formatted="false">Telefoongeluid wordt niet meer opgenomen: Android heeft het delen gestopt (scherm vergrendeld, of gestopt via de statusbalk). De microfoon gaat door.</string>
+    <string name="t_8541c9a1" formatted="false">Versies vóór 5.5 telden niet alles: wat de livetekst, het vertalen en het voorlezen kostten, ontbreekt.</string>
     <string name="t_859034c6" formatted="false">Optioneel. Als Android dit niet toestaat, open dan App-info → ⋮ → Beperkte instellingen toestaan, en probeer het opnieuw.</string>
     <string name="t_8636cba2" formatted="false">Laden…</string>
     <string name="t_8659ee18" formatted="false">Wat nog niet verzonden is, kon niet als opname worden bewaard. Controleer de vrije opslag en probeer het opnieuw.</string>
@@ -846,7 +847,6 @@
     <string name="t_e6483b67" formatted="false">je hebt hem gestopt</string>
     <string name="t_e693fa27" formatted="false">Dit is te groot voor de cloud.</string>
     <string name="t_e6ace73a" formatted="false">Je sjablonen blijven op dit apparaat. Alleen het gevraagde gaat naar de AI, samen met wat je zei.</string>
-    <string name="t_e6e38efc" formatted="false">Versies 5.0 tot 5.4 telden niet wat de livetekst, het vertalen en het voorlezen kostten.</string>
     <string name="t_e71a3a47" formatted="false">Account aanmaken</string>
     <string name="t_e7224453" formatted="false">Nieuw sjabloon</string>
     <string name="t_e73c424c" formatted="false">Andere app…</string>
@@ -942,7 +942,6 @@
     <string name="t_fbe762b5" formatted="false">Geschiedenis, sjablonen, sleutels, links van je assistenten en instellingen</string>
     <string name="t_fc31df0c" formatted="false">%1$d berichten</string>
     <string name="t_fc4b6317" formatted="false">✓  Toegestaan</string>
-    <string name="t_fc9eb2d8" formatted="false">Zonder de livetekst en het voorlezen: die gaan van je credits af.</string>
     <string name="t_fd25c726" formatted="false">Sjabloon opgeslagen</string>
     <string name="t_fd52a233" formatted="false">bedrade headset</string>
     <string name="t_fd64c210" formatted="false">Waarvoor</string>

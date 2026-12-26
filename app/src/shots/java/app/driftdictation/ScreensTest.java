@@ -219,6 +219,23 @@ public class ScreensTest {
       HistoryEntry before = paid("51", 1, 95, null);
       before.json.put("requests", 0).put("chat", c.json()).put("parts", 1);
       h.save(before);
+      HistoryEntry partly = paid("52", 1, 312, "0.0087");
+      partly.json.put("chat", c.json()).put("parts", 1);
+      h.save(partly);
+      HistoryEntry mai = paid("53", 0, 95, null);
+      mai.json.put("requests", 0).put("chat", c.json()).put("parts", 1).put("liveCounted", true);
+      mai.addLive(TalkAccess.MAI, new java.math.BigDecimal("0.0143"));
+      h.save(mai);
+      HistoryEntry gap = paid("55", 0, 1312, "0.0087");
+      Chat g = new Chat();
+      add(g, Chat.Who.ME, 0, "The first part of it.", "", 0);
+      add(g, Chat.Who.GAP, 0, "", "", 0);
+      gap.json.put("chat", g.json()).put("parts", 1).put("liveCounted", true);
+      gap.addLive(TalkAccess.MAI, new java.math.BigDecimal("0.0143"));
+      h.save(gap);
+      HistoryEntry cloud = paid("54", 0, 61, null);
+      cloud.json.put("requests", 0).put("chat", c.json()).put("parts", 1).put("liveCounted", true).put("cloudCounted", true).put("knownCost", "0.0012").put("cloudCost", "0.0012").put("cloudLive", "0.0109");
+      h.save(cloud);
     }
   }
 

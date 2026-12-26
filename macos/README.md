@@ -87,7 +87,8 @@ Team ID). The first start of 0.5.9 moves them out of the Keychain once: macOS as
 **Since Android 5.0** everything there is one kind of recording, a chat that an assistant, a translation and reading aloud are switched on in ([guide](../docs/GUIDE.md)). The Mac comes later; until then it works as Android did up to 4.2, and the rest of this list compares it with that.
 
 - **Costs**: Android 5.5 shows the month's cost on its first page again, with the live services,
-  translating and reading aloud in it, and MAI's use of the credit at Vercel apart. The Mac is
+  translating and reading aloud in it, and MAI's use of the credit at Vercel apart; since 5.6 each
+  recording's line in the history shows all of its cost, with what isn't known marked. The Mac is
   unchanged: it counts as before.
 - **Start**: a global shortcut (toggle) instead of holding a volume key; no Quick Settings tile.
 - **Insert** pastes with ⌘V and then puts back everything that was on the clipboard (all types),

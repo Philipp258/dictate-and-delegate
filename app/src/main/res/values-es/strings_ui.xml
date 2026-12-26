@@ -513,6 +513,7 @@
     <string name="t_84dd077d" formatted="false">económico</string>
     <string name="t_85004d41" formatted="false">Toca para grabar</string>
     <string name="t_850a2c8e" formatted="false">El sonido del teléfono ya no se graba: Android detuvo la compartición (se bloqueó la pantalla o se detuvo desde la barra de estado). El micrófono sigue.</string>
+    <string name="t_8541c9a1" formatted="false">Las versiones anteriores a la 5.5 no lo contaron todo: falta el coste del texto en vivo, la traducción y la lectura en voz alta.</string>
     <string name="t_859034c6" formatted="false">Opcional. Si Android no te deja activarlo, ve a Información de la app → ⋮ → Permitir ajustes restringidos y prueba de nuevo.</string>
     <string name="t_8636cba2" formatted="false">Cargando…</string>
     <string name="t_8659ee18" formatted="false">Lo que aún no se envió no se pudo guardar como grabación. Revisa el espacio libre y vuelve a intentarlo.</string>
@@ -851,7 +852,6 @@
     <string name="t_e6483b67" formatted="false">la detuviste</string>
     <string name="t_e693fa27" formatted="false">Esto es demasiado grande para la nube.</string>
     <string name="t_e6ace73a" formatted="false">Tus plantillas se quedan en este dispositivo. Solo la que pides se envía a la IA, junto con lo que dijiste.</string>
-    <string name="t_e6e38efc" formatted="false">Las versiones 5.0 a 5.4 no contaron el coste del texto en vivo, la traducción ni la lectura en voz alta.</string>
     <string name="t_e71a3a47" formatted="false">Crear cuenta</string>
     <string name="t_e7224453" formatted="false">Nueva plantilla</string>
     <string name="t_e73c424c" formatted="false">Otra app…</string>
@@ -947,7 +947,6 @@
     <string name="t_fbe762b5" formatted="false">Historial, plantillas, claves, enlaces de tus asistentes y ajustes</string>
     <string name="t_fc31df0c" formatted="false">%1$d mensajes</string>
     <string name="t_fc4b6317" formatted="false">✓  Permitido</string>
-    <string name="t_fc9eb2d8" formatted="false">Sin el texto en vivo ni la lectura en voz alta: se descuentan de tus créditos.</string>
     <string name="t_fd25c726" formatted="false">Plantilla guardada</string>
     <string name="t_fd52a233" formatted="false">auriculares con cable</string>
     <string name="t_fd64c210" formatted="false">Para qué</string>

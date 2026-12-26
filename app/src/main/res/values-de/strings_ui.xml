@@ -510,6 +510,7 @@
     <string name="t_84dd077d" formatted="false">günstig</string>
     <string name="t_85004d41" formatted="false">Tippen zur Aufnahme</string>
     <string name="t_850a2c8e" formatted="false">Der Ton des Telefons wird nicht mehr aufgenommen: Android hat die Freigabe beendet (Bildschirm gesperrt oder über die Statusleiste beendet). Das Mikrofon läuft weiter.</string>
+    <string name="t_8541c9a1" formatted="false">Versionen vor 5.5 haben nicht alles gezählt: Was Live-Text, Übersetzen und Vorlesen gekostet haben, fehlt.</string>
     <string name="t_859034c6" formatted="false">Optional. Wenn Android das Aktivieren blockiert, öffne App-Info → ⋮ → Eingeschränkte Einstellungen zulassen und versuche es erneut.</string>
     <string name="t_8636cba2" formatted="false">Wird geladen…</string>
     <string name="t_8659ee18" formatted="false">Was noch nicht gesendet ist, konnte nicht als Aufnahme gespeichert werden. Prüfe den freien Speicher und versuche es noch einmal.</string>
@@ -846,7 +847,6 @@
     <string name="t_e6483b67" formatted="false">du hast sie gestoppt</string>
     <string name="t_e693fa27" formatted="false">Das ist zu groß für die Cloud.</string>
     <string name="t_e6ace73a" formatted="false">Deine Vorlagen bleiben auf diesem Gerät. Nur die, nach der du fragst, geht an die KI, zusammen mit dem, was du gesagt hast.</string>
-    <string name="t_e6e38efc" formatted="false">Die Versionen 5.0 bis 5.4 haben nicht gezählt, was Live-Text, Übersetzen und Vorlesen kosten.</string>
     <string name="t_e71a3a47" formatted="false">Konto erstellen</string>
     <string name="t_e7224453" formatted="false">Neue Vorlage</string>
     <string name="t_e73c424c" formatted="false">Andere App…</string>
@@ -942,7 +942,6 @@
     <string name="t_fbe762b5" formatted="false">Verlauf, Vorlagen, Schlüssel, Links deiner Assistenten und Einstellungen</string>
     <string name="t_fc31df0c" formatted="false">%1$d Nachrichten</string>
     <string name="t_fc4b6317" formatted="false">✓  Erlaubt</string>
-    <string name="t_fc9eb2d8" formatted="false">Ohne den Live-Text und das Vorlesen: Sie gehen von deinen Credits ab.</string>
     <string name="t_fd25c726" formatted="false">Vorlage gespeichert</string>
     <string name="t_fd52a233" formatted="false">kabelgebundenes Headset</string>
     <string name="t_fd64c210" formatted="false">Wofür</string>

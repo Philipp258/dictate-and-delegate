@@ -516,6 +516,7 @@
     <string name="t_84dd077d" formatted="false">cheap</string>
     <string name="t_85004d41" formatted="false">Tap to record</string>
     <string name="t_850a2c8e" formatted="false">The phone\'s sound is no longer recorded: Android stopped the sharing (the screen locked, or it was stopped from the status bar). The microphone goes on.</string>
+    <string name="t_8541c9a1" formatted="false">Versions before 5.5 didn\'t count all of it: what the live text, translating and reading aloud cost is missing.</string>
     <string name="t_859034c6" formatted="false">Optional. If Android won\'t let you turn it on, open App info → ⋮ → Allow restricted settings, then try again.</string>
     <string name="t_8636cba2" formatted="false">Loading…</string>
     <string name="t_8659ee18" formatted="false">What hasn\'t been sent yet couldn\'t be kept as recordings. Check available storage, then retry.</string>
@@ -856,7 +857,6 @@
     <string name="t_e6483b67" formatted="false">you stopped it</string>
     <string name="t_e693fa27" formatted="false">This is too large for the cloud.</string>
     <string name="t_e6ace73a" formatted="false">Your templates stay on this device. Only the one you ask for is sent to the AI, together with what you said.</string>
-    <string name="t_e6e38efc" formatted="false">Versions 5.0 to 5.4 didn\'t count what the live text, translating and reading aloud cost.</string>
     <string name="t_e71a3a47" formatted="false">Create account</string>
     <string name="t_e7224453" formatted="false">New template</string>
     <string name="t_e73c424c" formatted="false">Another app…</string>
@@ -952,7 +952,6 @@
     <string name="t_fbe762b5" formatted="false">History, templates, keys, your assistants\' links and settings</string>
     <string name="t_fc31df0c" formatted="false">%1$d messages</string>
     <string name="t_fc4b6317" formatted="false">✓  Allowed</string>
-    <string name="t_fc9eb2d8" formatted="false">Without the live text and reading aloud: they count against your credits.</string>
     <string name="t_fd25c726" formatted="false">Template saved</string>
     <string name="t_fd52a233" formatted="false">wired headset</string>
     <string name="t_fd64c210" formatted="false">What for</string>

@@ -273,7 +273,7 @@ final class HomePages {
 
   private final class Row {
     final LinearLayout view = ui.vertical(), line = ui.horizontal(), words = ui.vertical();
-    final TextView text = ui.text("", 15.5f, Ui.INK), under = ui.text("", 13, Ui.MUTED);
+    final TextView text = ui.text("", 15.5f, Ui.INK), under = ui.text("", 13, Ui.MUTED), cost = ui.text("", 13, Ui.MUTED);
     final LinearLayout robots = ui.horizontal();
 
     Row() {
@@ -282,7 +282,13 @@ final class HomePages {
       under.setSingleLine(true);
       under.setEllipsize(TextUtils.TruncateAt.END);
       words.addView(text);
-      ui.add(words, under, 3);
+      cost.setSingleLine(true);
+      LinearLayout second = ui.horizontal();
+      second.addView(under, new LinearLayout.LayoutParams(0, -2, 1));
+      LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-2, -2);
+      l.leftMargin = ui.dp(10);
+      second.addView(cost, l);
+      ui.add(words, second, 3);
       line.setGravity(Gravity.CENTER_VERTICAL);
       line.setPadding(0, ui.dp(11), 0, ui.dp(12));
       line.addView(words, new LinearLayout.LayoutParams(0, -2, 1));
@@ -302,8 +308,16 @@ final class HomePages {
       String when = (turn ? "" : kind(e) + " · ") + DateFormat.getTimeInstance(DateFormat.SHORT).format(new Date(n.created())) + (e.duration() > 0 ? " · " + ChatRow.clock(Math.round(e.duration() * 1000)) : "");
       under.setText(state.isEmpty() ? when : when + " · " + (bad ? state.substring(1) : state));
       under.setTextColor(bad ? Ui.WARN : Ui.MUTED);
+      lines(state.isEmpty() ? 1 : 2); // What went wrong is never cut off for the cost beside it.
+      cost.setText(state.equals(tr("Writing it down…")) ? "" : MonthCard.price(n.versions())); // Until then it isn't known.
       robots(e);
       view.setOnClickListener(v -> a.startActivity(ChatActivity.open(a, n.id())));
+    }
+
+    private void lines(int n) {
+      under.setSingleLine(n == 1);
+      under.setMaxLines(n);
+      under.setEllipsize(TextUtils.TruncateAt.END);
     }
 
     /** What it is, by what is in it; notes of earlier versions by whom they were for. */
@@ -354,6 +368,10 @@ final class HomePages {
       robots.removeAllViews();
       int n = c.turns().size();
       text.setText((openCalls.contains(c.id()) ? "▾  " : "▸  ") + tr("Call") + " · " + (n == 1 ? tr("1 message") : tr("%1$d messages", n)));
+      List<HistoryEntry> all = new ArrayList<>();
+      for (NoteList.Note t : c.turns()) all.addAll(t.versions());
+      cost.setText(MonthCard.price(all));
+      lines(1);
       under.setTextColor(Ui.MUTED);
       under.setText(DateFormat.getTimeInstance(DateFormat.SHORT).format(new Date(c.created())) + " · " + short_(c.turns().get(n - 1).shown().text()));
       view.setOnClickListener(v -> {
