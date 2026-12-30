@@ -158,8 +158,11 @@ class LiveSpeech {
 
 /** Soniox stt-rt-v6: words, their language and voice, and their translation, in one stream. */
 class Soniox extends LiveSpeech {
-  /** mine, theirs: language codes; theirs null: listening, translated into mine; both null: only written down. */
-  constructor(mine, theirs, hints, silenceMs) {
+  /**
+   * mine, theirs: language codes; theirs null: listening, translated into mine; both null: only written down.
+   * hints: languages to expect; speech in another one is still written down in that one. voices: tell them apart.
+   */
+  constructor(mine, theirs, hints, silenceMs, voices = true) {
     super();
     if (silenceMs === undefined) [hints, silenceMs] = [[], hints];
     /** Words that won't change any more, not in a line yet, in the order they came. */
@@ -178,7 +181,7 @@ class Soniox extends LiveSpeech {
       enable_language_identification: true,
       enable_endpoint_detection: true,
       max_endpoint_delay_ms: Math.max(500, Math.min(3000, silenceMs)),
-      enable_speaker_diarization: true,
+      enable_speaker_diarization: voices,
     };
     if (all.length) this.config.language_hints = all;
     if (mine !== null && theirs === null) this.config.translation = { type: 'one_way', target_language: mine };

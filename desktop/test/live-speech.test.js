@@ -120,7 +120,9 @@ test('whatSonioxIsAsked', () => {
   const written = JSON.parse(new Soniox(null, null, 1000).hello());
   assert.ok(!('translation' in written));
   assert.ok(written.enable_speaker_diarization);
-  for (const o of [two, listen, same, written]) assert.ok(!('api_key' in o), 'the key goes in the header, never in a message');
+  const one = JSON.parse(new Soniox(null, null, ['de'], 1000, false).hello());
+  assert.deepEqual([one.enable_speaker_diarization, one.language_hints, one.max_endpoint_delay_ms], [false, ['de'], 1000]);
+  for (const o of [two, listen, same, written, one]) assert.ok(!('api_key' in o), 'the key goes in the header, never in a message');
 });
 
 test('maiRealAnswer', () => {

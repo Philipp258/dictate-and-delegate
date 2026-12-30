@@ -80,8 +80,7 @@ class Recorder {
           failed: (why) => this.lost(r, why),
           warning,
           computerStopped: (why) => {
-            r.computerSound = false;
-            r.session.phone(false);
+            r.computer(false);
             note('computerNote')(why);
           },
         },
@@ -183,8 +182,7 @@ class Recorder {
       why = e.message;
     }
     r.computerWait = false;
-    r.computerSound = on && !why;
-    r.session.phone(r.computerSound);
+    r.computer(on && !why);
     r.computerNote = why || '';
     this.hub.changed();
   }

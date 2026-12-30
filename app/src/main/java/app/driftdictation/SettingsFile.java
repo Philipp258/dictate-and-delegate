@@ -55,6 +55,7 @@ final class SettingsFile {
     put(ChatHub.MINE, "", v -> Languages.known(String.valueOf(v)) || "".equals(v) ? v : bool(v));
     put(TalkAccess.SERVICE, TalkAccess.AUTO, oneOf(services()));
     put(TalkAccess.BACKUP, TalkAccess.AUTO, SettingsFile::order);
+    put(TalkAccess.VOICES, false, SettingsFile::bool);
     put(TalkAccessibility.KEY_CHOOSES, false, SettingsFile::bool);
     put(Telemetry.ON, true, SettingsFile::bool);
     // Only on Android.

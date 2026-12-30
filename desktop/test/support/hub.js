@@ -21,7 +21,7 @@ function hubOn(ctx, { ready = true } = {}) {
     tmp,
     writer: { ...writer.bound(ctx), delete: (id) => writer.delete(ctx, id) },
     links: { quietly: () => null, warm() {}, cool() {} },
-    access: { missing: () => '', models: () => null },
+    access: { missing: () => '', models: () => null, socket: null, service: (_kind, _translating, speech) => ({ speech }) },
     openRouter: ctx.openRouter,
     attachments: ctx.attachments,
     archive: ctx.archive,

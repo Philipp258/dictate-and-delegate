@@ -177,8 +177,7 @@ public final class ChatService extends Service {
                   }
 
                   public void phoneSoundStopped(String why) {
-                    r.phoneSound = false;
-                    r.session.phone(false);
+                    r.phone(false);
                     r.phoneNote = why == null ? "" : why;
                     MAIN.post(() -> projection = null);
                     hub.changed();
@@ -242,8 +241,7 @@ public final class ChatService extends Service {
       if (projection == null) throw new IllegalStateException(tr("Android didn't hand it over"));
       r.phoneNote = "";
       audio.addPhone(projection);
-      r.phoneSound = audio.phoneSound();
-      r.session.phone(r.phoneSound);
+      r.phone(audio.phoneSound());
     } catch (RuntimeException ex) {
       r.phoneNote = tr("The phone's sound can't be used (%1$s). The microphone goes on.", String.valueOf(ex.getMessage()));
       hub.log("chat: " + r.phoneNote);

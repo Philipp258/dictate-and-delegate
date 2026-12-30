@@ -18,7 +18,7 @@ async function recording(refused = '') {
     listenSwitch: async () => refused,
     listenStop() {},
   };
-  const r = { id: 'rec', session: { phone: (on) => told.push(on) }, computerSound: false };
+  const r = { id: 'rec', computer: (on) => told.push((r.computerSound = on)), computerSound: false };
   const recorder = new Recorder({ ctx: { prefs: { get: (_key, other) => other }, log() {} }, audio, tell() {} });
   recorder.hub = { now: r, changed() {} };
   await recorder.open(r, false);

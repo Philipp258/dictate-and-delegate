@@ -7,6 +7,7 @@ const { Chat, Item } = require('../src/core/chat');
 const { HistoryEntry } = require('../src/core/history-entry');
 const { waitFor } = require('../src/core/util');
 const { Recording } = require('../src/core/hub');
+const talkAccess = require('../src/core/talk-access');
 const { SCRIBE, MAI, SONIOX, INWORLD } = require('../src/core/live-speech');
 const { app } = require('./support/app');
 const { hubOn } = require('./support/hub');
@@ -186,4 +187,23 @@ test('aChangeThatCannotBeSavedIsTold', (t) => {
   ctx.history.save = () => { throw new Error('No room.'); };
   hub.edit(id, items(ctx, id)[0].id, 'Changed.');
   assert.ok(ctx.told.some((p) => p.id === id && /Not saved/.test(p.title)));
+});
+
+test('voicesAreToldApartOnlyWhereOthersAreExpected', (t) => {
+  const ctx = app(t), hub = hubOn(ctx), r = { hub, computerSound: false };
+  ctx.prefs.set('talkMine', 'de');
+  const asked = (into) => {
+    hub.access.service = (_kind, _translating, speech) => (r.speech = speech);
+    Recording.prototype.hearing.call(r, {}, () => ({ into, theirs: '' })).close();
+    return JSON.parse(r.speech(SONIOX).hello());
+  };
+  const alone = asked('');
+  assert.deepEqual([alone.enable_speaker_diarization, alone.language_hints], [false, ['de']]);
+  const translating = asked('de');
+  assert.deepEqual([translating.enable_speaker_diarization, 'language_hints' in translating], [true, false]);
+  r.computerSound = true;
+  assert.ok(asked('').enable_speaker_diarization);
+  r.computerSound = false;
+  ctx.prefs.set(talkAccess.VOICES, true);
+  assert.ok(asked('').enable_speaker_diarization);
 });

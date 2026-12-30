@@ -188,10 +188,11 @@ abstract class LiveSpeech {
 
     /** mine, theirs: language codes; theirs null: listening, translated into mine; both null: only written down. */
     Soniox(String mine, String theirs, long silenceMs) {
-      this(mine, theirs, List.of(), silenceMs);
+      this(mine, theirs, List.of(), silenceMs, true);
     }
 
-    Soniox(String mine, String theirs, List<String> hints, long silenceMs) {
+    /** hints: languages to expect; speech in another one is still written down in that one. voices: tell them apart. */
+    Soniox(String mine, String theirs, List<String> hints, long silenceMs, boolean voices) {
       try {
         JSONArray h = new JSONArray();
         List<String> all = new ArrayList<>(hints);
@@ -208,7 +209,7 @@ abstract class LiveSpeech {
                 .put("enable_endpoint_detection", true)
                 .put("max_endpoint_delay_ms", Math.max(500, Math.min(3000, silenceMs)));
         if (h.length() > 0) config.put("language_hints", h);
-        config.put("enable_speaker_diarization", true);
+        config.put("enable_speaker_diarization", voices);
         if (mine != null && theirs == null) config.put("translation", new JSONObject().put("type", "one_way").put("target_language", mine));
         else if (mine != null && !mine.equals(theirs))
           config.put("translation", new JSONObject().put("type", "two_way").put("language_a", mine).put("language_b", theirs));

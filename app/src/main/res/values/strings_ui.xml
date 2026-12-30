@@ -438,6 +438,7 @@
     <string name="t_6dd34cae" formatted="false">Share the text</string>
     <string name="t_6dde3895" formatted="false">Anthropic is busy right now.</string>
     <string name="t_6edc78ac" formatted="false">Costs</string>
+    <string name="t_6f0c87d5" formatted="false">Tell voices apart</string>
     <string name="t_6f2c1806" formatted="false">Remove</string>
     <string name="t_70ac0ed2" formatted="false">Built-in assistant</string>
     <string name="t_70b3bc6e" formatted="false">Say something. It\'s written down here.\n\nTap a robot to have it do something with what you say: it gets it when you tap Send or Stop.</string>
@@ -925,6 +926,7 @@
     <string name="t_f08ccc4e" formatted="false">Couldn\'t check for updates: %1$s</string>
     <string name="t_f09ac247" formatted="false">the model is busy (HTTP 429)</string>
     <string name="t_f0d83244" formatted="false">The speech model returned no transcript. The recording is kept; try again.</string>
+    <string name="t_f0e9f85b" formatted="false">Other people get their own bubbles. Only Soniox can do this, and it sometimes splits one person into two. With Soniox it is always on while you translate or record the phone\'s sound.</string>
     <string name="t_f1255920" formatted="false">Tried twice, then %1$s (%2$s), then both once more, over about a minute. Your OpenRouter key pays as usual; the recording\'s details say which model wrote it down.</string>
     <string name="t_f13e52ab" formatted="false">Sent by itself every %1$s. Change it or switch it off</string>
     <string name="t_f157fddc" formatted="false">Paste or type the text as you\'d send it.</string>

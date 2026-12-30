@@ -37,6 +37,8 @@ final class TalkAccess {
    * switched off. What isn't named comes after them, in the order below, switched on.
    */
   static final String BACKUP = "talkBackup";
+  /** Setting: Soniox tells voices apart in every recording, not only while translating or with the phone's sound. */
+  static final String VOICES = "talkVoices";
 
   /** key: the Vault entry it runs with; tells: it tells languages apart, which translating needs; cloud: the cloud has it too; hour: about what an hour costs, in dollars, at the list prices of December 2026. */
   record Live(String title, String key, boolean tells, boolean cloud, String hour) {}

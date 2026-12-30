@@ -261,9 +261,14 @@ final class ChatSession implements SpeechLine.Events {
     }
   }
 
-  /** The phone's sound is heard too, from now on, or no more. */
-  void phone(boolean on) {
-    parts.run(() -> phoneOn = on);
+  /** The phone's sound is heard too, from now on, or no more. anew: the live service has to be asked for something else then. */
+  void phone(boolean on, boolean anew) {
+    parts.run(
+        () -> {
+          if (phoneOn == on) return;
+          phoneOn = on;
+          if (anew) hearing.renew();
+        });
   }
 
   void translate(boolean on) {

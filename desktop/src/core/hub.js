@@ -1295,6 +1295,12 @@ class Recording {
     return Math.floor(this.bytes / BYTES_PER_MS);
   }
 
+  /** The computer's sound is recorded too, from now on, or no more. Soniox is asked anew when it starts: it can only be told when connecting that there will be several voices. */
+  computer(on) {
+    this.computerSound = on;
+    this.session.phone(on, on && this.service.writes() === talkAccess.SONIOX);
+  }
+
   discard() {
     this.isOver = true;
     this.session.drop();
@@ -1377,7 +1383,9 @@ class Recording {
       if (service === talkAccess.MAI) return new live.Mai();
       if (service === talkAccess.INWORLD) return new live.Inworld(hub.mine(), hub.sendWords());
       if (service === talkAccess.SCRIBE) return new live.Scribe(w.into ? '' : hub.mine());
-      return new live.Soniox(w.into || null, w.theirs || null, 1500);
+      // One voice alone is often taken for two, so they're told apart only where others are expected.
+      const voices = !!w.into || this.computerSound || hub.prefs.get(talkAccess.VOICES, false) === true;
+      return new live.Soniox(w.into || null, w.theirs || null, w.into ? [] : [hub.mine()], 1500, voices);
     };
     this.service = hub.access.service('chat', () => !!want().into, speech, (service, c) => this.live(service, c));
     return new SpeechLine(this.service, events, hub.access.socket);

@@ -204,9 +204,13 @@ class ChatSession {
     this.lastVoiceAt = now;
   }
 
-  /** The computer's sound is heard too, from now on, or no more. */
-  phone(on) {
-    this.parts.run(() => (this.phoneOn = on));
+  /** The computer's sound is heard too, from now on, or no more. anew: the live service has to be asked for something else then. */
+  phone(on, anew = false) {
+    this.parts.run(() => {
+      if (this.phoneOn === on) return;
+      this.phoneOn = on;
+      if (anew) this.hearing.renew();
+    });
   }
 
   translate(on) {

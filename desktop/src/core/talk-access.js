@@ -24,6 +24,8 @@ const SERVICE = 'talkService',
  * switched off. What isn't named comes after them, in the order below, switched on.
  */
 const BACKUP = 'talkBackup';
+/** Setting: Soniox tells voices apart in every recording, not only while translating or with the computer's sound. */
+const VOICES = 'talkVoices';
 
 /**
  * The live services, in the order they are offered and take over; MAI last, as it costs the most. key: the vault entry it runs with; tells: it tells languages apart, which translating needs; cloud: the cloud has it too;
@@ -227,6 +229,7 @@ module.exports = {
   SERVICE,
   AUTO,
   BACKUP,
+  VOICES,
   SERVICES,
   ALL,
   SONIOX,

@@ -434,6 +434,7 @@
     <string name="t_6dd34cae" formatted="false">Tekst delen</string>
     <string name="t_6dde3895" formatted="false">Anthropic is momenteel overbelast.</string>
     <string name="t_6edc78ac" formatted="false">Kosten</string>
+    <string name="t_6f0c87d5" formatted="false">Stemmen onderscheiden</string>
     <string name="t_6f2c1806" formatted="false">Verwijderen</string>
     <string name="t_70ac0ed2" formatted="false">Ingebouwde assistent</string>
     <string name="t_70b3bc6e" formatted="false">Zeg iets. Het wordt hier opgeschreven.\n\nTik op een robot om iets met je woorden te laten doen: hij krijgt ze als je op Verzenden of Stop tikt.</string>
@@ -915,6 +916,7 @@
     <string name="t_f08ccc4e" formatted="false">Kon niet zoeken naar updates: %1$s</string>
     <string name="t_f09ac247" formatted="false">het model is overbelast (HTTP 429)</string>
     <string name="t_f0d83244" formatted="false">Het spraakmodel gaf geen transcriptie terug. De opname is bewaard; probeer het opnieuw.</string>
+    <string name="t_f0e9f85b" formatted="false">Andere personen krijgen hun eigen tekstballon. Alleen Soniox kan dit, en soms wordt één persoon in tweeën gesplitst. Met Soniox altijd actief tijdens vertalen of het opnemen van telefoongeluid.</string>
     <string name="t_f1255920" formatted="false">Twee pogingen, dan %1$s (%2$s), dan beide nog één keer, in ongeveer een minuut. Je OpenRouter-sleutel betaalt zoals altijd; in de details van de opname staat welk model die opschreef.</string>
     <string name="t_f13e52ab" formatted="false">Gaat elke %1$s vanzelf weg. Wijzigen of uitschakelen</string>
     <string name="t_f157fddc" formatted="false">Plak of typ de tekst zoals je deze zou versturen.</string>

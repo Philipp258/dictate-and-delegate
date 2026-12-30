@@ -436,6 +436,7 @@
     <string name="t_6dd34cae" formatted="false">Compartilhar o texto</string>
     <string name="t_6dde3895" formatted="false">A Anthropic está ocupada agora.</string>
     <string name="t_6edc78ac" formatted="false">Custos</string>
+    <string name="t_6f0c87d5" formatted="false">Distinguir vozes</string>
     <string name="t_6f2c1806" formatted="false">Remover</string>
     <string name="t_70ac0ed2" formatted="false">Assistente integrado</string>
     <string name="t_70b3bc6e" formatted="false">Diz algo. É escrito aqui.\n\nToca num robô para ele fazer algo com o que dizes: recebe-o quando tocas em Enviar ou Parar.</string>
@@ -920,6 +921,7 @@
     <string name="t_f08ccc4e" formatted="false">Não foi possível procurar atualizações: %1$s</string>
     <string name="t_f09ac247" formatted="false">o modelo está ocupado (HTTP 429)</string>
     <string name="t_f0d83244" formatted="false">O modelo de voz não devolveu nenhuma transcrição. A gravação foi guardada; tenta novamente.</string>
+    <string name="t_f0e9f85b" formatted="false">As outras pessoas recebem os seus próprios balões. Apenas o Soniox consegue fazer isto e, por vezes, divide uma pessoa em duas. Com o Soniox, sempre ativo enquanto traduzes ou gravas o som do telemóvel.</string>
     <string name="t_f1255920" formatted="false">Duas tentativas, depois %1$s (%2$s), depois ambos mais uma vez, em cerca de um minuto. Paga a tua chave OpenRouter como sempre; os detalhes da gravação dizem que modelo a escreveu.</string>
     <string name="t_f13e52ab" formatted="false">Enviado sozinho a cada %1$s. Alterar ou desligar</string>
     <string name="t_f157fddc" formatted="false">Cola ou escreve o texto tal como o enviarias.</string>

@@ -434,6 +434,7 @@
     <string name="t_6dd34cae" formatted="false">Text teilen</string>
     <string name="t_6dde3895" formatted="false">Anthropic ist gerade ausgelastet.</string>
     <string name="t_6edc78ac" formatted="false">Kosten</string>
+    <string name="t_6f0c87d5" formatted="false">Stimmen unterscheiden</string>
     <string name="t_6f2c1806" formatted="false">Entfernen</string>
     <string name="t_70ac0ed2" formatted="false">Eingebauter Assistent</string>
     <string name="t_70b3bc6e" formatted="false">Sag etwas. Es wird hier mitgeschrieben.\n\nTippe auf einen Roboter, damit er etwas mit dem Gesagten macht: Er bekommt es bei Senden oder Stopp.</string>
@@ -915,6 +916,7 @@
     <string name="t_f08ccc4e" formatted="false">Suche nach Updates nicht möglich: %1$s</string>
     <string name="t_f09ac247" formatted="false">das Modell ist ausgelastet (HTTP 429)</string>
     <string name="t_f0d83244" formatted="false">Das Sprachmodell hat kein Transkript zurückgegeben. Die Aufnahme bleibt erhalten; versuche es erneut.</string>
+    <string name="t_f0e9f85b" formatted="false">Andere Personen erhalten eigene Blasen. Nur Soniox kann das, und manchmal wird dabei eine Person in zwei aufgeteilt. Mit Soniox immer aktiv, während du übersetzt oder den Ton des Telefons aufnimmst.</string>
     <string name="t_f1255920" formatted="false">Zwei Versuche, dann %1$s (%2$s), dann beide noch einmal, über etwa eine Minute. Bezahlt wird wie immer mit deinem OpenRouter-Schlüssel; in den Details der Aufnahme steht, welches Modell sie aufgeschrieben hat.</string>
     <string name="t_f13e52ab" formatted="false">Geht alle %1$s von selbst raus. Ändern oder ausschalten</string>
     <string name="t_f157fddc" formatted="false">Füge den Text so ein oder tippe ihn so, wie du ihn senden würdest.</string>

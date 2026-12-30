@@ -496,6 +496,12 @@ final class ChatHub {
       return bytes / LiveSpeech.BYTES_PER_MS;
     }
 
+    /** The phone's sound is recorded too, from now on, or no more. Soniox is asked anew when it starts: it can only be told when connecting that there will be several voices. */
+    void phone(boolean on) {
+      phoneSound = on;
+      session.phone(on, on && who.writes().equals(TalkAccess.SONIOX));
+    }
+
     float level() {
       return vad.level;
     }
@@ -565,7 +571,10 @@ final class ChatHub {
             if (service.equals(TalkAccess.MAI)) return new LiveSpeech.Mai();
             if (service.equals(TalkAccess.INWORLD)) return new LiveSpeech.Inworld(mine(prefs), SendWord.words(prefs, SendWord.SEND_WORDS, SendWord.DEFAULT_SEND));
             if (service.equals(TalkAccess.SCRIBE)) return new LiveSpeech.Scribe(w.into().isEmpty() ? mine(prefs) : "");
-            return new LiveSpeech.Soniox(w.into().isEmpty() ? null : w.into(), w.theirs().isEmpty() ? null : w.theirs(), 1500);
+            boolean translating = !w.into().isEmpty();
+            // One voice alone is often taken for two, so they're told apart only where others are expected.
+            boolean voices = translating || phoneSound || prefs.getBoolean(TalkAccess.VOICES, false);
+            return new LiveSpeech.Soniox(translating ? w.into() : null, w.theirs().isEmpty() ? null : w.theirs(), translating ? List.of() : List.of(mine(prefs)), 1500, voices);
           };
       who = TalkAccess.takeover(app, () -> !want.get().into().isEmpty());
       return new SpeechLine(TalkAccess.service(app, "chat", who, speech, this::live), events, (u, h, l, ms) -> WebSocket.open("live text", u, h, l, ms));

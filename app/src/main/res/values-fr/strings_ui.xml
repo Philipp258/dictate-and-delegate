@@ -436,6 +436,7 @@
     <string name="t_6dd34cae" formatted="false">Partager le texte</string>
     <string name="t_6dde3895" formatted="false">Anthropic est saturé pour le moment.</string>
     <string name="t_6edc78ac" formatted="false">Coûts</string>
+    <string name="t_6f0c87d5" formatted="false">Distinguer les voix</string>
     <string name="t_6f2c1806" formatted="false">Supprimer</string>
     <string name="t_70ac0ed2" formatted="false">Assistant intégré</string>
     <string name="t_70b3bc6e" formatted="false">Dis quelque chose. Cela s\'écrit ici.\n\nTouche un robot pour qu\'il fasse quelque chose de ce que tu dis : il le reçoit quand tu touches Envoyer ou Stop.</string>
@@ -920,6 +921,7 @@
     <string name="t_f08ccc4e" formatted="false">Impossible de rechercher des mises à jour : %1$s</string>
     <string name="t_f09ac247" formatted="false">le modèle est saturé (HTTP 429)</string>
     <string name="t_f0d83244" formatted="false">Le modèle vocal n\'a renvoyé aucune transcription. L\'enregistrement est conservé ; réessaie.</string>
+    <string name="t_f0e9f85b" formatted="false">Chaque personne a sa propre bulle. Seul Soniox peut le faire, et il sépare parfois une même personne en deux. Avec Soniox, toujours actif pendant la traduction ou l\'enregistrement du son du téléphone.</string>
     <string name="t_f1255920" formatted="false">Deux essais, puis %1$s (%2$s), puis les deux encore une fois, sur environ une minute. Ta clé OpenRouter paie comme d\'habitude ; les détails de l\'enregistrement disent quel modèle l\'a transcrit.</string>
     <string name="t_f13e52ab" formatted="false">Part tout seul toutes les %1$s. Modifier ou désactiver</string>
     <string name="t_f157fddc" formatted="false">Colle ou écris le texte tel que tu l\'enverrais.</string>

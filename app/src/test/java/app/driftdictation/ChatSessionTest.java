@@ -984,6 +984,16 @@ public class ChatSessionTest {
   }
 
   @Test
+  public void theServiceIsAskedAnewOnlyWhenThePhonesSoundNeedsIt() {
+    s.phone(true, true);
+    s.phone(true, true);
+    assertEquals(1, w.ear.renewed);
+    s.phone(false, false);
+    s.phone(true, false);
+    assertEquals(1, w.ear.renewed);
+  }
+
+  @Test
   public void withTwoLanguagesEachIsTranslatedIntoTheOther() {
     s = session(true);
     assertEquals(new ChatSession.Want("de", ""), w.want.get());

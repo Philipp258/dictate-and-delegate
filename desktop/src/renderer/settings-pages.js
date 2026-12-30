@@ -401,6 +401,7 @@ function pageService(root) {
   heading(root, 'Speech models', 'What turns your speech into text. A change counts from the next recording on.');
   const pick = (chosen, method, line) => (s) => row({ title: (chosen(s) ? '✓  ' : '') + s.title, sub: s[line], onclick: () => (s.needs ? open(s.needs, { picked: { method, id: s.id } }) : act(() => api(method, s.id))) });
   add(root, [label('While you talk'), card('list', S.services.map(pick((s) => s.on, 'setLiveService', 'line')))]);
+  add(root, card('list gap-12', prefRow('Tell voices apart', 'Other people get their own bubbles. Only Soniox can do this, and it sometimes splits one person into two. With Soniox it is always on while you translate or record the computer’s sound.', 'talkVoices', S.settings.voices)));
   if (!S.cloud.on) add(root, p('Inworld and MAI don’t tell languages apart: while you translate, Soniox or ElevenLabs writes instead.', 'muted small gap-8'));
   if (!S.cloud.on) {
     const others = S.services.filter((s) => !s.on).sort((a, b) => a.place - b.place), can = others.filter((s) => !s.needs);

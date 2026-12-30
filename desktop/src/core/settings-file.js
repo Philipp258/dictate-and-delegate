@@ -85,6 +85,7 @@ function validators() {
       if (typeof v !== 'string' || (v && !v.split(',').every((s) => talkAccess.ALL.includes(s.replace(/^-/, ''))))) throw new Error('not one of the choices');
       return v;
     },
+    [talkAccess.VOICES]: bool,
     insertMethod: oneOf(['paste', 'direct']),
     autoInsert: bool,
     micDevice: text(300),
@@ -117,6 +118,7 @@ function inEffect(prefs) {
     [MINE]: languages.known(text(MINE)) ? text(MINE) : '',
     [talkAccess.SERVICE]: talkAccess.ALL.includes(service) ? service : talkAccess.AUTO,
     [talkAccess.BACKUP]: backup && talkAccess.order(prefs).map((x) => (x.on ? '' : '-') + x.id).join(','),
+    [talkAccess.VOICES]: prefs.get(talkAccess.VOICES, false) === true,
     retainAudio: prefs.get('retainAudio', true) !== false,
     [telemetry.ON]: prefs.get(telemetry.ON, true) !== false,
     // Only a computer has these.

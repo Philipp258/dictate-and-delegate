@@ -835,6 +835,15 @@ test('whatTheComputerPlaysIsSomebodyElseAlsoWithoutTimes', () => {
   assert.ok(w.handed[0].several);
 });
 
+test('theServiceIsAskedAnewOnlyWhenTheComputersSoundNeedsIt', () => {
+  s.phone(true, true);
+  s.phone(true, true);
+  assert.equal(w.ear.renewed, 1);
+  s.phone(false);
+  s.phone(true);
+  assert.equal(w.ear.renewed, 1);
+});
+
 test('withTwoLanguagesEachIsTranslatedIntoTheOther', () => {
   s = session(true);
   assert.deepEqual(w.want(), { into: 'de', theirs: '' });

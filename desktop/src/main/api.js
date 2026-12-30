@@ -366,6 +366,7 @@ function createMethods(ctx, shell) {
           insertMethod: prefs.get('insertMethod', 'paste'),
           autoInsert: prefs.get('autoInsert', false) === true,
           retainAudio: prefs.get('retainAudio', true) !== false,
+          voices: prefs.get(talkAccess.VOICES, false) === true,
           windowLog: prefs.get('windowLog', false) === true,
           autostart: machine.autostart.ok && platform.autostart.get() === true,
         },

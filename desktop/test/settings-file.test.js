@@ -20,7 +20,7 @@ const CHANGED = {
   model: 'openai/whisper-1', fallbackModel: 'none', refineClaude: 'claude-opus-5-6', refineModel: 'some/model', refineModelName: 'Some model',
   processingPrompt: 'Shorter.', profileTopics: '["Emails"]', profileWords: '["Kubernetes","Ümläut 🌻"]', profileAbout: 'I live in Tromsø.',
   templates: JSON.stringify([T('t1', 'Application', 'Dear …\nBest')]),
-  hfVoice: 'android', hfSendWords: 'over, send', hfVoiceWaitMs: 5000, talkMine: 'de', talkService: 'mai', talkBackup: 'scribe,-inworld,mai,soniox', retainAudio: false, telemetryOn: false,
+  hfVoice: 'android', hfSendWords: 'over, send', hfVoiceWaitMs: 5000, talkMine: 'de', talkService: 'mai', talkBackup: 'scribe,-inworld,mai,soniox', retainAudio: false, talkVoices: true, telemetryOn: false,
   hotkey: 'Control+Alt+D', callHotkey: 'Control+Alt+C', insertHotkey: 'Control+Alt+I', insertMethod: 'direct', autoInsert: true, windowLog: true, macVoice: 'Anna',
 };
 

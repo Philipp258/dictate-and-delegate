@@ -39,6 +39,8 @@ When the live service refuses or can't be reached several times in a row, the ne
 
 What was written is the text: nothing is changed after Stop. The sound is written down by a second model (MAI-Transcribe 2.5 by default) only where the live service got nothing, or when you ask for it on the recording's page.
 
+Soniox is told your language as a hint; speech in another language is still written down in that language. It tells voices apart only while you translate, while the phone's or computer's sound is recorded, or with the setting **Tell voices apart**.
+
 If the live service was away for a moment, that stretch is marked and written down from the sound. Without internet the whole recording is, once there is a connection. OpenRouter sets $0.50 aside for each live connection and lets all of them take at most half your balance: with less than about $1 of credit there is no live text, unless a service with another key takes over. The app says so, keeps recording and trying, and writes the rest down from the sound.
 
 ## Who talks to whom

@@ -2940,6 +2940,7 @@ public final class MainActivity extends Activity {
     String chosen = TalkAccess.which(this, false);
     LinearLayout box = group(tr("While you talk"));
     for (String s : TalkAccess.SERVICES.keySet()) if (!Cloud.on() || TalkAccess.SERVICES.get(s).cloud()) live(box, s, s.equals(chosen));
+    group(null).addView(setting(tr("Tell voices apart"), tr("Other people get their own bubbles. Only Soniox can do this, and it sometimes splits one person into two. With Soniox it is always on while you translate or record the phone's sound."), TalkAccess.VOICES));
     if (!Cloud.on()) {
       ui.add(content, ui.text(tr("Inworld and MAI don't tell languages apart: while you translate, Soniox or ElevenLabs writes instead."), 13, Ui.MUTED), 8);
       LinearLayout other = group(tr("If that one doesn't work, in this order"));
@@ -2950,6 +2951,14 @@ public final class MainActivity extends Activity {
     }
     LinearLayout after = group(tr("Afterwards, from the recording"));
     entry(after, modelName(profile.fixedModel()), tr("Writes down what was missed live, for example after a lost connection"), () -> open("models"));
+  }
+
+  /** A row with a switch for a setting that is off until you switch it on. */
+  private View setting(String title, String what, String key) {
+    Switch on = ui.toggle(prefs.getBoolean(key, false));
+    on.setContentDescription(title);
+    on.setOnCheckedChangeListener((v, yes) -> prefs.edit().putBoolean(key, yes).apply());
+    return ui.row(title, what, on, null);
   }
 
   /** One that takes over: its place, a tap to be tried earlier, and whether it is on. */
