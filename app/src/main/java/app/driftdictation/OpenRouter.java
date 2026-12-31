@@ -622,6 +622,11 @@ final class OpenRouter {
     return status == 429 || status == 500 || status == 502 || status == 503 || status == 529;
   }
 
+  /** Refused only because the credit is set aside for requests that run or have just ended: nothing was charged, and usually it passes within a second or two. */
+  static boolean held(Exception ex) {
+    return ex instanceof Busy busy && busy.status == 402;
+  }
+
   /** A busy answer that says the request wasn't run, so nothing was charged. */
   static boolean notRun(int status) {
     return status == 402 || status == 429 || status == 503;

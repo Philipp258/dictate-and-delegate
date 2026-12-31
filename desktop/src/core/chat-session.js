@@ -14,7 +14,8 @@
 //   voicesElsewhere()                     the chosen live service can't tell voices apart, so another one writes when other voices are expected (want's voices)
 //   writeDown(from, to, maxMs, then)      then(text), null when that isn't possible (now)
 //   translate(text, from, to, before, then)   then(translation, null), or then(null, why)
-//   listen(from, to, then)                writes the end of the sound down with an ear for the send word: then(text, null), or then(null, why)
+//   listen(from, to, then, held)          writes the end of the sound down with an ear for the send word: then(text, null), or then(null, why);
+//                                         held(why) instead: OpenRouter has the credit set aside for another request, so it can be asked again in a moment
 //   judge(before, word, then)             was the send word after this meant to send? then(verdict, null), or then(null, why)
 //   hand(turn)
 //   soon(pieces)                          optional: these come next, their sound can be fetched already
@@ -77,6 +78,10 @@ const LISTEN_MS = 5000,
   WORDS_AFTER_MS = 3000;
 /** Voices in the room or a noise put it off no longer than this after your last word. */
 const NOISE_HOLDS_MS = 5000;
+/** OpenRouter refuses the second listen while the credit is set aside for a request that runs or has just ended (the live text's own, when that is written at pauses): asked again after these. */
+const HELD_AGAIN_MS = [700, 1500, 2500];
+/** The words for a voice are there by then, also when it goes on without a pause (Pieces: cut after 12 s). */
+const TALKED_ON_MS = 20_000;
 /** For so long after a break the words may still be from before it. */
 const HEARD_AGAIN_MS = 15_000;
 /** A bubble goes on while the same person speaks: until this pause, or this many characters. */
@@ -814,7 +819,17 @@ class ChatSession {
       // Words come within about 3 s: when they are later than that, there was a voice nobody noticed.
       to = Math.min(length, Math.max(voiceEnd, length - (now - this.lastWordAt) - WORDS_AFTER_MS) + LISTEN_AFTER_MS);
     // Never from before the last message: its "over" is there.
-    this.parts.listen(Math.max(this.handedMs, voiceEnd - LISTEN_MS), to, (heard, why) =>
+    this.listenTo(asked, text, Math.max(this.handedMs, voiceEnd - LISTEN_MS), to, now, this.lastSpoke(), 0);
+  }
+
+  /**
+   * from..to: the stretch, the same at each try; now, voice: when the first try was, and the last voice then. held: how
+   * often it was refused so far. When somebody has spoken since, it isn't asked again and a late answer doesn't count: the
+   * words for that voice may still be on their way (written at pauses, they come only after one), and what is sent now
+   * would end in the middle of them.
+   */
+  listenTo(asked, text, from, to, now, voice, held) {
+    this.parts.listen(from, to, (heard, why) =>
       this.parts.run(() => {
         if (!this.stillTheEnd(asked)) return;
         if (heard === null) {
@@ -826,6 +841,10 @@ class ChatSession {
           this.changed(false);
         }
         if (sendWord.endsWith(heard, this.sendWords) === null) return;
+        if (held > 0 && this.lastSpoke() !== voice) {
+          this.talkedOn(text, 'somebody spoke before it could be checked');
+          return;
+        }
         if ((this.speaking || now - this.readUntil < LISTEN_MS) && words.echo(heard, this.justRead)) {
           this.parts.log('chat: the send word at the end was read aloud by the computer');
           return;
@@ -834,7 +853,40 @@ class ChatSession {
         const extra = sendWord.extraWords(text, heard, this.sendWords);
         this.meant(asked, sendWord.cut(text, extra), heard, sendWord.lastWords(text, extra));
       }),
+      (why) =>
+        this.parts.run(() => {
+          if (!this.stillTheEnd(asked)) return;
+          if (held >= HELD_AGAIN_MS.length) {
+            this.cantSend(why);
+            return;
+          }
+          this.parts.log(`chat: the send word can't be listened for yet, again in ${HELD_AGAIN_MS[held]} ms: ${why}`);
+          this.parts.later(HELD_AGAIN_MS[held], () => {
+            if (!this.stillTheEnd(asked)) return;
+            if (this.lastSpoke() !== voice) this.talkedOn(text, why);
+            else this.listenTo(asked, text, from, to, now, voice, held + 1);
+          });
+        }),
     );
+  }
+
+  /** When somebody spoke last, also over an answer that is read aloud (soundOver). */
+  lastSpoke() {
+    return Math.max(this.lastVoiceAt, this.soundOver);
+  }
+
+  /**
+   * More words are checked anew. When none come it was only a sound, and the send word has done nothing: that is said, also
+   * when the same words were written once more meanwhile (a finished line) and the check of those no longer had it in its sound.
+   */
+  talkedOn(text, why) {
+    const handed = this.lastHandAt;
+    this.parts.log('chat: somebody spoke since: the send word before that sends nothing');
+    this.parts.later(TALKED_ON_MS, () => {
+      const now = this.unsentText();
+      if (this.assistant === NOBODY || this.phase !== 'RECORDING' || this.sendAsked || handed !== this.lastHandAt || !now.trim()) return;
+      if (words.of(now).length <= words.of(text).length) this.cantSend(why);
+    });
   }
 
   /**

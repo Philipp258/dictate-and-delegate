@@ -53,8 +53,8 @@ final class ChatSession implements SpeechLine.Events {
     /** then: the translation, or null and why. */
     void translate(String text, String from, String to, List<String> before, BiConsumer<String, String> then);
 
-    /** Writes the end of the sound down with an ear for the send word. then: the text, or null and why. */
-    void listen(long from, long to, BiConsumer<String, String> then);
+    /** Writes the end of the sound down with an ear for the send word. then: the text, or null and why; held instead: OpenRouter has the credit set aside for another request, so it can be asked again in a moment. */
+    void listen(long from, long to, BiConsumer<String, String> then, Consumer<String> held);
 
     /** Was the send word after this meant to send? then: the verdict, or null and why there is none. */
     void judge(String before, String word, BiConsumer<Jev.Verdict, String> then);
@@ -141,6 +141,10 @@ final class ChatSession implements SpeechLine.Events {
   static final long WORKS_MS = 6000;
   /** The second listen for the send word: this much sound up to the last voice, and this much after it. */
   static final long LISTEN_MS = 5000, LISTEN_AFTER_MS = 500, WORDS_AFTER_MS = 3000;
+  /** OpenRouter refuses it while the credit is set aside for a request that runs or has just ended (the live text's own, when that is written at pauses): asked again after these. */
+  static final long[] HELD_AGAIN_MS = {700, 1500, 2500};
+  /** The words for a voice are there by then, also when it goes on without a pause (Pieces: cut after 12 s). */
+  static final long TALKED_ON_MS = 20_000;
   /** Voices in the room or a noise put it off no longer than this after your last word. */
   static final long NOISE_HOLDS_MS = 5000;
   /** For so long after a break the words may still be from before it. */
@@ -951,8 +955,18 @@ final class ChatSession implements SpeechLine.Events {
     // Words come within about 3 s: when they are later than that, there was a voice nobody noticed.
     long to = Math.min(length, Math.max(voiceEnd, length - (now - lastWordAt) - WORDS_AFTER_MS) + LISTEN_AFTER_MS);
     // Never from before the last message: its "over" is there.
+    listenTo(asked, text, Math.max(handedMs, voiceEnd - LISTEN_MS), to, now, lastSpoke(), 0);
+  }
+
+  /**
+   * from..to: the stretch, the same at each try; now, voice: when the first try was, and the last voice then. held: how
+   * often it was refused so far. When somebody has spoken since, it isn't asked again and a late answer doesn't count: the
+   * words for that voice may still be on their way (written at pauses, they come only after one), and what is sent now
+   * would end in the middle of them.
+   */
+  private void listenTo(int asked, String text, long from, long to, long now, long voice, int held) {
     parts.listen(
-        Math.max(handedMs, voiceEnd - LISTEN_MS),
+        from,
         to,
         (heard, why) ->
             parts.run(
@@ -967,6 +981,10 @@ final class ChatSession implements SpeechLine.Events {
                     changed(false);
                   }
                   if (SendWord.endsWith(heard, sendWords) == null) return;
+                  if (held > 0 && lastSpoke() != voice) {
+                    talkedOn(text, "somebody spoke before it could be checked");
+                    return;
+                  }
                   if ((speaking != null || now - readUntil < LISTEN_MS) && Words.echo(heard, justRead, false)) {
                     parts.log("chat: the send word at the end was read aloud by the phone");
                     return;
@@ -974,7 +992,45 @@ final class ChatSession implements SpeechLine.Events {
                   parts.log("chat: the live text ends with another word, but the sound with the send word");
                   int extra = SendWord.extraWords(text, heard, sendWords);
                   meant(asked, SendWord.cut(text, extra), heard, SendWord.lastWords(text, extra));
+                }),
+        why ->
+            parts.run(
+                () -> {
+                  if (!stillTheEnd(asked)) return;
+                  if (held >= HELD_AGAIN_MS.length) {
+                    cantSend(why);
+                    return;
+                  }
+                  parts.log("chat: the send word can't be listened for yet, again in " + HELD_AGAIN_MS[held] + " ms: " + why);
+                  parts.later(
+                      HELD_AGAIN_MS[held],
+                      () -> {
+                        if (!stillTheEnd(asked)) return;
+                        if (lastSpoke() != voice) talkedOn(text, why);
+                        else listenTo(asked, text, from, to, now, voice, held + 1);
+                      });
                 }));
+  }
+
+  /** When somebody spoke last, also over an answer that is read aloud (soundOver). */
+  private long lastSpoke() {
+    return Math.max(lastVoiceAt, soundOver);
+  }
+
+  /**
+   * More words are checked anew. When none come it was only a sound, and the send word has done nothing: that is said, also
+   * when the same words were written once more meanwhile (a finished line) and the check of those no longer had it in its sound.
+   */
+  private void talkedOn(String text, String why) {
+    long handed = lastHandAt;
+    parts.log("chat: somebody spoke since: the send word before that sends nothing");
+    parts.later(
+        TALKED_ON_MS,
+        () -> {
+          String now = unsentText();
+          if (assistant == Chat.NOBODY || phase != Phase.RECORDING || sendAsked || handed != lastHandAt || now.isBlank()) return;
+          if (Words.of(now).size() <= Words.of(text).size()) cantSend(why);
+        });
   }
 
   /**

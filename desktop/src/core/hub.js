@@ -1518,13 +1518,13 @@ class Recording {
     });
   }
 
-  listen(from, to, then) {
+  listen(from, to, then, held) {
     if (!this.hub.openRouter.ready()) return then('', null); // Without a key a misheard send word does nothing; one in the live text says why (judge).
-    this.accurate(from, to, LISTEN_MAX_MS, sendWord.LISTENS, this.hub.sendWords(), then);
+    this.accurate(from, to, LISTEN_MAX_MS, sendWord.LISTENS, this.hub.sendWords(), then, held);
   }
 
-  /** What the accurate model writes for a stretch of the sound: then(text, null), or then(null, why), after maxMs at the latest. */
-  accurate(from, to, maxMs, model, hints, then) {
+  /** What the accurate model writes for a stretch of the sound: then(text, null), or then(null, why), after maxMs at the latest. held, when given: called with why instead when OpenRouter has the credit set aside. */
+  accurate(from, to, maxMs, model, hints, then, held = null) {
     const { hub } = this;
     let told = false;
     const abort = new AbortController();
@@ -1542,7 +1542,12 @@ class Recording {
       try {
         tell(await hub.transcribe(this.pcm, from, to, maxMs, (c) => this.charge('', c), abort.signal, model, hints), null);
       } catch (ex) {
-        tell(null, hub.writer.friendly(ex));
+        const why = hub.writer.friendly(ex);
+        if (!held || !openrouter.held(ex)) return tell(null, why);
+        if (told) return;
+        told = true;
+        clearTimeout(timer);
+        held(why);
       }
     });
   }

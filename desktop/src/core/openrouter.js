@@ -124,6 +124,9 @@ function busyStatus(status) {
   return [429, 500, 502, 503, 529].includes(status);
 }
 
+/** Refused only because the credit is set aside for requests that run or have just ended: nothing was charged, and usually it passes within a second or two. */
+const held = (ex) => !!ex && ex.busy === true && ex.status === 402;
+
 /** A busy answer that says the request wasn't run, so nothing was charged. */
 function notRun(status) {
   return status === 402 || status === 429 || status === 503;
@@ -587,6 +590,7 @@ module.exports = {
   Busy,
   busyStatus,
   notRun,
+  held,
   describe,
   retryAfter,
   busyPlan,

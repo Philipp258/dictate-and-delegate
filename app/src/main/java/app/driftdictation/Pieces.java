@@ -54,6 +54,8 @@ final class Pieces implements SpeechLine.Socket {
   private static final int HURRY = 15, LOOK_SOON = 8, HURRY_FOR = 100;
   /** How long a request may take, the first try and the second. */
   static final long[] PATIENCE_MS = {8000, 15_000};
+  /** OpenRouter has the credit set aside for another request (the second listen for the send word, a voice): asked again after these. Together shorter than LATE_MS. */
+  static final long[] HELD_MS = {500, 1000, 2000};
   /** Without an answer for so long the connection counts as broken for whoever looks, while the request goes on: as with a live one (SpeechLine.DEAD_MS). */
   private static final long LATE_MS = 5000;
 
@@ -350,7 +352,14 @@ final class Pieces implements SpeechLine.Socket {
   private Answer twice(byte[] pcm) throws Exception {
     long begun = System.nanoTime();
     try {
-      return once(pcm, patience[0], begun);
+      for (int i = 0; ; i++)
+        try {
+          return once(pcm, patience[0], begun);
+        } catch (Exception ex) {
+          if (over || i >= HELD_MS.length || !OpenRouter.held(ex)) throw ex;
+          pause(HELD_MS[i]);
+          if ((System.nanoTime() - begun) / 1_000_000 >= late) isLate("no answer for " + late / 1000 + " s"); // once() says it only when that is still ahead.
+        }
     } catch (InterruptedException ex) {
       throw ex;
     } catch (Exception ex) {
@@ -358,6 +367,12 @@ final class Pieces implements SpeechLine.Socket {
       isLate(String.valueOf(ex.getMessage()));
       return once(pcm, patience[1], begun);
     }
+  }
+
+  /** Waits, or until it is closed. */
+  private synchronized void pause(long ms) throws InterruptedException {
+    long end = System.nanoTime() + ms * 1_000_000;
+    for (long left = ms; !over && left > 0; left = (end - System.nanoTime()) / 1_000_000) wait(left);
   }
 
   /** begun: when the first try did. */

@@ -41,6 +41,8 @@ class World {
     /** What the second listen for the send word writes; noSound: why it can't. */
     this.sound = '';
     this.noSound = null;
+    /** So many times OpenRouter has the credit set aside. */
+    this.heldFor = 0;
     this.listened = [];
     this.translation = 'translated';
     this.over = false;
@@ -52,7 +54,7 @@ class World {
       hearing: (_events, want) => ((this.want = want), this.ear.hearing),
       writeDown: (_from, _to, _maxMs, then) => (this.written++, then(this.better)),
       translate: (text, from, to, _before, then) => (this.translated.push(from + '>' + to + ' ' + text), then(this.translation, this.translation === null ? 'no credit' : null)),
-      listen: (from, to, then) => (this.listened.push([from, to]), then(this.noSound === null ? this.sound : null, this.noSound)),
+      listen: (from, to, then, held) => (this.listened.push([from, to]), this.heldFor > 0) ? (this.heldFor--, held('the credit is set aside')) : then(this.noSound === null ? this.sound : null, this.noSound),
       judge: (before, _word, then) => (this.judged.push(before), then(this.noVerdict === null ? this.verdict : null, this.noVerdict)),
       hand: (t) => this.handed.push(t),
       soon: (next) => this.soon.push(next.map((p) => p.text)),
@@ -344,6 +346,100 @@ test('anotherWordAtTheEndSendsNothing', () => {
   assert.deepEqual(w.judged.map((x) => x.split(' ').at(-1)), ['Konzert'], 'the word is there, but belongs to the sentence');
   assert.equal(w.handed.length, 0);
 });
+
+test('whileTheCreditIsSetAsideTheSecondListenIsAskedAgain', () => {
+  s.choose(0);
+  w.sound = 'Wann fährt der Bus? Over.';
+  w.heldFor = 2;
+  say('Wann fährt der Bus? Hold on.');
+  w.pass(2000);
+  assert.equal(s.view().notice, '', 'not an error yet');
+  w.pass(6000);
+  assert.equal(w.listened.length, 3);
+  assert.equal(w.handed[0].text, 'Wann fährt der Bus?');
+  // Always: said in the end.
+  w.heldFor = 100;
+  say('Und der Zug?');
+  w.pass(20_000);
+  assert.equal(w.listened.length, 3 + 1 + 3);
+  assert.equal(w.handed.length, 1);
+  assert.equal(s.view().notice, 'send word: the credit is set aside');
+});
+
+test('whoTalksOnIsntListenedToAgain', () => {
+  s.choose(0);
+  w.heldFor = 100;
+  say('Wann fährt der Bus?');
+  w.pass(1800);
+  assert.equal(w.listened.length, 1);
+  s.partial('Und wann', 'de', '1.1', null);
+  w.pass(1000);
+  assert.equal(w.listened.length, 1, 'the words since then are what counts');
+  assert.equal(s.view().notice, '');
+});
+
+test('aVoiceSinceTheRefusalSendsNothingAlsoBeforeItsWordsAreThere', () => {
+  const sound = (ms, voice) => {
+    s.audio(Buffer.alloc(ms * BYTES_PER_MS), ms * BYTES_PER_MS, voice, false);
+    w.pass(ms);
+  };
+  s.choose(0);
+  for (const refused of [1, 2]) {
+    const said = refused === 1 ? 'Wann fährt der Bus?' : 'Bring bitte Brot mit.';
+    w.sound = said + ' Over.';
+    w.listened = [];
+    w.heldFor = refused;
+    sound(1000, true);
+    s.partial(said + ' Hold on.', 'de', '1.1', null);
+    for (let i = 0; i < 100 && w.listened.length < refused; i++) sound(100, false);
+    for (let i = 0; i < 120; i++) sound(100, true); // He talks on, and its words come only after a pause.
+    assert.equal(w.listened.length, refused, 'not asked again');
+    assert.equal(w.handed.length, 0);
+    assert.equal(s.view().notice, '');
+    w.heldFor = 0;
+    w.sound = 'Und wann der Zug? Over.';
+    s.partial(said + ' Hold on. Und wann der Zug? Hold on.', 'de', '1.1', null);
+    for (let i = 0; i < 40; i++) sound(100, false);
+    assert.equal(w.handed.length, 1, 'what he says then is checked anew');
+    w.handed.length = 0;
+  }
+  // Only a sound, no words: said in the end.
+  w.listened = [];
+  w.heldFor = 1;
+  sound(1000, true);
+  s.partial('Noch etwas. Hold on.', 'de', '1.1', null);
+  for (let i = 0; i < 100 && !w.listened.length; i++) sound(100, false);
+  sound(300, true);
+  for (let i = 0; i < 80; i++) sound(100, false);
+  w.sound = ''; // The line is finished, and what is listened to then has only the noise.
+  s.line({ text: 'Noch etwas. Hold on.', lang: 'de', voice: '1.1', tr: null, startMs: 0, endMs: 1000 });
+  for (let i = 0; i < 170; i++) sound(100, false);
+  assert.equal(w.handed.length, 0);
+  assert.equal(s.view().notice, 'send word: the credit is set aside');
+});
+
+for (const speaks of [false, true])
+  test('whileAnAnswerIsReadAloudARefusedListen' + (speaks ? 'IsntAskedAgainOnceSomebodySpeaks' : 'IsAskedAgain'), () => {
+    const sound = (ms, voice) => {
+      s.audio(Buffer.alloc(ms * BYTES_PER_MS), ms * BYTES_PER_MS, voice, false);
+      w.pass(ms);
+    };
+    s.choose(0);
+    s.aloud(true);
+    ask('Wie steht es?');
+    w.pass(3000);
+    const [sent, listened] = [w.handed.length, w.listened.length];
+    w.sound = 'Ja. Over.';
+    w.heldFor = 1;
+    sound(1000, true); // One word: more than that would keep the answer from being read.
+    s.line({ text: 'Ja.', lang: 'de', voice: '1.1', tr: null, startMs: 4000, endMs: 5000 });
+    answer('rec-1', 1, 'Eine lange Antwort.');
+    for (let i = 0; i < 100 && w.listened.length === listened; i++) sound(100, false);
+    assert.ok(w.speaking);
+    if (speaks) sound(300, true);
+    for (let i = 0; i < 50; i++) sound(100, false);
+    assert.equal(w.handed.length - sent, speaks ? 0 : 1);
+  });
 
 test('theSecondListenGetsTheLastSecondsOnceItIsQuiet', () => {
   s.choose(0);

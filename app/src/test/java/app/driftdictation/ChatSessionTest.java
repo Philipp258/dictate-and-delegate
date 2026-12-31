@@ -100,6 +100,8 @@ public class ChatSessionTest {
     String noVerdict;
     /** What the second listen for the send word writes; noSound: why it can't. */
     String sound = "", noSound;
+    /** So many times OpenRouter has the credit set aside. */
+    int heldFor;
     final List<long[]> listened = new ArrayList<>();
     String translation = "translated";
     boolean over, silent, canPause = true;
@@ -141,8 +143,13 @@ public class ChatSessionTest {
       then.accept(translation, translation == null ? "no credit" : null);
     }
 
-    public void listen(long from, long to, BiConsumer<String, String> then) {
+    public void listen(long from, long to, BiConsumer<String, String> then, Consumer<String> held) {
       listened.add(new long[] {from, to});
+      if (heldFor > 0) {
+        heldFor--;
+        held.accept("the credit is set aside");
+        return;
+      }
       then.accept(noSound == null ? sound : null, noSound);
     }
 
@@ -486,6 +493,104 @@ public class ChatSessionTest {
     assertEquals("the word is there, but belongs to the sentence", 1, w.judged.size());
     assertTrue(w.judged.get(0).endsWith("Konzert"));
     assertEquals(0, w.handed.size());
+  }
+
+  @Test
+  public void whileTheCreditIsSetAsideTheSecondListenIsAskedAgain() {
+    s.choose(0);
+    w.sound = "Wann fährt der Bus? Over.";
+    w.heldFor = 2;
+    say("Wann fährt der Bus? Hold on.");
+    w.pass(2000);
+    assertEquals("not an error yet", "", s.view().notice());
+    w.pass(6000);
+    assertEquals(3, w.listened.size());
+    assertEquals("Wann fährt der Bus?", w.handed.get(0).text());
+    // Always: said in the end.
+    w.heldFor = 100;
+    say("Und der Zug?");
+    w.pass(20_000);
+    assertEquals(3 + 1 + ChatSession.HELD_AGAIN_MS.length, w.listened.size());
+    assertEquals(1, w.handed.size());
+    assertEquals("send word: the credit is set aside", s.view().notice());
+  }
+
+  @Test
+  public void whoTalksOnIsntListenedToAgain() {
+    s.choose(0);
+    w.heldFor = 100;
+    say("Wann fährt der Bus?");
+    w.pass(ChatSession.SEND_QUIET_MS + 300);
+    assertEquals(1, w.listened.size());
+    s.partial("Und wann", "de", "1.1", null);
+    w.pass(1000);
+    assertEquals("the words since then are what counts", 1, w.listened.size());
+    assertEquals("", s.view().notice());
+  }
+
+  @Test
+  public void aVoiceSinceTheRefusalSendsNothingAlsoBeforeItsWordsAreThere() {
+    s.choose(0);
+    for (int refused = 1; refused < 3; refused++) {
+      String said = refused == 1 ? "Wann fährt der Bus?" : "Bring bitte Brot mit.";
+      w.sound = said + " Over.";
+      w.listened.clear();
+      w.heldFor = refused;
+      sound(1000, true);
+      s.partial(said + " Hold on.", "de", "1.1", null);
+      for (int i = 0; i < 100 && w.listened.size() < refused; i++) sound(100, false);
+      for (int i = 0; i < 120; i++) sound(100, true); // He talks on, and its words come only after a pause.
+      assertEquals("not asked again", refused, w.listened.size());
+      assertEquals(0, w.handed.size());
+      assertEquals("", s.view().notice());
+      w.heldFor = 0;
+      w.sound = "Und wann der Zug? Over.";
+      s.partial(said + " Hold on. Und wann der Zug? Hold on.", "de", "1.1", null);
+      for (int i = 0; i < 40; i++) sound(100, false);
+      assertEquals("what he says then is checked anew", 1, w.handed.size());
+      w.handed.clear();
+    }
+    // Only a sound, no words: said in the end.
+    w.listened.clear();
+    w.heldFor = 1;
+    sound(1000, true);
+    s.partial("Noch etwas. Hold on.", "de", "1.1", null);
+    for (int i = 0; i < 100 && w.listened.isEmpty(); i++) sound(100, false);
+    sound(300, true);
+    for (int i = 0; i < 80; i++) sound(100, false);
+    w.sound = ""; // The line is finished, and what is listened to then has only the noise.
+    s.line(new LiveSpeech.Line("Noch etwas. Hold on.", "de", "1.1", null, 0, 1000));
+    for (int i = 0; i < 170; i++) sound(100, false);
+    assertEquals(0, w.handed.size());
+    assertEquals("send word: the credit is set aside", s.view().notice());
+  }
+
+  private void refusedWhileAnAnswerIsReadAloud(boolean speaks) {
+    s.choose(0);
+    s.aloud(true);
+    ask("Wie steht es?");
+    w.pass(3000);
+    int sent = w.handed.size(), listened = w.listened.size();
+    w.sound = "Ja. Over.";
+    w.heldFor = 1;
+    sound(1000, true); // One word: more than that would keep the answer from being read.
+    s.line(new LiveSpeech.Line("Ja.", "de", "1.1", null, 4000, 5000));
+    answer("rec-1", 1, "Eine lange Antwort.");
+    for (int i = 0; i < 100 && w.listened.size() == listened; i++) sound(100, false);
+    assertTrue(w.speaking != null);
+    if (speaks) sound(300, true);
+    for (int i = 0; i < 50; i++) sound(100, false);
+    assertEquals(speaks ? 0 : 1, w.handed.size() - sent);
+  }
+
+  @Test
+  public void whileAnAnswerIsReadAloudARefusedListenIsAskedAgain() {
+    refusedWhileAnAnswerIsReadAloud(false);
+  }
+
+  @Test
+  public void whileAnAnswerIsReadAloudARefusedListenIsntAskedAgainOnceSomebodySpeaks() {
+    refusedWhileAnAnswerIsReadAloud(true);
   }
 
   private void sound(int ms, boolean voice) {

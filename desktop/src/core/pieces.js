@@ -14,6 +14,9 @@
 //
 // The sound comes in frames of 100 ms, each with one more byte: 1 when somebody may speak in it (VoiceNet.perhaps).
 
+const { setTimeout: sleep } = require('timers/promises');
+const { held } = require('./openrouter');
+
 /** Everything here counts in frames of 100 ms, as SpeechLine sends them. */
 const FRAME_MS = 100,
   FRAME = 3200;
@@ -33,6 +36,8 @@ const HURRY = 15,
   HURRY_FOR = 100;
 /** How long a request may take, the first try and the second. */
 const PATIENCE_MS = [8000, 15_000];
+/** OpenRouter has the credit set aside for another request (the second listen for the send word, a voice): asked again after these. Together shorter than LATE_MS. */
+const HELD_MS = [500, 1000, 2000];
 /** Without an answer for so long the connection counts as broken for whoever looks, while the request goes on: as with a live one (SpeechLine.DEAD_MS). */
 const LATE_MS = 5000;
 
@@ -227,7 +232,13 @@ class Pieces {
   /** A request that breaks is made again at once: on a phone network that happens, and the next one usually gets through. */
   async twice(pcm) {
     try {
-      return await this.once(pcm, this.patience[0]);
+      for (let i = 0; ; i++)
+        try {
+          return await this.once(pcm, this.patience[0]);
+        } catch (ex) {
+          if (this.over || i >= HELD_MS.length || !held(ex)) throw ex;
+          await sleep(HELD_MS[i], undefined, { signal: this.abort.signal }); // Closed meanwhile: it ends here.
+        }
     } catch (ex) {
       if (this.over || problem(ex).final) throw ex;
       this.isLate(String((ex && ex.message) || ex));

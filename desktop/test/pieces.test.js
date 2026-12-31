@@ -173,6 +173,21 @@ test('aRequestThatBreaksIsMadeAgainThenTheConnectionEndsAndWhatIsWrittenStays', 
   assert.ok(!p.open());
 });
 
+test('whileTheCreditIsSetAsideItIsAskedAgainAndTheConnectionStays', async () => {
+  answer = (n) => {
+    if (n < 3) throw Object.assign(new Error('in flight'), { busy: true, status: 402 });
+    return { text: 'text ' + n, cost: null };
+  };
+  await hear(1, QUIET);
+  await hear(2, LOUD);
+  await hear(1, QUIET);
+  await new Promise((r) => setTimeout(r, 1700));
+  assert.equal(of('text').at(-1).text, 'text 3');
+  assert.ok(p.open());
+  assert.deepEqual(ended, []);
+  assert.equal(of('error').length, 0);
+});
+
 test('aRequestWithoutAnAnswerIsGivenUp', async () => {
   answer = () => new Promise(() => {});
   await hear(1, QUIET);

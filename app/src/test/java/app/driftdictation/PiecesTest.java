@@ -246,6 +246,22 @@ public class PiecesTest {
   }
 
   @Test
+  public void whileTheCreditIsSetAsideItIsAskedAgainAndTheConnectionStays() throws Exception {
+    answer = n -> {
+      if (n < 3) throw new OpenRouter.Busy(402, "in flight", 5000);
+      return "text " + n;
+    };
+    hear(1, QUIET);
+    hear(2, LOUD);
+    hear(1, QUIET);
+    until("the text", () -> !of("text").isEmpty());
+    assertEquals("text 3", last(of("text")).optString("text"));
+    assertTrue(p.open());
+    assertEquals(List.of(), ended);
+    assertEquals(0, of("error").size());
+  }
+
+  @Test
   public void aRequestWithoutAnAnswerIsGivenUp() throws Exception {
     answer = n -> {
       Thread.sleep(10_000);

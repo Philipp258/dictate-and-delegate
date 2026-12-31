@@ -633,16 +633,17 @@ final class ChatHub {
           (text, why) -> {
             if (text == null) log("chat: a part wasn't written down by the accurate model; it is after Stop: " + why);
             then.accept(text);
-          });
+          },
+          null);
     }
 
-    public void listen(long from, long to, BiConsumer<String, String> then) {
+    public void listen(long from, long to, BiConsumer<String, String> then, Consumer<String> held) {
       if (!OpenRouter.ready(app)) then.accept("", null); // Without a key a misheard send word does nothing; one in the live text says why (judge).
-      else accurate(from, to, LISTEN_MAX_MS, SendWord.LISTENS, sendWords(), then);
+      else accurate(from, to, LISTEN_MAX_MS, SendWord.LISTENS, sendWords(), then, held);
     }
 
-    /** What the accurate model writes for a stretch of the sound. then: the text, or null and why, after maxMs at the latest. */
-    private void accurate(long from, long to, long maxMs, String model, List<String> hints, BiConsumer<String, String> then) {
+    /** What the accurate model writes for a stretch of the sound. then: the text, or null and why, after maxMs at the latest. held (null: then is told that, too): told instead when OpenRouter has the credit set aside (OpenRouter.held). */
+    private void accurate(long from, long to, long maxMs, String model, List<String> hints, BiConsumer<String, String> then, Consumer<String> held) {
       OpenRouter.Control control = new OpenRouter.Control(maxMs);
       AtomicBoolean told = new AtomicBoolean();
       line.schedule(
@@ -656,12 +657,16 @@ final class ChatHub {
       work.execute(
           () -> {
             String text = null, why = null;
+            boolean aside = false;
             try {
               text = transcribe(pcm, from, to, control, c -> charge("", c), model, hints, "");
             } catch (Exception ex) {
               why = DictationService.friendly(ex);
+              aside = held != null && OpenRouter.held(ex);
             }
-            if (told.compareAndSet(false, true)) then.accept(text, why);
+            if (!told.compareAndSet(false, true)) return;
+            if (aside) held.accept(why);
+            else then.accept(text, why);
           });
     }
 
