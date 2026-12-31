@@ -135,7 +135,8 @@ final class ChatRow extends LinearLayout {
     boolean recording = v != null && v.phase() == ChatSession.Phase.RECORDING;
     int with = s.live() ? v.assistant() : with(s.chat());
     int every = recording ? v.every() : 0;
-    String key = "bar" + s.live() + recording + with + (recording && v.sending()) + every;
+    boolean phone = recording && hub.now != null && hub.now.phoneSound;
+    String key = "bar" + s.live() + recording + with + (recording && v.sending()) + every + phone;
     if (!key.equals(built)) {
       built = key;
       removeAllViews();
@@ -168,6 +169,15 @@ final class ChatRow extends LinearLayout {
         often.setCompoundDrawablePadding(ui.dp(3));
         often.setPadding(ui.dp(9), 0, 0, 0);
         time.addView(often);
+      }
+      if (phone) {
+        ImageView sound = icon(R.drawable.i_sound, look.muted());
+        sound.setContentDescription(tr("The phone's sound is heard too. Switch it off"));
+        sound.setPadding(0, 0, 0, 0);
+        LayoutParams l = new LayoutParams(ui.dp(14), ui.dp(14));
+        l.leftMargin = ui.dp(9);
+        l.gravity = Gravity.CENTER_VERTICAL;
+        time.addView(sound, l);
       }
       about.addView(time);
       state = ui.text("", 12.5f, look.muted());

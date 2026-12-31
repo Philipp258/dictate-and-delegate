@@ -364,7 +364,8 @@ final class ChatPanel implements ChatRow.Host {
     String wrong = message.isEmpty() ? s.problem() : message;
     if (wrong.isEmpty() && s.writing() && !s.waits().isEmpty()) wrong = tr("Trying again: %1$s", s.waits());
     if (!wrong.isEmpty())
-      return new ChatPlaces.Line(wrong, message.isEmpty() || messageBad ? look.bad() : ChatLook.TRANSLATION, () -> {
+      // Where there is nothing to try again a tap on the bar brings the text back, not the whole app over what you look at.
+      return new ChatPlaces.Line(wrong, message.isEmpty() || messageBad ? look.bad() : ChatLook.TRANSLATION, bar && !s.again() ? null : () -> {
         if (s.again() && s.live()) hub.now.session.again();
         else if (s.again()) hub.finalAgain(s.id());
         else open();
@@ -393,15 +394,20 @@ final class ChatPanel implements ChatRow.Host {
     if (s.live() && s.view().line() == SpeechLine.State.CONNECTING) return muted(tr("Connecting… it's recording already."));
     Chat.Item awaited = s.chat().awaited();
     if (awaited != null) return places.state(s, awaited);
-    Chat.Item failed = null, ready = null, answered = null;
+    Chat.Item failed = null, ready = null, answered = null, gap = null;
     for (Chat.Item i : s.chat().items)
-      if (i.person() && i.sent == Chat.Sent.FAILED) failed = i;
+      if (i.who == Chat.Who.GAP) gap = i;
+      else if (i.person() && i.sent == Chat.Sent.FAILED) failed = i;
       else if (i.who == Chat.Who.ASSISTANT && i.fresh)
         if (i.insert) ready = i;
         else if (!i.heard.equals(Chat.HEARD)) answered = i;
     if (failed != null) {
       String request = failed.request;
       return new ChatPlaces.Line(failed(failed), look.bad(), () -> hub.sendAgain(s.id(), request));
+    }
+    if (gap != null && !s.live()) {
+      boolean now = s.writing() || hub.filling(s.id(), gap);
+      return new ChatPlaces.Line(ChatView.missing(s, gap, now), now ? look.muted() : look.bad(), now ? null : () -> hub.fill(s.id()));
     }
     if (ready != null) {
       int id = ready.id;
@@ -416,6 +422,7 @@ final class ChatPanel implements ChatRow.Host {
         places.toChat();
       });
     if (!s.live()) return muted(s.chat().anyWords() ? tr("Stopped. It's in the history.") : hint(s));
+    if (gap != null) return muted(ChatView.missing(s, gap, true));
     String how = s.instead().isEmpty() ? ChatRow.translating(s) : s.instead();
     return muted(how.isEmpty() ? tr("Listening") : how);
   }

@@ -759,14 +759,17 @@ final class ChatView extends FrameLayout {
   }
 
   /** Sound that isn't written down. */
+  /** What a stretch says that isn't written down. now: it is being written down. */
+  static String missing(ChatHub.Shown s, Chat.Item i, boolean now) {
+    String length = AudioFiles.elapsed(Math.max(1, (i.to - i.from + 500) / 1000) * 1000);
+    return s.live() ? tr("%1$s recorded without a connection. It's written down once there is one.", length)
+        : now ? tr("%1$s is being written down…", length)
+            : tr("%1$s isn't written down yet. %2$s Tap to try again.", length, sentence(i.why));
+  }
+
   private View gap(ChatHub.Shown s, Chat.Item i) {
     boolean now = hub.filling(s.id(), i) || s.live();
-    long seconds = Math.max(1, (i.to - i.from + 500) / 1000);
-    String what =
-        s.live() ? tr("%1$s recorded without a connection. It's written down once there is one.", AudioFiles.elapsed(seconds * 1000))
-            : now || s.writing() ? tr("%1$s is being written down…", AudioFiles.elapsed(seconds * 1000))
-                : tr("%1$s isn't written down yet. %2$s Tap to try again.", AudioFiles.elapsed(seconds * 1000), sentence(i.why));
-    TextView t = ui.text(what, 13, now || s.writing() ? look.muted() : look.bad());
+    TextView t = ui.text(missing(s, i, now || s.writing()), 13, now || s.writing() ? look.muted() : look.bad());
     t.setTypeface(Typeface.DEFAULT, Typeface.ITALIC);
     t.setGravity(Gravity.CENTER);
     t.setPadding(ui.dp(12), ui.dp(8), ui.dp(12), ui.dp(8));

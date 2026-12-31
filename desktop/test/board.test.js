@@ -23,6 +23,7 @@ function board({ asBar = true, assistant = 0 } = {}) {
     sendWords: () => ['over'],
     kind: () => '',
     seen: () => {},
+    filling: () => false,
     along: () => [],
     choose: (a) => (view.assistant = a),
   });
@@ -165,4 +166,26 @@ test('theBarStaysAfterStop', () => {
   assert.equal(b.state().bar, true);
   assert.equal(state(b).text, 'Ada is answering…');
   assert.deepEqual(b.state().row.filter((x) => x.act && x.k !== 'state').map((x) => x.act), ['more', 'show', 'close']);
+});
+
+test('afterStopTheBarSaysWhatIsNotWrittenDown', () => {
+  const { b, s } = board();
+  b.state();
+  s.chat.add(Object.assign(new Item(), { who: 'GAP', at: 2, part: 0, from: 0, to: 4000, why: 'no internet' }));
+  s.recordedMs = 90_000;
+  assert.match(state(b).text, /4 s without live text/, 'also while you talk, when nothing else is to be said');
+  s.view = null;
+  const { text, color, act } = state(b);
+  assert.match(text, /4 s not written down yet: no internet\. Click to try again\./);
+  assert.deepEqual([color, act], ['bad', 'again']);
+  b.hub.filling = () => true;
+  assert.match(state(b).text, /being written down/);
+});
+
+test('aProblemThatCannotBeTriedAgainBringsTheTextBack', () => {
+  const { b, s } = board();
+  s.problem = 'No connection';
+  assert.equal(state(b).act, 'show');
+  s.again = true;
+  assert.equal(state(b).act, 'tryAgain');
 });

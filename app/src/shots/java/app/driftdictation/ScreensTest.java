@@ -546,7 +546,7 @@ public class ScreensTest {
     cloud();
     RuntimeEnvironment.setFontScale(1.3f); // Nothing may be cut off.
     stage = Robolectric.buildActivity(Activity.class).setup().get();
-    for (String x : new String[] {"listening", "talking", "sending", "answering", "aloud", "answered", "ready", "lost", "stopped", "failed"}) {
+    for (String x : new String[] {"listening", "talking", "sending", "answering", "aloud", "answered", "ready", "lost", "stopped", "failed", "unwritten"}) {
       Chat c = new Chat();
       Chat.Item asked = said(c, "How long do I boil eggs so the yolk stays soft?", 0, "a");
       boolean answer = !x.equals("answering") && !x.equals("failed");
@@ -560,7 +560,14 @@ public class ScreensTest {
       if (x.equals("ready")) made(c, 0, "a", "Recipe", "Six minutes.").fresh = true;
       ChatSession.Live words = x.equals("talking") || x.equals("sending") ? new ChatSession.Live(Chat.Who.ME, 0, "And if they come straight out of the fridge, do they need longer", "en", "", 0) : null;
       ChatSession.View v = new ChatSession.View(ChatSession.Phase.RECORDING, SpeechLine.State.OPEN, "", "", c, words, 0, true, x.equals("answering") ? 180 : 0, "", "", x.equals("aloud"), x.equals("sending"), "");
-      ChatHub.Shown s = x.equals("stopped") ? over(c) : new ChatHub.Shown("x", c, v, false, "", x.equals("lost") ? "No connection: it goes on recording, and is written down once it's back." : "", false, 84_000, null);
+      if (x.equals("unwritten")) {
+        Chat.Item gap = new Chat.Item();
+        gap.who = Chat.Who.GAP;
+        gap.to = 4000;
+        gap.why = "no internet";
+        c.add(gap);
+      }
+      ChatHub.Shown s = x.equals("stopped") || x.equals("unwritten") ? over(c) : new ChatHub.Shown("x", c, v, false, "", x.equals("lost") ? "No connection: it goes on recording, and is written down once it's back." : "", false, 84_000, null);
       View w = new ChatPanel(app, ChatHub.get(app)).look(s, false, true);
       android.widget.FrameLayout under = new android.widget.FrameLayout(stage);
       under.addView(w, new android.widget.FrameLayout.LayoutParams(Math.round(350 * 2.625f), Math.round(52 * 2.625f)));

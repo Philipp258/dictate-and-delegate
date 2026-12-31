@@ -266,7 +266,8 @@ class Board extends EventEmitter {
   /** For the bar: the words you are saying, else how it stands. An answer never stands there. */
   standing(s) {
     const h = this.hub, v = s.view, muted = (text) => ({ text, color: 'muted' }), wrong = this.wrong(s);
-    if (wrong) return wrong;
+    // Where there is nothing to try again a click brings the text back, not the whole app over what you look at.
+    if (wrong) return wrong.act === 'open' ? { text: wrong.text, color: wrong.color } : wrong;
     // What happens now, then what waits for you, then that nothing does.
     if (v && v.phase !== 'RECORDING') return muted(tr('Writing down the last words…'));
     if (v && v.sending) return muted(tr('Sending…'));
@@ -281,11 +282,13 @@ class Board extends EventEmitter {
       const { text, color, act, arg } = this.places.state(s, awaited || failed);
       return color === 'bad' ? { text: tr('%1$s Click to try again.', text), color, act, arg } : muted(text);
     }
+    const gap = s.chat.items.filter((i) => i.who === 'GAP').pop(), rest = gap && this.places.gap(s, gap);
+    if (rest && !v) return rest.again ? { text: tr('%1$s Click to try again.', sentence(rest.text)), color: 'bad', act: 'again', arg: gap.id } : muted(rest.text);
     const { ready } = this.came(s), answered = s.chat.items.filter((i) => i.who === 'ASSISTANT' && i.fresh && !i.insert && i.heard !== HEARD).pop();
     if (ready) return isReady(ready);
     if (answered) return { text: tr('%1$s answered. Show it', h.name(answered)), color: h.robot(answered.number).color, act: 'toChat' };
     if (!v) return muted(s.chat.anyWords() ? tr("Stopped. It's in the history.") : this.hint(s));
-    return muted(s.instead || this.translating(s) || tr('Listening'));
+    return muted((rest && rest.text) || s.instead || this.translating(s) || tr('Listening'));
   }
 
   // ---------------------------------------------------------------- what can be chosen, in the window itself

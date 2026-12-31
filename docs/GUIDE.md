@@ -29,7 +29,7 @@ Start with the volume key (hold it), the Quick Settings tile, or **Start** in th
 
 The window has one row of buttons, and below it what was said last. Its size never changes by itself. Expand it for the whole chat; the handle at the bottom sets its height, the corner beside it height and width, and both are remembered. Upright, a phone's window already has the whole width, so there the corner only makes it narrower.
 
-While you talk with an assistant, the button that expands the window has a third size: after the whole chat comes a slim bar without the conversation, and then the small window again. The bar has Stop, Send and the time. Below the time stand the words you are saying, and when you say nothing, how it stands: listening, answering, reading aloud, or what doesn't work. Answers aren't shown in it. A tap on that line brings the small window back; when it offers something to show or to try again, the tap does that. The next talk begins as the bar if you left it as one; a dictation always shows its text.
+While you talk with an assistant, the button that expands the window has a third size: after the whole chat comes a slim bar without the conversation, and then the small window again. The bar has Stop, Send and the time. Below the time stand your words until they're sent, and otherwise how it stands: listening, answering, reading aloud, or what doesn't work. For everything else (translation, reading aloud, sending by itself, closing it) go back to the small window. Answers aren't shown in it. A tap on that line brings the small window back; when it offers something to show or to try again, the tap does that. The next talk begins as the bar if you left it as one; a dictation always shows its text.
 
 | While you record | |
 | --- | --- |

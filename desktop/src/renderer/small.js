@@ -25,6 +25,9 @@ open.addEventListener('click', () => act('open'));
 
 dd.on('small', (s) => {
   if (!s) return;
+  // Before it is drawn: a hidden text can't be scrolled, so coming back it begins at its end again.
+  if (asBar && !s.bar) view.toEnd();
+  document.body.classList.toggle('bar', s.bar);
   view.update(s);
   said = s.line;
   line.classList.toggle('hidden', !s.line);
@@ -32,8 +35,8 @@ dd.on('small', (s) => {
     const fixed = ['muted', 'bad'].includes(s.line.color);
     line.className = 'line ' + (fixed ? s.line.color : '') + (s.line.act ? ' tap' : '') + (s.line.end ? ' end' : '');
     line.style.color = fixed ? '' : s.line.color || '';
-    // The end of it is what counts while you talk (direction: rtl cuts the beginning off); the mark keeps its order.
-    line.textContent = s.line.end ? '\u200e' + s.line.text : s.line.text;
+    // The end of it is what counts while you talk (direction: rtl cuts the beginning off); the marks keep its order, also of a full stop.
+    line.textContent = s.line.end ? '\u200e' + s.line.text + '\u200e' : s.line.text;
     line.title = s.line.text;
   }
   bottom.classList.toggle('hidden', !s.expanded || s.bar);
@@ -41,7 +44,6 @@ dd.on('small', (s) => {
   if (s.bar !== asBar || (s.bar && s.live !== live)) resized = performance.now();
   asBar = s.bar;
   live = s.live;
-  document.body.classList.toggle('bar', s.bar);
 });
 
 // ---------------------------------------------------------------- moving it, by hand: a frameless window

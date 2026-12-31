@@ -125,7 +125,7 @@ class ChatView {
     if (b.k === 'dot' || b.k === 'space') return;
     if (b.k === 'words') return void (el.textContent = b.text);
     if (b.k === 'who') return void el.replaceChildren(h('span', { class: 'pic', svg: robot(b.image, 24), 'aria-hidden': 'true' }));
-    if (b.k === 'state') return void el.replaceChildren(...(b.time ? [h('b', null, b.time, ...(b.every ? [h('i', null, pic('clock', 13), b.every)] : []), ...(b.computer ? [h('i', null, pic('sound', 13))] : []))] : []), h('span', { class: b.end ? 'end' : ['muted', 'bad'].includes(b.color) ? b.color : 'tinted' }, b.end ? '\u200e' + b.text : b.text));
+    if (b.k === 'state') return void el.replaceChildren(...(b.time ? [h('b', null, b.time, ...(b.every ? [h('i', null, pic('clock', 13), b.every)] : []), ...(b.computer ? [h('i', null, pic('sound', 13))] : []))] : []), h('span', { class: b.end ? 'end' : ['muted', 'bad'].includes(b.color) ? b.color : 'tinted' }, b.end ? '\u200e' + b.text + '\u200e' : b.text));
     if (b.k === 'sources') return void el.replaceChildren(pic('mic', 18), pic('sound', 18));
     if (b.k === 'robot') return void el.replaceChildren(h('span', { class: 'pic', svg: robot(b.image, 22), 'aria-hidden': 'true' }), ...(b.text ? [h('span', { class: 'word' }, b.text)] : []));
     const word = b.k === 'pill' ? b.text : this.over ? '' : b.word || '';
