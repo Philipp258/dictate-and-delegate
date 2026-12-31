@@ -271,6 +271,7 @@
     <string name="t_424cfabd" formatted="false">Se ha alcanzado el límite de la nube para hoy. Prueba mañana; con tus propias claves funciona ya (Ajustes → Servicios y claves).</string>
     <string name="t_42ce30a7" formatted="false">Las grabaciones usan el micrófono del teléfono, o el de unos auriculares conectados por cable.</string>
     <string name="t_42d9ce09" formatted="false">Olvidar</string>
+    <string name="t_42fba799" formatted="false">También se oye el sonido del teléfono</string>
     <string name="t_4300bc70" formatted="false">Intentado %1$d veces en %2$d s (%3$s), siempre ocupado. Última respuesta: %4$s</string>
     <string name="t_431bd872" formatted="false">Falta la dirección: abre el enlace que te enviaron.</string>
     <string name="t_431be9d6" formatted="false">Reconoce para qué es tu texto y lo mejora con ese fin: un mensaje, un correo, una lista. O di lo que quieres, mientras hablas o después: una respuesta, un resumen, una explicación.</string>

@@ -31,7 +31,7 @@ function heardNothing(s) {
 
 const isReady = (i) => ({ text: i.title ? tr('%1$s is ready. Show it', i.title) : tr('A text is ready. Show it'), color: COLORS.YOU, act: 'version', arg: i.id });
 
-/** The bar tells for this long that another service writes than the chosen one; then your words take the line again. */
+/** The bar tells for this long that another service writes than the chosen one, or that a stretch has no live text; then the line is free again. */
 const INSTEAD_MS = 6000;
 
 class Board extends EventEmitter {
@@ -49,6 +49,8 @@ class Board extends EventEmitter {
     this.wantsBar = this.talk = false;
     /** Another service writes than the chosen one, and since when. */
     this.instead = { text: '', at: 0 };
+    /** The stretch without live text the bar told last, and since when. */
+    this.missed = { key: '', at: 0 };
     this.sent = new Map();
     this.timers = new Set();
   }
@@ -77,6 +79,7 @@ class Board extends EventEmitter {
     const s = this.over && id ? this.hub.of(id) : null;
     this.wantsBar = !!s && !!s.view && this.shell.asBar();
     this.talk = false;
+    this.missed = { key: '', at: 0 };
     this.sent.clear();
     this.emit('change');
   }
@@ -277,18 +280,28 @@ class Board extends EventEmitter {
     if (words) return { text: words, color: '', end: true };
     if (v && v.speaking) return muted(tr('Reading aloud'));
     if (v && (!s.heard || v.line === 'CONNECTING')) return muted(this.hint(s));
+    const { ready } = this.came(s), answered = s.chat.items.filter((i) => i.who === 'ASSISTANT' && i.fresh && !i.insert && i.heard !== HEARD).pop();
+    // What came last stands first; a failure older than that waits until you have seen it.
+    const newest = Math.max(-1, ...[ready, answered].map((i) => (i ? s.chat.index(i.id) : -1)));
     const awaited = s.chat.awaited(), failed = s.chat.items.filter((i) => person(i) && i.sent === 'FAILED').pop();
-    if (awaited || failed) {
+    if (awaited || (failed && s.chat.index(failed.id) > newest)) {
       const { text, color, act, arg } = this.places.state(s, awaited || failed);
       return color === 'bad' ? { text: tr('%1$s Click to try again.', text), color, act, arg } : muted(text);
     }
     const gap = s.chat.items.filter((i) => i.who === 'GAP').pop(), rest = gap && this.places.gap(s, gap);
-    if (rest && !v) return rest.again ? { text: tr('%1$s Click to try again.', sentence(rest.text)), color: 'bad', act: 'again', arg: gap.id } : muted(rest.text);
-    const { ready } = this.came(s), answered = s.chat.items.filter((i) => i.who === 'ASSISTANT' && i.fresh && !i.insert && i.heard !== HEARD).pop();
+    // A stretch without text is named for a moment, and after Stop once more, then for as long as nothing else waits for you.
+    const key = gap ? gap.id + (v ? '' : ' stopped') : '';
+    if (gap && this.missed.key !== key && (!v || newest < 0)) {
+      this.missed = { key, at: this.clock() };
+      this.later(INSTEAD_MS + 50, () => this.emit('change')); // After Stop nothing else draws it anew.
+    }
+    const named = !!gap && this.missed.key === key && this.clock() - this.missed.at < INSTEAD_MS;
+    if (!v && gap && (named || newest < 0)) return rest.again ? { text: tr('%1$s Click to try again.', sentence(rest.text)), color: 'bad', act: 'again', arg: gap.id } : muted(rest.text);
     if (ready) return isReady(ready);
     if (answered) return { text: tr('%1$s answered. Show it', h.name(answered)), color: h.robot(answered.number).color, act: 'toChat' };
     if (!v) return muted(s.chat.anyWords() ? tr("Stopped. It's in the history.") : this.hint(s));
-    return muted((rest && rest.text) || s.instead || this.translating(s) || tr('Listening'));
+    if (named) return muted(rest.text);
+    return muted(s.instead || this.translating(s) || tr('Listening'));
   }
 
   // ---------------------------------------------------------------- what can be chosen, in the window itself

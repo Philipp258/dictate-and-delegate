@@ -270,6 +270,7 @@
     <string name="t_424cfabd" formatted="false">De cloudlimiet voor vandaag is bereikt. Probeer het morgen opnieuw; met je eigen sleutels werkt het nu al (Instellingen → Diensten en sleutels).</string>
     <string name="t_42ce30a7" formatted="false">Opnamen gebruiken de microfoon van de telefoon, of die van een aangesloten headset met kabel.</string>
     <string name="t_42d9ce09" formatted="false">Vergeten</string>
+    <string name="t_42fba799" formatted="false">Het geluid van de telefoon wordt ook gehoord</string>
     <string name="t_4300bc70" formatted="false">%1$d keer geprobeerd in %2$d s (%3$s), steeds overbelast. Laatste antwoord: %4$s</string>
     <string name="t_431bd872" formatted="false">Het adres ontbreekt: open de link die je hebt ontvangen.</string>
     <string name="t_431be9d6" formatted="false">Begrijpt waar je tekst voor is en verbetert hem daarvoor: een bericht, een e-mail, een lijst. Of zeg wat je wilt, terwijl je praat of daarna: een antwoord, een samenvatting, een uitleg.</string>

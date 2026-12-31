@@ -272,6 +272,7 @@
     <string name="t_424cfabd" formatted="false">The cloud\'s limit for today is reached. Try again tomorrow; with your own keys it works now (Settings → Services and keys).</string>
     <string name="t_42ce30a7" formatted="false">Recordings use the phone\'s microphone, or that of a headset that is plugged in.</string>
     <string name="t_42d9ce09" formatted="false">Forget it</string>
+    <string name="t_42fba799" formatted="false">The phone\'s sound is heard too</string>
     <string name="t_4300bc70" formatted="false">Tried %1$d times over %2$d s (%3$s), all busy. Last answer: %4$s</string>
     <string name="t_431bd872" formatted="false">The address is missing: open the link you were sent.</string>
     <string name="t_431be9d6" formatted="false">Works out what your text is for and improves it towards that: a message, an email, a list. Or say what you want, while you talk or afterwards: a reply, a summary, an answer.</string>

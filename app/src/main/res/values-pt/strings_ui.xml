@@ -271,6 +271,7 @@
     <string name="t_424cfabd" formatted="false">O limite da nuvem para hoje foi atingido. Tenta novamente amanhã; com as tuas próprias chaves funciona agora (Definições → Serviços e chaves).</string>
     <string name="t_42ce30a7" formatted="false">As gravações usam o microfone do telemóvel, ou o de auscultadores ligados por cabo.</string>
     <string name="t_42d9ce09" formatted="false">Esquecer</string>
+    <string name="t_42fba799" formatted="false">O som do telemóvel também é ouvido</string>
     <string name="t_4300bc70" formatted="false">Tentado %1$d vezes em %2$d s (%3$s), sempre ocupado. Última resposta: %4$s</string>
     <string name="t_431bd872" formatted="false">O endereço está em falta: abre o link que recebeste.</string>
     <string name="t_431be9d6" formatted="false">Percebe para que serve o teu texto e melhora-o para esse fim: uma mensagem, um e-mail, uma lista. Ou diz o que queres, enquanto falas ou depois: uma resposta, um resumo, uma explicação.</string>

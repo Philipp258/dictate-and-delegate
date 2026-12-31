@@ -96,7 +96,14 @@ class ChatView {
 
   /** What goes first when the row is too narrow for all of it: the dot, the word beside a picture, the time, the clock's picture. No button does. */
   fit() {
-    const { row } = this;
+    const { row } = this, state = row.querySelector('.cv-state');
+    if (state) {
+      // An offer or a problem is there to be read: it takes the time's line too, then smaller letters.
+      const text = state.lastChild, cut = () => text.scrollHeight > text.clientHeight + 1;
+      state.classList.remove('whole', 'long');
+      if (!text.classList.contains('end') && !text.classList.contains('muted') && cut()) state.classList.add('whole');
+      if (!text.classList.contains('end') && !text.classList.contains('muted') && cut()) state.classList.add('long');
+    }
     for (let n = 0; n <= 4; n++) {
       row.dataset.tight = n;
       if (row.scrollWidth <= row.clientWidth) return;

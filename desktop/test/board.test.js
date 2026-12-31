@@ -24,6 +24,7 @@ function board({ asBar = true, assistant = 0 } = {}) {
     kind: () => '',
     seen: () => {},
     filling: () => false,
+    run: (fn) => fn(),
     along: () => [],
     choose: (a) => (view.assistant = a),
   });
@@ -188,4 +189,68 @@ test('aProblemThatCannotBeTriedAgainBringsTheTextBack', () => {
   assert.equal(state(b).act, 'show');
   s.again = true;
   assert.equal(state(b).act, 'tryAgain');
+});
+
+test('whatCameLastStandsFirstInTheBar', () => {
+  const { b, s, ask, answer } = board();
+  ask('FAILED').why = 'no internet';
+  Object.assign(ask('ANSWERED'), { request: 'q2' });
+  const answered = answer({ request: 'q2' });
+  assert.equal(state(b).text, 'Ada answered. Show it', 'an older failure does not hide it');
+  answered.fresh = false;
+  assert.match(state(b).text, /no internet/i, 'seen: now the failure');
+  s.chat.items[0].sent = 'ANSWERED';
+  answered.fresh = true;
+  s.view = null;
+  const gap = Object.assign(new Item(), { who: 'GAP', at: 2, part: 0, from: 0, to: 4000 });
+  s.chat.add(gap);
+  assert.match(state(b).text, /4 s not written down yet/, 'your last words after it');
+  answer({ request: 'q2' });
+  assert.match(state(b).text, /4 s not written down yet/, 'named for a moment');
+  b.clock = () => Date.now() + 7000;
+  assert.equal(state(b).text, 'Ada answered. Show it');
+});
+
+test('aNewerAnswerStandsBeforeAFailureAlsoWhileATextWaits', () => {
+  const { b, ask, answer } = board();
+  answer({ insert: true, title: 'Recipe', request: 'q0' });
+  ask('FAILED').why = 'no internet';
+  assert.match(state(b).text, /no internet/i);
+  Object.assign(ask('ANSWERED'), { request: 'q2' });
+  answer({ request: 'q2' });
+  assert.equal(state(b).text, 'Recipe is ready. Show it');
+});
+
+test('theBarNamesAStretchWithoutLiveTextForAMoment', () => {
+  const { b, s, view } = board();
+  let now = 0;
+  b.clock = () => now;
+  view.live = { who: 'ME', number: 0, text: SAID, lang: '', tr: '', on: 0 };
+  s.chat.add(Object.assign(new Item(), { who: 'GAP', at: 2, part: 0, from: 0, to: 4000 }));
+  assert.equal(state(b).text, SAID);
+  now = 60_000;
+  view.live = null;
+  assert.match(state(b).text, /4 s without live text/, 'once it can be read');
+  now += 6001;
+  assert.equal(state(b).text, 'Listening');
+  b.show('b'); // Another talk, whose stretch has the same number.
+  b.state();
+  b.act('bar');
+  assert.match(state(b).text, /4 s without live text/);
+});
+
+test('afterTheMomentTheBarIsDrawnAnewAlsoAfterStop', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { b, s, answer } = board();
+  let now = 0, drawn = '';
+  b.clock = () => now;
+  b.state();
+  s.chat.add(Object.assign(new Item(), { who: 'GAP', at: 2, part: 0, from: 0, to: 4000 }));
+  answer();
+  s.view = null;
+  b.on('change', () => (drawn = state(b).text));
+  assert.match(state(b).text, /4 s not written down yet/);
+  now = 6050;
+  t.mock.timers.tick(6050);
+  assert.equal(drawn, 'Ada answered. Show it');
 });

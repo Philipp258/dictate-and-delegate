@@ -270,6 +270,7 @@
     <string name="t_424cfabd" formatted="false">Das Cloud-Limit für heute ist erreicht. Versuche es morgen wieder; mit eigenen Schlüsseln geht es sofort (Einstellungen → Dienste und Schlüssel).</string>
     <string name="t_42ce30a7" formatted="false">Aufnahmen nutzen das Mikrofon des Telefons oder das eines eingesteckten Headsets.</string>
     <string name="t_42d9ce09" formatted="false">Vergessen</string>
+    <string name="t_42fba799" formatted="false">Der Ton des Telefons wird auch gehört</string>
     <string name="t_4300bc70" formatted="false">%1$d Versuche in %2$d s (%3$s), alle ausgelastet. Letzte Antwort: %4$s</string>
     <string name="t_431bd872" formatted="false">Die Adresse fehlt: Öffne den Link, den du erhalten hast.</string>
     <string name="t_431be9d6" formatted="false">Erkennt, wofür dein Text ist, und verbessert ihn dafür: eine Nachricht, eine E-Mail, eine Liste. Oder sag beim Sprechen oder danach, was du möchtest: eine Antwort auf etwas, eine Zusammenfassung, eine Auskunft.</string>

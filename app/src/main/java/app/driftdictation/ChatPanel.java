@@ -65,6 +65,9 @@ final class ChatPanel implements ChatRow.Host {
   private static final long INSTEAD_MS = 6000;
   private String instead = "";
   private long insteadAt;
+  /** The stretch without live text the bar told last, and since when. */
+  private String missed = "";
+  private long missedAt;
   /** A second tap right after it became the bar, or the text again, would hit another button than the one you see. */
   private static final long SETTLE_MS = 400;
   private long resized = -SETTLE_MS;
@@ -295,6 +298,7 @@ final class ChatPanel implements ChatRow.Host {
       expanded = false;
       wantsBar = s.live() && prefs.getBoolean(AS_BAR, false);
       talk = false;
+      missed = "";
       touch();
     }
     boolean was = bar, wasLive = live;
@@ -366,13 +370,22 @@ final class ChatPanel implements ChatRow.Host {
     if (!wrong.isEmpty())
       // Where there is nothing to try again a tap on the bar brings the text back, not the whole app over what you look at.
       return new ChatPlaces.Line(wrong, message.isEmpty() || messageBad ? look.bad() : ChatLook.TRANSLATION, bar && !s.again() ? null : () -> {
+        again();
         if (s.again() && s.live()) hub.now.session.again();
         else if (s.again()) hub.finalAgain(s.id());
         else open();
       });
     // A message that failed is told also while you go on talking.
     Chat.Item last = s.live() ? s.chat().awaited() : null;
-    return last == null || last.sent != Chat.Sent.FAILED ? null : new ChatPlaces.Line(failed(last), look.bad(), () -> hub.sendAgain(s.id(), last.request));
+    return last == null || last.sent != Chat.Sent.FAILED ? null : new ChatPlaces.Line(failed(last), look.bad(), () -> {
+      again();
+      hub.sendAgain(s.id(), last.request);
+    });
+  }
+
+  /** Tried again, the bar's line says something else at once: a second tap on it would bring the text back. */
+  private void again() {
+    if (bar) resized = android.os.SystemClock.elapsedRealtime();
   }
 
   /** For the bar: the words you are saying, else how it stands. An answer never stands there. */
@@ -401,13 +414,29 @@ final class ChatPanel implements ChatRow.Host {
       else if (i.who == Chat.Who.ASSISTANT && i.fresh)
         if (i.insert) ready = i;
         else if (!i.heard.equals(Chat.HEARD)) answered = i;
-    if (failed != null) {
+    // What came last stands first; a failure older than that waits until you have seen it.
+    int newest = Math.max(ready == null ? -1 : s.chat().items.indexOf(ready), answered == null ? -1 : s.chat().items.indexOf(answered));
+    if (failed != null && s.chat().items.indexOf(failed) > newest) {
       String request = failed.request;
-      return new ChatPlaces.Line(failed(failed), look.bad(), () -> hub.sendAgain(s.id(), request));
+      return new ChatPlaces.Line(failed(failed), look.bad(), () -> {
+        again();
+        hub.sendAgain(s.id(), request);
+      });
     }
-    if (gap != null && !s.live()) {
+    // A stretch without text is named for a moment, and after Stop once more, then for as long as nothing else waits for you.
+    String key = gap == null ? "" : gap.id + (s.live() ? "" : " stopped");
+    if (gap != null && !missed.equals(key) && (!s.live() || newest < 0)) {
+      missed = key;
+      missedAt = android.os.SystemClock.elapsedRealtime();
+      main.postDelayed(hub::changed, INSTEAD_MS + 50); // After Stop nothing else draws it anew.
+    }
+    boolean named = gap != null && missed.equals(key) && android.os.SystemClock.elapsedRealtime() - missedAt < INSTEAD_MS;
+    if (gap != null && !s.live() && (named || newest < 0)) {
       boolean now = s.writing() || hub.filling(s.id(), gap);
-      return new ChatPlaces.Line(ChatView.missing(s, gap, now), now ? look.muted() : look.bad(), now ? null : () -> hub.fill(s.id()));
+      return new ChatPlaces.Line(ChatView.missing(s, gap, now), now ? look.muted() : look.bad(), now ? null : () -> {
+        again();
+        hub.fill(s.id());
+      });
     }
     if (ready != null) {
       int id = ready.id;
@@ -422,7 +451,7 @@ final class ChatPanel implements ChatRow.Host {
         places.toChat();
       });
     if (!s.live()) return muted(s.chat().anyWords() ? tr("Stopped. It's in the history.") : hint(s));
-    if (gap != null) return muted(ChatView.missing(s, gap, true));
+    if (named) return muted(ChatView.missing(s, gap, true));
     String how = s.instead().isEmpty() ? ChatRow.translating(s) : s.instead();
     return muted(how.isEmpty() ? tr("Listening") : how);
   }

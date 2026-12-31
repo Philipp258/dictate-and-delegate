@@ -271,6 +271,7 @@
     <string name="t_424cfabd" formatted="false">La limite quotidienne du cloud est atteinte. Réessaie demain ; avec tes propres clés, cela fonctionne dès maintenant (Paramètres → Services et clés).</string>
     <string name="t_42ce30a7" formatted="false">Les enregistrements utilisent le micro du téléphone, ou celui d’un casque branché.</string>
     <string name="t_42d9ce09" formatted="false">L\'oublier</string>
+    <string name="t_42fba799" formatted="false">Le son du téléphone est écouté aussi</string>
     <string name="t_4300bc70" formatted="false">Essayé %1$d fois en %2$d s (%3$s), toujours saturé. Dernière réponse : %4$s</string>
     <string name="t_431bd872" formatted="false">L\'adresse manque : ouvre le lien qu\'on t\'a envoyé.</string>
     <string name="t_431be9d6" formatted="false">Comprend à quoi sert ton texte et l’améliore dans ce but : un message, un e-mail, une liste. Ou dis ce que tu veux, en parlant ou après : une réponse, un résumé, une explication.</string>

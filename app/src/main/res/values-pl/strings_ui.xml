@@ -272,6 +272,7 @@
     <string name="t_424cfabd" formatted="false">Dzisiejszy limit chmury został wyczerpany. Spróbuj jutro. Z własnymi kluczami działa od razu (Ustawienia → Usługi i klucze).</string>
     <string name="t_42ce30a7" formatted="false">Nagrania używają mikrofonu telefonu lub słuchawek podłączonych kablem.</string>
     <string name="t_42d9ce09" formatted="false">Zapomnij</string>
+    <string name="t_42fba799" formatted="false">Słychać też dźwięk telefonu</string>
     <string name="t_4300bc70" formatted="false">Próby: %1$d w ciągu %2$d s (%3$s), zawsze zajęty. Ostatnia odpowiedź: %4$s</string>
     <string name="t_431bd872" formatted="false">Brak adresu: otwórz otrzymany link.</string>
     <string name="t_431be9d6" formatted="false">Rozpoznaje, do czego służy twój tekst, i ulepsza go pod tym kątem: wiadomość, e-mail, lista. Albo powiedz, czego chcesz, w trakcie mówienia lub potem: odpowiedź, podsumowanie, wyjaśnienie.</string>

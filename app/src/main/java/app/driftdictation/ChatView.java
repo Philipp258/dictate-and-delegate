@@ -758,7 +758,6 @@ final class ChatView extends FrameLayout {
     return line;
   }
 
-  /** Sound that isn't written down. */
   /** What a stretch says that isn't written down. now: it is being written down. */
   static String missing(ChatHub.Shown s, Chat.Item i, boolean now) {
     String length = AudioFiles.elapsed(Math.max(1, (i.to - i.from + 500) / 1000) * 1000);

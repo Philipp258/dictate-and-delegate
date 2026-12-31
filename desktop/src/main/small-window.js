@@ -147,7 +147,8 @@ class SmallWindow {
     // Its lower edge stays when it was put into the lower half.
     const bottom = p ? p.y + LOW : area.y + area.height - EDGE;
     const low = !p || this.ctx.prefs.get(FROM_BELOW, bottom > area.y + area.height / 2);
-    const y = low ? bottom - height : p.y;
+    // The bar stands where the small window has its buttons, so the size button stays there.
+    const y = low ? bottom - (this.bar ? LOW : height) : p.y;
     this.bounds(area, x, y, width, height);
   }
 
@@ -197,7 +198,7 @@ class SmallWindow {
     const area = screen.getDisplayNearestPoint({ x: b.x, y: b.y }).workArea, low = b.y + b.height > area.y + area.height / 2;
     prefs.set(FROM_BELOW, low); // The window's height varies, so the saved place alone doesn't say which half it was put in.
     prefs.set(X, b.x);
-    prefs.set(Y, low ? b.y + b.height - LOW : b.y);
+    prefs.set(Y, low && !this.bar ? b.y + b.height - LOW : b.y);
   }
 
   end() {

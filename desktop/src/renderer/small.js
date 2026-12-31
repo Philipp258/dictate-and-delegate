@@ -7,7 +7,12 @@ const box = document.getElementById('box');
 /** A second click right after it became the bar, or the text again, would hit another button than the one you see. */
 const SETTLE_MS = 400;
 let asBar = false, live = false, resized = -SETTLE_MS;
-const act = (name, arg, more) => (performance.now() - resized < SETTLE_MS ? undefined : dd.invoke('small:act', name, arg, more));
+const act = (name, arg, more) => {
+  if (performance.now() - resized < SETTLE_MS) return undefined;
+  // Tried again, the bar's line says something else at once: a second click on it would bring the text back.
+  if (asBar && ['tryAgain', 'sendAgain', 'again'].includes(name)) resized = performance.now();
+  return dd.invoke('small:act', name, arg, more);
+};
 const view = new ChatView({ act, over: true });
 const line = h('button', { type: 'button', class: 'line hidden' });
 const attach = h('button', { type: 'button', 'data-act': 'attach', title: 'Attach something' }, pic('clip', 16), h('span', null, 'Attach'));

@@ -172,7 +172,7 @@ final class ChatRow extends LinearLayout {
       }
       if (phone) {
         ImageView sound = icon(R.drawable.i_sound, look.muted());
-        sound.setContentDescription(tr("The phone's sound is heard too. Switch it off"));
+        sound.setContentDescription(tr("The phone's sound is heard too"));
         sound.setPadding(0, 0, 0, 0);
         LayoutParams l = new LayoutParams(ui.dp(14), ui.dp(14));
         l.leftMargin = ui.dp(9);
@@ -192,12 +192,8 @@ final class ChatRow extends LinearLayout {
       if (!s.live()) round(R.drawable.i_close, tr("Close"), look.muted(), 0, x -> host.close());
     }
     ChatPlaces.Line l = host.state(s);
-    // What goes wrong takes the time's line too: it is longer.
-    boolean time = recording && l.color() != look.bad();
-    ((View) timer.getParent()).setVisibility(time ? VISIBLE : GONE);
     timer.setText(clock(s.recordedMs()));
-    state.setSingleLine(time);
-    if (!time) state.setMaxLines(2);
+    fit(l, recording);
     state.setEllipsize(l.end() ? android.text.TextUtils.TruncateAt.START : android.text.TextUtils.TruncateAt.END);
     state.setText(l.end() ? l.text() : ChatPanel.capital(l.text()));
     state.setTextColor(l.color());
@@ -205,6 +201,26 @@ final class ChatRow extends LinearLayout {
       if (l.tap() == null) host.bar(false);
       else l.tap().run();
     });
+  }
+
+  /** What goes wrong takes the time's line too, and so does an offer that needs it; what is longer still gets smaller letters. */
+  private void fit(ChatPlaces.Line l, boolean recording) {
+    View about = (View) state.getParent();
+    int room = about.getWidth() - about.getPaddingLeft() - about.getPaddingRight();
+    TextView of = state;
+    if (room <= 0) post(() -> {
+      if (of == state && host.bar() && about.getWidth() > 0) fit(l, recording);
+    });
+    android.text.TextPaint paint = new android.text.TextPaint(state.getPaint());
+    paint.setTextSize(12.5f * getResources().getDisplayMetrics().density);
+    String text = l.end() ? l.text() : ChatPanel.capital(l.text());
+    boolean offer = !l.end() && l.tap() != null, bad = l.color() == look.bad();
+    boolean time = recording && !bad && !(offer && room > 0 && paint.measureText(text) > room);
+    boolean small = !time && !l.end() && room > 0 && android.text.StaticLayout.Builder.obtain(text, 0, text.length(), paint, room).build().getLineCount() > 2;
+    ((View) timer.getParent()).setVisibility(time ? VISIBLE : GONE);
+    state.setTextSize(TypedValue.COMPLEX_UNIT_DIP, small ? 10.5f : 12.5f);
+    state.setSingleLine(time);
+    if (!time) state.setMaxLines(small ? 3 : 2);
   }
 
   // ------------------------------------------------------------------ while it's recorded

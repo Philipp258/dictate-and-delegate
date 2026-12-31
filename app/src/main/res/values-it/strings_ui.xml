@@ -271,6 +271,7 @@
     <string name="t_424cfabd" formatted="false">Il limite cloud di oggi è stato raggiunto. Riprova domani; con le tue chiavi funziona subito (Impostazioni → Servizi e chiavi).</string>
     <string name="t_42ce30a7" formatted="false">Le registrazioni usano il microfono del telefono, o quello di una cuffia collegata con il cavo.</string>
     <string name="t_42d9ce09" formatted="false">Dimentica</string>
+    <string name="t_42fba799" formatted="false">Si ascolta anche l\'audio del telefono</string>
     <string name="t_4300bc70" formatted="false">Provato %1$d volte in %2$d s (%3$s), sempre occupato. Ultima risposta: %4$s</string>
     <string name="t_431bd872" formatted="false">Indirizzo mancante: apri il link ricevuto.</string>
     <string name="t_431be9d6" formatted="false">Capisce a cosa serve il tuo testo e lo migliora per quello scopo: un messaggio, un’email, un elenco. Oppure di’ cosa vuoi, mentre parli o dopo: una risposta, un riassunto, una spiegazione.</string>

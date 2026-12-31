@@ -54,6 +54,9 @@ body.bar .cv-tabs, body.bar .cv-picker, body.bar .cv-sheet, body.bar .side { dis
 .cv-state > span:not(.end)::first-letter { text-transform: uppercase; }
 /* The end of it is what counts while you talk. */
 .cv-state .end { display: block; white-space: nowrap; text-overflow: ellipsis; direction: rtl; text-align: left; color: var(--ink); }
+.cv-state.whole b { display: none; }
+.cv-state.whole b + span { -webkit-line-clamp: 2; }
+.cv-state.long > span { font-size: 10.5px; line-height: 13px; -webkit-line-clamp: 3; }
 .cv-state .muted { color: var(--muted); }
 .cv-state .bad { color: var(--bad); }
 .cv-state .tinted { color: var(--c); }
