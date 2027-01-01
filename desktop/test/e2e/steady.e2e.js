@@ -158,6 +158,12 @@ module.exports = async function steady(dd) {
       await sleep(300);
       await width('narrow', 420);
       await shot('small-2-narrow-assistant');
+      for (const n of [1, 2]) dd.ctx.attachments.add('image', 'Screenshot ' + n, Buffer.from('JPG'), '.jpg', 'image/jpeg');
+      dd.hub.changed();
+      await sleep(400);
+      await width('narrow, with two screenshots', 420);
+      await shot('small-2-narrow-screenshots');
+      dd.ctx.attachments.clearPending();
     }
     await stop();
     await shot('small-3-stopped');

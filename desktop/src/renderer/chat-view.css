@@ -39,6 +39,8 @@ body.over { --paper: #f3efe4; --paper-line: #d8d0bd; --paper-soft: #e7e0cf; }
 .cv-sources .pic:last-child { color: var(--dim); }
 .cv-sources.on .pic:last-child { color: var(--tr); }
 .cv-sources.wait .pic:last-child { animation: cv-pulse 1s infinite alternate; }
+.cv-row [data-act="screenshot"] { position: relative; }
+.cv-count { position: absolute; top: -2px; right: -3px; min-width: 15px; height: 15px; padding: 0 3px; box-sizing: border-box; border-radius: 8px; background: #14181c; color: #fff; font-family: inherit; font-size: 10px; line-height: 15px; font-weight: 700; font-style: normal; text-align: center; }
 .cv-space { flex: 1; min-width: 2px; }
 .cv-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--rec); flex: none; margin: 0 1px 0 4px; animation: cv-pulse 1s infinite alternate; }
 .cv-timer { font-variant-numeric: tabular-nums; font-weight: 600; font-size: 14px; color: var(--ink); min-width: 36px; }
@@ -51,8 +53,12 @@ body.over { --paper: #f3efe4; --paper-line: #d8d0bd; --paper-soft: #e7e0cf; }
 }
 
 /* Too narrow for all of it: chat-view.js, fit(). */
-.cv-row:not([data-tight="0"]) .spare, .cv-row:not([data-tight="0"], [data-tight="1"]) .spare-text, .cv-row:is([data-tight="3"], [data-tight="4"]) .cv-timer, .cv-row[data-tight="4"] .cv-pill[data-act="often"] .pic { display: none; }
-.cv-row[data-tight="4"] { gap: 3px; }
+.cv-row:not([data-tight="0"]) .spare, .cv-row:not([data-tight="0"], [data-tight="1"]) .spare-text, .cv-row:is([data-tight="3"], [data-tight="4"], [data-tight="5"]) .cv-timer, .cv-row:is([data-tight="4"], [data-tight="5"]) .cv-pill[data-act="often"] .pic { display: none; }
+.cv-row:is([data-tight="4"], [data-tight="5"]) { gap: 3px; }
+.cv-row[data-tight="5"] button { min-width: 31px; }
+.cv-row[data-tight="5"] .quiet { min-width: 25px; }
+.cv-row[data-tight="5"] .cv-pill { padding: 0 8px; }
+.cv-row[data-tight="5"] .cv-sources { padding: 0 7px !important; gap: 4px !important; }
 
 /* ---- what can be chosen */
 .cv-picker { padding: 8px 6px 4px; overflow: auto; }

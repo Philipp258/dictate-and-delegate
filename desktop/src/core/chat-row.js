@@ -129,7 +129,7 @@ function attach(out, host) {
 /** Each click takes one; how many things go along stands on it. */
 function camera(out, host) {
   if (!host.attached) out.push({ k: 'round', act: 'screenshot', icon: 'camera', title: tr('Take a screenshot') });
-  else out.push({ k: 'pill', act: 'screenshot', icon: 'camera', text: String(host.attached), title: tr('%1$d attached. Take another screenshot', host.attached), fill: COLORS.YOU, color: COLORS.ON });
+  else out.push({ k: 'round', act: 'screenshot', icon: 'camera', count: host.attached, title: tr('%1$d attached. Take another screenshot', host.attached), fill: COLORS.YOU, color: COLORS.ON });
 }
 
 /** One button goes through the sizes. talk: with an assistant, the bar comes after the whole chat. */

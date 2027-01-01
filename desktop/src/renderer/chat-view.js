@@ -94,7 +94,7 @@ class ChatView {
     this.fit();
   }
 
-  /** What goes first when the row is too narrow for all of it: the dot, the word beside a picture, the time, the clock's picture. No button does. */
+  /** What goes first when the row is too narrow for all of it: the dot, the word beside a picture, the time, the clock's picture, then some of the air in the buttons. No button does. */
   fit() {
     const { row } = this, state = row.querySelector('.cv-state');
     if (state) {
@@ -104,7 +104,7 @@ class ChatView {
       if (!text.classList.contains('end') && !text.classList.contains('muted') && cut()) state.classList.add('whole');
       if (!text.classList.contains('end') && !text.classList.contains('muted') && cut()) state.classList.add('long');
     }
-    for (let n = 0; n <= 4; n++) {
+    for (let n = 0; n <= 5; n++) {
       row.dataset.tight = n;
       if (row.scrollWidth <= row.clientWidth) return;
     }
@@ -136,7 +136,7 @@ class ChatView {
     if (b.k === 'sources') return void el.replaceChildren(pic('mic', 18), pic('sound', 18));
     if (b.k === 'robot') return void el.replaceChildren(h('span', { class: 'pic', svg: robot(b.image, 22), 'aria-hidden': 'true' }), ...(b.text ? [h('span', { class: 'word' }, b.text)] : []));
     const word = b.k === 'pill' ? b.text : this.over ? '' : b.word || '';
-    el.replaceChildren(pic(b.icon, 18), ...(word ? [h('span', { class: b.spareText ? 'word spare-text' : 'word' }, word)] : []));
+    el.replaceChildren(pic(b.icon, 18), ...(word ? [h('span', { class: b.spareText ? 'word spare-text' : 'word' }, word)] : []), ...(b.count ? [h('i', { class: 'cv-count' }, String(b.count))] : []));
   }
 
   // ---------------------------------------------------------------- what can be chosen

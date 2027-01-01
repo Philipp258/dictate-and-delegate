@@ -267,7 +267,7 @@ test('theCameraTakesOnePerClickAndWhatBecameOfItLeadsToTheList', () => {
     assert.equal(taken, 1);
     waiting.push({ id: 'f', name: 'Screenshot 1' });
     b.say('Screenshot added', false, 'attach');
-    assert.equal(camera().text, '1');
+    assert.equal(camera().count, 1);
     const line = asBar ? state(b) : b.state().line;
     assert.deepEqual([line.text, line.act], ['Screenshot added', 'attach']);
     b.act('attach');
