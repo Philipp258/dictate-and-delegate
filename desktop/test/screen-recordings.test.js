@@ -250,3 +250,17 @@ test('aBrokenLineIsTriedAgainAndSaid', async (t) => {
   await assert.rejects(links.need(ctx, 0).recording('n', f), /503/);
   links.TIMES.RECORDING_MS = 15 * 60_000;
 });
+
+test('what belongs to it is not in what the built-in assistant is told', () => {
+  const { messages } = require('../src/core/built-in');
+  const { Chat, Item } = require('../src/core/chat');
+  const c = new Chat();
+  for (const text of ['Before.', 'Kept back.', 'Now this.']) {
+    const i = Object.assign(new Item(), { who: 'ME', text });
+    if (text.startsWith('Kept')) i.held = 'v';
+    if (text.startsWith('Now')) i.request = 'r-1';
+    c.items.push(i);
+  }
+  const told = JSON.stringify(messages(c, 'r-1', () => '', []));
+  assert.ok(told.includes('Before.') && told.includes('Now this.') && !told.includes('Kept back.'), told);
+});

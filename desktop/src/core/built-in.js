@@ -59,6 +59,7 @@ function messages(chat, request, names, attached) {
   };
   let answered = null; // The message its last answer was for: a sentence and a text are one answer.
   for (const x of chat.items.slice(0, last + 1)) {
+    if ((x.held && !x.request) || x.screen) continue; // What belongs to a recording of the screen goes only with that.
     if (x.person()) {
       talk.push(x);
       continue;
