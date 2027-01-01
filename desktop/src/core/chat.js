@@ -52,6 +52,11 @@ class Item {
     this.dictated = '';
     /** Not said: it hands over the recording's sound. */
     this.sound = false;
+    /** Not said either: it hands over this recording of the screen. */
+    this.screen = '';
+    /** Said while this recording of the screen was made: it goes nowhere before you send that. screen-recordings.js' KEPT: you deleted it. lines: when in it what was said, [{ at, text }]. */
+    this.held = '';
+    this.lines = null;
 
     /** The message it was handed over in ("" none), and to whom. */
     this.request = '';
@@ -85,7 +90,8 @@ class Item {
   json() {
     const o = { who: this.who, at: this.at };
     if (this.number !== 0) o.number = this.number;
-    for (const k of ['text', 'lang', 'tr', 'trLang', 'trFailed', 'request', 'why', 'heard', 'title', 'dictated']) if (this[k]) o[k] = this[k];
+    for (const k of ['text', 'lang', 'tr', 'trLang', 'trFailed', 'request', 'why', 'heard', 'title', 'dictated', 'screen', 'held']) if (this[k]) o[k] = this[k];
+    if (this.lines) o.lines = this.lines;
     if (this.from >= 0) o.from = this.from;
     if (this.to >= 0) o.to = this.to;
     if (this.part > 0) o.part = this.part;
@@ -98,7 +104,8 @@ class Item {
 
   static from(o, id) {
     const i = new Item({ id, who: value(WHO, o.who, 'OTHER'), sent: value(SENT, o.sent, 'NO') });
-    for (const k of ['text', 'lang', 'tr', 'trLang', 'trFailed', 'request', 'why', 'heard', 'title', 'dictated']) i[k] = str(o[k]);
+    for (const k of ['text', 'lang', 'tr', 'trLang', 'trFailed', 'request', 'why', 'heard', 'title', 'dictated', 'screen', 'held']) i[k] = str(o[k]);
+    if (Array.isArray(o.lines)) i.lines = o.lines.filter((l) => l && typeof l === 'object').map((l) => ({ at: long(l.at), text: str(l.text) }));
     for (const k of ['job', 'sound', 'trWaits', 'insert', 'open', 'fresh']) i[k] = o[k] === true;
     i.at = long(o.at);
     i.number = long(o.number);
@@ -194,7 +201,7 @@ class Chat {
   }
 
   anyWords() {
-    return this.items.some((i) => i.person() && !blank(i.text));
+    return this.items.some((i) => i.person() && !i.screen && !blank(i.text));
   }
 
   /**
@@ -355,9 +362,14 @@ class Chat {
     return all;
   }
 
-  /** Everything said that wasn't handed to anyone yet. */
+  /** Everything said that wasn't handed to anyone yet. What belongs to a recording of the screen isn't among it: that goes only when you send it. */
   unsent() {
-    return this.items.filter((i) => i.person() && i.sent === 'NO' && !i.request && !blank(i.text));
+    return this.items.filter((i) => i.person() && i.sent === 'NO' && !i.request && !i.held && !blank(i.text));
+  }
+
+  /** What goes when you send this recording of the screen: everything you said and nobody has, in order. */
+  withScreen(id) {
+    return this.items.filter((i) => i.person() && i.sent === 'NO' && !i.request && (!i.held || i.held === id) && !blank(i.text));
   }
 }
 
@@ -373,7 +385,7 @@ function said(of, names, translations) {
     others = 0;
   const numbers = new Set();
   for (const i of of) {
-    if (i.who === 'ME') me += count(i.text);
+    if (i.who === 'ME' && !i.screen) me += count(i.text);
     if (i.who === 'OTHER') {
       others += count(i.text);
       numbers.add(i.number);
@@ -382,7 +394,7 @@ function said(of, names, translations) {
   const several = (me > 0 && others > 0) || numbers.size > 1;
   let b = '';
   for (const i of of) {
-    if (!i.person() || blank(i.text)) continue;
+    if (!i.person() || i.screen || blank(i.text)) continue;
     if (b) b += several || (translations && i.tr) ? '\n\n' : ' ';
     if (several) b += names(i) + ': ';
     b += i.text.trim();

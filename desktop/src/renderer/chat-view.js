@@ -13,6 +13,7 @@ class ChatView {
     this.data = new Map(); // key → the row as it was sent last.
     this.shown = new Map(); // key → its element.
     this.row = h('div', { class: 'cv-row', role: 'toolbar' });
+    this.strip = h('div', { class: 'cv-strip hidden' });
     this.picker = h('div', { class: 'cv-picker hidden' });
     this.tabs = h('div', { class: 'cv-tabs hidden', role: 'tablist' });
     this.head = h('div', { class: 'cv-head hidden' });
@@ -23,10 +24,11 @@ class ChatView {
     this.wasHead = '';
     this.wasTabs = '';
     this.wasPicker = '';
+    this.wasStrip = 'null';
     this.place = '';
     this.still = new Still(this.body, this.list);
     new ResizeObserver(() => requestAnimationFrame(() => this.fit())).observe(this.row);
-    for (const el of [this.row, this.picker, this.tabs, this.sheet]) el.addEventListener('click', (e) => this.click(e));
+    for (const el of [this.row, this.strip, this.picker, this.tabs, this.sheet]) el.addEventListener('click', (e) => this.click(e));
     // Files dropped anywhere on the window go along with what you give an assistant next.
     document.addEventListener('dragover', (e) => e.preventDefault());
     document.addEventListener('drop', (e) => {
@@ -65,6 +67,7 @@ class ChatView {
       this.place = '';
     }
     this.buttons(s.row);
+    this.screen(s.strip);
     this.pick(s.picker);
     this.tab(s.places.tabs);
     this.content(s);
@@ -135,8 +138,29 @@ class ChatView {
     if (b.k === 'state') return void el.replaceChildren(...(b.time ? [h('b', null, b.time, ...(b.every ? [h('i', null, pic('clock', 13), b.every)] : []), ...(b.computer ? [h('i', null, pic('sound', 13))] : []))] : []), h('span', { class: b.end ? 'end' : ['muted', 'bad'].includes(b.color) ? b.color : 'tinted' }, b.end ? '\u200e' + b.text + '\u200e' : b.text));
     if (b.k === 'sources') return void el.replaceChildren(pic('mic', 18), pic('sound', 18));
     if (b.k === 'robot') return void el.replaceChildren(h('span', { class: 'pic', svg: robot(b.image, 22), 'aria-hidden': 'true' }), ...(b.text ? [h('span', { class: 'word' }, b.text)] : []));
+    if (b.dot) return void el.replaceChildren(h('i', { class: 'cv-dot' }), h('span', { class: 'word' }, b.text));
     const word = b.k === 'pill' ? b.text : this.over ? '' : b.word || '';
     el.replaceChildren(pic(b.icon, 18), ...(word ? [h('span', { class: b.spareText ? 'word spare-text' : 'word' }, word)] : []), ...(b.count ? [h('i', { class: 'cv-count' }, String(b.count))] : []));
+  }
+
+  /** The recording of the screen that waits: what it is, Delete, Send. */
+  screen(s) {
+    const what = JSON.stringify(s || null);
+    if (what === this.wasStrip) return;
+    this.wasStrip = what;
+    this.strip.classList.toggle('hidden', !s);
+    if (!s) return void this.strip.replaceChildren();
+    const button = (act, text, title, more = {}) => h('button', { type: 'button', 'data-act': act, 'data-arg': JSON.stringify(s.id), title, ...more }, text);
+    if (s.choose) return void this.strip.replaceChildren(
+      h('span', { class: 'cv-strip-text' }, h('b', null, 'Send to:')),
+      ...s.choose.map((c) => h('button', { type: 'button', 'data-act': 'screenTo', 'data-arg': JSON.stringify(c.a), title: c.title, class: 'send' }, c.name)),
+      button('screenSend', 'Cancel', 'Not now'),
+    );
+    this.strip.replaceChildren(
+      h('span', { class: 'cv-strip-text', title: s.text + (s.note ? ' · ' + s.note : '') }, h('b', null, s.text), s.note ? ' · ' + s.note : ''),
+      button('screenDelete', 'Delete', 'Delete the video. Your words stay here'),
+      ...(s.send ? [button('screenSend', s.send, s.title, { class: 'send', disabled: s.sending })] : []),
+    );
   }
 
   // ---------------------------------------------------------------- what can be chosen

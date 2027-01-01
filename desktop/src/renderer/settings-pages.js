@@ -267,7 +267,7 @@ function permissionRows() {
   const asks = !S.mac && insert.ok && S.permissions.accessibility === 'denied';
   if (S.mac || insert.fix || asks) rows.push({ title: S.mac ? 'Accessibility' : 'Typing into other apps', value: insert.ok ? 'Allowed' : 'Not allowed', missing: !insert.ok, bad: !insert.ok, onclick: !insert.ok ? () => act(() => api('fix', 'insert')) : asks ? null : settings('accessibility') });
   // Asked for at the first screenshot; nothing is missing without it.
-  if (S.mac) rows.push({ title: 'Screen recording', value: S.permissions.screen === 'granted' ? 'Allowed' : 'Only for screenshots', onclick: settings('systemSound') });
+  if (S.mac) rows.push({ title: 'Screen recording', value: S.permissions.screen === 'granted' ? 'Allowed' : 'For screenshots and screen recordings', onclick: settings('systemSound') });
   return rows;
 }
 
@@ -275,7 +275,7 @@ function pagePermissions(root) {
   const rows = permissionRows(), { insert } = S.caps;
   explained(root, 'Permissions', [
     'The microphone is only used while you record.',
-    S.mac ? 'Accessibility is used for one thing only: to press ⌘V for you when you insert. It reads nothing on your screen. If it’s allowed there but Insert still copies, remove the app from that list with − and add it again. Screen recording is for the camera button, which takes one picture per click, and for the computer’s sound. macOS lets the app use it after you quit and open it again.' : rows[1] ? (insert.ok ? 'Typing into other apps is how Insert puts the text at the cursor.' : insert.why) : '',
+    S.mac ? 'Accessibility is used for one thing only: to press ⌘V for you when you insert. It reads nothing on your screen. If it’s allowed there but Insert still copies, remove the app from that list with − and add it again. Screen recording is for the camera button, which takes one picture per click, for the button beside it, which records the screen until you stop it, and for the computer’s sound. macOS lets the app use it after you quit and open it again.' : rows[1] ? (insert.ok ? 'Typing into other apps is how Insert puts the text at the cursor.' : insert.why) : '',
   ]);
   add(root, card('list gap-16', rows.map((x) => row(x))));
 }

@@ -281,3 +281,51 @@ test('theCameraTakesOnePerClickAndWhatBecameOfItLeadsToTheList', () => {
     assert.equal(camera(), undefined, 'only while it records');
   }
 });
+
+test('aRecordingOfTheScreenThatWaitsHasItsLineAndOnlyItsOwnButtonsActOnIt', () => {
+  const { b, s } = board({ asBar: false }), done = [];
+  Object.assign(b.hub, { sendScreen: (id, to) => done.push('send ' + id + (to ?? '')), deleteScreen: (id) => done.push('delete ' + id) });
+  const r = { offer: true, there: true, id: 'v', going: true, ms: 72_000, why: '', failed: false, to: [0], named: false, sending: false };
+  s.screen = r;
+  assert.equal(b.state().strip, null, 'not while it goes on');
+  s.screen = { ...r, going: false };
+  assert.deepEqual([b.state().strip.text, b.state().strip.note, b.state().strip.send], ['Screen recording · 1:12', '', 'Send']);
+  s.screen = { ...r, going: false, named: true, why: '10 minutes are the most.' };
+  assert.deepEqual([b.state().strip.note, b.state().strip.send], ['10 minutes are the most.', 'Send to Ada']);
+  s.screen = { ...r, going: false, failed: true };
+  assert.equal(b.state().strip.note, 'not sent');
+  b.act('screenSend', 'another');
+  b.act('screenDelete', 'another');
+  assert.deepEqual(done, []);
+  b.act('screenSend', 'v');
+  b.act('screenDelete', 'v');
+  assert.deepEqual(done, ['send a', 'delete a']);
+  s.screen = { ...r, going: false, to: [0, 1], named: true };
+  b.act('screenSend', 'v');
+  assert.deepEqual([done.length, b.state().strip.choose.map((c) => c.a)], [2, [0, 1]], 'with several who take it you say which');
+  b.act('screenTo', 1);
+  assert.deepEqual([done[2], b.state().strip.choose], ['send a1', null]);
+  s.screen = { ...r, going: false, to: [] };
+  assert.deepEqual([b.state().strip.send, b.state().strip.note], ['', 'No connected assistant takes screen recordings. It stays here.']);
+});
+
+test('whatBecameOfARecordingOfTheScreenIsSaidAsItIs', () => {
+  const { b, s, ask } = board({ asBar: false }), why = "The screen recording couldn't be looked at: no helper. Your assistant has your words and the video.";
+  const i = ask('THERE');
+  i.why = why;
+  const shown = () => JSON.stringify(b.state());
+  assert.match(shown(), /Ada waits: The screen/);
+  s.chat.add(Object.assign(new Item(), { who: 'ME', text: 'Screen recording · 0:05', at: 2, screen: 'v', request: 'q', handedTo: 0, sent: 'THERE', why }));
+  assert.ok(shown().includes(why));
+  assert.doesNotMatch(shown(), /waits: /);
+});
+
+test('whatBelongsToARecordingOfTheScreenSaysSo', () => {
+  const { b, s } = board({ asBar: false }), add = (text, held) => s.chat.add(Object.assign(new Item(), { who: 'ME', text, at: 1, held }));
+  add('Here.', 'v');
+  add('And here.', 'v');
+  const marks = () => b.state().places.chat.rows.map((r) => r.mark);
+  assert.deepEqual(marks(), ['', 'Goes with the screen recording']);
+  s.chat.items.forEach((i) => (i.held = '-'));
+  assert.equal(marks().at(-1), 'Not sent: the screen recording was deleted');
+});

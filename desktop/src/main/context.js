@@ -15,6 +15,7 @@ const { Profile } = require('../core/profile');
 const { Templates } = require('../core/templates');
 const { HistoryStore } = require('../core/history-store');
 const { Attachments, IMAGE_MAX_WIDTH, IMAGE_MAX_HEIGHT, JPEG_QUALITY } = require('../core/attachments');
+const { ScreenRecordings } = require('../core/screen-recordings');
 const { AudioArchive } = require('../core/audio-archive');
 const { linkTo } = require('./link-to');
 const { Cloud } = require('../core/cloud');
@@ -73,6 +74,8 @@ async function createContext({ log: baseLog } = {}) {
     attachments: dir('attachments'),
     /** The sound of recordings going on, or not written down to the end yet. */
     recordings: path.join(data, 'recordings'),
+    /** Videos of the screen that wait, or are on their way. */
+    screens: path.join(data, 'screen-recordings'),
     /** 1.2.0's one recording (core/old-data.js). */
     recording: path.join(data, 'recording.pcm'),
     callSounds: path.join(data, 'call-sounds'),
@@ -121,6 +124,7 @@ async function createContext({ log: baseLog } = {}) {
   const templates = new Templates({ prefs });
   const history = new HistoryStore(files.notes, { prefs });
   const attachments = new Attachments({ dir: files.attachments, toJpeg });
+  const screens = new ScreenRecordings({ dir: files.screens, log });
   const archive = new AudioArchive({ dir: files.audio, prefs });
   // Times, sizes and failures, for whoever looks after the app. main says later what counts as busy.
   const telemetryState = new FilePrefs(path.join(data, 'telemetry.json')), versionBefore = String(telemetryState.get('version', '') || '');
@@ -155,6 +159,7 @@ async function createContext({ log: baseLog } = {}) {
     history,
     attachments,
     archive,
+    screens,
     /** This computer, as an assistant's service and the cloud list it. */
     device,
     /** Set by main.js once there is one (core/hub.js). */

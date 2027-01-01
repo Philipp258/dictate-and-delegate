@@ -109,6 +109,7 @@ round. Keys and links aren't in it.
   On the phone, the button for the phone's sound is only there while no assistant is chosen: switch it on before
   choosing one; it stays on.
 - A screenshot is of the screen the pointer is on. On a Mac it needs macOS's permission for screen recording; on the phone, Accessibility. On Linux with Wayland the desktop asks each time which screen. On the phone, pages where a key, a password or a link is entered are in no screenshot; on the computer they are.
+- A recording of the screen (the button beside the camera in the small window) is of the screen the pointer is on, too, with the same permission on a Mac. It is a WebM, at most 2560 pixels wide, with at most 5 pictures a second. On Windows the small window isn't in it; newer macOS versions may show it all the same, and on Linux it is there. When the assistant has answered, the video is deleted here at once.
 - The small window's width is set at its sides, also folded; on the phone at the corner of the unfolded one.
 - Files are dropped on the window, chosen or pasted (the paper clip); there's no share menu to give the app something from.
 - While you speak over an answer, the Mac's own voice gets quieter and pauses like the others. The own voices of Android, Windows and Linux
@@ -122,6 +123,7 @@ npm ci
 npm test                                   # the logic, without a window
 scripts/e2e.sh flows                       # the real app without a screen, a WAV as microphone: dictate, insert, give, translate (Linux, Xvfb)
 scripts/e2e.sh talk                        # answers read aloud, the shortcuts
+DD_SCREEN=3024x1890 scripts/e2e.sh screen  # a recording of the screen; DD_SCREEN_PAGE=<page>, DD_SCREEN_SECONDS=60, DD_UI_OUT=<folder> keeps the video
 DD_UI_OUT=<folder> scripts/e2e.sh look     # pictures of every page; DD_UI_MODE=dark
 scripts/upgrade.sh                         # the update from 1.2.0 and the way back, with 1.2.0's own code
 node scripts/package.js --platform mac,windows,linux --arch arm64,x64 --dmg   # all packages, on Linux
@@ -131,3 +133,6 @@ node scripts/package.js --platform mac,windows,linux --arch arm64,x64 --dmg   # 
 way (shortcuts, insert, sound, keys, the icon), with `index.js` as the one description of it; `src/main/` the windows and
 what holds them together; `src/renderer/` what you see. See [CONVENTIONS.md](CONVENTIONS.md). `DD_FLAVOR=beta` makes an
 app of its own beside this one, with its own data.
+
+**The screen as a video.** `main/screen-recorder.js` opens a hidden window (`renderer/screen.js`) for each recording; it makes the video and hands over a piece every second, which `core/screen-recordings.js` writes at once to `screen-recordings/<id>.webm`, with what it is beside it. So a closed app loses nothing but the last moment, and at its next start the recording waits for Delete or Send (`Hub.recoverScreens`). What is said meanwhile is `held` in the chat: `Chat.unsent()` leaves it out, and only `Hub.sendScreen` takes it along (`withScreen`). Gaps are cut where a recording begins and ends. The video is brought there first, beside the other messages (`Link.recording`, tried again for 15 minutes); without it nothing goes, and the line is back with the reason at the message.
+

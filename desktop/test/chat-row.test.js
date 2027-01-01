@@ -60,3 +60,17 @@ test('withAnAssistantItStillSaysWhatTranslates', () => {
   s.view.into = '';
   assert.equal(how(s, looks, ['over'], '', 'Soniox'), 'Say “over” or click Send: it goes to Ada');
 });
+
+test('theScreenCanBeRecordedWhereAnAssistantTakesItAndTheButtonThenStopsThat', () => {
+  const looks = { offered: () => [0], robot: () => ({ image: 0, color: '#fff' }), name: () => 'Ada' };
+  const button = (screen, more = {}) => {
+    const s = { chat: new Chat(), view: { phase: 'RECORDING', assistant: 0, into: '', every: 0 }, recordedMs: 1000 };
+    return row(s, { over: true, keys: {}, screen, ...more }, looks).filter((b) => b.act === 'screen').map((b) => [b.k, b.arg, b.text, b.dim]);
+  };
+  assert.deepEqual(button(null), []);
+  assert.deepEqual(button({ offer: true, there: false }), [['round', true, undefined, false]]);
+  assert.deepEqual(button({ offer: true, there: true, going: true, ms: 72_000 }), [['pill', false, '1:12', undefined]]);
+  assert.deepEqual(button({ offer: true, there: true, going: false, ms: 1 }), [['round', true, undefined, true]], 'one at a time');
+  assert.deepEqual(button({ offer: true, there: false }, { over: false }), [], "the app's own window would be in the picture");
+  assert.deepEqual(button({ offer: true, there: true, going: true, ms: 1000 }, { bar: { text: 'Listening' } }), [['pill', false, '0:01', undefined]]);
+});

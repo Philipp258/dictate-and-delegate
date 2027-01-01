@@ -1527,3 +1527,133 @@ test('withTheComputersSoundAnotherServiceTakesOverWhenTheChosenOneLeavesVoicesTo
   s.phone(false);
   assert.equal(w.ear.renewed, 2);
 });
+
+// ---------------------------------------------------------------- while the screen is recorded
+// What is said then belongs to the recording of the screen: it goes when you send that, and never by itself.
+
+const video = (ms = 60_000) => ({ id: 'v', ms, from: 0 });
+
+test('whatIsSaidWhileTheScreenIsRecordedGoesNowhereByItself', () => {
+  s.choose(0);
+  say('Before it.');
+  s.screenBegins('v');
+  say('Here, this one, over.');
+  w.pass(60_000);
+  assert.deepEqual(w.handed, [], 'the send word sends nothing of it');
+  s.send();
+  w.pass(10);
+  assert.deepEqual(w.handed.map((t) => t.text), ['Before it.'], 'Send takes what was said before');
+  s.every(30);
+  say('And this.');
+  w.pass(120_000);
+  assert.equal(w.handed.length, 1, 'nor does the clock');
+  s.screenEnds('v');
+  w.pass(120_000);
+  s.stop();
+  s.drained(true);
+  w.pass(60_000);
+  assert.equal(w.handed.length, 1, 'nor Stop');
+  assert.deepEqual(items().filter((i) => i.held).map((i) => i.text), ['Here, this one, over.', 'And this.']);
+});
+
+test('sendingTheRecordingTakesItsWordsWithTheirTimes', () => {
+  s.choose(0);
+  say('Look.');
+  s.screenBegins('v');
+  say('Here.');
+  w.pass(5000);
+  say('And here.');
+  s.screenEnds('v');
+  say('That was it.');
+  s.sendsScreen(video(), 0);
+  w.pass(10);
+  const [t] = w.handed;
+  assert.equal(t.text, 'Look. Here. And here. That was it.');
+  assert.equal(t.screen.id, 'v');
+  assert.deepEqual(t.words, [{ at: 0, text: 'Here.' }, { at: 6000, text: 'And here.' }], 'by the clock: no sound came in between');
+  assert.equal(items().filter((i) => i.screen === 'v' && i.request === t.request).length, 1);
+  say('What now?');
+  s.send();
+  w.pass(10);
+  assert.equal(w.handed[1].text, 'What now?', 'the talk goes on as before');
+});
+
+test('theTimesCountFromTheVideosFirstPicture', () => {
+  s.choose(0);
+  noise(3000);
+  s.screenBegins('v', w.now - 2000); // It took that long to hear of it.
+  say('Here.');
+  s.screenEnds('v');
+  s.sendsScreen(video(), 0);
+  w.pass(10);
+  assert.deepEqual(w.handed[0].words, [{ at: 2000, text: 'Here.' }]);
+});
+
+test('aRecordingWithoutAWordIsSentToo', () => {
+  s.choose(0);
+  s.screenBegins('v');
+  noise(2000);
+  s.screenEnds('v');
+  s.sendsScreen(video(), 0);
+  w.pass(10_000); // It waits for words of the sound that isn't written down.
+  assert.deepEqual([w.handed.length, w.handed[0].text, w.handed[0].words], [1, '', []]);
+});
+
+test('withNobodyChosenItGoesToTheOneOnTheButton', () => {
+  s.screenBegins('v');
+  say('Here.');
+  s.screenEnds('v');
+  s.sendsScreen(video(), 1);
+  w.pass(10);
+  assert.deepEqual([w.handed[0].assistant, w.handed[0].text], [1, 'Here.']);
+});
+
+test('theTalkGoesOnWhileItWaits', () => {
+  s.choose(0);
+  s.screenBegins('v');
+  say('Here.');
+  s.screenEnds('v');
+  say('What time is it, over.');
+  w.pass(5000);
+  assert.deepEqual(w.handed.map((t) => t.text), ['What time is it']);
+  s.sendsScreen(video(), 0);
+  w.pass(10);
+  assert.equal(w.handed[1].text, 'Here.');
+});
+
+test('deletedItsWordsStayAndGoNowhereByThemselves', () => {
+  s.choose(0);
+  s.screenBegins('v');
+  say('Here.');
+  s.screenEnds('v');
+  s.screenIs('v', '-');
+  say('Something else.');
+  s.send();
+  w.pass(10);
+  assert.deepEqual(w.handed.map((t) => t.text), ['Something else.']);
+  assert.match(all(), /Here\./);
+});
+
+test('aStretchWithoutALiveServiceIsSplitWhereTheScreenRecordingBegins', () => {
+  s.choose(0);
+  w.better = 'Written down.';
+  noise(3000);
+  s.screenBegins('v');
+  noise(3000);
+  s.screenEnds('v');
+  s.lost(1000, 6000);
+  assert.equal(w.written, 2);
+  assert.deepEqual(items().map((i) => [i.from, i.to, i.held]), [[1000, 3000, ''], [3000, 6000, 'v']]);
+});
+
+test('anAnswerIsStillReadAloudAfterWordsThatAreKept', () => {
+  s.choose(0);
+  s.aloud(true);
+  s.screenBegins('v');
+  say('Here, this one.');
+  s.screenEnds('v');
+  ask('And what time is it?');
+  answer(w.handed[0].request, 1, 'Six.');
+  w.pass(3000);
+  assert.deepEqual(w.spoken.map((p) => p.text), ['Six.']);
+});

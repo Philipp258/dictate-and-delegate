@@ -6,7 +6,7 @@
 const box = document.getElementById('box');
 /** A second click right after it became the bar, or the text again, would hit another button than the one you see. */
 const SETTLE_MS = 400;
-let asBar = false, live = false, resized = -SETTLE_MS;
+let asBar = false, live = false, strip = false, resized = -SETTLE_MS;
 const act = (name, arg, more) => {
   if (performance.now() - resized < SETTLE_MS) return undefined;
   // Tried again, the bar's line says something else at once: a second click on it would bring the text back.
@@ -21,7 +21,7 @@ const corner = h('div', { class: 'corner', title: 'Drag to change the size', 'da
 const sides = ['w', 'e', 'sw', 'se'].map((to) => h('div', { class: 'side ' + to, 'data-size': to }));
 const open = h('button', { type: 'button', title: 'Open it in the app' }, pic('open', 16), h('span', null, 'Open'));
 const bottom = h('div', { class: 'bottom hidden' }, attach, grip, open, corner);
-box.append(view.row, line, view.tabs, view.picker, view.sheet, bottom, ...sides);
+box.append(view.strip, view.row, line, view.tabs, view.picker, view.sheet, bottom, ...sides);
 
 let said = null;
 line.addEventListener('click', () => said && said.act && act(said.act, said.arg));
@@ -46,9 +46,10 @@ dd.on('small', (s) => {
   }
   bottom.classList.toggle('hidden', !s.expanded || s.bar);
   box.classList.toggle('open', !!s.expanded);
-  if (s.bar !== asBar || (s.bar && s.live !== live)) resized = performance.now();
+  if (s.bar !== asBar || (s.bar && s.live !== live) || !!s.strip !== strip) resized = performance.now();
   asBar = s.bar;
   live = s.live;
+  strip = !!s.strip;
 });
 
 // ---------------------------------------------------------------- moving it, by hand: a frameless window

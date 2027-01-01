@@ -34,7 +34,7 @@ function every(seconds) {
 
 /**
  * The buttons. host: { over (the small window), expanded, bar (how it stands, as { text, color, act, arg, end },
- * when it has no text; else null), text (the text is in view), inserting, letGo, attached, keys: { stop, insert… } }. looks: { offered(), robot(a) → {image, color}, name(a) }.
+ * when it has no text; else null), text (the text is in view), inserting, letGo, attached, screen (hub.screen), screenStarts, keys: { stop, insert… } }. looks: { offered(), robot(a) → {image, color}, name(a) }.
  */
 function row(s, host, looks) {
   if (host.bar) return bar(s, host, looks);
@@ -49,6 +49,7 @@ function bar(s, host, looks) {
   out.push({ k: 'state', time: recording && !bad ? clock(s.recordedMs) : '', every: recording && v.every > 0 ? every(v.every) : '', computer: recording && !!s.computerSound, title: host.bar.text, act: 'show', ...host.bar });
   if (recording) {
     camera(out, host);
+    screen(out, host);
     out.push(send(v, host, looks));
   }
   else if (!v) out.push(more(who, looks));
@@ -77,6 +78,7 @@ function live(s, host, looks) {
   out.push({ k: 'round', act: 'translate', arg: !on, icon: 'globe', word: chosen ? '' : on ? tr('Translating') : tr('Translate'), title: on ? tr('Translation is on. Switch it off') : tr('Translate'), fill: on ? COLORS.TRANSLATION : '', color: on ? COLORS.ON : '', on });
   if (host.over) camera(out, host);
   else attach(out, host);
+  screen(out, host);
   out.push({ k: 'space' });
   if (!chosen) robots(out, looks, 'choose', !host.over, host.over);
   else {
@@ -132,6 +134,13 @@ function camera(out, host) {
   else out.push({ k: 'round', act: 'screenshot', icon: 'camera', count: host.attached, title: tr('%1$d attached. Take another screenshot', host.attached), fill: COLORS.YOU, color: COLORS.ON });
 }
 
+/** Records the screen, and ends that. The app's own window has it only while it goes on: it would be in the picture itself. */
+function screen(out, host) {
+  const s = host.screen;
+  if (s && s.there && s.going) return void out.push({ k: 'pill', act: 'screen', arg: false, dot: true, text: clock(s.ms), title: tr('The screen is being recorded. Stop that'), on: true });
+  if (s && s.offer && host.over) out.push({ k: 'round', act: 'screen', arg: true, icon: 'record', title: tr('Record the screen'), wait: host.screenStarts, dim: s.there });
+}
+
 /** One button goes through the sizes. talk: with an assistant, the bar comes after the whole chat. */
 function windowButtons(out, host, talk = false) {
   if (!host.over) return out;
@@ -144,6 +153,7 @@ function windowButtons(out, host, talk = false) {
 /** How what you say gets to the assistant that is chosen, while something is there to send; "" else. by: what translates meanwhile. */
 function how(s, looks, sendWords, sendKey, by = '') {
   const v = s.view;
+  if (v && v.phase === 'RECORDING' && s.screen && s.screen.going) return tr('What you say now goes with the screen recording, when you send that');
   if (!v || v.assistant === NOBODY || v.phase !== 'RECORDING') return '';
   if (v.sending) return tr('Sending…');
   if (!v.live && !s.chat.unsent().length) return '';

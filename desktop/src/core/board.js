@@ -6,10 +6,12 @@
 // shell: { copy(text), insert(text, earlier) → { ok, say, inserted }, start({ assistant, goOn, aloud }),
 //   computerSound(on), open(id): in the app's window, attached() → [{ id, name }], detach(id),
 //   pasteCopied(), chooseFiles(), autoInsert(), asBar(want): whether the small window is a bar; with want it is kept,
+//   screen(on): records the screen, screenStarts(): it is about to,
 //   keys() → { stop, send, insert }, serviceName(service) }
 
 const { EventEmitter } = require('events');
 const { NOBODY, BUILT_IN, YOU, HEARD } = require('./chat');
+const screenRecordings = require('./screen-recordings');
 const { Places, SAID, saying } = require('./places');
 const { row, withWhom, how, translating, every, EVERY, COLORS } = require('./chat-row');
 const talkAccess = require('./talk-access');
@@ -132,7 +134,7 @@ class Board extends EventEmitter {
     if (s.view) this.talk = s.view.assistant !== NOBODY;
     else if (!this.talk) this.wantsBar = false; // Its text is in view: it stays there when an assistant gets it.
     const bar = this.wantsBar && this.talk;
-    const host = { over: this.over, wide: true, expanded: this.expanded, bar: bar ? this.standing(s) : null, text: !!places.sheet, inserting: this.inserting, letGo: this.letGo, attached: attached.length, keys };
+    const host = { over: this.over, wide: true, expanded: this.expanded, bar: bar ? this.standing(s) : null, text: !!places.sheet, inserting: this.inserting, letGo: this.letGo, attached: attached.length, screen: s.screen, screenStarts: !!(this.shell.screenStarts && this.shell.screenStarts()), keys };
     const out = {
       id: s.id,
       live: !!s.view,
@@ -141,6 +143,7 @@ class Board extends EventEmitter {
       row: row(s, host, this.looks()),
       places,
       picker: this.pick(s, attached),
+      strip: this.strip(s.screen),
       expanded: this.expanded,
       bar,
     };
@@ -154,6 +157,13 @@ class Board extends EventEmitter {
     // One bubble of a long chat grows, the others stand there already: only what changed goes to the window.
     for (const part of [places.sheet, places.chat]) if (part) part.rows = part.rows.map((r) => this.once(r));
     return out;
+  }
+
+  /** The recording of the screen that waits for you: Delete or Send, nothing else. */
+  strip(r) {
+    if (!r || !r.there || r.going) return null;
+    const h = this.hub, one = r.to.length === 1 ? h.name(r.to[0]) : '', note = !r.to.length ? tr('No connected assistant takes screen recordings. It stays here.') : r.failed ? tr('not sent') : r.why;
+    return { id: r.id, text: screenRecordings.title(r), note, send: !r.to.length ? '' : r.sending ? tr('Sending…') : one && r.named ? tr('Send to %1$s', one) : tr('Send'), sending: r.sending, title: one ? tr('Send it to %1$s, with what you said', one) : tr('Send it, with what you said'), choose: this.choosing === r.id && r.to.length > 1 && !r.sending ? r.to.map((a) => ({ a, name: h.name(a), title: tr('Send to %1$s', h.name(a)) })) : null };
   }
 
   once(r) {
@@ -303,6 +313,7 @@ class Board extends EventEmitter {
     if (answered) return { text: tr('%1$s answered. Show it', h.name(answered)), color: h.robot(answered.number).color, act: 'toChat' };
     if (!v) return muted(s.chat.anyWords() ? tr("Stopped. It's in the history.") : this.hint(s));
     if (named) return muted(rest.text);
+    if (s.screen && s.screen.going) return muted(how(s, this.looks(), [], ''));
     return muted(s.instead || this.translating(s) || tr('Listening'));
   }
 
@@ -356,6 +367,24 @@ class Board extends EventEmitter {
         break;
       case 'screenshot':
         if (live) this.shell.screenshot();
+        break;
+      case 'screen':
+        if (live) this.shell.screen(!!arg);
+        break;
+      // arg: the one you saw; another one isn't meant.
+      case 'screenSend':
+        if (!s.screen || s.screen.id !== arg) break;
+        if (s.screen.to.length > 1) this.choosing = this.choosing === arg ? '' : arg;
+        else h.sendScreen(id);
+        this.emit('change');
+        break;
+      case 'screenTo':
+        this.choosing = '';
+        if (s.screen && s.screen.to.includes(arg)) h.sendScreen(id, arg);
+        this.emit('change');
+        break;
+      case 'screenDelete':
+        if (s.screen && s.screen.id === arg) h.deleteScreen(id);
         break;
       case 'allowScreen':
         this.shell.allowScreen();
@@ -542,7 +571,7 @@ class Board extends EventEmitter {
   idle() {
     const s = this.id ? this.hub.of(this.id) : null;
     if (!s || s.view) return false;
-    const waits = s.writing || this.inserting || !!s.problem || s.chat.items.some((i) => person(i) && ['SENDING', 'THERE', 'FAILED'].includes(i.sent));
+    const waits = !!(s.screen && s.screen.there) || s.writing || this.inserting || !!s.problem || s.chat.items.some((i) => person(i) && ['SENDING', 'THERE', 'FAILED'].includes(i.sent));
     const inserted = this.inserted !== null && this.message && !this.message.bad;
     return this.clock() - this.touched >= (waits ? WAIT_MS : inserted ? INSERTED_MS : IDLE_MS);
   }

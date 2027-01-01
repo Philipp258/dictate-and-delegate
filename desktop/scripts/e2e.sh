@@ -7,7 +7,7 @@ name=${1:-dictation}
 tmp=$(mktemp -d)
 python3 scripts/make-test-wav.py "$tmp/mic.wav" "${DD_WAV_SECONDS:-6}" "${DD_WAV_PATTERN:-dictation}"
 exec 3>"$tmp/display"
-Xvfb -displayfd 3 -screen 0 1440x900x24 -nolisten tcp >/dev/null 2>&1 &
+Xvfb -displayfd 3 -screen 0 "${DD_SCREEN:-1440x900}x24" -nolisten tcp >/dev/null 2>&1 &
 xvfb=$!
 app=
 # Also when it is broken off: the app with all its helper processes (its own group), then the display.
@@ -20,6 +20,8 @@ clean() {
 trap clean EXIT
 trap 'exit 130' INT TERM HUP
 for _ in $(seq 300); do [ -s "$tmp/display" ] && break; sleep 0.1; done
+# It records the screen: the test makes the microphone up itself.
+[ "$name" != screen ] || export DD_REAL_SCREEN=1
 export DISPLAY=":$(cat "$tmp/display")"
 # Output to a file, not a pipe: Chromium's helper processes can outlive the app and hold a pipe open.
 status=0

@@ -10,13 +10,14 @@ const { OpenRouter } = require('../../src/core/openrouter');
 const { Profile } = require('../../src/core/profile');
 const { HistoryStore } = require('../../src/core/history-store');
 const { Attachments } = require('../../src/core/attachments');
+const { ScreenRecordings } = require('../../src/core/screen-recordings');
 const { AudioArchive } = require('../../src/core/audio-archive');
 
 /** t: the test, which removes the folder at its end; o: { prefs, vault, dir, transcribe, ...ctx's own }. */
 function app(t, { prefs = {}, vault = { openrouterKey: 'k' }, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dd-app-')), transcribe = null, ...more } = {}) {
   const heard = [];
   const ctx = {
-    files: { data: dir, link: path.join(dir, 'link.json') },
+    files: { data: dir, link: path.join(dir, 'link.json'), screens: path.join(dir, 'screen-recordings') },
     prefs: prefs instanceof MemoryPrefs ? prefs : new MemoryPrefs(prefs),
     vault: vault instanceof MemoryVault ? vault : new MemoryVault(vault),
     version: '9.9.9',
@@ -33,6 +34,7 @@ function app(t, { prefs = {}, vault = { openrouterKey: 'k' }, dir = fs.mkdtempSy
   ctx.profile = new Profile(ctx.prefs);
   ctx.history = new HistoryStore(path.join(dir, 'notes'), { prefs: ctx.prefs });
   ctx.attachments = new Attachments({ dir: path.join(dir, 'attachments') });
+  ctx.screens = new ScreenRecordings({ dir: ctx.files.screens, log: ctx.log });
   ctx.archive = new AudioArchive({ dir: path.join(dir, 'audio'), prefs: ctx.prefs });
   t.after(async () => {
     require('../../src/core/outbox').stop(ctx);

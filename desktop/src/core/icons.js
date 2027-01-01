@@ -4,6 +4,10 @@
 // (evenOdd: with that rule). The colour is the one of the text around it.
 
 const ICONS = Object.freeze({
+  record: [
+    { d: 'M4 4.5h16a1.500 1.500 0 0 1 1.500 1.500v10a1.500 1.500 0 0 1 -1.500 1.500H4a1.500 1.500 0 0 1 -1.500 -1.500V6a1.500 1.500 0 0 1 1.500 -1.500zM8 21h8', stroke: 2 },
+    { d: 'M9 11a3 3 0 1 0 6 0a3 3 0 1 0 -6 0z', fill: true },
+  ],
   aloud: [
     { d: 'M4 5h12a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H9l-4 3.5V16H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM21 8.5a5 5 0 0 1 0 4.5', stroke: 2 },
   ],

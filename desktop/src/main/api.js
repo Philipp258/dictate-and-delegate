@@ -174,6 +174,7 @@ function createMethods(ctx, shell) {
     if (status === 'no speech') return { text: tr('No speech recognized'), bad: false };
     if (chat) {
       if (chat.items.some((i) => i.sent === 'FAILED')) return { text: tr('Not sent or not answered'), bad: true };
+      if (ctx.screens.of(e.id()) && !chat.items.some((i) => i.screen && i.sent !== 'FAILED')) return { text: tr('Screen recording not sent'), bad: false };
       if (chat.items.some((i) => i.who === 'GAP')) return { text: tr("Part of it isn't written down"), bad: true };
       return { text: chat.items.some((i) => i.sent === 'SENDING') ? tr('On its way') : '', bad: false };
     }
@@ -297,6 +298,7 @@ function createMethods(ctx, shell) {
     out.push(tr("Translating, the built-in assistant, reading aloud and what's written down afterwards go to the models you chose, %1$s.", on ? tr('through the cloud') : hasKey(anthropic.KEY) ? tr('through OpenRouter, the built-in assistant to Anthropic') : tr('through OpenRouter')));
     for (const a of assistants.ready(ctx)) out.push(tr('What you give %1$s goes to %2$s, over one encrypted connection.', assistants.name(ctx, a), link().host(ctx, a)));
     out.push(tr('Your recordings, texts and settings are kept on %1$s, %3$s. Your keys: %2$s.', platform.computer, platform.caps().keys.how, prefs.get('retainAudio', true) === false ? tr('the sound only until it is written down') : tr('the sound for 7 days')));
+    if (ctx.screens.all.size || assistants.ready(ctx).some((x) => link().accepts(ctx, x, 'recording'))) out.push(tr('The screen is recorded only while the button beside the camera shows a red dot. The video stays here until you send or delete it, and is deleted once it was answered.'));
     return out;
   }
 
@@ -943,6 +945,8 @@ function createMethods(ctx, shell) {
       for (const d of [files.recordings, writer().recordings(ctx), files.callSounds, files.callRecordings]) go(tr('the sound'), () => empty(d));
       for (const d of [files.notes, files.transcripts, files.meetingPages]) go(tr('the history'), () => empty(d));
       go(tr('attachments'), () => attachments.deleteAll());
+      go(tr('screen recordings'), () => [...ctx.screens.all.keys()].forEach((id) => ctx.screens.remove(id)));
+      go(tr('screen recordings'), () => empty(files.screens));
       go(tr('keys'), () => (vault.names ? vault.names() : [openrouter.KEY, anthropic.KEY, talkAccess.SONIOX_KEY, talkAccess.VERCEL_KEY, cloudLib.TOKEN, 'assemblyaiKey', 'elevenlabsKey', 'templates', 'transcript', 'progress', 'linkKey', 'a2.linkKey']).forEach((k) => vault.remove(k)));
       for (const f of [files.handsFreeLog, files.netLog, files.windowLog, files.log, files.link, path.join(files.data, 'vault.json'), path.join(files.data, 'typing-consent.json'), path.join(files.data, 'vault-keychain-unmoved.json')]) go(tr('logs'), () => fs.rmSync(f, { force: true }));
       go(tr('technical data'), () => ctx.telemetry.clear(true));

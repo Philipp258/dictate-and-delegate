@@ -32,7 +32,7 @@
 //
 // Its records, as plain objects:
 //   want    { into, theirs }              a translation into a language ("" none), and of that into another ("" none)
-//   turn    { request, assistant, text, several, auto, aloud, at, missed }   auto: it went by itself, by the clock
+//   turn    { request, assistant, text, several, auto, aloud, at, missed, screen, words }   auto: it went by itself, by the clock; screen: the recording of the screen it goes with ({ id, … }, null none), words: what was said in that, [{ at, text }]
 //   missed  { from, number, upTo }        from: whose answer; upTo: the words that were heard, "" none
 //   piece   { item, request, from, number, text, since }   a part of an answer to read aloud
 //   live    { who, number, text, lang, tr, on }   words still being recognised; on: the bubble they go on in, 0 for one of their own
@@ -43,6 +43,7 @@ const markdown = require('./markdown');
 const sendWord = require('./send-word');
 const words = require('./words');
 const { SEND_AT } = require('./jev');
+const { stretches, wordsOf, title } = require('./screen-recordings');
 const { BYTES_PER_MS } = require('./live-speech');
 
 /** What the window shows; its chat is a copy. phase: "RECORDING", "ENDING", "OVER"; line: SpeechLine's state. */
@@ -123,6 +124,12 @@ class ChatSession {
     this.version = 0;
     this.sendAsked = this.sendAuto = this.sendWord = false;
     this.sendAskedAt = 0;
+    /** The recording of the screen that was asked to be sent, and to whom; null none. */
+    this.sendScreen = null;
+    /** Recordings of the screen made in this one: { id (held, in chat.js), from, to, at }, by the sound's ms. */
+    this.screens = [];
+    /** About where the words being recognised began, ms. */
+    this.liveFrom = 0;
     /** What was said up to here belongs to it, ms. */
     this.sendUpTo = 0;
     this.insteadOfIt = '';
@@ -200,7 +207,8 @@ class ChatSession {
       into: this.want.into,
       theirs: this.otherSoFar(),
       speaking: this.speaking !== null,
-      sending: this.sendAsked,
+      sending: this.sendAsked && !this.sendScreen,
+      sendingScreen: this.sendAsked && !!this.sendScreen,
       notice: this.notice,
     });
   }
@@ -267,7 +275,7 @@ class ChatSession {
       this.assistant = which;
       this.notice = '';
       if (which === NOBODY) {
-        this.sendAsked = false;
+        if (!this.sendScreen) this.sendAsked = false;
         this.seconds = 0;
         this.quiet('');
       }
@@ -297,6 +305,64 @@ class ChatSession {
 
   send() {
     this.parts.run(() => this.ask(false, false));
+  }
+
+  // The screen: what is said while it is recorded stays here until you send that recording.
+
+  /** It is recorded since then. Returns where that is in the sound, ms. */
+  screenBegins(id, at = this.parts.now()) {
+    const from = Math.max(0, Math.trunc(this.hearing.length() - (this.parts.now() - at)));
+    this.screens.push({ id, from, to: Infinity, at });
+    this.parts.run(() => this.changed(true));
+    return from;
+  }
+
+  /** No more. Returns where that is. */
+  screenEnds(id) {
+    const s = this.screens.find((x) => x.id === id), to = Math.trunc(this.hearing.length());
+    if (!s) return to;
+    if (s.to === Infinity) s.to = to;
+    this.parts.run(() => this.changed(true));
+    return s.to;
+  }
+
+  /** What was said in it belongs to this from now on: "" goes along with what you send next, KEPT goes with nothing by itself. */
+  screenIs(id, held) {
+    this.parts.run(() => {
+      for (const s of this.screens) if (s.id === id) s.id = held;
+      if (this.live && this.live.held === id) this.live.held = held;
+      for (const i of this.chat.items) if (i.held === id && !i.request) i.held = held;
+      this.changed(true);
+    });
+  }
+
+  /** You send this recording of the screen ({ id, ms … }), with everything you said and nobody has yet. */
+  sendsScreen(rec, to) {
+    this.parts.run(() => {
+      if (this.phase !== 'RECORDING') return;
+      this.sendScreen = { rec, to };
+      this.ask(false, false);
+    });
+  }
+
+  /** Asked to be sent, and not gone yet: it isn't. */
+  keepsScreen() {
+    if (!this.sendScreen) return;
+    this.sendScreen = null;
+    this.sendAsked = false;
+    this.changed(false);
+  }
+
+  /** The recording of the screen that a stretch of the sound belongs to, "" none. A word that begins as it starts or stops doesn't count. */
+  heldAt(from, to) {
+    const s = this.screens.filter((x) => Math.min(to, x.to) - Math.max(from, x.from) > Math.min(200, (to - from) / 2)).pop();
+    return s ? s.id : '';
+  }
+
+  /** Where in the video a stretch that began there is, ms. By the clock: when the microphone stood still meanwhile, the sound is shorter than the video. */
+  atInScreen(held, from) {
+    const s = this.screens.find((x) => x.id === held);
+    return s ? Math.max(0, Math.round(this.parts.now() - (this.hearing.length() - from) - s.at)) : 0;
   }
 
   stop() {
@@ -381,12 +447,14 @@ class ChatSession {
       who = person === 1 ? 'ME' : 'OTHER';
     const { live, chat } = this;
     const same = live !== null && live.who === who && live.number === number;
+    if (live === null) this.liveFrom = Math.max(0, end - 1000);
+    const held = (live && live.held) || this.heldAt(this.liveFrom, end);
     // Services take back their last words and bring them again a moment later: on screen they stay meanwhile.
     if (same && !tr && !live.tr && words.begins(live.text, text)) text = live.text;
     let on = same ? (live.on === 0 ? null : chat.get(live.on)) : this.goesOn(who, number, this.parts.now() - this.lastWordAt);
-    if (on && (on !== chat.last() || !this.isOpen(on, who, number) || (this.want.into && (on.trWaits || on.trFailed || on.lang !== lang)))) on = null;
+    if (on && (on.held !== held || on !== chat.last() || !this.isOpen(on, who, number) || (this.want.into && (on.trWaits || on.trFailed || on.lang !== lang)))) on = null;
     const more = live === null || live.text !== text;
-    this.live = { who, number, text, lang, tr, on: on ? on.id : 0 };
+    this.live = { who, number, text, lang, tr, on: on ? on.id : 0, held };
     this.calm = this.calmed(live === null ? null : this.calm);
     if (more) this.wasSaid(text);
     this.changed(false);
@@ -430,7 +498,7 @@ class ChatSession {
 
   /** The last bubble, when it's this speaker's and nobody has it yet. */
   isOpen(last, who, number) {
-    return last !== null && last.who === who && last.part === this.part && last.number === number && !last.request && last.sent === 'NO' && last.at > 0 && this.lastLineAt > 0;
+    return last !== null && last.who === who && last.part === this.part && last.number === number && (!last.held || last.at > this.lastHandAt) && !last.request && last.sent === 'NO' && last.at > 0 && this.lastLineAt > 0;
   }
 
   /** The bubble that words after such a pause go on in, null for a new one. */
@@ -476,7 +544,10 @@ class ChatSession {
       translating = this.want.into !== '';
     // Where its words were shown while they came, there the line stays.
     const seen = was !== null && was.who === who && was.number === number;
+    const since = from >= 0 ? from : was ? this.liveFrom : Math.max(0, surely - 1000);
+    const held = (from < 0 && was && was.held) || this.heldAt(since, Math.max(surely, since + 1));
     const goesOn =
+      !!last && last.held === held &&
       (seen
         ? this.isOpen(last, who, number) && last.id === was.on
         : this.goesOn(who, number, !last || last.to < 0 || l.startMs < 0 ? now - this.lastWordAt : from - last.to) !== null) &&
@@ -487,7 +558,8 @@ class ChatSession {
       item.text += ' ' + text;
       if (tr) item.tr += ' ' + tr;
       item.to = Math.max(item.to, surely);
-    } else item = this.chat.add(new Item({ who, number, text, lang: l.lang, tr, at: now, from, part: this.part, to: surely }));
+    } else item = this.chat.add(new Item({ who, number, text, lang: l.lang, tr, at: now, from, part: this.part, to: surely, held }));
+    if (held) item.lines = [...(goesOn ? item.lines || [] : []), { at: this.atInScreen(held, since), text }];
     this.lastLineAt = now;
     if (translating) this.translated(item, l.lang, text);
     this.wasSaid(l.text);
@@ -587,15 +659,16 @@ class ChatSession {
   /** No connection got this sound: it's marked, and written down in one go as soon as that works. */
   lost(from, to) {
     this.parts.run(() => {
-      const gap = this.gap(from, to).id;
+      const gaps = this.gap(from, to);
       this.changed(true);
       this.parts.log('chat: ' + Math.trunc((to - from) / 1000) + ' s of sound had no live service; written down from the recording');
-      this.parts.writeDown(from, to, 120_000, (text) => this.parts.run(() => this.filled(gap, text)));
+      for (const g of gaps) this.parts.writeDown(g.from, g.to, 120_000, (text) => this.parts.run(() => this.filled(g.id, text)));
     });
   }
 
+  /** One for what belongs to a recording of the screen, and one for the rest. */
   gap(from, to) {
-    return this.chat.add(new Item({ who: 'GAP', at: this.parts.now(), part: this.part, from, to }));
+    return stretches(from, to, this.screens).map((s) => this.chat.add(new Item({ who: 'GAP', at: this.parts.now(), part: this.part, ...s })));
   }
 
   filled(gap, text) {
@@ -753,7 +826,7 @@ class ChatSession {
 
   unsentText() {
     const all = this.chat.unsent().map((i) => i.text);
-    if (this.live) all.push(this.live.text);
+    if (this.live && !this.live.held) all.push(this.live.text);
     return all.join(' ');
   }
 
@@ -924,7 +997,7 @@ class ChatSession {
    * word: the send word did it; insteadOfIt: what the live text wrote for it, "" nothing else.
    */
   ask(auto, word, insteadOfIt = '') {
-    if (this.assistant === NOBODY || this.phase !== 'RECORDING') return;
+    if (this.phase !== 'RECORDING' || (this.assistant === NOBODY && !this.sendScreen)) return;
     this.notice = '';
     this.sendAsked = true;
     this.sendAuto = auto;
@@ -982,7 +1055,8 @@ class ChatSession {
       if (!this.sendAsked) return;
     }
     this.sendAsked = false;
-    this.handOver(this.sendAuto);
+    if (this.sendScreen) this.handScreen();
+    else this.handOver(this.sendAuto);
   }
 
   handOver(auto) {
@@ -1014,6 +1088,23 @@ class ChatSession {
     if (to === BUILT_IN) this.there(request); // It's in the app itself: handed over is there.
   }
 
+  /** The recording of the screen, with what you said: also when that is nothing. */
+  handScreen() {
+    const { rec, to } = this.sendScreen, now = this.parts.now();
+    this.sendScreen = null;
+    this.lastHandAt = now;
+    this.handedMs = this.slow() ? Math.max(this.sendUpTo, this.hearing.written()) : this.hearing.length();
+    this.version++;
+    const of = this.chat.withScreen(rec.id), request = this.id + '-' + ++this.turns;
+    this.handedText = of.map((i) => i.text).join(' ');
+    of.push(this.chat.add(new Item({ text: title(rec), sound: true, screen: rec.id, at: now, part: this.part })));
+    for (const i of of) Object.assign(i, { request, handedTo: to, sent: 'SENDING' });
+    this.newest = request;
+    const words = wordsOf(rec, of);
+    this.screenIs(rec.id, ''); // What of it isn't written down yet goes along with what you send next.
+    this.hand(request, to, of, false, rec, words);
+  }
+
   /**
    * The send word isn't part of the message, nor is what the live text wrote for it: insteadOfIt.
    * Anything else at the end was said after it.
@@ -1025,11 +1116,11 @@ class ChatSession {
     return sendWord.endsWith(text, [this.insteadOfIt]) ?? text.trim();
   }
 
-  hand(request, to, of, auto) {
+  hand(request, to, of, auto, screen = null, words = []) {
     const missed = this.notHeard.filter((m) => m.from === to);
     this.notHeard = this.notHeard.filter((m) => m.from !== to);
     this.changed(true);
-    this.parts.hand({ request, assistant: to, text: said(of, english, true), several: of.some((i) => i.who === 'OTHER'), auto, aloud: this.isAloud, at: of[0].at, missed });
+    this.parts.hand({ request, assistant: to, text: said(of, english, true), several: of.some((i) => i.who === 'OTHER'), auto, aloud: this.isAloud, at: of[0].at, missed, screen, words });
   }
 
   // ------------------------------------------------------------------ what comes back
@@ -1090,7 +1181,7 @@ class ChatSession {
     const every = this.seconds * 1000;
     if (every > 0 && this.assistant !== NOBODY && !this.sendAsked && this.parts.now() - this.lastHandAt >= every) {
       // In the middle of a sentence it waits a little for its end.
-      if (!this.chat.unsent().length && !this.live) this.lastHandAt = this.parts.now();
+      if (!this.chat.unsent().length && (!this.live || this.live.held)) this.lastHandAt = this.parts.now();
       else if (!this.live || this.parts.now() - this.lastHandAt >= every + Math.min(10_000, every / 2)) this.ask(true, false);
     }
     if (this.seconds > 0 || this.toSpeak.length || this.speaking || this.paused) this.tick();
@@ -1168,7 +1259,8 @@ class ChatSession {
   /** Your words since you last handed something over. */
   wordsSince() {
     let n = 0;
-    for (const i of this.chat.unsent()) if (i.who === 'ME') n += words.real(i.text);
+    // What is kept for a recording of the screen counts as long as it is the newest: later answers are to be heard.
+    for (const i of this.chat.items) if (i.who === 'ME' && !i.sound && i.sent === 'NO' && !i.request && (!i.held || i.at > this.lastHandAt)) n += words.real(i.text);
     if (this.live && this.live.who === 'ME') n += words.real(this.live.text);
     return n;
   }

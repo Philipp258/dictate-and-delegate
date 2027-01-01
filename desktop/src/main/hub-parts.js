@@ -64,7 +64,7 @@ function left(code, detail) {
 }
 
 /** microphone { reopen(call), close() }; problem({ id, title, text }); resolved(id). */
-function hubParts(ctx, { audio, microphone, problem, resolved }) {
+function hubParts(ctx, { audio, microphone, problem, resolved, stopScreen }) {
   const writer = require('../core/writer');
   const { Speaker } = require('../core/speaker');
   const soundFile = require('../core/sound-file');
@@ -98,6 +98,8 @@ function hubParts(ctx, { audio, microphone, problem, resolved }) {
     generation: (id) => new Voice({ vault: ctx.vault, prefs: ctx.prefs, fetch: ctx.fetch }).generation(id),
     attachments: ctx.attachments,
     archive: ctx.archive,
+    screens: ctx.screens,
+    stopScreen,
     soundFile: { ...soundFile, length: (id) => soundFile.length(ctx, id), make: (id) => soundFile.make(ctx, id) },
     assistantName: (a) => assistants.name(ctx, a),
     offered: () => robots.offered(ctx),
