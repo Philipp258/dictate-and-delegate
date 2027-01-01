@@ -1785,6 +1785,31 @@ public class ChatSessionTest {
   }
 
   @Test
+  public void anOverSaidJustBeforeTheScreenIsRecordedStillSends() {
+    justBefore("This one is done, over.");
+  }
+
+  @Test
+  public void anOverMisheardJustBeforeTheScreenIsRecordedStillSends() {
+    justBefore("This one is done, or");
+  }
+
+  private void justBefore(String live) {
+    s.choose(0);
+    w.sound = "This one is done. Over.";
+    say(live);
+    w.pass(300);
+    s.screen("film", w.ear.length);
+    for (int i = 0; i < 6; i++) say("Now look at this.");
+    w.pass(5000);
+    assertEquals(1, w.handed.size());
+    assertTrue(texts().get(0), texts().get(0).startsWith("This one is done") && !texts().get(0).contains("over") && !texts().get(0).contains("look"));
+    s.screenOver("film", w.ear.length);
+    w.pass(60_000);
+    assertEquals("what was said in it waits for its own Send", 1, w.handed.size());
+  }
+
+  @Test
   public void whatIsSaidWhileTheScreenIsRecordedGoesOnlyWithItsSend() {
     s.choose(0);
     say("Look at my order.");

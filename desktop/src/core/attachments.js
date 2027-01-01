@@ -323,9 +323,11 @@ class Attachments {
   share(note, other) {
     const from = this.folder(note), to = this.folder(other);
     for (const t of this.takes) if (t.note === note) t.note = other;
-    if (from === to || !read(from).length) return;
-    fs.rmSync(to, { recursive: true, force: true });
+    const more = read(from), there = read(to).filter((i) => !more.some((m) => m.file === i.file));
+    if (from === to || !more.length) return;
+    if (!there.length) fs.rmSync(to, { recursive: true, force: true });
     fs.cpSync(from, to, { recursive: true });
+    if (there.length) write(to, there.concat(more)); // Two messages that waited go as one: with what belongs to either.
     // Sent again with the message they belong to: they needn't wait for another one, and aren't lost any more.
     const all = read(to), wait = this.pending(), stay = wait.filter((i) => i.from !== note);
     if (all.some((i) => i.lost)) write(to, all.map(({ lost, ...i }) => i));

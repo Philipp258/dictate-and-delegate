@@ -56,7 +56,7 @@ function steps(note) {
 }
 
 /** The assistants a chat's parts were handed to, or are to be once they're written down. */
-const chatWith = (note) => [...((note.chat && note.chat.items) || []).map((i) => i && i.handedTo), note.chatAsk && note.chatAsk.to].filter((a) => a >= 0);
+const chatWith = (note) => [...((note.chat && note.chat.items) || []).map((i) => i && i.handedTo), ...flow.asks(note).map((a) => a.to)].filter((a) => a >= 0);
 
 /** All notes but those meant for another assistant, also in part: they aren't this one's business. */
 function concerns(note, to) {

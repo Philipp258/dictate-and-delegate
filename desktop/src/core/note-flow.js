@@ -326,8 +326,21 @@ const OWNED = [
   'intent', 'intentDropped', 'chiefOkAt', 'stoppedAt', 'noLinkAt', 'route', 'assistant', 'chiefRequest', 'chiefSending', 'chiefTries',
   'chiefFailed', 'chiefFailedAt', 'chiefLastTry', 'chiefQueued', 'chiefNextTry', 'chiefThread', 'chiefLink', 'chiefSent',
   'chiefWaits', 'chiefUnanswered', 'chiefReply', 'chiefReplyAt', 'chiefReplyN', 'chiefReplyTitle', 'chiefReplyTaken', 'chiefReplyBox', 'chiefMissed',
-  'chat', 'chatAsk', 'parts',
+  'chat', 'chatAsk', 'chatAsks', 'parts',
 ];
+
+/** The messages of a chat that go by themselves once all their words are there, each { to, request, at }. Up to 2.6.0 there was only one, chatAsk. */
+function asks(note) {
+  return [note.chatAsk, ...(Array.isArray(note.chatAsks) ? note.chatAsks : [])].filter((a) => a && typeof a === 'object');
+}
+
+/** One more of them (null: none), without those of these requests. */
+function ask(note, more, without = []) {
+  const all = [...asks(note).filter((a) => !without.includes(a.request)), ...(more ? [more] : [])];
+  delete note.chatAsk;
+  if (all.length) note.chatAsks = all;
+  else delete note.chatAsks;
+}
 
 /** Takes over the OWNED fields (and log entries it lacks) from saved into mine. */
 function merge(mine, saved) {
@@ -558,6 +571,7 @@ module.exports = {
   log,
   event,
   merge,
+  asks, ask,
   when,
   waitReason,
   status,

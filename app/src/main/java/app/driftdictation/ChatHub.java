@@ -32,6 +32,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
@@ -1195,7 +1196,9 @@ final class ChatHub {
           else if (!any && new Attachments(app).waits(r.id)) tell(r.id, tr("Nothing was said, so the screenshot went to nobody. Say more, and it goes along."));
           end.claimed = true;
           if (!request.isEmpty()) {
-            e.json.put("chatAsk", new JSONObject().put("to", to).put("request", request).put("at", end.at));
+            List<JSONObject> asks = asks(e.json);
+            asks.add(new JSONObject().put("to", to).put("request", request).put("at", end.at));
+            asks(e.json, asks);
             for (Chat.Item i : chat.items) if (i.request.isEmpty() && !i.kept && (i.person() || i.job || i.who == Chat.Who.GAP && i.part == r.part)) hand(i, request, to);
             if (video != null) claim(video.id, request);
           }
@@ -1400,11 +1403,28 @@ final class ChatHub {
     return shown.equals(id) || live;
   }
 
-  /** What the chat was meant for when it was stopped: now it can go. */
+  /** The messages of a chat that go by themselves once all their words are there, each with to, request and at. Up to 5.13.0 there was only one, chatAsk. */
+  static List<JSONObject> asks(JSONObject note) {
+    List<JSONObject> out = new ArrayList<>();
+    JSONArray all = note.optJSONArray("chatAsks");
+    for (int i = 0; all != null && i < all.length(); i++) if (all.optJSONObject(i) != null) out.add(all.optJSONObject(i));
+    if (note.optJSONObject("chatAsk") != null) out.add(0, note.optJSONObject("chatAsk"));
+    return out;
+  }
+
+  private static void asks(JSONObject note, List<JSONObject> asks) throws JSONException {
+    note.remove("chatAsk");
+    if (asks.isEmpty()) note.remove("chatAsks");
+    else note.put("chatAsks", new JSONArray(asks));
+  }
+
+  /** What the chat was meant for when it was stopped, and what you sent meanwhile: now it can go. */
   private void ask(String id) {
     HistoryEntry e = DictationService.load(app, id);
-    JSONObject ask = e == null ? null : e.json.optJSONObject("chatAsk");
-    if (ask == null) return;
+    if (e != null) for (JSONObject ask : asks(e.json)) ask(id, e, ask);
+  }
+
+  private void ask(String id, HistoryEntry e, JSONObject ask) {
     int to = ask.optInt("to", Chat.NOBODY);
     String request = ask.optString("request");
     boolean late = System.currentTimeMillis() - ask.optLong("at") > NoteFlow.AUTO_MS;
@@ -1413,11 +1433,22 @@ final class ChatHub {
     Chat[] now = {null};
     change(
         id,
-        x -> x.json.remove("chatAsk"),
+        x -> {
+          List<JSONObject> asks = asks(x.json);
+          asks.removeIf(a -> a.optString("request").equals(request));
+          asks(x.json, asks);
+        },
         c -> {
           if (late) ChatSession.mark(c, request, Chat.Sent.FAILED, tr("It wasn't written down until now, so it didn't go by itself."));
           now[0] = c.copy();
         });
+    // You record on in this chat: change() left its note alone, and it would go once more after Stop.
+    if (now[0] != null && ChatHub.this.now != null && ChatHub.this.now.id.equals(id))
+      note(id, x -> {
+        List<JSONObject> asks = asks(x.json);
+        asks.removeIf(a -> a.optString("request").equals(request));
+        asks(x.json, asks);
+      });
     if (late) video(request, Chat.Sent.FAILED);
     if (late || now[0] == null) return;
     List<Chat.Item> of = new ArrayList<>();
@@ -1825,25 +1856,43 @@ final class ChatHub {
           // Its final text, or a part of it, is a moment away: it goes when that's there (ask).
           boolean waits = tapped > 0 || e.json.optString("status").equals("pending");
           for (Chat.Item i : chat(e).items) waits |= i.job || i.who == Chat.Who.GAP && (filling(id, i) || i.why.isEmpty() && file(id, i.part).exists());
-          JSONObject asked = e.json.optJSONObject("chatAsk");
           ScreenVideo screen = video.isEmpty() ? null : ScreenVideo.get(app, video);
           if (!video.isEmpty() && (screen == null || screen.state() != ScreenVideo.State.WAITS)) return; // Tapped twice.
-          // A message of before still waits for its words: that stays as it is, and the recording goes beside it with what nobody has yet.
-          boolean beside = screen != null && asked != null, later = waits && !beside;
+          // Messages that still wait for their words. You send a recording of the screen: they stay as they are, and it goes beside
+          // them with what nobody has yet. You tap an assistant: that one gets them, but for recordings, which were sent as such.
+          Set<String> stay = new HashSet<>(), taken = new java.util.LinkedHashSet<>();
+          for (JSONObject a : asks(e.json)) (screen != null || ScreenVideo.sent(app, a.optString("request")) != null ? stay : taken).add(a.optString("request"));
+          if (screen != null && !stay.isEmpty()) {
+            waits = false;
+            for (Chat.Item i : chat(e).items) waits |= i.who == Chat.Who.GAP && i.request.isEmpty() && (!i.kept || i.video.equals(video)) && file(id, i.part).exists();
+          }
+          // Between two tries to write it down, too: it waited for that before.
+          for (Chat.Item i : chat(e).items) waits |= i.who == Chat.Who.GAP && taken.contains(i.request) && file(id, i.part).exists();
+          if (screen != null) for (Chat.Item i : chat(e).items) waits |= i.who == Chat.Who.GAP && i.request.isEmpty() && (!i.kept || i.video.equals(video)) && file(id, i.part).exists();
+          boolean later = waits;
           String[] request = {""}, text = {""};
           long[] at = {0};
           change(
               id,
               x -> {
-                if (!beside) x.json.remove("chatAsk"); // Another one was tapped before it went: only that one gets it.
-                if (later && !request[0].isEmpty()) x.json.put("chatAsk", new JSONObject().put("to", to).put("request", request[0]).put("at", tapped > 0 ? tapped : System.currentTimeMillis()));
+                if (request[0].isEmpty()) return;
+                List<JSONObject> asks = asks(x.json);
+                asks.removeIf(a -> taken.contains(a.optString("request"))); // Another one was tapped before it went: only that one gets it.
+                if (later) asks.add(new JSONObject().put("to", to).put("request", request[0]).put("at", tapped > 0 ? tapped : System.currentTimeMillis()));
+                asks(x.json, asks);
               },
               c -> {
                 if (screen == null) for (Chat.Item i : c.items) if (i.kept && ScreenVideo.get(app, i.video) == null) i.kept = false; // That was deleted: you give these words away yourself now.
                 List<Chat.Item> of = c.unsent(video);
                 if (screen != null) c.video(video, screen.ms(), of, screenLabel(screen), System.currentTimeMillis());
-                else if (of.isEmpty()) for (Chat.Item i : c.items) if (i.person() && !i.sound && !i.kept && !i.text.isBlank()) of.add(i);
-                if (of.isEmpty()) return;
+                else if (!of.isEmpty() && !taken.isEmpty()) { // What you said meanwhile, and with it what was still waiting.
+                  of.clear();
+                  for (Chat.Item i : c.items) if (i.person() && !i.kept && !i.text.isBlank() && (i.request.isEmpty() && i.sent == Chat.Sent.NO || taken.contains(i.request))) of.add(i);
+                } else if (of.isEmpty()) for (Chat.Item i : c.items) if (i.person() && !i.sound && !i.kept && !i.text.isBlank() && !stay.contains(i.request)) of.add(i);
+                // Nothing of it is written down yet: its stretches go to that one once they are.
+                boolean some = !of.isEmpty();
+                if (later) for (Chat.Item i : c.items) some |= (i.job || i.who == Chat.Who.GAP) && !i.kept && (i.request.isEmpty() || taken.contains(i.request));
+                if (!some) return;
                 request[0] = next(id, c);
                 for (Chat.Item i : of) {
                   if (i.request.isEmpty() && i.dictated.isEmpty()) i.dictated = request[0];
@@ -1851,15 +1900,16 @@ final class ChatHub {
                 }
                 // A stretch that isn't written down yet belongs to that text, also when it can't go along.
                 for (Chat.Item i : c.items) if (i.who == Chat.Who.GAP && i.request.isEmpty() && i.dictated.isEmpty() && !i.kept) i.dictated = request[0];
-                if (later) for (Chat.Item i : c.items) if ((i.job || i.who == Chat.Who.GAP) && !i.kept && (i.request.isEmpty() || asked != null && i.request.equals(asked.optString("request")))) hand(i, request[0], to);
+                if (later) for (Chat.Item i : c.items) if ((i.job || i.who == Chat.Who.GAP) && !i.kept && (i.request.isEmpty() || taken.contains(i.request))) hand(i, request[0], to);
                 text[0] = Chat.words(of);
-                at[0] = of.get(0).at;
+                at[0] = of.isEmpty() ? System.currentTimeMillis() : of.get(0).at;
               });
           if (request[0].isEmpty()) return;
           claim(video, request[0]);
           try {
             Attachments a = new Attachments(app);
-            if (!beside) a.share(asked == null ? id : asked.optString("request"), request[0]);
+            if (taken.isEmpty() && (screen == null || stay.isEmpty())) a.share(id, request[0]);
+            for (String t : taken) a.share(t, request[0]);
             a.claimPending(request[0]);
           } catch (IOException ex) {
             run(() -> sent(id, request[0], Chat.Sent.FAILED, DictationService.friendly(ex)));
@@ -2654,15 +2704,13 @@ final class ChatHub {
       for (Chat.Item i : of.items) job |= i.job;
       if (status.equals("complete") && e.json.has("raw") && !e.text().isBlank() && (job || !of.anyWords()) || status.equals("no speech") && job) {
         written(e.id(), null);
-        continue;
-      }
-      if (e.json.has("chatAsk")) {
-        if (!status.equals("pending") && !status.equals("needs attention")) ask(e.id());
-        continue;
-      }
+      } else if (!status.equals("pending") && !status.equals("needs attention")) ask(e.id());
+      // Those that wait for their words go, or say that they didn't. The others beside them: nobody is at them any more.
+      Set<String> waiting = new HashSet<>();
+      for (JSONObject a : asks(e.json)) waiting.add(a.optString("request"));
       Set<String> lost = new HashSet<>();
       for (Chat.Item i : chat(e).items) {
-        if (!i.person() || i.sent != Chat.Sent.SENDING) continue;
+        if (!i.person() || i.sent != Chat.Sent.SENDING || waiting.contains(i.request)) continue;
         Link l = i.handedTo >= 0 ? Link.quietly(app, i.handedTo) : null;
         if (l == null || !l.client.has(i.request)) lost.add(i.request);
       }

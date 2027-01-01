@@ -510,7 +510,7 @@ class ChatSession {
   /** Words came: a check of the end starts anew, and who speaks has the floor. */
   wasSaid(text) {
     this.lastWordAt = this.parts.now();
-    this.version++;
+    if (!this.saidOnScreen()) this.version++; // Said during a recording of the screen: what you sent with the send word before it still goes.
     if ((this.speaking || this.paused) && words.real(text) >= 2 && !words.isReaction(text)) this.quiet(PART);
     this.check();
   }
@@ -837,6 +837,11 @@ class ChatSession {
     return !!last && !!last.held && !last.request;
   }
 
+  /** The screen is being recorded, or what was said last belongs to that: what was said before it is over. */
+  cutByScreen() {
+    return this.saidOnScreen() || this.screens.some((s) => s.to === Infinity);
+  }
+
   /** Did what was said just now end with the send word? Asked once it's quiet; it only ever sends. */
   check() {
     if (this.assistant === NOBODY || this.phase !== 'RECORDING' || !this.sendWords.length || this.saidOnScreen()) return;
@@ -859,7 +864,8 @@ class ChatSession {
     this.parts.later(quiet < 0 ? ms : Math.max(50, ms - quiet), () => {
       if (!this.stillTheEnd(asked)) return;
       const now = this.hearing.quietBehind();
-      if (now < 0 ? quiet < 0 : now >= ms) return void then();
+      // Recording the screen ends what was said before it, whatever is said then.
+      if (this.cutByScreen() || (now < 0 ? quiet < 0 : now >= ms)) return void then();
       if (waits && now >= 0 && now <= quiet) this.hearing.hurry(); // There was a sound: whether it was words shows soon.
       this.onceQuiet(asked, ms, then, waits);
     });
@@ -885,6 +891,11 @@ class ChatSession {
    * and the text alone can't tell: the accurate model listens to the last seconds once more.
    */
   listenAgain(asked, text) {
+    if (this.cutByScreen()) { // Up to where the recording of the screen began: what came then belongs to that.
+      const s = this.screens[this.screens.length - 1], began = s ? s.from : 0;
+      if (began > this.handedMs) this.listenTo(asked, text, Math.max(this.handedMs, began - LISTEN_MS), began, this.parts.now(), this.lastSpoke(), 0);
+      return;
+    }
     const now = this.parts.now(),
       quiet = now - Math.max(this.lastVoiceAt, this.soundOver);
     // The live text comes later than the voice: "over" may be on its way. A noise doesn't hold it for long.

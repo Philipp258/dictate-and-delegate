@@ -479,7 +479,7 @@ class Hub extends EventEmitter {
       if (to !== NOBODY && (any || status === 'pending')) {
         const request = next(e.id(), chat);
         this.attachments.claimPending(request);
-        e.json.chatAsk = { to, request, at: ended };
+        flow.ask(e.json, { to, request, at: ended });
         for (const i of chat.items) if (!i.request && !i.held && (person(i) || i.job || (i.who === 'GAP' && i.part === r.part))) handTo(i, request, to);
       } else if (any) this.attachments.claimPending(r.id);
       else if (this.attachments.waits(r.id)) setImmediate(() => this.tell(r.id, tr('Nothing was said, so the screenshot went to nobody. Say more, and it goes along.')));
@@ -563,8 +563,7 @@ class Hub extends EventEmitter {
           replaceJobs(c, text);
           if (blank(text)) c.items = c.items.filter((i) => i.who !== 'GAP');
           // No live word and no mark stood there: what it is for it says itself.
-          const { chatAsk } = x.json;
-          if (chatAsk && !c.items.some((i) => i.request === chatAsk.request)) for (const i of c.unsent()) handTo(i, chatAsk.request, chatAsk.to);
+          for (const a of flow.asks(x.json)) if (!c.items.some((i) => i.request === a.request)) for (const i of c.unsent()) handTo(i, a.request, a.to);
           delete x.json.finalFailed;
           if (blank(text) && live) x.json.status = 'complete'; // The live service heard words: they stay.
           this.put(x, c);
@@ -595,10 +594,13 @@ class Hub extends EventEmitter {
     return this.shown === id || this.seenNow.has(id) || live;
   }
 
-  /** What the chat was meant for when it was stopped: now it can go. */
+  /** What the chat was meant for when it was stopped, and what you sent meanwhile: now it can go. */
   ask(id) {
-    const e = this.writer.load(id), ask = e && e.json.chatAsk;
-    if (!ask) return;
+    const e = this.writer.load(id);
+    if (e) for (const a of flow.asks(e.json)) this.askOne(id, e, a);
+  }
+
+  askOne(id, e, ask) {
     const { to, request } = ask, late = Date.now() - ask.at > flow.AUTO_MS;
     // A part of it is still being written down: it goes when that's there too (fill).
     if (!late && this.chat(e).items.some((i) => i.who === 'GAP' && i.request === request && fs.existsSync(this.file(id, i.part)))) return;
@@ -606,7 +608,9 @@ class Hub extends EventEmitter {
     this.change(id, (c) => {
       if (late) ChatSession.mark(c, request, 'FAILED', tr("It wasn't written down until now, so it didn't go by itself."));
       now = c.copy();
-    }, (x) => delete x.json.chatAsk);
+    }, (x) => flow.ask(x.json, null, [request]));
+    // You record on in this chat: change() left its note alone, and it would go once more after Stop.
+    if (now && this.now && this.now.id === id) this.note(id, (x) => flow.ask(x.json, null, [request]));
     if (late || !now) return;
     const of = now.items.filter((i) => person(i) && i.request === request), text = Chat.said(of, Chat.english, true), marker = of.find((i) => i.screen);
     if (marker) return this.video(null, id, request, to, text, of[0].at, marker.screen, of, false);
@@ -721,7 +725,7 @@ class Hub extends EventEmitter {
     if (!this.savedFirst(id)) return;
     let request = '', of = [];
     // A stretch that is being written down belongs to it: it goes once that is there (ask).
-    const later = s.chat.items.some((i) => i.who === 'GAP' && !i.request && i.held !== KEPT && this.filling(id, i)) && !s.entry.json.chatAsk;
+    const later = s.chat.items.some((i) => i.who === 'GAP' && !i.request && i.held !== KEPT && fs.existsSync(this.file(id, i.part)));
     const ok = this.change(id, (c) => {
       of = c.withScreen(rec.id);
       request = next(id, c);
@@ -734,7 +738,7 @@ class Hub extends EventEmitter {
         else if (i.held === rec.id) i.held = '';
       }
     }, (x) => {
-      if (later) x.json.chatAsk = { to: who, request, at: Date.now() };
+      if (later) flow.ask(x.json, { to: who, request, at: Date.now() });
     });
     if (!ok) return this.changeLost(id);
     try {
@@ -743,7 +747,8 @@ class Hub extends EventEmitter {
       this.log("attachments: they don't go along: " + ex.message);
       this.tell(id, tr("What was attached couldn't be read: %1$s", ex.message));
     }
-    if (!later) this.video(null, id, request, who, Chat.said(of, Chat.english, true), of[0].at, rec.id, of, false);
+    if (later) this.fill(id); // When it wasn't begun yet.
+    else this.video(null, id, request, who, Chat.said(of, Chat.english, true), of[0].at, rec.id, of, false);
   }
 
   /** The recording is over: who it was for, and whether you had sent it while its last words were still coming. */
@@ -955,13 +960,18 @@ class Hub extends EventEmitter {
     const e = this.writer.load(id);
     if (!e) return;
     // Its final text, or a part of it, is a moment away: it goes when that's there (ask).
-    const later = e.json.status === 'pending' || this.chat(e).items.some((i) => i.job || (i.who === 'GAP' && this.filling(id, i)));
-    const asked = e.json.chatAsk;
+    let later = e.json.status === 'pending' || this.chat(e).items.some((i) => i.job || (i.who === 'GAP' && this.filling(id, i)));
+    // Messages that still wait for their words: this one gets them, but for recordings of the screen, which were sent as such.
+    const recorded = (request) => this.chat(e).items.some((i) => i.request === request && i.screen);
+    const waiting = flow.asks(e.json).map((a) => a.request), stay = waiting.filter(recorded), taken = waiting.filter((r) => !stay.includes(r));
+    // Between two tries to write it down, too: it waited for that before.
+    later ||= this.chat(e).items.some((i) => i.who === 'GAP' && taken.includes(i.request) && fs.existsSync(this.file(id, i.part)));
     let request = '', text = '', at = 0;
     this.change(id, (c) => {
       // You deleted the video they belonged to, and click now: they go too. Those of one that waits don't.
       let of = c.items.filter((i) => person(i) && i.sent === 'NO' && !i.request && (!i.held || i.held === KEPT) && !blank(i.text));
-      if (!of.length) of = c.items.filter((i) => person(i) && !i.sound && !blank(i.text) && (i.request || !i.held));
+      if (of.length && taken.length) of = c.items.filter((i) => of.includes(i) || (person(i) && !blank(i.text) && taken.includes(i.request)));
+      if (!of.length) of = c.items.filter((i) => person(i) && !i.sound && !blank(i.text) && (i.request ? !stay.includes(i.request) : !i.held));
       if (!of.length && !later) return;
       request = next(id, c);
       for (const i of of) {
@@ -971,12 +981,12 @@ class Hub extends EventEmitter {
       }
       // A stretch that isn't written down yet belongs to that text, also when it can't go along.
       for (const i of c.items) if (i.who === 'GAP' && !i.request && !i.dictated && (!i.held || i.held === KEPT)) i.dictated = request;
-      if (later) for (const i of c.items) if ((i.job || i.who === 'GAP') && (!i.held || i.held === KEPT) && (!i.request || (asked && i.request === asked.request))) handTo(i, request, to);
+      if (later) for (const i of c.items) if ((i.job || i.who === 'GAP') && (!i.held || i.held === KEPT) && (!i.request || taken.includes(i.request))) handTo(i, request, to);
       text = Chat.said(of, Chat.english, true);
       at = of.length ? of[0].at : Date.now();
     }, (x) => {
-      delete x.json.chatAsk; // Another one was clicked before it went: only that one gets it.
-      if (later && request) x.json.chatAsk = { to, request, at: Date.now() };
+      // Another one was clicked before it went: only that one gets it.
+      if (request) flow.ask(x.json, later ? { to, request, at: Date.now() } : null, taken);
     });
     if (!request) {
       const left = this.screens && this.screens.of(id);
@@ -984,7 +994,7 @@ class Hub extends EventEmitter {
       return;
     }
     try {
-      this.attachments.share(asked ? asked.request : id, request);
+      for (const from of taken.length ? taken : [id]) this.attachments.share(from, request);
       this.attachments.claimPending(request);
     } catch (ex) {
       this.sent(id, request, 'FAILED', this.writer.friendly(ex));
@@ -1556,13 +1566,11 @@ class Hub extends EventEmitter {
         if (fs.existsSync(this.file(id, Math.max(0, Number(j.parts || 1) - 1)))) continue; // It couldn't be saved a moment ago: that's tried again (saveLater).
         this.note(id, (x) => (x.json.status = 'complete')); // Its sound is gone.
       }
-      if (j.chatAsk) {
-        if (j.status !== 'pending' && j.status !== 'needs attention') this.ask(id);
-        continue;
-      }
-      const lost = new Set();
+      // Those that wait for their words go, or say that they didn't. The others beside them: nobody is at them any more.
+      const waiting = flow.asks(j).map((a) => a.request), lost = new Set();
+      if (waiting.length && j.status !== 'pending' && j.status !== 'needs attention') this.ask(id);
       for (const i of this.chat(e).items) {
-        if (!person(i) || i.sent !== 'SENDING') continue;
+        if (!person(i) || i.sent !== 'SENDING' || waiting.includes(i.request)) continue;
         const l = i.handedTo >= 0 ? this.links.quietly(i.handedTo) : null;
         if (!l || !l.has(i.request)) lost.add(i.request);
       }

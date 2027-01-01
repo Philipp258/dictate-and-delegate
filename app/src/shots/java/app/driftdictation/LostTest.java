@@ -1094,7 +1094,7 @@ public class LostTest {
       hub.stop("");
       over();
       pump(300);
-      assertTrue(sent(id), DictationService.load(app, id).json.has("chatAsk"));
+      assertTrue(sent(id), DictationService.load(app, id).json.has("chatAsks"));
       assertEquals(0, link.taken("said").size());
       hub.sendScreen(id, 0);
       until("the recording goes", 15000, () -> came(true).size() == 1);
@@ -1102,6 +1102,38 @@ public class LostTest {
       assertEquals("Here, this order.", came(true).get(0).getString("text"));
       String text = came(false).get(0).getString("text");
       assertTrue(text, text.contains("This is after it.") && text.contains(FROM_SOUND));
+    } finally {
+      slowSound = 0;
+      noAda();
+    }
+  }
+
+  /** The same, and you delete the recording and tap the assistant: one message with all of it. */
+  @Test
+  public void aScreenRecordingDeletedWhileTheLastWordsAreWrittenDownLeavesNothingBehind() throws Exception {
+    ada();
+    slowSound = 4000;
+    try {
+      String id = begin(0, "");
+      ScreenVideo v = screen();
+      pump(1200);
+      now("Here, this order.", "");
+      screenStops(v);
+      pump(1500);
+      now("This is after it.", "and this is the important part");
+      hub.stop("");
+      over();
+      pump(300);
+      assertTrue(sent(id), DictationService.load(app, id).json.has("chatAsks"));
+      hub.deleteScreen(id);
+      pump(300);
+      hub.give(id, 0);
+      until("all of it", 15000, () -> came(false).size() == 1);
+      String text = came(false).get(0).getString("text");
+      assertTrue(text, text.contains("Here, this order.") && text.contains("This is after it.") && text.contains(FROM_SOUND));
+      pump(1000);
+      assertEquals(1, came(false).size());
+      assertFalse(DictationService.load(app, id).json.has("chatAsks"));
     } finally {
       slowSound = 0;
       noAda();

@@ -633,7 +633,7 @@ final class ChatSession implements SpeechLine.Events {
   /** Words came: a check of the end starts anew, and who speaks has the floor. */
   private void said(String text) {
     lastWordAt = parts.now();
-    version++;
+    if (!ofScreen()) version++; // Said during a recording of the screen: what you sent with the send word before it still goes.
     if ((speaking != null || paused) && Words.real(text) >= 2 && !Words.isReaction(text)) quiet(Chat.PART);
     check();
   }
@@ -1035,7 +1035,7 @@ final class ChatSession implements SpeechLine.Events {
         () -> {
           if (!stillTheEnd(asked)) return;
           long now = hearing.quietBehind();
-          if (now < 0 ? quiet < 0 : now >= ms) {
+          if (screenNow() || ofScreen() || (now < 0 ? quiet < 0 : now >= ms)) { // Recording the screen ends what was said before it, whatever is said then.
             then.run();
             return;
           }
@@ -1063,6 +1063,11 @@ final class ChatSession implements SpeechLine.Events {
    * and the text alone can't tell: the accurate model listens to the last seconds once more.
    */
   private void listenAgain(int asked, String text) {
+    if (screenNow() || ofScreen()) { // Up to where the recording of the screen began: what came then belongs to that.
+      long began = screens.isEmpty() ? 0 : screens.get(screens.size() - 1).from;
+      if (began > handedMs) listenTo(asked, text, Math.max(handedMs, began - LISTEN_MS), began, parts.now(), lastSpoke(), 0);
+      return;
+    }
     long now = parts.now(), quiet = now - Math.max(lastVoiceAt, soundOver);
     // The live text comes later than the voice: "over" may be on its way. A noise doesn't hold it for long.
     if (quiet < SEND_QUIET_MS && now - lastWordAt < NOISE_HOLDS_MS) {
@@ -1152,7 +1157,7 @@ final class ChatSession implements SpeechLine.Events {
     parts.later(
         TALKED_ON_MS,
         () -> {
-          String now = unsentText();
+          String now = screenNow() || ofScreen() ? Chat.words(chat.unsent()) : unsentText(); // What is said in a recording of the screen isn't more of it.
           if (assistant == Chat.NOBODY || phase != Phase.RECORDING || sendAsked || handed != lastHandAt || now.isBlank()) return;
           if (Words.of(now).size() <= Words.of(text).size()) cantSend(why);
         });

@@ -325,7 +325,7 @@ final class NoteFlow {
   static final String[] OWNED = {
     "intent", "intentDropped", "chiefOkAt", "stoppedAt", "route", "assistant", "chiefRequest", "chiefSending", "chiefTries", "chiefFailed",
     "chiefFailedAt", "chiefLastTry", "chiefQueued", "chiefNextTry", "chiefThread", "chiefSent", "chiefWaits", "chiefUnanswered", "chiefReply", "chiefReplyAt", "chiefReplyN", "chiefReplyTitle", "chiefReplyTaken",
-    "chat", "chatAsk", "parts"
+    "chat", "chatAsk", "chatAsks", "parts"
   };
 
   /** Takes over the OWNED fields (and log entries it lacks) from saved into mine. */

@@ -264,3 +264,94 @@ test('what belongs to it is not in what the built-in assistant is told', () => {
   const told = JSON.stringify(messages(c, 'r-1', () => '', []));
   assert.ok(told.includes('Before.') && told.includes('Now this.') && !told.includes('Kept back.'), told);
 });
+
+/** A message (its request) that still waits for a stretch of sound, as Stop leaves it. */
+function stillWaits(ctx, hub, request, from, over = {}) {
+  fs.mkdirSync(path.dirname(hub.file(CHAT, 0)), { recursive: true });
+  fs.writeFileSync(hub.file(CHAT, 0), Buffer.alloc(32));
+  hub.fillingNow.add(`${CHAT}/0/${from}`);
+  hub.change(CHAT, (c) => {
+    c.add(new Item({ text: 'After it.', at: 3, from: from - 500, to: from, request, handedTo: 0, sent: 'SENDING', ...over }));
+    c.add(new Item({ who: 'GAP', at: 4, from, to: from + 500, request, handedTo: 0, sent: 'SENDING', ...over }));
+  }, (x) => request && (x.json.chatAsk = { to: 0, request, at: Date.now() })); // As 2.6.0 wrote it.
+}
+
+/** The stretch from there is written down. */
+function writtenDown(hub, from, text) {
+  hub.fillingNow.delete(`${CHAT}/0/${from}`);
+  hub.change(CHAT, (c) => Object.assign(c.items.find((i) => i.who === 'GAP' && i.from === from), { who: 'ME', text }));
+  hub.ask(CHAT);
+}
+
+test('aRecordingWaitsForItsOwnWordsBesideAMessageThatWaitsForItsOwn', async (t) => {
+  const { ctx, hub, service, rec } = await waiting(t);
+  stillWaits(ctx, hub, `${CHAT}-1`, 6000);
+  hub.fillingNow.add(`${CHAT}/0/4000`);
+  hub.change(CHAT, (c) => c.add(new Item({ who: 'GAP', at: 2, from: 4000, to: 4500, held: rec.id })));
+  hub.sendScreen(CHAT);
+  await new Promise((r) => setTimeout(r, 200));
+  assert.equal(service.of('said').length, 0, 'not without its words');
+  writtenDown(hub, 4000, 'And the total.');
+  await waitFor(() => service.of('said').length === 1);
+  assert.match(service.of('said')[0].text, /^Look at this\. And this is wrong\. And the total\.$/);
+  writtenDown(hub, 6000, 'The end.');
+  await waitFor(() => service.of('said').length === 2);
+  assert.deepEqual([service.of('said')[1].text, service.of('said')[1].id], ['After it. The end.', `${CHAT}-1`]);
+  assert.equal(ctx.history.get(CHAT).json.chatAsks, undefined);
+});
+
+test('aMessageThatWaitedGoesWithTheWordsOfADeletedRecordingToTheOneYouClick', async (t) => {
+  const { ctx, hub, service, items } = await waiting(t);
+  stillWaits(ctx, hub, `${CHAT}-1`, 6000);
+  hub.deleteScreen(CHAT);
+  hub.give(CHAT, 0);
+  writtenDown(hub, 6000, 'The end.');
+  await waitFor(() => service.of('said').length);
+  assert.equal(service.of('said')[0].text, 'Look at this. And this is wrong. After it. The end.');
+  assert.equal(new Set(items().map((i) => i.request)).size, 1);
+});
+
+test('aRecordingThatWasOnItsWayWhenTheAppClosedIsYoursAgainAlsoWhenAnotherMessageWaits', async (t) => {
+  const { ctx, hub, service, rec, items, strip } = await waiting(t);
+  stillWaits(ctx, hub, `${CHAT}-1`, 6000);
+  hub.change(CHAT, (c) => {
+    c.items.filter((i) => !i.request).forEach((i) => Object.assign(i, { request: `${CHAT}-2`, handedTo: 0, sent: 'SENDING' }));
+    c.add(new Item({ text: title(rec), sound: true, screen: rec.id, at: 5, request: `${CHAT}-2`, handedTo: 0, sent: 'SENDING' }));
+  });
+  hub.settleMessages();
+  await waitFor(() => strip() && strip().failed);
+  assert.ok(items().filter((i) => i.request === `${CHAT}-1`).every((i) => i.sent === 'SENDING'), 'that one still waits');
+  writtenDown(hub, 6000, 'The end.');
+  await waitFor(() => service.of('said').length);
+  assert.equal(service.of('said')[0].text, 'After it. The end.');
+});
+
+test('theWordsOfAMessageThatWaitedAreNotLeftBehindBetweenTwoTriesToWriteThemDown', async (t) => {
+  const { ctx, hub, service } = await waiting(t);
+  hub.fill = () => {}; // The first try failed, the next one comes later.
+  stillWaits(ctx, hub, `${CHAT}-1`, 6000);
+  hub.fillingNow.clear();
+  hub.deleteScreen(CHAT);
+  hub.give(CHAT, 0);
+  await new Promise((r) => setTimeout(r, 200));
+  assert.equal(service.of('said').length, 0);
+  writtenDown(hub, 6000, 'The end.');
+  await waitFor(() => service.of('said').length);
+  assert.equal(service.of('said')[0].text, 'Look at this. And this is wrong. After it. The end.');
+});
+
+test('twoMessagesThatWaitedGoAsOneWithThePicturesOfBoth', async (t) => {
+  const { ctx, hub, service, items } = await waiting(t, { text: '' });
+  hub.deleteScreen(CHAT);
+  stillWaits(ctx, hub, `${CHAT}-1`, 6000);
+  hub.change(CHAT, () => {}, (x) => (x.json.chatAsks = [1, 2].map((n) => ({ to: 0, request: `${CHAT}-${n}`, at: Date.now() }))) && delete x.json.chatAsk);
+  hub.change(CHAT, (c) => c.add(new Item({ text: 'And more.', at: 9, from: 7000, to: 8000, request: `${CHAT}-2`, handedTo: 0, sent: 'SENDING' })));
+  for (const n of [1, 2]) await new Promise((r) => setTimeout(r, 5)), hub.attachments.add('image', 'Shot ' + n, Buffer.from('JPG' + n), '.jpg', 'image/jpeg', `${CHAT}-${n}`);
+  hub.give(CHAT, 0);
+  writtenDown(hub, 6000, 'The end.');
+  await waitFor(() => service.of('said').length);
+  const [f] = service.of('said');
+  assert.match(f.text, /After it\. The end\. And more\.$/);
+  assert.equal(f.files.length, 2);
+  assert.equal(new Set(items().map((i) => i.request)).size, 1);
+});

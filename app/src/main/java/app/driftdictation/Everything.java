@@ -176,7 +176,7 @@ final class Everything {
     // A chat says for each part whom it was handed to, or is to be once it's written down.
     List<Integer> handed = new ArrayList<>();
     for (Chat.Item i : Chat.from(note.optJSONObject("chat")).items) handed.add(i.handedTo);
-    if (note.optJSONObject("chatAsk") != null) handed.add(note.optJSONObject("chatAsk").optInt("to", Chat.NOBODY));
+    for (JSONObject ask : ChatHub.asks(note)) handed.add(ask.optInt("to", Chat.NOBODY));
     for (int a : handed) {
       if (a >= 0 && a != to) return false;
       with |= a == to;

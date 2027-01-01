@@ -352,10 +352,19 @@ final class Attachments {
   private void copy(String note, String with) throws IOException {
     File from = folder(note), to = folder(with);
     File[] files = from.listFiles();
-    if (files == null || read(from).isEmpty()) return;
-    delete(to);
+    List<Item> more = read(from), all = read(to);
+    if (files == null || more.isEmpty()) return;
+    if (all.isEmpty()) delete(to);
     to.mkdirs();
-    for (File f : files) java.nio.file.Files.copy(f.toPath(), new File(to, f.getName()).toPath());
+    for (File f : files) java.nio.file.Files.copy(f.toPath(), new File(to, f.getName()).toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+    all.removeIf(i -> more.stream().anyMatch(m -> m.file().equals(i.file())));
+    if (all.isEmpty()) return;
+    all.addAll(more); // Two messages that waited go as one: with what belongs to either.
+    try {
+      write(to, all);
+    } catch (Exception ex) {
+      throw new IOException(ex);
+    }
   }
 
   void deleteNote(String note) {

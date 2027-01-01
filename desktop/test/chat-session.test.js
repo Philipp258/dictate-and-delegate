@@ -1576,6 +1576,24 @@ test('anOverSaidWhileTheScreenIsRecordedDoesntSendWhatWasSaidBefore', () => {
   assert.match(w.handed[0].text, /^I have two questions\. That was it/);
 });
 
+for (const [how, live] of [['written', 'This one is done, over.'], ['misheard', 'This one is done, or']])
+  test(`anOverSaidJustBeforeTheScreenIsRecordedStillSends, ${how}`, () => {
+    s.choose(0);
+    w.sound = 'This one is done. Over.';
+    say(live);
+    w.pass(300);
+    s.screenBegins('v');
+    for (let i = 0; i < 6; i++) say('Now look at this.');
+    w.pass(5000);
+    assert.equal(w.handed.length, 1);
+    assert.match(w.handed[0].text, /^This one is done/);
+    assert.doesNotMatch(w.handed[0].text, /over|look/i);
+    assert.ok(w.listened.every(([, to]) => to <= 1300), 'nothing of the recording is listened to for it');
+    s.screenEnds('v');
+    w.pass(60_000);
+    assert.equal(w.handed.length, 1, 'what was said in it waits for its own Send');
+  });
+
 test('sendingTheRecordingTakesItsWordsWithTheirTimes', () => {
   s.choose(0);
   say('Look.');
