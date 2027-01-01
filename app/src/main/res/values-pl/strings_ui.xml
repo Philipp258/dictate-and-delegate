@@ -18,7 +18,6 @@
     <string name="t_035b4948" formatted="false">Słów, które nie zostały jeszcze wysłane, też nie udało się zapisać.</string>
     <string name="t_03748cab" formatted="false">Model jest zajęty lub ogranicza liczbę żądań (%1$s).</string>
     <string name="t_039fff92" formatted="false">nie jest podpisana kluczem tej aplikacji</string>
-    <string name="t_03a46a38" formatted="false">Android na to nie pozwala. Wyłącz i ponownie włącz uprawnienie ułatwień dostępu aplikacji</string>
     <string name="t_03ba1dfb" formatted="false">Pozostałe środki w Vercel: %1$s</string>
     <string name="t_03c09783" formatted="false">brak klucza do tłumaczenia</string>
     <string name="t_04528f67" formatted="false">Android nie dał pliku do zapisu.</string>
@@ -65,6 +64,7 @@
     <string name="t_0e83b3b8" formatted="false">Urządzenie</string>
     <string name="t_0e8e2295" formatted="false">Koszt %1$s</string>
     <string name="t_0f3c6ed4" formatted="false">Chmura tego nie obsługuje (%1$s).</string>
+    <string name="t_1080e0ed" formatted="false">Brak zrzutu: aplikacja na ekranie je blokuje. Tylko ona może to zmienić.</string>
     <string name="t_111e611c" formatted="false">Wystąpił problem z usługą w chmurze.</string>
     <string name="t_11291bb3" formatted="false">asystent</string>
     <string name="t_115acf0a" formatted="false">Najpierw zezwól na dostęp do mikrofonu</string>
@@ -150,6 +150,7 @@
     <string name="t_2652688c" formatted="false">Mikrofon</string>
     <string name="t_26643376" formatted="false">Sprawdzanie…</string>
     <string name="t_26f13420" formatted="false">Twoje ustawienia zostaną zastąpione tymi z pliku. Szablony i słowa zostaną dodane do twoich. Klucze, asystenci i historia pozostaną bez zmian.</string>
+    <string name="t_27047b69" formatted="false">Brak zrzutu: ułatwienia dostępu są wyłączone. Dotknij, aby je włączyć.</string>
     <string name="t_271daf95" formatted="false">Wystąpił problem u dostawcy modelu (%1$s).</string>
     <string name="t_2727ebfc" formatted="false">Chmura jest zajęta. Spróbuj ponownie za chwilę.</string>
     <string name="t_272abb25" formatted="false">poniżej 0,1 kredytu</string>
@@ -698,6 +699,7 @@
     <string name="t_b92fed8d" formatted="false">Przesuń palcem z góry ekranu i dotknij Dictate &amp; Delegate, aby zacząć. Dotknij ponownie, aby zatrzymać. Android dodaje nowe kafelki na końcu: przesuń w lewo do ostatniej strony lub dotknij ołówka i przeciągnij Dictate &amp; Delegate na początek.</string>
     <string name="t_b93cda2e" formatted="false">OpenRouter · %1$s</string>
     <string name="t_b93d7431" formatted="false">Bluetooth tylko do słuchania</string>
+    <string name="t_b98468cd" formatted="false">Brak zrzutu: wyłącz i włącz ułatwienia dostępu. Dotknij, aby otworzyć.</string>
     <string name="t_b99de9e8" formatted="false">Brak klucza Anthropic.</string>
     <string name="t_b9bde03c" formatted="false">Słucha</string>
     <string name="t_ba9e20d4" formatted="false">Dźwięku już nie ma. Dotychczasowy tekst jest w historii.</string>
@@ -834,7 +836,6 @@
     <string name="t_dfc12e95" formatted="false">brak odpowiedzi</string>
     <string name="t_e007d492" formatted="false">Otwórz dziennik</string>
     <string name="t_e0b75585" formatted="false">Potrzebuje nowego linku</string>
-    <string name="t_e0c84d64" formatted="false">ta aplikacja nie pozwala na zrzuty ekranu</string>
     <string name="t_e11ab899" formatted="false">OpenRouter potrzebuje około 1 $ wolnych środków na tekst na żywo.</string>
     <string name="t_e16301de" formatted="false">Anthropic · %1$s</string>
     <string name="t_e19165b0" formatted="false">Mam konto</string>
@@ -855,7 +856,6 @@
     <string name="t_e5322398" formatted="false">Nagranie, które nie zostało zapisane, albo wiadomość, która nie dotarła do asystenta.</string>
     <string name="t_e534f035" formatted="false">Kod i technologie</string>
     <string name="t_e53d6024" formatted="false">wysyłanie</string>
-    <string name="t_e5b0e7ad" formatted="false">Brak zrzutu: potrzebne jest uprawnienie ułatwień dostępu. Dotknij, aby je przyznać.</string>
     <string name="t_e613edc6" formatted="false">Ten kod zaproszenia został już użyty. Zaloguj się swoją nazwą i hasłem lub poproś o nowy kod.</string>
     <string name="t_e644f214" formatted="false">Czat: %1$s</string>
     <string name="t_e6483b67" formatted="false">zatrzymałeś je</string>

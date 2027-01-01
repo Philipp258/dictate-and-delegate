@@ -18,7 +18,6 @@
     <string name="t_035b4948" formatted="false">Tampoco se pudieron guardar palabras que aún no se habían enviado.</string>
     <string name="t_03748cab" formatted="false">El modelo está ocupado o limitado (%1$s).</string>
     <string name="t_039fff92" formatted="false">no está firmada con la clave de esta app</string>
-    <string name="t_03a46a38" formatted="false">Android no lo permite. Desactiva y vuelve a activar el permiso de accesibilidad de la aplicación</string>
     <string name="t_03ba1dfb" formatted="false">Crédito restante en Vercel: %1$s</string>
     <string name="t_03c09783" formatted="false">no hay clave para traducir</string>
     <string name="t_04528f67" formatted="false">Android no dio ningún archivo donde escribir.</string>
@@ -65,6 +64,7 @@
     <string name="t_0e83b3b8" formatted="false">Dispositivo</string>
     <string name="t_0e8e2295" formatted="false">Coste %1$s</string>
     <string name="t_0f3c6ed4" formatted="false">La nube no ofrece esto (%1$s).</string>
+    <string name="t_1080e0ed" formatted="false">Sin captura: la aplicación en pantalla las bloquea. Solo ella puede cambiarlo.</string>
     <string name="t_111e611c" formatted="false">El servicio detrás de la nube tuvo un problema.</string>
     <string name="t_11291bb3" formatted="false">el asistente</string>
     <string name="t_115acf0a" formatted="false">Permite el acceso al micrófono primero</string>
@@ -150,6 +150,7 @@
     <string name="t_2652688c" formatted="false">Micrófono</string>
     <string name="t_26643376" formatted="false">Comprobando…</string>
     <string name="t_26f13420" formatted="false">Tus ajustes aquí se sustituyen por los del archivo. Las plantillas y palabras se añaden a las tuyas. Las claves, los asistentes y tu historial quedan como están.</string>
+    <string name="t_27047b69" formatted="false">Sin captura: la accesibilidad está desactivada. Toca para activarla.</string>
     <string name="t_271daf95" formatted="false">El proveedor del modelo tuvo un problema (%1$s).</string>
     <string name="t_2727ebfc" formatted="false">La nube está ocupada. Vuelve a intentarlo en un momento.</string>
     <string name="t_272abb25" formatted="false">menos de 0,1 créditos</string>
@@ -695,6 +696,7 @@
     <string name="t_b92fed8d" formatted="false">Desliza desde arriba y toca Dictate &amp; Delegate para empezar; tócalo otra vez para parar. Android añade los iconos al final: desliza a la última página o toca el lápiz y arrastra Dictate &amp; Delegate al principio.</string>
     <string name="t_b93cda2e" formatted="false">OpenRouter · %1$s</string>
     <string name="t_b93d7431" formatted="false">Bluetooth solo para escuchar</string>
+    <string name="t_b98468cd" formatted="false">Sin captura: desactiva y vuelve a activar la accesibilidad. Toca para abrirla.</string>
     <string name="t_b99de9e8" formatted="false">No hay ninguna clave de Anthropic configurada.</string>
     <string name="t_b9bde03c" formatted="false">Escuchando</string>
     <string name="t_ba9e20d4" formatted="false">El sonido ya no está. El texto hasta ese punto está en el historial.</string>
@@ -830,7 +832,6 @@
     <string name="t_dfc12e95" formatted="false">sin respuesta</string>
     <string name="t_e007d492" formatted="false">Abrir el registro</string>
     <string name="t_e0b75585" formatted="false">Necesita un enlace nuevo</string>
-    <string name="t_e0c84d64" formatted="false">esta aplicación no permite capturas de pantalla</string>
     <string name="t_e11ab899" formatted="false">OpenRouter necesita alrededor de 1 $ de crédito libre para el texto en directo.</string>
     <string name="t_e16301de" formatted="false">Anthropic · %1$s</string>
     <string name="t_e19165b0" formatted="false">Tengo una cuenta</string>
@@ -851,7 +852,6 @@
     <string name="t_e5322398" formatted="false">Una grabación que no se escribió, o un mensaje que no llegó a tu asistente.</string>
     <string name="t_e534f035" formatted="false">Código y tecnología</string>
     <string name="t_e53d6024" formatted="false">enviando</string>
-    <string name="t_e5b0e7ad" formatted="false">Sin captura: necesita el permiso de accesibilidad. Toca para permitirlo.</string>
     <string name="t_e613edc6" formatted="false">Este código de invitación ya se usó. Inicia sesión con tu nombre y contraseña, o pide un código nuevo.</string>
     <string name="t_e644f214" formatted="false">Chat con %1$s</string>
     <string name="t_e6483b67" formatted="false">la detuviste</string>

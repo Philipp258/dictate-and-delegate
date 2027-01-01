@@ -218,12 +218,47 @@ public final class MainActivity extends Activity {
     else show(stack.pop());
   }
 
+  /** The app while it is on the screen, null else. Main thread. */
+  private static MainActivity onScreen;
+  private boolean lifted;
+
+  /** What you said is hidden from screenshots and recents, except from a screenshot you take with the camera button. */
+  private void hide() {
+    boolean secret = HomePages.has(page) || List.of("note", "activity", "notelog").contains(page);
+    if (secret && !allowScreenshots && !lifted) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+    else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+  }
+
+  /**
+   * You take a picture of the screen, and the app itself is on it: its pages can be seen until the returned
+   * one has run. null when nothing was hidden. Main thread.
+   */
+  static Runnable uncover() {
+    MainActivity a = onScreen;
+    if (a == null || (a.getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_SECURE) == 0) return null;
+    a.lifted = true;
+    a.hide();
+    return () -> {
+      a.lifted = false;
+      a.hide();
+    };
+  }
+
+  @Override
+  protected void onStart() {
+    super.onStart();
+    onScreen = this;
+  }
+
+  @Override
+  protected void onStop() {
+    if (onScreen == this) onScreen = null;
+    super.onStop();
+  }
+
   void show(String next) {
     page = next;
-    if (!allowScreenshots
-        && (HomePages.has(next) || List.of("note", "activity", "notelog").contains(next)))
-      getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-    else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+    hide();
     home.forget();
     updateLine = null;
     wordsBox = modelList = refineList = null;
@@ -747,19 +782,8 @@ public final class MainActivity extends Activity {
         8);
   }
 
-  /** Android's Accessibility settings, with Dictate & Delegate highlighted where Settings supports it. */
   private void openAccessibility() {
-    String me = new ComponentName(this, TalkAccessibility.class).flattenToString();
-    Bundle args = new Bundle();
-    args.putString(":settings:fragment_args_key", me);
-    try {
-      startActivity(
-          new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-              .putExtra(":settings:fragment_args_key", me)
-              .putExtra(":settings:show_fragment_args", args));
-    } catch (ActivityNotFoundException ex) {
-      toast(tr("Open Android settings → Accessibility → Dictate & Delegate."));
-    }
+    TalkAccessibility.openSettings(this);
   }
 
   void overlayCard(String title) {

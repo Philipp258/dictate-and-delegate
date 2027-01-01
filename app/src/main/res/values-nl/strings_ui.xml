@@ -18,7 +18,6 @@
     <string name="t_035b4948" formatted="false">Woorden die nog niet verstuurd waren, konden ook niet worden opgeslagen.</string>
     <string name="t_03748cab" formatted="false">Het model is overbelast of beperkt verzoeken (%1$s).</string>
     <string name="t_039fff92" formatted="false">hij is niet ondertekend met de sleutel van deze app</string>
-    <string name="t_03a46a38" formatted="false">Android staat het niet toe. Zet de toegankelijkheidstoestemming van de app uit en weer aan</string>
     <string name="t_03ba1dfb" formatted="false">Tegoed over bij Vercel: %1$s</string>
     <string name="t_03c09783" formatted="false">geen sleutel om te vertalen</string>
     <string name="t_04528f67" formatted="false">Android gaf geen bestand om in te schrijven.</string>
@@ -65,6 +64,7 @@
     <string name="t_0e83b3b8" formatted="false">Apparaat</string>
     <string name="t_0e8e2295" formatted="false">Kosten %1$s</string>
     <string name="t_0f3c6ed4" formatted="false">De cloud biedt dit niet aan (%1$s).</string>
+    <string name="t_1080e0ed" formatted="false">Geen screenshot: de app op het scherm blokkeert ze. Alleen die kan dat wijzigen.</string>
     <string name="t_111e611c" formatted="false">De dienst achter de cloud had een probleem.</string>
     <string name="t_11291bb3" formatted="false">de assistent</string>
     <string name="t_115acf0a" formatted="false">Geef eerst toegang tot de microfoon</string>
@@ -150,6 +150,7 @@
     <string name="t_2652688c" formatted="false">Microfoon</string>
     <string name="t_26643376" formatted="false">Controleren…</string>
     <string name="t_26f13420" formatted="false">Je instellingen hier worden vervangen door die in het bestand. Sjablonen en woorden komen bij die van jou. Sleutels, assistenten en je geschiedenis blijven zoals ze zijn.</string>
+    <string name="t_27047b69" formatted="false">Geen screenshot: toegankelijkheid staat uit. Tik om die aan te zetten.</string>
     <string name="t_271daf95" formatted="false">Er was een probleem bij de modelprovider (%1$s).</string>
     <string name="t_2727ebfc" formatted="false">De cloud is bezet. Probeer het zo meteen opnieuw.</string>
     <string name="t_272abb25" formatted="false">minder dan 0,1 credits</string>
@@ -692,6 +693,7 @@
     <string name="t_b92fed8d" formatted="false">Veeg omlaag vanaf de bovenkant van het scherm en tik op Dictate &amp; Delegate om te starten, tik nogmaals om te stoppen. Android plaatst nieuwe tegels achteraan: veeg naar links naar de laatste pagina, of tik op het potlood en sleep Dictate &amp; Delegate naar voren.</string>
     <string name="t_b93cda2e" formatted="false">OpenRouter · %1$s</string>
     <string name="t_b93d7431" formatted="false">Bluetooth alleen om te luisteren</string>
+    <string name="t_b98468cd" formatted="false">Geen screenshot: zet toegankelijkheid uit en weer aan. Tik om te openen.</string>
     <string name="t_b99de9e8" formatted="false">Geen Anthropic-sleutel ingesteld.</string>
     <string name="t_b9bde03c" formatted="false">Luistert</string>
     <string name="t_ba9e20d4" formatted="false">Het geluid is weg. De tekst tot dan toe staat in de geschiedenis.</string>
@@ -826,7 +828,6 @@
     <string name="t_dfc12e95" formatted="false">geen antwoord</string>
     <string name="t_e007d492" formatted="false">Het logboek openen</string>
     <string name="t_e0b75585" formatted="false">Heeft een nieuwe link nodig</string>
-    <string name="t_e0c84d64" formatted="false">deze app staat geen screenshots toe</string>
     <string name="t_e11ab899" formatted="false">OpenRouter heeft voor live-tekst ongeveer $ 1 vrij tegoed nodig.</string>
     <string name="t_e16301de" formatted="false">Anthropic · %1$s</string>
     <string name="t_e19165b0" formatted="false">Ik heb een account</string>
@@ -847,7 +848,6 @@
     <string name="t_e5322398" formatted="false">Een opname die niet is opgeschreven, of een bericht dat je assistent niet heeft bereikt.</string>
     <string name="t_e534f035" formatted="false">Code &amp; tech</string>
     <string name="t_e53d6024" formatted="false">verzenden</string>
-    <string name="t_e5b0e7ad" formatted="false">Geen screenshot: de toegankelijkheidstoestemming is nodig. Tik om die te geven.</string>
     <string name="t_e613edc6" formatted="false">Deze uitnodigingscode is al gebruikt. Log in met je naam en wachtwoord, of vraag om een nieuwe code.</string>
     <string name="t_e644f214" formatted="false">Chat met %1$s</string>
     <string name="t_e6483b67" formatted="false">je hebt hem gestopt</string>

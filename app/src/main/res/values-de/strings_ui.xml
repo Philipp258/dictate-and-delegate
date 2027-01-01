@@ -18,7 +18,6 @@
     <string name="t_035b4948" formatted="false">Worte, die noch nicht gesendet waren, konnten auch nicht gespeichert werden.</string>
     <string name="t_03748cab" formatted="false">Das Modell ist ausgelastet oder begrenzt gerade Anfragen (%1$s).</string>
     <string name="t_039fff92" formatted="false">es ist nicht mit dem Schlüssel dieser App signiert</string>
-    <string name="t_03a46a38" formatted="false">Android erlaubt es nicht. Schalte die Bedienungshilfe der App aus und wieder ein</string>
     <string name="t_03ba1dfb" formatted="false">Guthaben bei Vercel: %1$s</string>
     <string name="t_03c09783" formatted="false">kein Schlüssel zum Übersetzen</string>
     <string name="t_04528f67" formatted="false">Android hat keine Datei zum Schreiben gegeben.</string>
@@ -65,6 +64,7 @@
     <string name="t_0e83b3b8" formatted="false">Gerät</string>
     <string name="t_0e8e2295" formatted="false">Kosten %1$s</string>
     <string name="t_0f3c6ed4" formatted="false">Die Cloud bietet dies nicht an (%1$s).</string>
+    <string name="t_1080e0ed" formatted="false">Kein Screenshot: Die App auf dem Bildschirm sperrt sie. Nur sie kann das ändern.</string>
     <string name="t_111e611c" formatted="false">Beim Dienst hinter der Cloud ist ein Problem aufgetreten.</string>
     <string name="t_11291bb3" formatted="false">dem Assistenten</string>
     <string name="t_115acf0a" formatted="false">Erlaube zuerst das Mikrofon</string>
@@ -150,6 +150,7 @@
     <string name="t_2652688c" formatted="false">Mikrofon</string>
     <string name="t_26643376" formatted="false">Wird geprüft…</string>
     <string name="t_26f13420" formatted="false">Deine Einstellungen hier werden durch die aus der Datei ersetzt. Vorlagen und Wörter kommen zu deinen dazu. Schlüssel, Assistenten und dein Verlauf bleiben, wie sie sind.</string>
+    <string name="t_27047b69" formatted="false">Kein Screenshot: Die Bedienungshilfe ist aus. Tippe, um sie einzuschalten.</string>
     <string name="t_271daf95" formatted="false">Der Modellanbieter hatte ein Problem (%1$s).</string>
     <string name="t_2727ebfc" formatted="false">Die Cloud ist ausgelastet. Versuche es gleich noch einmal.</string>
     <string name="t_272abb25" formatted="false">unter 0,1 Credits</string>
@@ -692,6 +693,7 @@
     <string name="t_b92fed8d" formatted="false">Wische vom oberen Bildschirmrand nach unten und tippe auf Dictate &amp; Delegate zum Starten, tippe erneut zum Stoppen. Android hängt neue Kacheln hinten an: Wische nach links zur letzten Seite oder tippe auf das Stiftsymbol und ziehe Dictate &amp; Delegate nach vorne.</string>
     <string name="t_b93cda2e" formatted="false">OpenRouter · %1$s</string>
     <string name="t_b93d7431" formatted="false">Bluetooth nur zum Hören</string>
+    <string name="t_b98468cd" formatted="false">Kein Screenshot: Schalte die Bedienungshilfe aus und wieder ein. Tippe zum Öffnen.</string>
     <string name="t_b99de9e8" formatted="false">Kein Anthropic-Schlüssel festgelegt.</string>
     <string name="t_b9bde03c" formatted="false">Hört zu</string>
     <string name="t_ba9e20d4" formatted="false">Der Ton davon ist weg. Der Text bis dahin ist im Verlauf.</string>
@@ -826,7 +828,6 @@
     <string name="t_dfc12e95" formatted="false">keine Antwort</string>
     <string name="t_e007d492" formatted="false">Das Protokoll öffnen</string>
     <string name="t_e0b75585" formatted="false">Braucht einen neuen Link</string>
-    <string name="t_e0c84d64" formatted="false">diese App erlaubt keine Screenshots</string>
     <string name="t_e11ab899" formatted="false">OpenRouter braucht für Live-Text etwa 1 $ freies Guthaben.</string>
     <string name="t_e16301de" formatted="false">Anthropic · %1$s</string>
     <string name="t_e19165b0" formatted="false">Ich habe ein Konto</string>
@@ -847,7 +848,6 @@
     <string name="t_e5322398" formatted="false">Eine Aufnahme, die nicht aufgeschrieben wurde, oder eine Nachricht, die deinen Assistenten nicht erreicht hat.</string>
     <string name="t_e534f035" formatted="false">Code &amp; Tech</string>
     <string name="t_e53d6024" formatted="false">wird gesendet</string>
-    <string name="t_e5b0e7ad" formatted="false">Kein Screenshot: Dafür braucht es die Bedienungshilfe. Tippe, um sie zu erlauben.</string>
     <string name="t_e613edc6" formatted="false">Dieser Einladungscode wurde bereits verwendet. Melde dich mit Name und Passwort an oder bitte um einen neuen Code.</string>
     <string name="t_e644f214" formatted="false">Chat mit %1$s</string>
     <string name="t_e6483b67" formatted="false">du hast sie gestoppt</string>

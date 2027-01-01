@@ -355,6 +355,7 @@ final class ChatPanel implements ChatRow.Host {
 
   private void fill(ChatHub.Shown s) {
     ChatPlaces.Line wrong = wrong(s);
+    whole(wrong != null && !message.isEmpty() && messageBad);
     problem.setEllipsize(TextUtils.TruncateAt.END);
     if (wrong == null || bar) problem.setVisibility(View.GONE);
     else line(wrong);
@@ -366,6 +367,15 @@ final class ChatPanel implements ChatRow.Host {
     if (bar) places.show(s, true, null, hint(s)); // Not seen, but it knows what came.
     else fill(s, wrong == null);
     row.show(s);
+  }
+
+  /** Why something you tapped didn't work is there in whole, over the text for its few seconds; all else is one line. */
+  private void whole(boolean now) {
+    if (now == (problem.getMaxLines() > 1)) return;
+    problem.setSingleLine(!now);
+    if (now) problem.setMaxLines(4);
+    problem.getLayoutParams().height = now ? LinearLayout.LayoutParams.WRAP_CONTENT : ui.dp(20);
+    problem.requestLayout();
   }
 
   /** What went wrong, or what was just done; null nothing. */
@@ -648,13 +658,33 @@ final class ChatPanel implements ChatRow.Host {
 
   /** The window is out of the way for this long before the picture is taken: two frames, also on a slow phone. */
   private static final long AWAY_MS = 120;
+  /** The app's own pages need a little longer until they can be seen: Android draws them anew. */
+  private static final long UNCOVER_MS = 350;
+  private static final int STARTING_TRIES = 10;
+  private static final long STARTING_MS = 300;
+  private boolean starting;
 
   @Override
   public void screenshot() {
+    screenshot(STARTING_TRIES);
+  }
+
+  /** Right after an update Android starts the permission's service anew: waited for that many times. */
+  private void screenshot(int tries) {
     if (shooting) return; // The window isn't to be seen then, so nobody taps it on purpose.
     TalkAccessibility a = TalkAccessibility.instance;
     if (a == null) {
-      say(tr("No screenshot: it needs the Accessibility permission. Tap to allow it."), true, () -> context.startActivity(new Intent(context, MainActivity.class).putExtra("open", "setup").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP)));
+      boolean allowed = TalkAccessibility.enabled(context);
+      if (!allowed || tries == 0) notAllowed(allowed);
+      else if (!starting) {
+        starting = true;
+        main.postDelayed(
+            () -> {
+              starting = false;
+              screenshot(tries - 1);
+            },
+            STARTING_MS);
+      }
       return;
     }
     shooting = true;
@@ -662,15 +692,17 @@ final class ChatPanel implements ChatRow.Host {
     Attachments.Taking t = Attachments.taking(of);
     String name = "Screenshot " + new java.text.SimpleDateFormat("HH-mm-ss", java.util.Locale.ROOT).format(new java.util.Date());
     away(true);
+    Runnable cover = MainActivity.uncover();
     main.postDelayed(
         () ->
             a.screenshot(
-                (picture, why) -> {
+                (picture, why, detail) -> {
                   away(false);
+                  if (cover != null) cover.run();
                   shooting = false;
                   if (picture == null) {
                     Attachments.end(t);
-                    notTaken(why);
+                    notTaken(why, detail);
                     return;
                   }
                   INSERTER.execute(
@@ -688,7 +720,7 @@ final class ChatPanel implements ChatRow.Host {
                         Attachments.Taken taken = what;
                         main.post(
                             () -> {
-                              if (!wrong.isEmpty()) notTaken(wrong);
+                              if (!wrong.isEmpty()) notTaken(TalkAccessibility.No.OTHER, wrong);
                               else if (taken == Attachments.Taken.ALONG) say(tr("The screenshot goes along with your message"), false);
                               else if (taken == Attachments.Taken.APART) say(tr("The screenshot stays with the recording it was taken in."), true);
                               else if (taken == Attachments.Taken.LATE) say(tr("The screenshot came too late for your message. It goes along with the next one."), true, this::attach);
@@ -696,7 +728,7 @@ final class ChatPanel implements ChatRow.Host {
                             });
                       });
                 }),
-        AWAY_MS);
+        cover != null ? UNCOVER_MS : AWAY_MS);
   }
 
   /** Not to be seen, and a tap goes to what is under it. */
@@ -706,9 +738,19 @@ final class ChatPanel implements ChatRow.Host {
     if (on) windows.updateViewLayout(box, at);
   }
 
-  private void notTaken(String why) {
-    hub.log("screenshot: not taken: " + why);
-    say(tr("No screenshot: %1$s.", why.replaceFirst("\\.$", "")), true);
+  private void notTaken(TalkAccessibility.No why, String what) {
+    hub.log("screenshot: not taken: " + why + ", " + what);
+    switch (why) {
+      case PERMISSION -> notAllowed(true);
+      case BLOCKED -> say(tr("No screenshot: the app on the screen blocks them. Only that app can change it."), true);
+      default -> say(tr("No screenshot: %1$s.", what.replaceFirst("\\.$", "")), true);
+    }
+  }
+
+  /** Android doesn't let the app take one; a tap leads to where that changes. on: the permission is given, but doesn't work (yet). */
+  private void notAllowed(boolean on) {
+    hub.log("screenshot: the permission is " + (on ? "on, but doesn't work" : "off"));
+    say(on ? tr("No screenshot: switch the Accessibility permission off and on. Tap to open it.") : tr("No screenshot: the Accessibility permission is off. Tap to switch it on."), true, () -> TalkAccessibility.openSettings(context));
   }
 
   @Override
