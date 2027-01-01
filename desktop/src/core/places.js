@@ -271,7 +271,7 @@ function steady(s) {
 
 /** What you have said and are saying, not sent yet: the last of it; "" nothing. */
 function saying(s) {
-  const said = s.chat.unsent(), l = s.view.live;
+  const said = s.chat.items.filter((i) => person(i) && !i.request && i.text.trim()), l = s.view.live;
   return ((said.length ? said[said.length - 1].text : '') + (l ? ' ' + l.text : '')).trim();
 }
 

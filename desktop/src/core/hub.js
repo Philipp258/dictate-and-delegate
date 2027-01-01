@@ -13,6 +13,7 @@
 //   openRouter  transcribe, ready()
 //   judge(before, word), builtIn(chat, request, aloud, name), generation(id)
 //   attachments, archive, soundFile, assistantName(a), offered(), robot(a)
+//   screens (screen-recordings.js), stopScreen(id): the one being made in this chat comes to its end
 //   makeSpeaker({log, trouble, paid}), playTone(which), microphone { reopen(), close() }
 //   problem({id, title, text}), resolved(id), credits(left, low)
 
@@ -40,6 +41,7 @@ const audioFiles = require('./audio-files');
 const words = require('./words');
 const languages = require('./languages');
 const { withWhom } = require('./chat-row');
+const { stretches, wordsOf, title, TYPE: VIDEO, WEEK, KEPT } = require('./screen-recordings');
 const { SerialQueue, tr } = require('./util');
 
 const BYTES_PER_MS = 32;
@@ -148,7 +150,7 @@ class Hub extends EventEmitter {
     const r = this.now;
     if (r && r.id === id) {
       const v = r.session.view();
-      return { id, chat: v.chat, view: v, writing: false, waits: '', problem: r.problem(v), writes: r.service && r.service.writes(), instead: r.instead(v), again: v.line === 'REFUSED', recordedMs: r.before + r.ms(), entry: null, computerSound: r.computerSound, computerWait: r.computerWait, level: r.vad.level, heard: r.bytes > 0, stopped: !!r.stopped };
+      return { id, chat: v.chat, view: v, writing: false, waits: '', problem: r.problem(v), writes: r.service && r.service.writes(), instead: r.instead(v), again: v.line === 'REFUSED', screen: this.screen(id, v.chat, v), recordedMs: r.before + r.ms(), entry: null, computerSound: r.computerSound, computerWait: r.computerWait, level: r.vad.level, heard: r.bytes > 0, stopped: !!r.stopped };
     }
     const e = id ? this.writer.load(id) : null;
     if (!e) return null;
@@ -160,7 +162,7 @@ class Hub extends EventEmitter {
     else if (status === 'no speech') problem = j.silent || '';
     else if ('finalFailed' in j) problem = tr('This is the live text; writing it down more accurately failed: %1$s', j.finalFailed);
     const again = (status === 'needs attention' && fs.existsSync(this.writer.recording(id))) || 'finalFailed' in j;
-    return { id, chat: c, view: null, writing, waits: writing ? this.waiting.get(id) || '' : '', problem, again: again && !writing, recordedMs: Math.round(e.duration() * 1000), entry: e };
+    return { id, chat: c, view: null, writing, waits: writing ? this.waiting.get(id) || '' : '', problem, again: again && !writing, screen: this.screen(id, c, null), recordedMs: Math.round(e.duration() * 1000), entry: e };
   }
 
   static kept(e) {
@@ -303,6 +305,7 @@ class Hub extends EventEmitter {
     if (!r || r.stopped) return;
     if (why) r.cut = why;
     r.stopped = true;
+    this.stopScreen?.(r.id);
     r.session.stop();
     this.microphone.close(); // Nothing more is heard.
     this.changed();
@@ -322,6 +325,7 @@ class Hub extends EventEmitter {
     if (r && r.id === id) {
       if (!r.stopped) r.closed = true;
       r.stopped = true;
+      this.stopScreen?.(r.id);
       r.session.stop();
       this.microphone.close();
     }
@@ -333,6 +337,7 @@ class Hub extends EventEmitter {
   never(r) {
     if (r.isOver) return;
     r.isOver = true;
+    this.stopScreen?.(r.id);
     r.session.drop();
     r.closeSpeaker();
     this.now = null;
@@ -417,10 +422,11 @@ class Hub extends EventEmitter {
     }
     this.sends.run(() => r.endCall());
     const asItWas = Chat.from(chat.json()); // finish() marks what is handed over, also when it can't be saved then.
-    const rest = chat.items.filter((i) => i.part === r.part && !i.request && (i.who === 'GAP' || person(i)));
+    const rest = chat.items.filter((i) => i.part === r.part && !i.request && !i.held && (i.who === 'GAP' || person(i)));
     const to = !r.cut && !r.closed ? v.assistant : NOBODY; // Cut off without your Stop: it may be half a sentence.
     // What the live service wrote is the text. The recording is written down only where it heard nothing: all of it, or the gaps.
-    const whole = !chat.anyWords() && r.part === 0;
+    // With a recording of the screen in it each stretch is written down for itself: what was said in that goes nowhere yet.
+    const whole = !chat.anyWords() && r.part === 0 && !r.session.screens.length;
     this.log(`chat: recording ended, ${Math.floor(r.ms() / 1000)} s${r.cut ? ', cut off: ' + r.cut : ''}${whole ? '' : ', kept as it was written down live'}`);
     let saved, moved = true;
     if (whole) {
@@ -458,6 +464,7 @@ class Hub extends EventEmitter {
       this.release(r.id);
     } else if (saved) this.tail(r.id, r.part, r.ms());
     if (saved) this.translateRest(r.id);
+    this.screenLeft(r, v.assistant);
     this.emit('ended', r.id);
     this.changed();
   }
@@ -467,13 +474,13 @@ class Hub extends EventEmitter {
     const ended = Date.now();
     return r.write(status, (e) => {
       for (const j of jobs) chat.get(j).job = true;
-      const any = chat.items.some((i) => i.job || (!i.request && ((person(i) && !blank(i.text)) || (i.who === 'GAP' && i.part === r.part))));
+      const any = chat.items.some((i) => i.job || (!i.request && !i.held && ((person(i) && !blank(i.text)) || (i.who === 'GAP' && i.part === r.part))));
       // Its whole sound is still to be written down: nothing stands in the chat yet that could be handed over.
       if (to !== NOBODY && (any || status === 'pending')) {
         const request = next(e.id(), chat);
         this.attachments.claimPending(request);
         e.json.chatAsk = { to, request, at: ended };
-        for (const i of chat.items) if (!i.request && (person(i) || i.job || (i.who === 'GAP' && i.part === r.part))) handTo(i, request, to);
+        for (const i of chat.items) if (!i.request && !i.held && (person(i) || i.job || (i.who === 'GAP' && i.part === r.part))) handTo(i, request, to);
       } else if (any) this.attachments.claimPending(r.id);
       else if (this.attachments.waits(r.id)) setImmediate(() => this.tell(r.id, tr('Nothing was said, so the screenshot went to nobody. Say more, and it goes along.')));
       this.put(e, chat);
@@ -601,7 +608,8 @@ class Hub extends EventEmitter {
       now = c.copy();
     }, (x) => delete x.json.chatAsk);
     if (late || !now) return;
-    const of = now.items.filter((i) => person(i) && i.request === request), text = Chat.said(of, Chat.english, true);
+    const of = now.items.filter((i) => person(i) && i.request === request), text = Chat.said(of, Chat.english, true), marker = of.find((i) => i.screen);
+    if (marker) return this.video(null, id, request, to, text, of[0].at, marker.screen, of, false);
     if (blank(text)) return this.nothingSaid(id, request);
     this.hand(null, id, request, to, text, 0, of[0].at, [], false);
   }
@@ -618,13 +626,194 @@ class Hub extends EventEmitter {
   }
 
   /** Something about what is attached in this chat: where you see it, else as a notification. */
-  tell(id, text, bad = true) {
+  tell(id, text, bad = true, title = tr('Picture not sent')) {
     if (this.seenNow.has(id)) this.emit('told', { id, text, bad });
-    else this.trouble(id, tr('Picture not sent'), text);
+    else if (bad) this.trouble(id, title, text);
     this.changed();
   }
 
   // ---------------------------------------------------------------- handing over
+
+  // ---------------------------------------------------------------- recordings of the screen
+
+  /** The connected assistants that can take one. */
+  takers() {
+    return this.offered && this.links.accepts ? this.offered().filter((a) => a >= 0 && this.links.accepts(a, 'recording')) : [];
+  }
+
+  /**
+   * The one of this chat, as a window shows it; null when there is none and none can be made.
+   * offer: one can be begun. there, going, ms, why: of the one there is, which waits for Delete or Send once it isn't going.
+   * to: who can get it: the one chosen, else all that take one; named: it isn't the one chosen, so the button says who.
+   */
+  screen(id, chat, v) {
+    if (!this.screens) return null;
+    const takers = this.takers(), chosen = v ? v.assistant : withWhom(chat), offer = !!v && v.phase === 'RECORDING' && (chosen === NOBODY ? takers.length > 0 : takers.includes(chosen));
+    const r = this.screens.of(id), to = takers.includes(chosen) ? [chosen] : r && takers.includes(r.for) ? [r.for] : takers;
+    // Once it is on its way its message says how it stands; it is back when that failed.
+    const message = r && chat.items.find((i) => i.screen === r.id), there = !!r && (!message || message.sent === 'FAILED' || message.sent === 'NO');
+    if (!there) return offer ? { offer, there: false } : null;
+    return { offer, there, id: r.id, going: r.going, ms: r.going ? Date.now() - r.at : r.ms, why: r.why, failed: !!message, to, named: to[0] !== chosen, sending: !!v && (v.sendingScreen || this.now.sendsAfter !== undefined) };
+  }
+
+  /** It began at that moment, in the recording going on. */
+  screenBegins(r, at = Date.now()) {
+    const { session } = r, { assistant } = session.view();
+    const rec = this.screens.begin({ chat: r.id, part: r.part, from: r.ms(), at });
+    rec.for = assistant;
+    rec.from = session.screenBegins(rec.id, at);
+    this.screens.save(rec);
+    this.log('screen recording: begun');
+    this.changed();
+    return rec;
+  }
+
+  /** Its last piece is written. at: when it stopped. */
+  screenEnded(rec, { to, ms, why = '' }) {
+    const made = this.screens.end(rec.id, { to, ms, why });
+    this.log(`screen recording: ${Math.round(ms / 1000)} s, ${Math.round((made ? this.screens.bytes(rec.id) : 0) / 1000)} kB${why ? ', ended by itself: ' + why : ''}`);
+    if (!made) this.freeWords(rec, '');
+    this.changed();
+    return made;
+  }
+
+  /** What was said in it: "" goes along with what is sent next, KEPT stays here. */
+  freeWords(rec, held) {
+    const r = this.now;
+    if (r && r.id === rec.chat && !r.isOver) return void r.session.screenIs(rec.id, held);
+    this.change(rec.chat, (c) => {
+      for (const i of c.items) if (i.held === rec.id && !i.request) i.held = held;
+    });
+  }
+
+  /** You don't want it: the video goes, your words stay in the chat and go nowhere by themselves. */
+  deleteScreen(id) {
+    const rec = this.screens.of(id);
+    if (!rec || rec.going) return;
+    if (this.now && this.now.id === id) {
+      this.now.session.keepsScreen();
+      delete this.now.sendsAfter;
+    }
+    const s = this.of(id), message = s && s.chat.items.find((i) => i.screen === rec.id);
+    const words = !!s && s.chat.items.some((i) => person(i) && !i.screen && (i.held === rec.id || (message && i.request === message.request)));
+    // Its message that didn't get through: the words in it are as never sent.
+    this.change(id, (c) => {
+      const m = c.items.find((i) => i.screen === rec.id);
+      if (!m) return;
+      const { request } = m;
+      c.remove(m);
+      for (const i of c.items) if (i.request === request && i.who !== 'ASSISTANT') Object.assign(i, { request: '', handedTo: NOBODY, sent: 'NO', why: '', held: KEPT });
+    });
+    this.freeWords(rec, KEPT);
+    this.screens.remove(rec.id);
+    this.log('screen recording: deleted');
+    this.tell(id, words ? tr('Screen recording deleted. What you said during it stays here, unsent.') : tr('Screen recording deleted.'), false);
+    this.changed();
+  }
+
+  /** You send it, with everything you said that nobody has yet. to: one of those who can get it, null the only one. */
+  sendScreen(id, to = null) {
+    const rec = this.screens.of(id), s = rec && !rec.going ? this.of(id) : null;
+    if (!s || !s.screen || !s.screen.there || s.screen.sending) return;
+    const who = to ?? (s.screen.to.length ? s.screen.to[0] : NOBODY), message = s.chat.items.find((i) => i.screen === rec.id);
+    if (who === NOBODY) return this.tell(id, tr('No connected assistant takes screen recordings. It stays here.'), true, tr('Screen recording not sent'));
+    if (message) return this.sendAgain(id, message.request);
+    if (s.view && s.view.phase === 'RECORDING') return this.now.session.sendsScreen(rec, who);
+    if (this.now && this.now.id === id) return void (this.now.sendsAfter = who); // Its last words are still coming.
+    if (!this.savedFirst(id)) return;
+    let request = '', of = [];
+    // A stretch that is being written down belongs to it: it goes once that is there (ask).
+    const later = s.chat.items.some((i) => i.who === 'GAP' && !i.request && i.held !== KEPT && this.filling(id, i)) && !s.entry.json.chatAsk;
+    const ok = this.change(id, (c) => {
+      of = c.withScreen(rec.id);
+      request = next(id, c);
+      const m = new Item();
+      Object.assign(m, { text: title(rec), sound: true, screen: rec.id, at: Date.now() });
+      of.push(c.add(m));
+      for (const i of of) handTo(i, request, who);
+      for (const i of c.items) if (i.who === 'GAP' && !i.request && i.held !== KEPT) {
+        if (later) handTo(i, request, who);
+        else if (i.held === rec.id) i.held = '';
+      }
+    }, (x) => {
+      if (later) x.json.chatAsk = { to: who, request, at: Date.now() };
+    });
+    if (!ok) return this.changeLost(id);
+    try {
+      this.attachments.claimPending(request);
+    } catch (ex) {
+      this.log("attachments: they don't go along: " + ex.message);
+      this.tell(id, tr("What was attached couldn't be read: %1$s", ex.message));
+    }
+    if (!later) this.video(null, id, request, who, Chat.said(of, Chat.english, true), of[0].at, rec.id, of, false);
+  }
+
+  /** The recording is over: who it was for, and whether you had sent it while its last words were still coming. */
+  screenLeft(r, assistant) {
+    const rec = this.screens && this.screens.of(r.id);
+    if (!rec) return;
+    if (assistant >= 0) {
+      rec.for = assistant;
+      this.run(() => this.screens.save(rec));
+    }
+    const asked = r.session.sendScreen ? r.session.sendScreen.to : r.sendsAfter;
+    if (asked !== undefined) this.sendScreen(r.id, asked);
+  }
+
+  /**
+   * A message with a recording of the screen. That takes a while to get there, so it goes beside the others, and its words
+   * with it: what you say meanwhile doesn't wait. of: its items.
+   */
+  video(r, id, request, to, text, at, which, of, aloud, missed = [], words = null) {
+    const rec = this.screens.get(which);
+    this.hold(id);
+    this.work(async () => {
+      try {
+        if (!rec) throw new Error(tr("The recording of the screen isn't on this computer any more."));
+        const link = this.links.need(to), said = words || wordsOf(rec, of);
+        const way = (why) => this.sent(id, request, 'SENDING', why);
+        const video = await link.recording(request, { name: rec.name, type: VIDEO, file: this.screens.file(rec.id), recording: { ms: Math.round(rec.ms), words: said } }, way);
+        way('');
+        const parts = [], earlier = this.earlier(id, request, to);
+        if (earlier) context(parts, 'What was said in this recording before, not sent to you until now:\n\n' + earlier);
+        await this.attachments.settled(request);
+        const inCall = !!r && aloud && r.callWith === to;
+        await link.turn(request, inCall ? r.callId : '', text, at, inCall ? missed.map((m) => ({ n: m.number, upTo: m.upTo })) : [], parts, this.attachments.pasted(request), this.attachments.binaries(request), (names, refused) => this.lost(id, request, names, refused), () => {}, [video]);
+      } catch (ex) {
+        if (ex && ex.later) this.sent(id, request, 'SENDING', ex.message);
+        else {
+          const why = this.writer.withDetail(this.writer.friendly(ex), ex);
+          this.log('screen recording: not sent: ' + why);
+          this.sent(id, request, 'FAILED', why);
+        }
+      } finally {
+        this.release(id);
+      }
+    });
+  }
+
+  /** The videos an assistant has answered to aren't needed any more, nor those that are with it for a week. */
+  settleScreens(chat = '') {
+    if (!this.screens) return;
+    for (const rec of [...this.screens.all.values()]) {
+      if (rec.going || (chat && rec.chat !== chat)) continue;
+      const live = this.now && this.now.id === rec.chat ? this.now.session.view().chat : null, e = live ? null : this.writer.load(rec.chat);
+      if (!live && !e) {
+        if (!this.writer.exists(rec.chat)) this.screens.remove(rec.id); // Its chat was deleted.
+        continue;
+      }
+      const m = (live || this.chat(e)).items.find((i) => i.screen === rec.id);
+      if (m && (m.sent === 'ANSWERED' || (m.sent === 'THERE' && Date.now() - m.at > WEEK))) this.screens.remove(rec.id);
+    }
+  }
+
+  /** The app was closed while the screen was recorded: what there is of it waits. Before the chats themselves (recoverFile). */
+  recoverScreens() {
+    if (!this.screens) return;
+    const { kept, empty } = this.screens.recover();
+    for (const r of kept) this.trouble(r.chat, tr('A screen recording ended by itself'), tr('The app was closed while it was made. What was recorded until then is kept: open it to delete or send it.'));
+    for (const r of empty) this.trouble(r.chat, tr('Nothing of a screen recording is there'), tr('The app was closed before anything of it was recorded.'));
+  }
 
   /** Said to an assistant. r: the recording it's from, null after Stop. every: sent by itself every so many seconds. */
   hand(r, id, request, to, text, every, at, missed, aloud) {
@@ -686,7 +875,7 @@ class Hub extends EventEmitter {
     for (const i of s.chat.items) {
       if (person(i) && i.request === request) break;
       if ((i.who === 'ASSISTANT' && i.number === to) || (person(i) && i.handedTo === to)) return '';
-      if (i.who !== 'GAP' && !blank(i.text)) before.push(i);
+      if (i.who !== 'GAP' && (!i.held || i.request) && !i.screen && !blank(i.text)) before.push(i); // What belongs to a recording of the screen goes only with that.
     }
     return before.map((i) => `${i.who === 'ASSISTANT' ? this.name(i) : Chat.english(i)}: ${i.text.trim()}`).join('\n\n');
   }
@@ -770,24 +959,30 @@ class Hub extends EventEmitter {
     const asked = e.json.chatAsk;
     let request = '', text = '', at = 0;
     this.change(id, (c) => {
-      let of = c.unsent();
-      if (!of.length) of = c.items.filter((i) => person(i) && !i.sound && !blank(i.text));
+      // You deleted the video they belonged to, and click now: they go too. Those of one that waits don't.
+      let of = c.items.filter((i) => person(i) && i.sent === 'NO' && !i.request && (!i.held || i.held === KEPT) && !blank(i.text));
+      if (!of.length) of = c.items.filter((i) => person(i) && !i.sound && !blank(i.text) && (i.request || !i.held));
       if (!of.length && !later) return;
       request = next(id, c);
       for (const i of of) {
         if (!i.request && !i.dictated) i.dictated = request;
+        if (i.held === KEPT) i.held = '';
         handTo(i, request, to);
       }
       // A stretch that isn't written down yet belongs to that text, also when it can't go along.
-      for (const i of c.items) if (i.who === 'GAP' && !i.request && !i.dictated) i.dictated = request;
-      if (later) for (const i of c.items) if ((i.job || i.who === 'GAP') && (!i.request || (asked && i.request === asked.request))) handTo(i, request, to);
+      for (const i of c.items) if (i.who === 'GAP' && !i.request && !i.dictated && (!i.held || i.held === KEPT)) i.dictated = request;
+      if (later) for (const i of c.items) if ((i.job || i.who === 'GAP') && (!i.held || i.held === KEPT) && (!i.request || (asked && i.request === asked.request))) handTo(i, request, to);
       text = Chat.said(of, Chat.english, true);
       at = of.length ? of[0].at : Date.now();
     }, (x) => {
       delete x.json.chatAsk; // Another one was clicked before it went: only that one gets it.
       if (later && request) x.json.chatAsk = { to, request, at: Date.now() };
     });
-    if (!request) return;
+    if (!request) {
+      const left = this.screens && this.screens.of(id);
+      if (left) this.tell(id, tr('What you said belongs to the screen recording: it goes when you send that.'), true, tr('Screen recording not sent'));
+      return;
+    }
     try {
       this.attachments.share(asked ? asked.request : id, request);
       this.attachments.claimPending(request);
@@ -855,7 +1050,8 @@ class Hub extends EventEmitter {
     this.change(id, (c) => {
       for (const i of c.items) if (person(i) && i.request === request) handTo(i, again, to);
     });
-    if (of[0].sound) return void this.sound(id, again, to, text);
+    const screen = of.find((i) => i.screen);
+    if (of[0].sound && !screen) return void this.sound(id, again, to, text);
     try {
       this.attachments.share(request, again);
     } catch (ex) {
@@ -863,6 +1059,7 @@ class Hub extends EventEmitter {
       return this.sent(id, again, 'FAILED', tr("What was attached couldn't be read: %1$s", ex.message));
     }
     const r = this.now, aloud = !!r && r.id === id && r.session.view().aloud;
+    if (screen) return this.video(aloud ? r : null, id, again, to, text, of[0].at, screen.screen, of, aloud);
     this.hand(aloud ? r : null, id, again, to, text, 0, of[0].at, [], aloud);
   }
 
@@ -910,6 +1107,7 @@ class Hub extends EventEmitter {
     const r = this.now;
     if (r && r.id === id && !r.isOver) r.session.sent(request, state, why);
     else this.change(id, (c) => ChatSession.mark(c, request, state, why));
+    if (state === 'ANSWERED') this.settleScreens(id);
     if (state === 'FAILED' && !this.seenNow.has(id)) this.trouble(id, tr('Not sent or not answered'), why);
   }
 
@@ -1247,7 +1445,7 @@ class Hub extends EventEmitter {
   redoable(id) {
     const e = this.writer.load(id);
     if (!e || (this.now && this.now.id === id) || Number(e.json.parts || 1) > 1) return false;
-    return this.chat(e).items.every((i) => i.sound || (i.who === 'ME' && !i.request && !i.tr));
+    return this.chat(e).items.every((i) => i.sound || (i.who === 'ME' && !i.request && !i.tr && !i.held));
   }
 
   /** The more accurate pass once more, with another model if one is given: its sound is in the archive. */
@@ -1281,9 +1479,11 @@ class Hub extends EventEmitter {
 
   /** A recording the app was closed in is there with what was said; nothing of it goes anywhere by itself. */
   recover() {
+    this.run(() => this.recoverScreens());
     for (const f of this.files()) this.run(() => this.recoverFile(f));
     this.run(() => this.writeOn());
     this.run(() => this.settleMessages());
+    this.run(() => this.settleScreens());
     this.run(() => this.fillAll());
   }
 
@@ -1309,9 +1509,11 @@ class Hub extends EventEmitter {
         i.open = false;
       }
       if (length - heard < 800) return;
-      const g = new Item();
-      Object.assign(g, { who: 'GAP', at: closedAt, part, from: heard, to: length });
-      c.add(g);
+      for (const s of stretches(heard, length, this.screens ? this.screens.ranges(id, part) : [])) {
+        const g = new Item();
+        Object.assign(g, { who: 'GAP', at: closedAt, part, ...s });
+        c.add(g);
+      }
     }, (x) => {
       Object.assign(x.json, { status: 'complete', interrupted: true, endedAt: closedAt, duration: Math.max(x.duration(), length / 1000) });
       flow.event(x.json, Date.now(), here ? "it couldn't be saved when it ended; saved now" : 'the app was closed while it was recorded');
@@ -1382,6 +1584,7 @@ class Hub extends EventEmitter {
     this.archive.delete(id);
     fs.rmSync(this.writer.recording(id), { force: true });
     this.attachments.deleteNote(id);
+    if (this.screens) this.screens.deleteChat(id);
     this.unsaved.delete(id);
     for (const f of this.files()) if (path.basename(f).startsWith(id + '.')) fs.rmSync(f, { force: true });
     this.resolved(id);
@@ -1604,10 +1807,13 @@ class Recording {
 
   hand(t) {
     this.hub.attachments.claimPending(t.request);
+    if (t.screen) return this.hub.video(this, this.id, t.request, t.assistant, t.text, t.at, t.screen.id, [], t.aloud, t.missed, t.words);
     this.hub.hand(this, this.id, t.request, t.assistant, t.text, t.auto ? this.session.view().every : 0, t.at, t.missed, t.aloud);
   }
 
   noWords() {
+    const waits = this.session.screens.some((s) => this.hub.screens && this.hub.screens.get(s.id));
+    if (waits) return this.hub.tell(this.id, tr('What you said belongs to the screen recording: it goes when you send that.'), false);
     if (this.hub.attachments.pending().length) this.hub.tell(this.id, tr('No words yet: what you attached goes along with them'), false);
   }
 

@@ -60,6 +60,18 @@ body.over { --paper: #f3efe4; --paper-line: #d8d0bd; --paper-soft: #e7e0cf; }
 .cv-row[data-tight="5"] .cv-pill { padding: 0 8px; }
 .cv-row[data-tight="5"] .cv-sources { padding: 0 7px !important; gap: 4px !important; }
 
+/* ---- the recording of the screen: while it goes on, and when it waits */
+.cv-row [data-act="screen"].cv-pill { padding: 0 11px 0 8px; gap: 5px; font-variant-numeric: tabular-nums; }
+.cv-row [data-act="screen"].wait { animation: cv-pulse 1s infinite alternate; }
+.cv-strip { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 13px; color: var(--ink); }
+.cv-strip-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: 6px; color: var(--muted); }
+.cv-strip-text b { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.cv-strip button { font: inherit; font-weight: 600; height: 28px; border: 0; border-radius: 14px; padding: 0 13px; background: var(--soft); color: var(--ink); cursor: default; flex: none; max-width: 46%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cv-strip button:hover { filter: brightness(1.12); }
+.cv-strip button:focus-visible { outline: 2px solid var(--teal, #4fd1b5); outline-offset: 2px; }
+.cv-strip .send { background: var(--you); color: var(--on); }
+.cv-strip .send:disabled { opacity: .5; }
+
 /* ---- what can be chosen */
 .cv-picker { padding: 8px 6px 4px; overflow: auto; }
 .cv-picker-title { font-size: 12.5px; color: var(--muted); margin: 0 4px 7px; }

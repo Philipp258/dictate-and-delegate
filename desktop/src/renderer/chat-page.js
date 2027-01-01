@@ -19,7 +19,7 @@ chatEl.append(
   chatView.tabs,
   chatView.sheet,
   chatView.picker,
-  h('footer', { class: 'chat-foot' }, chatView.row),
+  h('footer', { class: 'chat-foot' }, chatView.strip, chatView.row),
 );
 chatProblem.addEventListener('click', () => chat.state && chat.state.problem && chat.state.problem.again && chatAct('tryAgain'));
 

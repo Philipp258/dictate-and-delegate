@@ -16,6 +16,7 @@ const { hubParts } = require('./hub-parts');
 const { Recorder } = require('./recorder');
 const { SmallWindow } = require('./small-window');
 const screenshot = require('./screenshot');
+const { ScreenRecorder } = require('./screen-recorder');
 const { MainWindow } = require('./main-window');
 const { Problems } = require('./problems');
 const { createTray } = require('./tray');
@@ -44,8 +45,8 @@ const MAC = process.platform === 'darwin';
 // End-to-end tests: their own data folder, a WAV file as the microphone.
 if (process.env.DD_E2E) {
   if (process.env.DD_USER_DATA) app.setPath('userData', process.env.DD_USER_DATA);
-  app.commandLine.appendSwitch('use-fake-ui-for-media-stream');
-  app.commandLine.appendSwitch('use-fake-device-for-media-stream');
+  // Both make up the screen as well.
+  if (!process.env.DD_REAL_SCREEN) for (const s of ['use-fake-ui-for-media-stream', 'use-fake-device-for-media-stream']) app.commandLine.appendSwitch(s);
   if (process.env.DD_FAKE_MIC) app.commandLine.appendSwitch('use-file-for-fake-audio-capture', process.env.DD_FAKE_MIC);
   app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 }
@@ -60,7 +61,7 @@ if (!app.requestSingleInstanceLock()) {
 }
 
 function start() {
-  let ctx, audio, hub, recorder, small, main, tray, updater, problems;
+  let ctx, audio, hub, recorder, screenRecorder, small, main, tray, updater, problems;
   /** What came before everything stood: links, and how it was started. */
   const early = [];
   const activation = new ActivationGate({ quietMs: 1500 });
@@ -112,7 +113,7 @@ function start() {
 
     audio = new AudioBridge({ log: ctx.log, platform: ctx.platform });
     recorder = new Recorder({ ctx, audio, tell: (p) => problems.tell(p) });
-    const theHub = new Hub(hubParts(ctx, { audio, microphone: recorder.part(), problem: (p) => problems.tell(p), resolved: (id) => problems.settled(id) }));
+    const theHub = new Hub(hubParts(ctx, { audio, microphone: recorder.part(), problem: (p) => problems.tell(p), resolved: (id) => problems.settled(id), stopScreen: () => screenRecorder && screenRecorder.stop() }));
     recorder.hub = ctx.hub = theHub;
     // note: what a click on it opens.
     ctx.problem = ({ id, note, title, text }) => problems.tell({ id, title, text, page: note ? 'chat:' + note : '' });
@@ -129,6 +130,7 @@ function start() {
       },
     });
     small = new SmallWindow({ ctx, hub: theHub, board: smallBoard, openExternal, covered: (id) => main.shows(id), onTouch: () => activation.quiet() });
+    screenRecorder = new ScreenRecorder({ ctx, hub: theHub, small, say: sayOfScreen });
     makeUpdater();
     ctx.everything = makeEverything();
     const outbox = require('../core/outbox');
@@ -169,7 +171,7 @@ function start() {
   }
 
   function test() {
-    global.__dd = { ctx, audio, hub, recorder, small, main, tray, updater, problems, asked, handleUrl, activation, registerShortcuts, shortcutProblems };
+    global.__dd = { ctx, audio, hub, recorder, screenRecorder, small, main, tray, updater, problems, asked, handleUrl, activation, registerShortcuts, shortcutProblems };
     const done = (code, message) => {
       trace(message);
       try {
@@ -255,6 +257,7 @@ function start() {
       try {
         ctx.archive.prune();
         ctx.attachments.prune(new Set());
+        if (hub) hub.settleScreens();
       } catch (e) {
         ctx.log('old sound and attachments: ' + e.message);
       }
@@ -375,6 +378,8 @@ function start() {
       chooseFiles: () => chooseFiles(over),
       addFiles: (files) => addFiles(over, files),
       screenshot: () => takeScreenshot(),
+      screen: (on) => (on ? screenRecorder.start() : screenRecorder.stop()),
+      screenStarts: () => !!screenRecorder && !!screenRecorder.starting,
       allowScreen: () => ctx.platform.openSettings('systemSound'),
       asBar: (want) => {
         if (want !== undefined) ctx.prefs.set('chatBar', want);
@@ -422,6 +427,13 @@ function start() {
     if ((await clipboard.readText()).trim() || !ctx.attachments.addImage) return null;
     const image = await clipboard.readImage();
     return image.isEmpty() ? null : image.toPNG();
+  }
+
+  /** In the small window; when that isn't there, as a notification. */
+  function sayOfScreen(text, bad, act = '') {
+    const b = [small.board, main.board].find((x) => x.id && hub.seenNow.has(x.id));
+    if (b) b.say(text, bad, act);
+    else problems.tell({ title: tr('Screen recording'), text, page: small.board.id ? 'chat:' + small.board.id : '' });
   }
 
   let shooting = false;
@@ -509,7 +521,7 @@ function start() {
         n.show();
       },
       quit: () => app.quit(),
-      busy: () => !!hub.now || hub.busy.length > 0,
+      busy: () => !!hub.now || hub.busy.length > 0 || !screenRecorder.idle(),
       swap: ctx.platform.updating(),
       was: ctx.versionBefore,
     });
@@ -573,6 +585,7 @@ function start() {
       (async () => {
         if (hub.now) hub.close(hub.now.id);
         for (const until = Date.now() + 6000; hub.now && Date.now() < until; ) await sleep(50);
+        for (const until = Date.now() + 5000; !screenRecorder.idle() && Date.now() < until; ) await sleep(50);
         for (const until = Date.now() + 6000; hub.busy.length && Date.now() < until; ) await sleep(50);
         // What's being written down or sent goes on at the next start.
         const stopped = Promise.all([require('../core/writer').stop(ctx), require('../core/outbox').stop(ctx), require('../core/link').stop(ctx)]);

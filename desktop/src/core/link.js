@@ -48,6 +48,9 @@ const TIMES = {
   /** Then its message says what it waits for. */
   SLOW_MS: 3_000,
   PICTURE_AGAIN_MS: 1_000,
+  /** A recording of the screen is tried again so long after you sent it: as long as a message goes by itself (note-flow's AUTO_MS). */
+  RECORDING_MS: 15 * 60_000,
+  RECORDING_AGAIN_MS: [2_000, 5_000, 10_000, 20_000, 30_000],
   /** After a message the connection stays this long for its answer. */
   ANSWER_MS: 10 * 60_000,
   /** An answer that takes long is looked for this often, for this long; later it comes when you open the app. */
@@ -186,9 +189,10 @@ class Link {
    * A message of a chat with what belongs to it. It's kept until it's there and goes again by itself;
    * waits a while for that. lost: gets the names of pictures that didn't get through, and whether they were
    * refused there, before the words go without them. slow: once, when the words wait for a picture for more than a moment.
+   * there: what recording() brought there, to go along.
    * Throws Later (ex.later) when it isn't there yet, and why when it isn't taken.
    */
-  async turn(request, ofCall, text, at, missed, parts, pasted, files, lost = () => {}, slow = () => {}) {
+  async turn(request, ofCall, text, at, missed, parts, pasted, files, lost = () => {}, slow = () => {}, there = []) {
     const { client: c, ctx } = this;
     c.hold('send', TIMES.WAIT_MS * 3);
     try {
@@ -198,13 +202,45 @@ class Link {
       if (refused.length) lost(refused, true);
       all.push(...failed.map(notPassedOn));
       c.hold('send', TIMES.WAIT_MS * 3); // A large file took a while.
-      c.said(request, ofCall ? 'call' : 'dictation', ofCall, text, at, missed, all, named, true);
+      c.said(request, ofCall ? 'call' : 'dictation', ofCall, text, at, missed, all, [...there, ...named], true);
       await this.there(request);
       c.hold('answer', TIMES.ANSWER_MS);
     } finally {
       c.release('send');
       ctx.prefs.set(assistants.key(this.assistant, ASKED), Date.now());
       outbox().soon(ctx, c.pending() ? 60_000 : TIMES.VISIT_EVERY_MS);
+    }
+  }
+
+  /**
+   * Brings a recording of the screen there: { name, type, file, recording }. Returns it as its message names it. A network
+   * that fails is tried again for RECORDING_MS; way(why): how far it is. Throws when it isn't taken, or never got there.
+   */
+  async recording(message, f, way = () => {}) {
+    const { client: c } = this, id = 'f' + nameId(message + '/screen/' + f.name), size = fs.statSync(f.file).size, until = Date.now() + TIMES.RECORDING_MS;
+    if (!this.accepts('recording')) throw new Error(tr("%1$s doesn't take screen recordings.", assistants.name(this.ctx, this.assistant)));
+    try {
+      for (let tries = 0; ; tries++) {
+        c.hold('recording', TIMES.RECORDING_MS);
+        let told = -1;
+        try {
+          await c.upload(id, f.file, f.type, (sent) => {
+            const share = Math.min(99, Math.floor((sent * 100) / size));
+            if (share - told < 5) return;
+            told = share;
+            way(tr('%1$d %% of the screen recording is there', share));
+          });
+          return { file: id, name: f.name, type: f.type, recording: f.recording };
+        } catch (no) {
+          if (forGood(no)) throw new Error(tr("The screen recording wasn't taken: HTTP %1$d", no.status));
+          const wait = TIMES.RECORDING_AGAIN_MS[Math.min(tries, TIMES.RECORDING_AGAIN_MS.length - 1)];
+          if (Date.now() + wait > until) throw no;
+          way(tr("The screen recording didn't get through (%1$s). It is tried again.", no instanceof FileRefused ? 'HTTP ' + no.status : writer().friendly(no)));
+          await sleep(wait);
+        }
+      }
+    } finally {
+      c.release('recording');
     }
   }
 

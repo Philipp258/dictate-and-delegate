@@ -1245,9 +1245,9 @@ class LinkClient {
 
   /**
    * Stores a file on the other side, for a message that names it. data: a Buffer, or a file's path. One
-   * that stands still is broken off, however long a slow line takes for the whole of it.
+   * that stands still is broken off, however long a slow line takes for the whole of it. progress(bytes sent).
    */
-  upload(id, data, type) {
+  upload(id, data, type, progress = () => {}) {
     const url = this.address.file(id),
       size = typeof data === 'string' ? fs.statSync(data).size : data.length;
     return netLog.request('link file', 'PUT', url, (net) =>
@@ -1284,11 +1284,13 @@ class LinkClient {
         });
         req.on('error', fail);
         (async () => {
+          let sent = 0;
           const source = typeof data === 'string' ? fs.createReadStream(data, { highWaterMark: 65_536 }) : pieces(data);
           for await (const piece of source) {
             if (req.destroyed) return;
             await new Promise((ok, no) => req.write(piece, (ex) => (ex ? no(ex) : ok())));
             alive(T.STALL_MS);
+            progress((sent += piece.length));
           }
           req.end();
           alive(60_000);

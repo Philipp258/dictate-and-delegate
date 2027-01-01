@@ -11,6 +11,8 @@ const RENDERER = path.join(__dirname, '..', 'renderer');
 const WIDTH = 480, WIDTH_MIN = 420, LOW = 158, HIGH = 340, HIGH_MIN = 190, HIGH_SHARE = 0.8, EDGE = 28;
 /** The bar's height; and how much narrower it is while you talk: it has no Close button then, and the size button stays where it was. */
 const BAR = 52, NARROWER = 34;
+/** The line with the recording of the screen that waits, above the buttons: it is added on top, so they stay where they are. */
+const STRIP = 34;
 /** So long until the screen is drawn without it. */
 const AWAY_MS = 150;
 /** And never longer than this. */
@@ -21,7 +23,7 @@ const X = 'chatX', Y = 'chatY', HEIGHT = 'chatHeight', WIDE = 'chatWidth', FROM_
 class SmallWindow {
   /** covered(id): the app's own window is in front and shows this chat; then this one isn't needed. */
   constructor({ ctx, hub, board, covered, openExternal, onTouch = () => {} }) {
-    Object.assign(this, { ctx, hub, board, covered, onTouch, bar: false, live: false, dragged: null, last: '', timer: null });
+    Object.assign(this, { ctx, hub, board, covered, onTouch, bar: false, live: false, strip: 0, dragged: null, last: '', timer: null });
     const { floating } = ctx.platform;
     this.win = new BrowserWindow({
       width: WIDTH,
@@ -86,6 +88,11 @@ class SmallWindow {
     return !!process.env.DD_SQUARE || (process.platform === 'linux' && !!process.env.DD_E2E);
   }
 
+  /** While the screen is recorded it isn't in the picture, where the system can leave a window out (not on Linux). */
+  hidden(on) {
+    if (process.platform !== 'linux' && !this.win.isDestroyed()) this.win.setContentProtection(on);
+  }
+
   /** Out of the picture while something looks at the screen; back whatever becomes of that. */
   async away(look) {
     const { win } = this, shown = win.isVisible(), see = process.platform !== 'linux'; // There a window can't be made see-through at once.
@@ -146,8 +153,9 @@ class SmallWindow {
       return;
     }
     win.webContents.send('small', s);
-    const height = s.bar ? BAR : s.expanded ? this.high() : LOW, resized = s.bar !== this.bar || (s.bar && s.live !== this.live);
+    const strip = s.strip ? STRIP : 0, height = (s.bar ? BAR : s.expanded ? this.high() : LOW) + strip, resized = strip !== this.strip || s.bar !== this.bar || (s.bar && s.live !== this.live);
     this.bar = s.bar;
+    this.strip = strip;
     if (!this.dragged) this.live = s.live; // Ended while it was dragged: it gets its width after that.
     if (!win.isVisible()) {
       this.place(height);
@@ -186,7 +194,7 @@ class SmallWindow {
     const bottom = p ? p.y + LOW : area.y + area.height - EDGE;
     const low = !p || this.ctx.prefs.get(FROM_BELOW, bottom > area.y + area.height / 2);
     // The bar stands where the small window has its buttons, so the size button stays there.
-    const y = low ? bottom - (this.bar ? LOW : height) : p.y;
+    const y = low ? bottom - (this.bar ? LOW + this.strip : height) : p.y - this.strip;
     this.bounds(area, x, y, width, height);
   }
 
@@ -230,13 +238,13 @@ class SmallWindow {
     this.soon();
     if (!d.moved) return;
     const b = win.getBounds(), { prefs } = this.ctx;
-    if (/[ns]/.test(d.how) && d.how !== 'move') prefs.set(HEIGHT, b.height);
+    if (/[ns]/.test(d.how) && d.how !== 'move') prefs.set(HEIGHT, b.height - this.strip);
     if (/[ew]/.test(d.how) && d.how !== 'move') prefs.set(WIDE, b.width);
     // Kept as where the folded one stands: its lower edge in the lower half, else its upper one.
     const area = screen.getDisplayNearestPoint({ x: b.x, y: b.y }).workArea, low = b.y + b.height > area.y + area.height / 2;
     prefs.set(FROM_BELOW, low); // The window's height varies, so the saved place alone doesn't say which half it was put in.
     prefs.set(X, b.x);
-    prefs.set(Y, low && !this.bar ? b.y + b.height - LOW : b.y);
+    prefs.set(Y, low && !this.bar ? b.y + b.height - LOW : b.y + this.strip);
   }
 
   end() {

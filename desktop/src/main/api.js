@@ -174,6 +174,7 @@ function createMethods(ctx, shell) {
     if (status === 'no speech') return { text: tr('No speech recognized'), bad: false };
     if (chat) {
       if (chat.items.some((i) => i.sent === 'FAILED')) return { text: tr('Not sent or not answered'), bad: true };
+      if (ctx.screens.of(e.id()) && !chat.items.some((i) => i.screen && i.sent !== 'FAILED')) return { text: tr('Screen recording not sent'), bad: false };
       if (chat.items.some((i) => i.who === 'GAP')) return { text: tr("Part of it isn't written down"), bad: true };
       return { text: chat.items.some((i) => i.sent === 'SENDING') ? tr('On its way') : '', bad: false };
     }
@@ -943,6 +944,8 @@ function createMethods(ctx, shell) {
       for (const d of [files.recordings, writer().recordings(ctx), files.callSounds, files.callRecordings]) go(tr('the sound'), () => empty(d));
       for (const d of [files.notes, files.transcripts, files.meetingPages]) go(tr('the history'), () => empty(d));
       go(tr('attachments'), () => attachments.deleteAll());
+      go(tr('screen recordings'), () => [...ctx.screens.all.keys()].forEach((id) => ctx.screens.remove(id)));
+      go(tr('screen recordings'), () => empty(files.screens));
       go(tr('keys'), () => (vault.names ? vault.names() : [openrouter.KEY, anthropic.KEY, talkAccess.SONIOX_KEY, talkAccess.VERCEL_KEY, cloudLib.TOKEN, 'assemblyaiKey', 'elevenlabsKey', 'templates', 'transcript', 'progress', 'linkKey', 'a2.linkKey']).forEach((k) => vault.remove(k)));
       for (const f of [files.handsFreeLog, files.netLog, files.windowLog, files.log, files.link, path.join(files.data, 'vault.json'), path.join(files.data, 'typing-consent.json'), path.join(files.data, 'vault-keychain-unmoved.json')]) go(tr('logs'), () => fs.rmSync(f, { force: true }));
       go(tr('technical data'), () => ctx.telemetry.clear(true));
