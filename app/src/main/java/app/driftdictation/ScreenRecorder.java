@@ -35,7 +35,7 @@ final class ScreenRecorder {
   /** Small letters stay as they are on a phone; a larger screen is made smaller. */
   static final int SHORT_SIDE = 1080;
   /** Nothing is shown to it for so long: it's none. */
-  private static final long FIRST_MS = 8_000;
+  static long FIRST_MS = 8_000;
   /** The MP4 is made beside what it is made from. */
   private static final long SPARE_BYTES = 50_000_000;
 

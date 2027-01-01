@@ -953,6 +953,10 @@ public class LostTest {
   }
 
   void noAda() throws Exception {
+    if (hub.now != null) { // A check before this failed: that one is to be seen.
+      hub.stop("");
+      over();
+    }
     Link.forget(app, 0);
     link.close();
   }
@@ -984,6 +988,21 @@ public class LostTest {
     pump(300);
   }
 
+  /** A finished sentence that was said just now, by the sound, and words that aren't finished. */
+  void now(String sentence, String more) throws Exception {
+    pump(1000);
+    long ms = hub.now.ms();
+    ear().say("{\"tokens\":[" + token(sentence, true, ms - 700, ms - 200) + ",{\"text\":\"<end>\",\"is_final\":true}]}");
+    if (!more.isEmpty()) ear().say("{\"tokens\":[" + token(more, false, ms - 150, ms) + "]}");
+    until("heard: " + sentence, 5000, () -> text(hub.now.id).contains(sentence));
+    pump(600);
+  }
+
+  /** The messages that came with a recording of the screen; the others. */
+  List<JSONObject> came(boolean screen) {
+    return link.taken("said").stream().filter(f -> f.toString().contains("\"recording\":") == screen).toList();
+  }
+
   String sent(String id) {
     StringBuilder b = new StringBuilder();
     for (Chat.Item i : hub.of(id).chat().items) if (i.person()) b.append("'" + i.text + "' " + i.sent + (i.kept ? " kept" : "") + "; ");
@@ -995,18 +1014,18 @@ public class LostTest {
     ada();
     try {
       String id = begin(0, "");
-      say("Before the screen.", "");
+      now("Before the screen.", "");
       ScreenVideo v = screen();
       pump(1200);
-      say("Here, this order.", "");
+      now("Here, this order.", "");
       screenStops(v);
       hub.now.session.send();
       until("what was said before goes", 8000, () -> link.taken("said").size() == 1);
       assertEquals("Before the screen.", link.taken("said").get(0).getString("text"));
-      assertEquals(0, link.uploads);
       hub.now.session.send();
       pump(1500);
       assertEquals("nothing else does", 1, link.taken("said").size());
+      assertEquals(0, link.uploads);
       assertSame(v, ScreenVideo.waiting(app, id));
       hub.sendScreen(id, 0);
       until("with its video", 15000, () -> link.taken("said").size() == 2);
@@ -1022,6 +1041,8 @@ public class LostTest {
       assertTrue("at " + at, at >= 0 && at <= v.ms());
       assertNull(ScreenVideo.waiting(app, id));
       assertNotNull("the call goes on", hub.now);
+      link.state(said.getString("id"), "delivered", "nobody could look at the screen recording");
+      until("what became of it there is in the chat", 5000, () -> hub.of(id).chat().items.stream().anyMatch(i -> i.videoMs > 0 && i.why.startsWith("nobody could look")));
       hub.stop("");
       over();
     } finally {
@@ -1039,16 +1060,17 @@ public class LostTest {
       screenStops(v);
       hub.stop("");
       over();
-      pump(1500);
-      assertEquals(0, link.taken("said").size());
+      pump(3000);
+      assertEquals(0, came(true).size()); // What was heard before and after it goes with Stop, as always.
+      assertEquals(0, link.uploads);
       assertSame(v, ScreenVideo.waiting(app, id));
       hub.sendScreen(id, 0);
       hub.sendScreen(id, 0); // Tapped twice.
-      until("it goes", 15000, () -> link.taken("said").size() == 1);
+      until("it goes", 15000, () -> came(true).size() == 1);
       pump(1000);
-      assertEquals(1, link.taken("said").size());
-      JSONObject rec = link.taken("said").get(0).getJSONArray("files").getJSONObject(0).getJSONObject("recording");
-      assertEquals(FROM_SOUND + " or nothing", true, rec.getJSONArray("words").length() <= 1);
+      assertEquals(1, came(true).size());
+      JSONObject rec = came(true).get(0).getJSONArray("files").getJSONObject(0).getJSONObject("recording");
+      assertTrue(rec.toString(), rec.getJSONArray("words").length() <= 1);
     } finally {
       noAda();
     }
@@ -1059,10 +1081,10 @@ public class LostTest {
     ada();
     try {
       String id = begin(0, "");
-      say("Before the screen.", "");
+      now("Before the screen.", "");
       ScreenVideo v = screen();
       pump(600);
-      say("Here, this order.", "and that one");
+      now("Here, this order.", "and that one");
       picture(v, 1500);
       kill();
       Field f = ScreenVideo.class.getDeclaredField("loaded");
@@ -1096,7 +1118,7 @@ public class LostTest {
       String id = begin(0, "");
       ScreenVideo v = screen();
       pump(600);
-      say("Here, this order.", "");
+      now("Here, this order.", "");
       screenStops(v);
       link.uploadStatus = 413;
       hub.sendScreen(id, 0);
@@ -1125,7 +1147,7 @@ public class LostTest {
       String id = begin(0, "");
       ScreenVideo v = screen();
       pump(600);
-      say("Here, this order.", "");
+      now("Here, this order.", "");
       screenStops(v);
       hub.stop("");
       over();
@@ -1137,6 +1159,8 @@ public class LostTest {
       pump(500);
       assertNull(ScreenVideo.get(app, v.id));
       assertTrue(sent(id), sent(id).contains("'Here, this order.' NO kept") && !sent(id).contains("FAILED"));
+      assertEquals(0, came(true).size());
+      assertTrue("nor with the others", came(false).stream().noneMatch(f -> f.toString().contains("Here, this order.")));
     } finally {
       noAda();
     }
