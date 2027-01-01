@@ -26,7 +26,7 @@ final class ChatSession implements SpeechLine.Events {
   }
 
   /** Something handed to an assistant. auto: it went by itself, by the clock. missed: what of its answers wasn't heard. */
-  record Turn(String request, int assistant, String text, boolean several, boolean auto, boolean aloud, long at, List<Missed> missed) {}
+  record Turn(String request, int assistant, String text, boolean several, boolean auto, boolean aloud, long at, List<Missed> missed, String video) {}
 
   /** from: whose answer; upTo: the words that were heard, "" none. */
   record Missed(int from, long number, String upTo) {}
@@ -246,6 +246,24 @@ final class ChatSession implements SpeechLine.Events {
   private boolean ticking, ended;
   private volatile View view;
 
+  /** A recording of the screen while this goes on: where it began and ended (MAX: it goes on) in the sound, ms. */
+  private static final class Screen {
+    final String id;
+    final long from;
+    long to = Long.MAX_VALUE;
+
+    Screen(String id, long from) {
+      this.id = id;
+      this.from = from;
+    }
+  }
+
+  private final List<Screen> screens = new ArrayList<>();
+  /** Its Send was tapped: it goes with what is handed over next. */
+  private record Sending(String id, long ms, String label) {}
+
+  private volatile Sending sending;
+
   /** mine: your language's code. chat: what was said before in it, when you go on. */
   ChatSession(String id, int part, String mine, List<String> sendWords, boolean translate, Chat chat, Parts parts) {
     this.id = id;
@@ -349,6 +367,7 @@ final class ChatSession implements SpeechLine.Events {
           notice = "";
           if (which == Chat.NOBODY) {
             sendAsked = false;
+            sending = null;
             every = 0;
             quiet("");
           }
@@ -380,6 +399,91 @@ final class ChatSession implements SpeechLine.Events {
 
   void send() {
     parts.run(() -> ask(false, false, ""));
+  }
+
+  // While the screen is recorded, what you say is kept back with it: nothing but its own Send takes it along.
+
+  /** The screen is recorded from here on (ms of the sound). */
+  void screen(String id, long from) {
+    parts.run(
+        () -> {
+          screens.add(new Screen(id, from));
+          if (hearing.state() == SpeechLine.State.OPEN) hearing.finish(); // What was said before is a line of its own.
+          changed(false);
+        });
+  }
+
+  /** It's over, here. */
+  void screenOver(String id, long to) {
+    parts.run(
+        () -> {
+          for (Screen s : screens) {
+            if (!s.id.equals(id) || s.to != Long.MAX_VALUE) continue;
+            s.to = to;
+            if (phase == Phase.RECORDING && hearing.state() == SpeechLine.State.OPEN) hearing.finish();
+          }
+          changed(false);
+        });
+  }
+
+  /** It came to nothing: what was said meanwhile is as everything else. */
+  void noScreen(String id) {
+    parts.run(
+        () -> {
+          screens.removeIf(s -> s.id.equals(id));
+          for (Chat.Item i : chat.items)
+            if (i.video.equals(id)) {
+              i.video = "";
+              i.kept = false;
+            }
+          changed(true);
+          check();
+        });
+  }
+
+  /** Its Send: it goes with what was said during it and everything else that is unsent. label: for the chat, when nothing was said. */
+  void sendScreen(String id, long ms, String label) {
+    parts.run(
+        () -> {
+          if (assistant == Chat.NOBODY || phase != Phase.RECORDING) return;
+          sending = new Sending(id, ms, label);
+          ask(false, false, "");
+        });
+  }
+
+  /** The recording of the screen that is on its way into a message, "" none. */
+  String sendingScreen() {
+    Sending s = sending;
+    return s == null ? "" : s.id();
+  }
+
+  private boolean screenNow() {
+    return !screens.isEmpty() && screens.get(screens.size() - 1).to == Long.MAX_VALUE;
+  }
+
+  /** What was said last belongs to the recording of the screen that goes on: no send word sends that. */
+  private boolean ofScreen() {
+    Chat.Item last = null;
+    for (Chat.Item i : chat.items) if (i.person()) last = i;
+    return live != null || last == null || last.kept;
+  }
+
+  /** Whether this stretch was said during that one: not for a syllable at its edge. */
+  static boolean within(long from, long to, long begin, long end) {
+    long both = Math.min(to, end) - Math.max(from, begin);
+    return both > 0 && (both > 300 || both * 2 > to - from);
+  }
+
+  private String during(long from, long to) {
+    for (Screen s : screens) if (within(from, to, s.from, s.to)) return s.id;
+    return "";
+  }
+
+  /** Where a line began when the service doesn't say: after the one before it, and not longer ago than its words take. */
+  private long began(String text, long to) {
+    long last = 0;
+    for (Chat.Item i : chat.items) if (i.part == part) last = Math.max(last, Math.min(i.to, to));
+    return Math.max(last, to - 500 - 450L * Math.max(1, Chat.count(text)));
   }
 
   void stop() {
@@ -557,8 +661,10 @@ final class ChatSession implements SpeechLine.Events {
     boolean translating = !want.into().isEmpty();
     // Where its words were shown while they came, there the line stays.
     boolean seen = was != null && was.who() == who && was.number() == number;
+    String video = screens.isEmpty() ? "" : during(from >= 0 ? from : began(text, to), to);
     boolean goesOn =
-        (seen ? open(last, who, number) && last.id == was.on() : goesOn(who, number, last == null || last.to < 0 || l.startMs() < 0 ? now - lastWordAt : from - last.to) != null)
+        video.isEmpty() && (last == null || last.video.isEmpty()) // Each line on its own: when it was said goes along with it.
+            && (seen ? open(last, who, number) && last.id == was.on() : goesOn(who, number, last == null || last.to < 0 || l.startMs() < 0 ? now - lastWordAt : from - last.to) != null)
             && (!translating && last.tr.isEmpty() || last.lang.equals(l.lang()) && last.tr.isEmpty() == tr.isEmpty() && !last.trWaits && last.trFailed.isEmpty());
     Chat.Item item;
     if (goesOn) {
@@ -574,9 +680,11 @@ final class ChatSession implements SpeechLine.Events {
       item.lang = l.lang();
       item.tr = tr;
       item.at = now;
-      item.from = from;
+      item.from = from < 0 && !video.isEmpty() ? began(text, to) : from;
       item.part = part;
       item.to = surely;
+      item.video = video;
+      item.kept = !video.isEmpty();
       chat.add(item);
     }
     lastLineAt = now;
@@ -692,18 +800,34 @@ final class ChatSession implements SpeechLine.Events {
   public void lost(long from, long to) {
     parts.run(
         () -> {
-          Chat.Item g = new Chat.Item();
-          g.who = Chat.Who.GAP;
-          g.at = parts.now();
-          g.part = part;
-          g.from = from;
-          g.to = to;
-          chat.add(g);
-          changed(true);
           parts.log("chat: " + (to - from) / 1000 + " s of sound had no live service; written down from the recording");
-          int gap = g.id;
-          parts.writeDown(from, to, 120_000, text -> parts.run(() -> filled(gap, text)));
+          for (Chat.Item g : gaps(from, to)) {
+            int gap = g.id;
+            parts.writeDown(g.from, g.to, 120_000, text -> parts.run(() -> filled(gap, text)));
+          }
+          changed(true);
         });
+  }
+
+  /** Marks a stretch that isn't written down; what was said while the screen was recorded as one of its own. */
+  private List<Chat.Item> gaps(long from, long to) {
+    List<Chat.Item> out = new ArrayList<>();
+    java.util.TreeSet<Long> cuts = new java.util.TreeSet<>(List.of(from, to));
+    for (Screen s : screens) for (long cut : new long[] {s.from, s.to}) if (cut > from && cut < to) cuts.add(cut);
+    for (long begin : cuts) {
+      Long end = cuts.higher(begin);
+      if (end == null) break;
+      Chat.Item g = new Chat.Item();
+      g.who = Chat.Who.GAP;
+      g.at = parts.now();
+      g.part = part;
+      g.from = begin;
+      g.to = end;
+      g.video = during(begin, end);
+      g.kept = !g.video.isEmpty();
+      out.add(chat.add(g));
+    }
+    return out;
   }
 
   private void filled(int gap, String text) {
@@ -741,15 +865,7 @@ final class ChatSession implements SpeechLine.Events {
     long written = Math.max(hearing.written(), heardTo), end = hearing.length();
     hearing.close();
     // Unfinished words and sound nobody heard: the recording holds them, they're written down from it.
-    if (!complete && (end - written > 400 || live != null && end > written)) {
-      Chat.Item g = new Chat.Item();
-      g.who = Chat.Who.GAP;
-      g.at = parts.now();
-      g.part = part;
-      g.from = written;
-      g.to = end;
-      chat.add(g);
-    }
+    if (!complete && (end - written > 400 || live != null && end > written)) gaps(written, end);
     live = null;
     phase = Phase.OVER;
     changed(true);
@@ -888,7 +1004,7 @@ final class ChatSession implements SpeechLine.Events {
 
   /** Did what was said just now end with the send word? Asked once it's quiet; it only ever sends. */
   private void check() {
-    if (assistant == Chat.NOBODY || phase != Phase.RECORDING || sendWords.isEmpty()) return;
+    if (assistant == Chat.NOBODY || phase != Phase.RECORDING || sendWords.isEmpty() || screenNow() && ofScreen()) return;
     String text = unsentText();
     if (text.isBlank()) return;
     int asked = version;
@@ -1144,8 +1260,10 @@ final class ChatSession implements SpeechLine.Events {
     lastHandAt = parts.now();
     handedMs = slow() ? Math.max(sendUpTo, hearing.written()) : hearing.length();
     version++; // A check under way was about this.
-    List<Chat.Item> of = chat.unsent();
-    boolean word = sendWord && !auto;
+    Sending screen = sending;
+    sending = null;
+    List<Chat.Item> of = chat.unsent(screen == null ? "" : screen.id());
+    boolean word = sendWord && !auto && screen == null;
     if (word && !of.isEmpty()) {
       Chat.Item end = of.get(of.size() - 1);
       end.text = withoutWord(end.text);
@@ -1153,6 +1271,10 @@ final class ChatSession implements SpeechLine.Events {
         chat.items.remove(end);
         of.remove(end);
       }
+    }
+    if (screen != null) {
+      screens.removeIf(s -> s.id.equals(screen.id())); // What still comes of it goes with the next message.
+      chat.video(screen.id(), screen.ms(), of, screen.label(), parts.now());
     }
     if (of.isEmpty()) {
       if (!auto) parts.noWords();
@@ -1174,7 +1296,7 @@ final class ChatSession implements SpeechLine.Events {
     changed(true);
     List<Integer> ids = new ArrayList<>();
     for (Chat.Item i : of) ids.add(i.id);
-    hand(request, to, ids, auto);
+    hand(request, to, ids, auto, screen == null ? "" : screen.id());
     if (to == Chat.BUILT_IN) there(request); // It's in the app itself: handed over is there.
   }
 
@@ -1190,17 +1312,17 @@ final class ChatSession implements SpeechLine.Events {
     return rest != null ? rest : text.trim();
   }
 
-  private void hand(String request, int to, List<Integer> ids, boolean auto) {
+  private void hand(String request, int to, List<Integer> ids, boolean auto, String video) {
     List<Chat.Item> of = new ArrayList<>();
     for (int i : ids) if (chat.get(i) != null) of.add(chat.get(i));
     boolean several = false;
     for (Chat.Item i : of) several |= i.who == Chat.Who.OTHER;
-    String text = Chat.said(of, Chat::english, true);
+    String text = Chat.words(of);
     List<Missed> told = new ArrayList<>(missed);
     told.removeIf(m -> m.from() != to);
     missed.removeAll(told);
     changed(true);
-    parts.hand(new Turn(request, to, text, several, auto, aloud, of.isEmpty() ? parts.now() : of.get(0).at, told));
+    parts.hand(new Turn(request, to, text, several, auto, aloud, of.isEmpty() ? parts.now() : of.get(0).at, told, video));
   }
 
   // ------------------------------------------------------------------ what comes back
@@ -1321,7 +1443,7 @@ final class ChatSession implements SpeechLine.Events {
     speakNext();
     if (every > 0 && assistant != Chat.NOBODY && !sendAsked && parts.now() - lastHandAt >= every * 1000L) {
       // In the middle of a sentence it waits a little for its end.
-      if (chat.unsent().isEmpty() && live == null) lastHandAt = parts.now();
+      if (chat.unsent().isEmpty() && live == null || screenNow()) lastHandAt = parts.now();
       else if (live == null || parts.now() - lastHandAt >= every * 1000L + Math.min(10_000, every * 500L)) ask(true, false, "");
     }
     if (every > 0 || !toSpeak.isEmpty() || speaking != null || paused) tick();
@@ -1399,7 +1521,7 @@ final class ChatSession implements SpeechLine.Events {
   /** Your words since you last handed something over. */
   private int wordsSince() {
     int n = 0;
-    for (Chat.Item i : chat.unsent()) if (i.who == Chat.Who.ME) n += Words.real(i.text);
+    for (Chat.Item i : chat.items) if (i.who == Chat.Who.ME && i.sent == Chat.Sent.NO && i.request.isEmpty() && (!i.kept || i.at >= lastHandAt)) n += Words.real(i.text); // Kept back or not: you have said more.
     if (live != null && live.who() == Chat.Who.ME) n += Words.real(live.text());
     return n;
   }

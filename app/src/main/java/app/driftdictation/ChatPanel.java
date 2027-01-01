@@ -52,6 +52,9 @@ final class ChatPanel implements ChatRow.Host {
   private final WindowManager.LayoutParams at;
   private final Drag box;
   private final ChatRow row;
+  /** What became of a recording of the screen: the window is higher by this line while it waits for you. */
+  private final ScreenLine screen;
+  private boolean waits;
   private final ChatPlaces places;
   private final TextView problem;
   private final LinearLayout bottom;
@@ -96,6 +99,8 @@ final class ChatPanel implements ChatRow.Host {
     box.setPadding(ui.dp(8), ui.dp(7), ui.dp(8), ui.dp(6));
     row = new ChatRow(context, look, this);
     box.addView(row, new LinearLayout.LayoutParams(-1, ui.dp(38)));
+    screen = new ScreenLine(context, look);
+    box.addView(screen, new LinearLayout.LayoutParams(-1, ui.dp(ScreenLine.HIGH)));
     problem = ui.text("", 12.5f, look.bad());
     problem.setSingleLine(true);
     problem.setEllipsize(TextUtils.TruncateAt.END);
@@ -264,6 +269,7 @@ final class ChatPanel implements ChatRow.Host {
     int most = b.width() - ui.dp(12), wide = Math.min(most, Math.max(ui.dp(320), prefs.getInt(WIDTH, ui.dp(480))));
     at.width = bar ? Math.min(wide, ui.dp(480)) - (live ? ui.dp(NARROWER) : 0) : wide;
     at.height = bar ? ui.dp(BAR) : expanded ? Math.max(ui.dp(190), Math.min(prefs.getInt(HEIGHT, ui.dp(340)), Math.round(b.height() * 0.8f))) : ui.dp(WHOLE);
+    if (waits) at.height += ui.dp(ScreenLine.HIGH);
     at.x = Math.max(0, Math.min(at.x, b.width() - at.width));
     at.y = Math.max(ui.dp(28), Math.min(at.y, b.height() - at.height - ui.dp(24)));
     if (on) windows.updateViewLayout(box, at);
@@ -278,6 +284,14 @@ final class ChatPanel implements ChatRow.Host {
 
   void touch() {
     touched = android.os.SystemClock.elapsedRealtime();
+  }
+
+  /** While the screen is recorded this window is a still, black place in the video: its clock and your words would count as news there, and the chat isn't what you show. */
+  private void secure(boolean now) {
+    int flags = now ? at.flags | WindowManager.LayoutParams.FLAG_SECURE : at.flags & ~WindowManager.LayoutParams.FLAG_SECURE;
+    if (flags == at.flags) return;
+    at.flags = flags;
+    if (on) windows.updateViewLayout(box, at);
   }
 
   // ------------------------------------------------------------------ following the chat
@@ -309,7 +323,10 @@ final class ChatPanel implements ChatRow.Host {
     if (live) talk = s.view().assistant() != Chat.NOBODY;
     else if (!talk) wantsBar = false; // Its text is in view: it stays there when an assistant gets it.
     bar = wantsBar && talk;
-    if (on && (bar != was || bar && live != wasLive)) {
+    boolean waited = waits;
+    waits = screen.show(s);
+    secure(hub.now != null && hub.now.screen != null);
+    if (on && (bar != was || bar && live != wasLive || waits != waited)) {
       resized = android.os.SystemClock.elapsedRealtime();
       placeAgain();
     }
@@ -325,7 +342,7 @@ final class ChatPanel implements ChatRow.Host {
     }
     news(s);
     ChatHub.Told told = hub.told(id);
-    if (told != null) say(told.text(), told.bad(), this::attach);
+    if (told != null) say(told.text(), told.bad(), new Attachments(context).pending().isEmpty() ? null : this::attach);
     fill(s);
     if (inserting && !s.writing()) insertNow(s);
     main.removeCallbacks(idle);
@@ -348,6 +365,7 @@ final class ChatPanel implements ChatRow.Host {
     bar = asBar;
     live = s.live();
     of = s.id();
+    waits = screen.show(s);
     place();
     fill(s);
     return box;
@@ -406,7 +424,7 @@ final class ChatPanel implements ChatRow.Host {
       insteadAt = android.os.SystemClock.elapsedRealtime();
     }
     if (!instead.isEmpty() && android.os.SystemClock.elapsedRealtime() - insteadAt < INSTEAD_MS) return muted(instead);
-    String words = s.live() ? ChatPlaces.saying(s) : "";
+    String words = s.live() ? ChatPlaces.saying(s, hub.now != null && hub.now.screen != null ? hub.now.screen.id : "") : "";
     if (!words.isEmpty()) return new ChatPlaces.Line(words, look.text(), null, true);
     if (s.live() && s.view().speaking()) return muted(tr("Reading aloud"));
     if (s.live() && s.view().line() == SpeechLine.State.CONNECTING) return muted(tr("Connecting… it's recording already."));
@@ -563,12 +581,12 @@ final class ChatPanel implements ChatRow.Host {
     ChatHub.Shown s = hub.of(hub.shown);
     if (s == null || s.live()) return;
     news(s);
-    boolean waits = s.writing() || inserting || !s.problem().isEmpty();
+    boolean waits = this.waits || s.writing() || inserting || !s.problem().isEmpty();
     for (Chat.Item i : s.chat().items) waits |= i.person() && (i.sent == Chat.Sent.SENDING || i.sent == Chat.Sent.THERE || i.sent == Chat.Sent.FAILED);
     long quiet = android.os.SystemClock.elapsedRealtime() - touched;
     if (quiet >= (waits ? WAIT_MS : inserted != null && message.equals(tr("Inserted")) ? INSERTED_MS : IDLE_MS)) {
       hub.close(s.id());
-      hub.leftFailed(s.id());
+      if (!this.waits) hub.leftFailed(s.id()); // Else that was told.
     }
     else main.postDelayed(idle, 1000);
   }
@@ -709,6 +727,12 @@ final class ChatPanel implements ChatRow.Host {
   private void notTaken(String why) {
     hub.log("screenshot: not taken: " + why);
     say(tr("No screenshot: %1$s.", why.replaceFirst("\\.$", "")), true);
+  }
+
+  @Override
+  public void screen(boolean want) {
+    if (want && ScreenVideo.waiting(context, of) != null) say(tr("One screen recording at a time: send or delete the one that waits first."), true);
+    else ChatService.screen(context, want);
   }
 
   @Override

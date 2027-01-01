@@ -198,7 +198,7 @@ final class ChatHub {
     if (end != null) {
       Chat c = end.r.session.view().chat().copy();
       int to = end.give != Chat.NOBODY ? end.give : end.to;
-      if (to != Chat.NOBODY) for (Chat.Item i : c.unsent()) hand(i, next(id, end.r.session.view().chat()), to); // It goes once it's saved.
+      if (to != Chat.NOBODY) for (Chat.Item i : c.unsent(end.video)) hand(i, next(id, end.r.session.view().chat()), to); // It goes once it's saved.
       return new Shown(id, c, null, false, "", stillKept(end.r.saveError), false, end.r.before + end.r.ms(), e);
     }
     String not = unwritten.get(id);
@@ -423,6 +423,7 @@ final class ChatHub {
       r.session.stop();
     }
     if (shown.equals(id)) shown = "";
+    if (r == null || r.screen == null) leftScreen(id);
     changed();
   }
 
@@ -494,6 +495,10 @@ final class ChatHub {
     /** It is ending: by Stop, by closing the window, or because it couldn't go on. */
     volatile boolean stopped;
     volatile boolean phoneSound;
+    /** The screen is being recorded: into this; null not. */
+    volatile ScreenVideo screen;
+    /** So long it has been, ms. */
+    volatile Supplier<Long> screenMs = () -> 0L;
     volatile String input = "";
     private volatile Speaker speaker;
     private AudioTrack tone;
@@ -706,10 +711,15 @@ final class ChatHub {
 
     public void hand(ChatSession.Turn t) {
       new Attachments(app).claimPending(t.request());
+      claim(t.video(), t.request());
       ChatHub.this.hand(this, id, t.request(), t.assistant(), t.text(), t.auto() ? session.view().every() : 0, t.at(), t.missed(), t.aloud());
     }
 
     public void noWords() {
+      if (screen != null || ScreenVideo.waiting(app, id) != null) {
+        tell(id, tr("What you said belongs to the screen recording: it goes when you send that."), false);
+        return;
+      }
       if (!new Attachments(app).pending().isEmpty()) tell(id, tr("No words yet: what you attached goes along with them"), false);
     }
 
@@ -1022,10 +1032,12 @@ final class ChatHub {
     sends.execute(r::endCall);
     int to = r.cut.isEmpty() && !r.closed ? v.assistant() : Chat.NOBODY; // Cut off without your Stop: it may be half a sentence.
     // What the live service wrote is the text. The recording is written down only where it heard nothing: all of it, or the gaps (tail).
-    boolean whole = !chat.anyWords() && r.part == 0;
+    boolean screen = ScreenVideo.waiting(app, r.id) != null || !r.session.sendingScreen().isEmpty() || r.screen != null;
+    boolean whole = !chat.anyWords() && r.part == 0 && !screen; // With a recording of the screen it's written down in pieces: what was said during it, and the rest.
     String cut = r.cut;
     log("chat: recording ended, " + r.ms() / 1000 + " s" + (cut.isEmpty() ? "" : ", cut off: " + cut) + (whole ? "" : ", kept as it was written down live"));
     End end = new End(r, to, whole);
+    if (to != Chat.NOBODY) end.video = r.session.sendingScreen(); // You tapped its Send, and then Stop.
     cancel(r.id); // That there was no sound is over.
     boolean saved = keep(end);
     if (!saved) unsaved.put(r.id, end);
@@ -1050,6 +1062,8 @@ final class ChatHub {
     /** The assistant you tapped meanwhile, and when. */
     volatile int give = Chat.NOBODY;
     long giveAt;
+    /** The recording of the screen that goes along; "" none. */
+    volatile String video = "";
 
     End(Recording r, int to, boolean whole) {
       this.r = r;
@@ -1136,7 +1150,7 @@ final class ChatHub {
     cancel(id);
     if (!end.r.cut.isEmpty()) problem(id, tr("The recording ended by itself"), tr("%1$s What was said until then is kept.", end.r.cut));
     goOn(end);
-    if (end.give != Chat.NOBODY) give(id, end.give, end.giveAt);
+    if (end.give != Chat.NOBODY) give(id, end.give, end.giveAt, end.video);
     changed();
   }
 
@@ -1171,14 +1185,19 @@ final class ChatHub {
         e -> {
           if (end.whole) for (Chat.Item i : chat.items) if (i.part == r.part && i.request.isEmpty() && (i.who == Chat.Who.GAP || i.person())) i.job = true;
           boolean any = false;
-          for (Chat.Item i : chat.items) any |= i.job || i.request.isEmpty() && (i.person() && !i.text.isBlank() || i.who == Chat.Who.GAP && i.part == r.part);
+          ScreenVideo video = to == Chat.NOBODY || end.video.isEmpty() ? null : ScreenVideo.get(app, end.video);
+          if (video != null) {
+            chat.video(video.id, video.ms(), chat.unsent(video.id), screenLabel(video), end.at);
+          }
+          for (Chat.Item i : chat.items) any |= i.job || i.request.isEmpty() && !i.kept && (i.person() && !i.text.isBlank() || i.who == Chat.Who.GAP && i.part == r.part);
           String request = to != Chat.NOBODY && any ? next(e.id(), chat) : "";
           if (any && !end.claimed) new Attachments(app).claimPending(request.isEmpty() ? r.id : request); // Nothing said: what you attached waits for what you say next.
           else if (!any && new Attachments(app).waits(r.id)) tell(r.id, tr("Nothing was said, so the screenshot went to nobody. Say more, and it goes along."));
           end.claimed = true;
           if (!request.isEmpty()) {
             e.json.put("chatAsk", new JSONObject().put("to", to).put("request", request).put("at", end.at));
-            for (Chat.Item i : chat.items) if (i.request.isEmpty() && (i.person() || i.job || i.who == Chat.Who.GAP && i.part == r.part)) hand(i, request, to);
+            for (Chat.Item i : chat.items) if (i.request.isEmpty() && !i.kept && (i.person() || i.job || i.who == Chat.Who.GAP && i.part == r.part)) hand(i, request, to);
+            if (video != null) claim(video.id, request);
           }
           put(e, chat);
           e.json.put("endedAt", end.at);
@@ -1402,13 +1421,13 @@ final class ChatHub {
     if (late || now[0] == null) return;
     List<Chat.Item> of = new ArrayList<>();
     for (Chat.Item i : now[0].items) if (i.person() && i.request.equals(request)) of.add(i);
-    String text = Chat.said(of, Chat::english, true);
-    if (text.isBlank()) { // It was written down, and there is nothing: what was to go along with it waits again.
+    String text = Chat.words(of);
+    if (text.isBlank() && ScreenVideo.sent(app, request) == null) { // It was written down, and there is nothing: what was to go along with it waits again.
       Attachments.Back back = new Attachments(app).back(id, request);
       if (back.picture()) tell(id, back.waits() ? tr("Nothing was said, so the screenshot went to nobody. Say more, and it goes along.") : tr("The screenshot stays with the recording it was taken in."));
       return;
     }
-    hand(null, id, request, to, text, 0, of.get(0).at, List.of(), false);
+    hand(null, id, request, to, text, 0, of.isEmpty() ? System.currentTimeMillis() : of.get(0).at, List.of(), false);
   }
 
   // ------------------------------------------------------------------ handing over
@@ -1438,6 +1457,11 @@ final class ChatHub {
           });
       return;
     }
+    ScreenVideo video = ScreenVideo.sent(app, request);
+    if (video != null) {
+      screen(r, id, request, to, text, at, missed, video);
+      return;
+    }
     sends.execute(
         () -> {
           try {
@@ -1465,6 +1489,163 @@ final class ChatHub {
         });
   }
 
+  // ------------------------------------------------------------------ the recording of the screen
+
+  static String screenLabel(ScreenVideo v) {
+    return tr("Screen recording · %1$s", ChatRow.clock(v.ms()));
+  }
+
+  /** It belongs to this message from now on. */
+  private void claim(String video, String request) {
+    ScreenVideo v = video.isEmpty() ? null : ScreenVideo.get(app, video);
+    if (v == null) return;
+    try {
+      v.send(request);
+    } catch (IOException ex) {
+      log("chat: a screen recording's message couldn't be noted: " + ex.getMessage()); // It's known until the app is closed.
+    }
+  }
+
+  /** The screen is recorded, from so far in the sound on. */
+  void screenBegan(Recording r, ScreenVideo v, long sound) {
+    try {
+      v.began(sound);
+    } catch (IOException ex) {
+      log("chat: the beginning of a screen recording couldn't be noted: " + ex.getMessage());
+    }
+    r.session.screen(v.id, sound);
+    changed();
+  }
+
+  /** It ended, and it's on the disk. why: "" by you. */
+  void screenOver(Recording r, ScreenVideo v, String why) {
+    r.session.screenOver(v.id, v.sound() == Long.MAX_VALUE ? r.ms() : v.sound() + v.ms());
+    log("chat: the screen was recorded, " + v.ms() / 1000 + " s" + (why.isEmpty() ? "" : ": " + why));
+    if (v.ms() == 0) {
+      v.delete();
+      r.session.noScreen(v.id);
+      if (!why.isEmpty()) noScreen(r.id, why);
+    } else if (!shown.equals(v.chat()) && !ChatActivity.front(v.chat())) screenWaits(v);
+    changed();
+  }
+
+  void noScreen(String id, String why) {
+    log("chat: no screen recording: " + why);
+    tell(id, tr("No screen recording"), tr("The screen is not recorded: %1$s", ChatView.sentence(why)), true);
+  }
+
+  /** One waits for Delete or Send where you don't see it. */
+  private void screenWaits(ScreenVideo v) {
+    problem(v.chat(), screenLabel(v), (v.why().isEmpty() ? "" : v.why() + " ") + tr("It's kept and wasn't sent. Open it to delete or send it."));
+  }
+
+  /** The window goes away: what waits in it isn't lost sight of. */
+  void leftScreen(String id) {
+    ScreenVideo v = ScreenVideo.waiting(app, id);
+    if (v != null) screenWaits(v);
+  }
+
+  /** Whom a recording of the screen can go to: of those that take one the one in the chat, or all of them when that one doesn't. */
+  List<Integer> screenTo(Shown s) {
+    int with = s.live() ? s.view().assistant() : ChatRow.with(s.chat());
+    List<Integer> all = new ArrayList<>();
+    for (int a : Assistants.offered(app)) if (Link.ready(app, a) && Link.accepts(app, a, "recording")) all.add(a);
+    return all.contains(with) ? List.of(with) : all;
+  }
+
+  /** The button is there when it could go to the one you talk with; without one, when there is any. */
+  boolean screenOffered(Shown s) {
+    int with = s.live() ? s.view().assistant() : Chat.NOBODY;
+    List<Integer> to = screenTo(s);
+    return !to.isEmpty() && (with == Chat.NOBODY || to.contains(with) && to.size() == 1);
+  }
+
+  /** Delete: the video is gone; your words stay in the chat, and no message takes them along by itself. */
+  void deleteScreen(String id) {
+    ScreenVideo v = ScreenVideo.waiting(app, id);
+    Recording r = now;
+    if (v == null || r != null && r.session.sendingScreen().equals(v.id)) return;
+    boolean words = false;
+    Shown s = of(id);
+    if (s != null) for (Chat.Item i : s.chat().items) words |= i.video.equals(v.id);
+    v.delete();
+    cancel(id);
+    log("chat: a screen recording was deleted");
+    tell(id, "", words ? tr("Screen recording deleted. What you said during it stays here, unsent.") : tr("Screen recording deleted."), false);
+    changed();
+  }
+
+  /** Its Send. */
+  void sendScreen(String id, int to) {
+    ScreenVideo v = ScreenVideo.waiting(app, id);
+    if (v == null) return;
+    cancel(id);
+    Recording r = now;
+    if (r == null || !r.id.equals(id) || r.stopped) {
+      give(id, to, 0, v.id);
+      return;
+    }
+    if (r.session.view().assistant() != to) choose(to);
+    r.session.sendScreen(v.id, v.ms(), screenLabel(v));
+  }
+
+  /** So long a try at the video's upload is made again by itself. */
+  private static final long SCREEN_MS = NoteFlow.AUTO_MS;
+  private static final int SCREEN_TRIES = 6;
+
+  /**
+   * A message with a recording of the screen: beside the others, as it takes a while. It goes as a whole
+   * or not at all: when the video doesn't get through, the message waits for your tap with both.
+   */
+  private void screen(Recording r, String id, String request, int to, String text, long at, List<ChatSession.Missed> missed, ScreenVideo video) {
+    sends.execute( // The call is known on this thread.
+        () -> {
+          boolean inCall = r != null && r.callWith == to;
+          String call = inCall ? r.call : "";
+          List<LinkClient.Missed> m = new ArrayList<>();
+          if (inCall) for (ChatSession.Missed x : missed) m.add(new LinkClient.Missed(x.number(), x.upTo()));
+          work.execute(
+              () -> {
+                try {
+                  if (!Link.accepts(app, to, "recording")) throw new IOException(tr("%1$s doesn't take screen recordings.", name(to)));
+                  List<Chat.Item> of = new ArrayList<>();
+                  Shown s = of(id);
+                  if (s != null) for (Chat.Item i : s.chat().items) if (i.request.equals(request)) of.add(i);
+                  String earlier = earlier(id, request, to);
+                  Attachments.await(request, Attachments.TAKING_MS);
+                  Attachments attachments = new Attachments(app);
+                  Attachments.Binary file = new Attachments.Binary("recording", video.name(), ScreenVideo.TYPE, null, video.video(), video.described(of), done -> run(() -> sent(id, request, Chat.Sent.SENDING, tr("%1$d %% of the screen recording is there", done))));
+                  Link link = Link.need(app, to);
+                  List<Attachments.Binary> files = new ArrayList<>(attachments.binaries(request));
+                  files.add(file);
+                  long until = System.currentTimeMillis() + SCREEN_MS;
+                  for (int tries = 1; ; tries++)
+                    try {
+                      JSONArray parts = new JSONArray();
+                      if (!earlier.isEmpty()) context(parts, "What was said in this recording before, not sent to you until now:\n\n" + earlier);
+                      link.turn(request, call, text, at, m, parts, attachments.pasted(request), files, (names, refused) -> lost(id, request, names, refused), () -> {});
+                      break;
+                    } catch (Link.NotUploaded ex) {
+                      if (ex.forGood || tries >= SCREEN_TRIES || System.currentTimeMillis() > until) throw new IOException(ex.forGood ? tr("The screen recording wasn't taken there (%1$s). It's kept here.", String.valueOf(ex.getMessage())) : tr("The screen recording didn't get through: %1$s It's kept here.", ChatView.sentence(DictationService.friendly(ex))), ex);
+                      if (ScreenVideo.sent(app, request) == null) throw new IOException(tr("The screen recording was deleted."));
+                      log("chat: a screen recording's upload broke off, again: " + ex.getMessage());
+                      run(() -> sent(id, request, Chat.Sent.SENDING, tr("The connection broke off: the screen recording is sent again")));
+                      Thread.sleep(Math.min(30_000, 1_000L << tries));
+                      if (!link.connection(until - System.currentTimeMillis())) tries = SCREEN_TRIES; // One last try says why not.
+                    }
+                } catch (LinkClient.Later later) {
+                  run(() -> sent(id, request, Chat.Sent.SENDING, Link.words(String.valueOf(later.getMessage()))));
+                } catch (Exception ex) {
+                  String why = DictationService.withDetail(DictationService.friendly(ex), ex);
+                  run(() -> sent(id, request, Chat.Sent.FAILED, why));
+                  log("chat: a screen recording didn't go: " + why);
+                } finally {
+                  release(id);
+                }
+              });
+        });
+  }
+
   /** What to say in the small window about a chat, once. */
   record Told(String text, boolean bad) {}
 
@@ -1489,11 +1670,16 @@ final class ChatHub {
   }
 
   private void tell(String id, String text, boolean bad) {
+    tell(id, tr("Picture not sent"), text, bad);
+  }
+
+  /** title: of the notification when nobody looks; "" then it isn't told. */
+  private void tell(String id, String title, String text, boolean bad) {
     if (ChatActivity.front(id)) main.post(() -> android.widget.Toast.makeText(app, text, android.widget.Toast.LENGTH_LONG).show());
     else if (seenNow.contains(id)) {
       tell.put(id, new Told(text, bad));
       changed();
-    } else problem(id, tr("Picture not sent"), text);
+    } else if (!title.isEmpty()) problem(id, title, text);
   }
 
   private static void context(JSONArray parts, String text) throws Exception {
@@ -1594,11 +1780,11 @@ final class ChatHub {
    * the whole of what was said, once more.
    */
   void give(String id, int to) {
-    give(id, to, 0);
+    give(id, to, 0, "");
   }
 
   /** tapped: when, if that was before it was saved (0: now). It goes by itself only while that is recent (ask). */
-  private void give(String id, int to, long tapped) {
+  private void give(String id, int to, long tapped, String video) {
     run(
         () -> {
           Recording r = now;
@@ -1606,6 +1792,7 @@ final class ChatHub {
           if (unsaved.containsKey(id)) saveAgain(id);
           End end = unsaved.get(id);
           if (end != null) {
+            if (!video.isEmpty()) end.video = video;
             end.give = to;
             end.giveAt = System.currentTimeMillis();
             changed();
@@ -1617,6 +1804,8 @@ final class ChatHub {
           boolean waits = tapped > 0 || e.json.optString("status").equals("pending");
           for (Chat.Item i : chat(e).items) waits |= i.job || i.who == Chat.Who.GAP && (filling(id, i) || i.why.isEmpty() && file(id, i.part).exists());
           JSONObject asked = e.json.optJSONObject("chatAsk");
+          ScreenVideo screen = video.isEmpty() ? null : ScreenVideo.get(app, video);
+          if (!video.isEmpty() && (screen == null || screen.state() != ScreenVideo.State.WAITS)) return; // Tapped twice.
           boolean later = waits;
           String[] request = {""}, text = {""};
           long[] at = {0};
@@ -1627,8 +1816,10 @@ final class ChatHub {
                 if (later && !request[0].isEmpty()) x.json.put("chatAsk", new JSONObject().put("to", to).put("request", request[0]).put("at", tapped > 0 ? tapped : System.currentTimeMillis()));
               },
               c -> {
-                List<Chat.Item> of = c.unsent();
-                if (of.isEmpty()) for (Chat.Item i : c.items) if (i.person() && !i.sound && !i.text.isBlank()) of.add(i);
+                if (screen == null) for (Chat.Item i : c.items) if (i.kept && ScreenVideo.get(app, i.video) == null) i.kept = false; // That was deleted: you give these words away yourself now.
+                List<Chat.Item> of = c.unsent(video);
+                if (screen != null) c.video(video, screen.ms(), of, screenLabel(screen), System.currentTimeMillis());
+                else if (of.isEmpty()) for (Chat.Item i : c.items) if (i.person() && !i.sound && !i.kept && !i.text.isBlank()) of.add(i);
                 if (of.isEmpty()) return;
                 request[0] = next(id, c);
                 for (Chat.Item i : of) {
@@ -1636,12 +1827,13 @@ final class ChatHub {
                   hand(i, request[0], to);
                 }
                 // A stretch that isn't written down yet belongs to that text, also when it can't go along.
-                for (Chat.Item i : c.items) if (i.who == Chat.Who.GAP && i.request.isEmpty() && i.dictated.isEmpty()) i.dictated = request[0];
-                if (later) for (Chat.Item i : c.items) if ((i.job || i.who == Chat.Who.GAP) && (i.request.isEmpty() || asked != null && i.request.equals(asked.optString("request")))) hand(i, request[0], to);
-                text[0] = Chat.said(of, Chat::english, true);
+                for (Chat.Item i : c.items) if (i.who == Chat.Who.GAP && i.request.isEmpty() && i.dictated.isEmpty() && !i.kept) i.dictated = request[0];
+                if (later) for (Chat.Item i : c.items) if ((i.job || i.who == Chat.Who.GAP) && !i.kept && (i.request.isEmpty() || asked != null && i.request.equals(asked.optString("request")))) hand(i, request[0], to);
+                text[0] = Chat.words(of);
                 at[0] = of.get(0).at;
               });
           if (request[0].isEmpty()) return;
+          claim(video, request[0]);
           try {
             Attachments a = new Attachments(app);
             a.share(asked == null ? id : asked.optString("request"), request[0]);
@@ -1720,11 +1912,19 @@ final class ChatHub {
           for (Chat.Item i : s.chat().items) if (i.person() && i.request.equals(request)) of.add(i);
           if (of.isEmpty() || of.get(0).sent != Chat.Sent.FAILED) return;
           int to = of.get(0).handedTo;
-          String again = next(id, s.chat()), text = Chat.said(of, Chat::english, true);
+          String again = next(id, s.chat()), text = Chat.words(of);
+          ScreenVideo video = ScreenVideo.sent(app, request);
+          boolean had = of.stream().anyMatch(i -> i.videoMs > 0);
+          if (had && video == null && text.isBlank()) {
+            sent(id, request, Chat.Sent.FAILED, tr("The screen recording is no longer there."));
+            return;
+          }
+          if (had && video == null) tell(id, tr("The screen recording is no longer there. Your words go without it."));
+          if (video != null) claim(video.id, again);
           change(id, c -> {
             for (Chat.Item i : c.items) if (i.person() && i.request.equals(request)) hand(i, again, to);
           });
-          if (of.get(0).sound) {
+          if (of.get(0).sound && !had) {
             sound(id, again, to, text);
             return;
           }
@@ -2235,7 +2435,7 @@ final class ChatHub {
   boolean redoable(String id) {
     HistoryEntry e = DictationService.load(app, id);
     if (e == null || now != null && now.id.equals(id) || e.json.optInt("parts", 1) > 1) return false;
-    for (Chat.Item i : chat(e).items) if (!i.sound && (i.who != Chat.Who.ME || !i.request.isEmpty() || !i.tr.isEmpty())) return false;
+    for (Chat.Item i : chat(e).items) if (!i.video.isEmpty() || !i.sound && (i.who != Chat.Who.ME || !i.request.isEmpty() || !i.tr.isEmpty())) return false;
     return true;
   }
 
@@ -2287,7 +2487,9 @@ final class ChatHub {
   void recover() {
     run(
         () -> {
+          List<ScreenVideo> cut = ScreenVideo.settle(app); // First: what was said during them stays with them.
           for (File f : files(app)) recoverFile(f);
+          for (ScreenVideo v : cut) screenWaits(v);
           keepSilent();
           writeOn();
           settleMessages();
@@ -2350,13 +2552,20 @@ final class ChatHub {
                 i.open = false;
               }
               if (length - heard < 400) return;
-              Chat.Item g = new Chat.Item();
-              g.who = Chat.Who.GAP;
-              g.at = closed;
-              g.part = part;
-              g.from = heard;
-              g.to = length;
-              c.add(g);
+              java.util.TreeSet<Long> cuts = ScreenVideo.cuts(app, id, part, heard, length);
+              for (long from : cuts) {
+                Long to = cuts.higher(from);
+                if (to == null) break;
+                Chat.Item g = new Chat.Item();
+                g.who = Chat.Who.GAP;
+                g.at = closed;
+                g.part = part;
+                g.from = from;
+                g.to = to;
+                g.video = ScreenVideo.during(app, id, part, from, to);
+                g.kept = !g.video.isEmpty();
+                c.add(g);
+              }
             });
     if (!saved) {
       if (told.add(id)) problem(id, tr("Not saved"), stillKept(tr("What was recorded when the app was closed isn't saved yet.")));
@@ -2430,6 +2639,7 @@ final class ChatHub {
     //noinspection ResultOfMethodCallIgnored
     DictationService.recording(app, id).delete();
     new Attachments(app).deleteNote(id);
+    ScreenVideo.deleteChat(app, id);
     for (File f : files(app)) if (f.getName().startsWith(id + ".")) java.nio.file.Files.deleteIfExists(f.toPath());
     unsaved.remove(id);
     unwritten.remove(id);
@@ -2443,6 +2653,7 @@ final class ChatHub {
     for (File f : files(c))
       //noinspection ResultOfMethodCallIgnored
       f.delete();
+    ScreenVideo.deleteAll(c);
     get(c).unsaved.clear();
     get(c).shown = "";
   }

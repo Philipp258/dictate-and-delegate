@@ -278,10 +278,17 @@ final class ChatView extends FrameLayout {
     return last == i;
   }
 
+  /** The last of those that were said during the same recording of the screen. */
+  private static boolean keptLast(Chat c, Chat.Item i) {
+    Chat.Item last = null;
+    for (Chat.Item x : c.items) if (x.kept && x.video.equals(i.video) && x.who != Chat.Who.GAP) last = x;
+    return last == i;
+  }
+
   /** Everything about it but its words. */
   private String key(ChatHub.Shown s, Chat.Item i) {
     boolean last = lastOf(s.chat(), i);
-    return i.who + "|" + i.number + "|" + (pairs(i) ? "pair" + still.on : "") + "|" + i.trFailed + "|" + i.request + i.sent + "|" + i.why + "|" + i.heard + "|" + i.insert + (i.insert ? i.title + follows(s.chat(), i) : "") + "|" + small + s.live() + "|" + last + "|" + (last ? along(i) : "") + "|" + copies(s, i) + "|"
+    return i.who + "|" + i.number + "|" + (pairs(i) ? "pair" + still.on : "") + "|" + i.trFailed + "|" + i.request + i.sent + "|" + (i.kept ? keptLast(s.chat(), i) + "." + (ScreenVideo.get(getContext(), i.video) == null) : "") + "|" + i.why + "|" + i.heard + "|" + i.insert + (i.insert ? i.title + follows(s.chat(), i) : "") + "|" + small + s.live() + "|" + last + "|" + (last ? along(i) : "") + "|" + copies(s, i) + "|"
         + (i.who == Chat.Who.GAP ? hub.filling(s.id(), i) + "." + s.writing() + "." + i.from + "." + i.to : "") + "|" + (i.who == Chat.Who.ASSISTANT ? Robots.image(getContext(), i.number) + "." + Robots.color(getContext(), i.number) : "");
   }
 
@@ -337,6 +344,7 @@ final class ChatView extends FrameLayout {
         i.request + i.sent,
         k -> {
           StringBuilder b = new StringBuilder();
+          if (i.videoMs > 0 && !i.sound) b.append(tr("Screen recording · %1$s", ChatRow.clock(i.videoMs)));
           for (Attachments.Item f : new Attachments(getContext()).of(i.request)) b.append(b.length() == 0 ? "" : ", ").append(f.lost() ? tr("%1$s (didn't get through)", f.name()) : f.name());
           return b.toString();
         });
@@ -716,6 +724,7 @@ final class ChatView extends FrameLayout {
       }
       if (small && above(s, i)) text = "";
     }
+    if (i.kept && (!small || !above(s, i))) text = !keptLast(s.chat(), i) ? "" : ScreenVideo.get(getContext(), i.video) == null ? tr("Not sent: the screen recording was deleted") : tr("Goes with the screen recording");
     if (!i.trFailed.isEmpty()) {
       text = tr("Not translated: %1$s Tap to try again.", sentence(i.trFailed));
       bad = true;

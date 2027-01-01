@@ -408,9 +408,18 @@ final class Attachments {
   }
 
   /** A file as bytes, for the assistant. */
-  record Binary(String kind, String name, String mimeType, byte[] data, File file) {
+  record Binary(String kind, String name, String mimeType, byte[] data, File file, JSONObject recording, java.util.function.IntConsumer progress) {
     Binary(String kind, String name, String mimeType, byte[] data) {
       this(kind, name, mimeType, data, null);
+    }
+
+    Binary(String kind, String name, String mimeType, byte[] data, File file) {
+      this(kind, name, mimeType, data, file, null, null);
+    }
+
+    /** recording: a recording of the screen, and what goes into the message about it; progress: hears how much of it went, %. */
+    boolean screen() {
+      return recording != null;
     }
 
     /** Its bytes: from memory, or a large one from its file. */
@@ -429,6 +438,7 @@ final class Attachments {
     /** The name with the extension its bytes have (images are stored as JPEG). */
     String fileName() {
       String ext = image() ? ".jpg" : ".pdf";
+      if (screen()) return name;
       String base = name.replaceAll("[^A-Za-z0-9._-]", "_");
       if (kind.equals("file")) return base; // Named right already.
       return base.toLowerCase().endsWith(ext) ? base : base.replaceFirst("\\.[A-Za-z0-9]+$", "") + ext;

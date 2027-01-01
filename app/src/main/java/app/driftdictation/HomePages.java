@@ -396,6 +396,7 @@ final class HomePages {
     ChatHub.Recording r = ChatHub.get(a).now;
     if (e.json.optString("status").equals("recording") && (r == null || !r.id.equals(e.id()))) return "!" + tr("Not saved");
     if (e.json.optString("status").equals("no speech")) return tr("No speech recognized");
+    if (ScreenVideo.waiting(a, e.id()) != null) return "!" + tr("Screen recording not sent");
     Chat c = ChatHub.kept(e);
     if (c != null) {
       boolean failed = false, sending = false, gap = false;

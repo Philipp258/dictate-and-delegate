@@ -56,8 +56,14 @@ final class Chat {
     boolean job;
     /** It was dictated for nobody and given to an assistant after Stop, in this message ("" it wasn't): what was given together is one text of yours. */
     String dictated = "";
-    /** Not said: it hands over the recording's sound. */
+    /** Not said: it hands over the recording's sound, or a recording of the screen (video) without a word. */
     boolean sound;
+    /** Said while the screen was recorded: which recording of it (ScreenVideo). */
+    String video = "";
+    /** It goes only with that, by its Send: until then, and when it was deleted, no other message takes it along. */
+    boolean kept;
+    /** So long is the recording of the screen that went with its message, ms; on one bubble of it. */
+    long videoMs;
 
     /** The message it was handed over in ("" none), and to whom. */
     String request = "";
@@ -107,6 +113,9 @@ final class Chat {
       if (part > 0) o.put("part", part);
       if (job) o.put("job", true);
       if (sound) o.put("sound", true);
+      put(o, "video", video);
+      if (kept) o.put("kept", true);
+      if (videoMs > 0) o.put("videoMs", videoMs);
       put(o, "dictated", dictated);
       if (trWaits) o.put("trWaits", true);
       if (handedTo != NOBODY) o.put("handedTo", handedTo);
@@ -142,6 +151,9 @@ final class Chat {
       i.part = o.optInt("part");
       i.job = o.optBoolean("job");
       i.sound = o.optBoolean("sound");
+      i.video = o.optString("video");
+      i.kept = o.optBoolean("kept");
+      i.videoMs = o.optLong("videoMs");
       i.dictated = o.optString("dictated");
       i.trWaits = o.optBoolean("trWaits");
       i.handedTo = o.optInt("handedTo", NOBODY);
@@ -469,10 +481,36 @@ final class Chat {
     return all;
   }
 
-  /** Everything said that wasn't handed to anyone yet. */
+  /** Everything said that wasn't handed to anyone yet and goes with the next message. */
   List<Item> unsent() {
+    return unsent("");
+  }
+
+  /** The same with what was said during this recording of the screen ("" none). */
+  List<Item> unsent(String video) {
     List<Item> out = new ArrayList<>();
-    for (Item i : items) if (i.person() && i.sent == Sent.NO && i.request.isEmpty() && !i.text.isBlank()) out.add(i);
+    for (Item i : items) if (i.person() && i.sent == Sent.NO && i.request.isEmpty() && !i.text.isBlank() && (!i.kept || !video.isEmpty() && i.video.equals(video))) out.add(i);
     return out;
+  }
+
+  /** The words of a message: a bubble that only stands for a file has none. */
+  static String words(List<Item> of) {
+    List<Item> said = new ArrayList<>();
+    for (Item i : of) if (!i.sound || i.video.isEmpty()) said.add(i);
+    return said(said, Chat::english, true);
+  }
+
+  /** The recording of the screen goes with this message: its bubbles, or one of its own when nothing was said. label: what stands in that. */
+  void video(String video, long ms, List<Item> of, String label, long now) {
+    for (Item i : items) if (i.video.equals(video)) i.kept = false; // A stretch that isn't written down yet, too.
+    if (of.isEmpty()) {
+      Item i = new Item();
+      i.text = label;
+      i.sound = true;
+      i.video = video;
+      i.at = now;
+      of.add(add(i));
+    }
+    of.get(of.size() - 1).videoMs = ms;
   }
 }

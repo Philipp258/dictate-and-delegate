@@ -54,6 +54,9 @@ final class ChatRow extends LinearLayout {
     /** A picture of what is on the screen, for what you send next. */
     void screenshot();
 
+    /** The screen is recorded, or no more. */
+    void screen(boolean on);
+
     /** Goes on recording in this chat. */
     void more();
 
@@ -68,7 +71,7 @@ final class ChatRow extends LinearLayout {
   private final Host host;
   private final ChatHub hub;
   private String built = "";
-  private TextView timer, state;
+  private TextView timer, state, screenTimer;
   private View dot;
   /** The assistant used before was let go of: all of them are offered again. */
   private boolean letGo;
@@ -104,14 +107,15 @@ final class ChatRow extends LinearLayout {
       ChatHub.Recording r = hub.now;
       boolean phone = r != null && r.phoneSound;
       int attached = new Attachments(getContext()).pending().size();
-      String key = "live" + v.phase() + v.assistant() + v.aloud() + v.every() + v.into() + v.sending() + phone + host.expanded() + attached + Robots.offered(getContext());
+      String key = "live" + v.phase() + v.assistant() + v.aloud() + v.every() + v.into() + v.sending() + phone + host.expanded() + attached + Robots.offered(getContext()) + filming() + hub.screenOffered(s);
       if (!key.equals(built)) {
         built = key;
         removeAllViews();
-        if (v.phase() == ChatSession.Phase.RECORDING) recording(v, phone, attached);
+        if (v.phase() == ChatSession.Phase.RECORDING) recording(s, v, phone, attached);
         else ending();
       }
       if (timer != null) timer.setText(clock(s.recordedMs()));
+      screenTime();
       return;
     }
     int with = letGo ? Chat.NOBODY : with(s.chat());
@@ -122,6 +126,7 @@ final class ChatRow extends LinearLayout {
     built = key;
     removeAllViews();
     timer = null;
+    screenTimer = null;
     dot = null;
     stopped(with, any, text, attached);
   }
@@ -140,10 +145,11 @@ final class ChatRow extends LinearLayout {
     int every = recording ? v.every() : 0;
     boolean phone = recording && hub.now != null && hub.now.phoneSound;
     int attached = recording ? new Attachments(getContext()).pending().size() : 0;
-    String key = "bar" + s.live() + recording + with + (recording && v.sending()) + every + phone + attached;
+    String key = "bar" + s.live() + recording + with + (recording && v.sending()) + every + phone + attached + (recording && filming()) + (recording && hub.screenOffered(s));
     if (!key.equals(built)) {
       built = key;
       removeAllViews();
+      screenTimer = null;
       if (recording) round(R.drawable.i_stop, tr("Stop"), ChatLook.ON, ChatLook.REC, x -> hub.stop(""));
       if (with != Chat.NOBODY) {
         View who = new View(getContext());
@@ -191,6 +197,7 @@ final class ChatRow extends LinearLayout {
       addView(about, new LayoutParams(0, -1, 1));
       if (recording) {
         camera(attached);
+        screen(s);
         send(v);
       } else if (!s.live()) {
         round(R.drawable.i_mic, tr("Say more"), with == Chat.NOBODY ? look.text() : Robots.color(getContext(), with), 0, x -> host.more());
@@ -200,6 +207,7 @@ final class ChatRow extends LinearLayout {
     }
     ChatPlaces.Line l = host.state(s);
     timer.setText(clock(s.recordedMs()));
+    screenTime();
     fit(l, recording);
     state.setEllipsize(l.end() ? android.text.TextUtils.TruncateAt.START : android.text.TextUtils.TruncateAt.END);
     state.setText(l.end() ? l.text() : ChatPanel.capital(l.text()));
@@ -233,7 +241,7 @@ final class ChatRow extends LinearLayout {
 
   // ------------------------------------------------------------------ while it's recorded
 
-  private void recording(ChatSession.View v, boolean phone, int attached) {
+  private void recording(ChatHub.Shown s, ChatSession.View v, boolean phone, int attached) {
     boolean chosen = v.assistant() != Chat.NOBODY;
     dot = new View(getContext());
     dot.setBackground(ui.shape(ChatLook.REC, 0, 5));
@@ -243,6 +251,7 @@ final class ChatRow extends LinearLayout {
     d.rightMargin = ui.dp(5);
     addView(dot, d);
     timer = null;
+    screenTimer = null;
     if (!chosen || !host.over()) {
       timer = ui.text("0:00", 13.5f, look.text());
       timer.setTypeface(Ui.BOLD);
@@ -262,6 +271,7 @@ final class ChatRow extends LinearLayout {
     });
     if (host.over()) camera(attached);
     else attach(attached);
+    screen(s);
     space();
     if (!chosen) robots(false, host::choose);
     else {
@@ -286,6 +296,7 @@ final class ChatRow extends LinearLayout {
 
   private void ending() {
     timer = null;
+    screenTimer = null;
     dot = null;
     TextView t = ui.text(tr("Writing down the last words…"), 13, look.muted());
     t.setPadding(ui.dp(6), 0, 0, 0);
@@ -297,6 +308,7 @@ final class ChatRow extends LinearLayout {
   static String how(ChatHub hub, ChatHub.Shown s) {
     ChatSession.View v = s.view();
     if (v == null || v.assistant() == Chat.NOBODY || v.phase() != ChatSession.Phase.RECORDING) return "";
+    if (hub.now != null && hub.now.screen != null) return tr("What you say now goes with the screen recording, when you send that");
     if (v.sending()) return tr("Sending…");
     if (v.live() == null && s.chat().unsent().isEmpty()) return "";
     java.util.List<String> words = SendWord.words(hub.prefs, SendWord.SEND_WORDS, SendWord.DEFAULT_SEND);
@@ -463,6 +475,40 @@ final class ChatRow extends LinearLayout {
     v.setPadding(ui.dp(8), ui.dp(8), ui.dp(8), ui.dp(8));
     v.setBackground(ui.shape(attached == 0 ? look.soft() : ChatLook.YOU, attached == 0 ? look.line() : 0, 17));
     button(v, attached == 0 ? tr("Take a screenshot") : tr("%1$d attached. Take another screenshot", attached), x -> host.screenshot());
+  }
+
+  private boolean filming() {
+    return hub.now != null && hub.now.screen != null;
+  }
+
+  private void screenTime() {
+    if (screenTimer != null && hub.now != null) screenTimer.setText(clock(hub.now.screenMs.get()));
+  }
+
+  /** Records the screen; while it does, a red dot and the time, and a tap stops it. Full screen in the app there is only that: what it shows is this app. */
+  private void screen(ChatHub.Shown s) {
+    if (!filming()) {
+      if (!host.over() || !hub.screenOffered(s)) return;
+      round(R.drawable.i_record, tr("Record the screen"), look.muted(), 0, x -> host.screen(true));
+      return;
+    }
+    LinearLayout l = ui.horizontal();
+    l.setBackground(ui.shape(0xff4a1f1f, ChatLook.REC, 17));
+    l.setPadding(ui.dp(8), 0, ui.dp(9), 0);
+    View red = new View(getContext());
+    red.setBackground(ui.shape(ChatLook.REC, 0, 5));
+    l.addView(red, new LayoutParams(ui.dp(9), ui.dp(9)));
+    screenTimer = ui.text("0:00", 13, 0xffffffff);
+    screenTimer.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
+    screenTimer.setTypeface(Ui.BOLD);
+    screenTimer.setFontFeatureSettings("tnum");
+    screenTimer.setSingleLine(true);
+    screenTimer.setPadding(ui.dp(5), 0, 0, 0);
+    l.addView(screenTimer);
+    l.setContentDescription(tr("The screen is being recorded. Stop that"));
+    l.setTooltipText(tr("The screen is being recorded. Stop that"));
+    l.setOnClickListener(x -> host.screen(false));
+    addView(l, gap(new LayoutParams(-2, ui.dp(34))));
   }
 
   /** A button with a small number at its corner: it stays as wide as without one, where the next tap is. */

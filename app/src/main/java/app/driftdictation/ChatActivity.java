@@ -46,6 +46,7 @@ public final class ChatActivity extends Activity implements ChatRow.Host {
   private Ui ui;
   private ChatHub hub;
   private ChatRow row;
+  private ScreenLine screen;
   private ChatPlaces places;
   private TextView title, under, problem, empty;
   private LinearLayout bar;
@@ -108,6 +109,10 @@ public final class ChatActivity extends Activity implements ChatRow.Host {
     bar = ui.vertical();
     bar.setBackgroundColor(Ui.SOFT_BG);
     bar.setPadding(ui.dp(8), ui.dp(9), ui.dp(8), ui.dp(9));
+    screen = new ScreenLine(this, look);
+    LinearLayout.LayoutParams line = new LinearLayout.LayoutParams(-1, ui.dp(ScreenLine.HIGH + 4));
+    line.bottomMargin = ui.dp(6);
+    bar.addView(screen, line);
     row = new ChatRow(this, look, this);
     bar.addView(row, new LinearLayout.LayoutParams(-1, ui.dp(42)));
     root.addView(bar);
@@ -204,6 +209,7 @@ public final class ChatActivity extends Activity implements ChatRow.Host {
     places.setVisibility(View.VISIBLE);
     places.show(s, false, null, s.live() ? tr("Say something. It's written down here.\n\nTap a robot to have it do something with what you say: it gets it when you tap Send or Stop.") : ChatPanel.hint(s));
     places.seen(s);
+    screen.show(s);
     row.show(s);
     if (s.live()) main.postDelayed(tick, 1000);
   }
@@ -295,6 +301,11 @@ public final class ChatActivity extends Activity implements ChatRow.Host {
 
   @Override
   public void screenshot() {} // Only the window over other apps has the button.
+
+  @Override
+  public void screen(boolean on) {
+    ChatService.screen(this, on);
+  }
 
   @Override
   public void attach() {

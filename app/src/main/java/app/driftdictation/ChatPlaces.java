@@ -189,9 +189,9 @@ final class ChatPlaces extends LinearLayout {
     }
   }
 
-  /** What you have said and are saying, not sent yet: the last of it; "" nothing. */
-  static String saying(ChatHub.Shown s) {
-    List<Chat.Item> said = s.chat().unsent();
+  /** What you have said and are saying, not sent yet: the last of it; "" nothing. screen: the recording of the screen that goes on. */
+  static String saying(ChatHub.Shown s, String screen) {
+    List<Chat.Item> said = s.chat().unsent(screen);
     ChatSession.Live l = s.view().live();
     return ((said.isEmpty() ? "" : said.get(said.size() - 1).text) + (l == null ? "" : " " + l.text())).trim();
   }
@@ -201,7 +201,7 @@ final class ChatPlaces extends LinearLayout {
     if (!textSeen || !talked) return null;
     Chat c = s.chat();
     if (s.live()) { // Your words stay in view.
-      String words = saying(s);
+      String words = saying(s, hub.now != null && hub.now.screen != null ? hub.now.screen.id : "");
       return words.isEmpty() ? null : new Line(words, look.muted(), this::toChat);
     }
     Chat.Item awaited = c.awaited();

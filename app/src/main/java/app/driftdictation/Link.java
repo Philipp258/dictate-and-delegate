@@ -645,6 +645,7 @@ final class Link implements LinkClient.Listener {
           try {
             if (down && f.image()) throw new IOException("not tried");
             if (f.image()) picture(id, f, until, once);
+            else if (f.screen()) screen(id, f);
             else
               try (java.io.InputStream in = f.open()) {
                 client.upload(id, in, f.size(), f.mimeType());
@@ -671,9 +672,56 @@ final class Link implements LinkClient.Listener {
         failed.add(f.name() + " (HTTP " + no.status + ")");
         continue;
       }
-      named.put(new JSONObject().put("file", id).put("name", f.fileName()).put("type", f.mimeType()));
+      JSONObject o = new JSONObject().put("file", id).put("name", f.fileName()).put("type", f.mimeType());
+      if (f.screen()) o.put("recording", f.recording());
+      named.put(o);
     }
     return failed;
+  }
+
+  /** A recording of the screen didn't get there: its message doesn't go without it. */
+  static final class NotUploaded extends IOException {
+    final boolean forGood;
+
+    NotUploaded(IOException why) {
+      super(why.getMessage(), why);
+      forGood = Link.forGood(why);
+    }
+  }
+
+  /** It tells every few seconds how far it is. */
+  private void screen(String id, Attachments.Binary f) throws IOException {
+    long size = f.size();
+    long[] went = {0, System.nanoTime()};
+    try (java.io.InputStream in = new java.io.FilterInputStream(f.open()) {
+      @Override
+      public int read(byte[] b, int off, int len) throws IOException {
+        int n = super.read(b, off, len);
+        if (n > 0) went[0] += n;
+        long now = System.nanoTime();
+        if (now - went[1] > 2_000_000_000L) {
+          went[1] = now;
+          f.progress().accept((int) Math.min(99, went[0] * 100 / Math.max(1, size)));
+          client.hold("send", WAIT_MS * 3);
+        }
+        return n;
+      }
+    }) {
+      client.upload(id, in, size, f.mimeType());
+    } catch (IOException ex) {
+      throw new NotUploaded(ex);
+    }
+  }
+
+  /** Waits for the connection to be there, at most ms. */
+  boolean connection(long ms) throws InterruptedException {
+    long until = System.nanoTime() + ms * 1_000_000;
+    Thread.sleep(1_000);
+    while (!client.connected() && System.nanoTime() < until) {
+      client.hold("send", WAIT_MS * 3);
+      Thread.sleep(500);
+    }
+    return client.connected();
   }
 
   /** The other side doesn't take this picture. Any other status (a proxy before it, a service that restarts, too much at once) passes. */

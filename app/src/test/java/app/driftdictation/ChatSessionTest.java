@@ -1758,4 +1758,133 @@ public class ChatSessionTest {
     s.phone(false);
     assertEquals(2, w.ear.renewed);
   }
+
+  // ------------------------------------------------------------------ while the screen is recorded
+
+  private List<String> texts() {
+    return w.handed.stream().map(ChatSession.Turn::text).toList();
+  }
+
+  @Test
+  public void whatIsSaidWhileTheScreenIsRecordedGoesOnlyWithItsSend() {
+    s.choose(0);
+    say("Look at my order.");
+    s.screen("film", w.ear.length);
+    say("Here, this one. Over.");
+    w.pass(60_000);
+    assertEquals("the send word sends nothing of it", List.of(), w.handed);
+    s.every(10);
+    say("And this.");
+    w.pass(60_000);
+    assertEquals("nor does the clock", List.of(), w.handed);
+    s.every(0);
+    s.screenOver("film", w.ear.length);
+    w.pass(60_000);
+    assertEquals(List.of(), w.handed);
+    s.sendScreen("film", 2000, "Screen recording");
+    w.pass(3000);
+    assertEquals(List.of("Look at my order. Here, this one. Over. And this."), texts());
+    assertEquals("film", w.handed.get(0).video());
+    assertEquals(2000, items().get(items().size() - 1).videoMs);
+    assertEquals("", s.sendingScreen());
+  }
+
+  @Test
+  public void theTalkGoesOnWhileItWaits() {
+    s.choose(0);
+    s.screen("film", 0);
+    say("In the picture.");
+    s.screenOver("film", w.ear.length);
+    say("Something else. Over.");
+    w.pass(4000);
+    assertEquals(List.of("Something else."), texts());
+    assertEquals("", w.handed.get(0).video());
+    s.aloud(true);
+    s.answer("rec-1", 0, 1, "An answer.", false, false);
+    w.pass(5000);
+    assertEquals("the answer to it is read: what is kept back is no turn of yours any more", 1, w.spoken.size());
+    s.sendScreen("film", 1000, "Screen recording");
+    w.pass(3000);
+    assertEquals("In the picture.", w.handed.get(1).text());
+  }
+
+  @Test
+  public void sendBesideItTakesOnlyWhatWasSaidBefore() {
+    s.choose(0);
+    say("Before.");
+    s.screen("film", w.ear.length);
+    say("During.");
+    s.send();
+    w.pass(3000);
+    assertEquals(List.of("Before."), texts());
+  }
+
+  @Test
+  public void deletedItsWordsStayAndGoNowhere() {
+    s.choose(0);
+    s.screen("film", 0);
+    say("Not for anybody.");
+    s.screenOver("film", w.ear.length);
+    say("This is. Over.");
+    w.pass(4000);
+    s.send();
+    w.pass(4000);
+    assertEquals(List.of("This is."), texts());
+    assertEquals("Not for anybody.", items().get(0).text);
+    assertTrue(items().get(0).kept);
+    assertEquals(Chat.Sent.NO, items().get(0).sent);
+    assertTrue("also once it was saved and read", Chat.from(s.view().chat().json()).items.get(0).kept);
+  }
+
+  @Test
+  public void withoutAWordTheRecordingGoesAlone() {
+    s.choose(0);
+    s.screen("film", 0);
+    s.screenOver("film", 9000);
+    s.sendScreen("film", 9000, "Screen recording · 0:09");
+    w.pass(3000);
+    assertEquals(List.of(""), texts());
+    assertEquals("film", w.handed.get(0).video());
+    assertEquals("Screen recording · 0:09", items().get(0).text);
+    assertEquals(Chat.Sent.SENDING, items().get(0).sent);
+  }
+
+  @Test
+  public void aStretchWithoutLiveTextIsCutWhereTheScreenBeganAndEnded() {
+    s.choose(0);
+    w.ear.length = 30_000;
+    s.screen("film", 10_000);
+    s.screenOver("film", 20_000);
+    s.lost(5_000, 30_000);
+    assertEquals(List.of("5000-10000 false", "10000-20000 true", "20000-30000 false"), items().stream().map(i -> i.from + "-" + i.to + " " + i.kept).toList());
+    assertEquals("film", items().get(1).video);
+  }
+
+  @Test
+  public void stopSendsTheRestAndNotTheRecording() {
+    s.choose(0);
+    s.screen("film", 0);
+    say("During.");
+    s.stop();
+    s.drained(true);
+    assertTrue(w.over);
+    assertEquals(List.of(), w.handed);
+    assertTrue(items().get(0).kept);
+    assertEquals(List.of(), s.view().chat().unsent());
+    assertEquals(1, s.view().chat().unsent("film").size());
+  }
+
+  @Test
+  public void aLineWithoutTimesBelongsWhereItsWordsWere() {
+    s.choose(0);
+    say("Before.");
+    s.screen("film", 1000);
+    w.ear.length = 4000;
+    s.line(new LiveSpeech.Line("One two three", "de", "", null, -1, 3800));
+    s.screenOver("film", 4000);
+    w.ear.length = 30_000;
+    s.line(new LiveSpeech.Line("Much later", "de", "", null, -1, 29_000));
+    assertEquals(List.of(false, true, false), items().stream().map(i -> i.kept).toList());
+    assertTrue(items().get(1).from >= 1000 && items().get(1).from < 3000);
+  }
 }

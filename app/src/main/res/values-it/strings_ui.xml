@@ -19,6 +19,7 @@
     <string name="t_03748cab" formatted="false">Il modello è occupato o limitato (%1$s).</string>
     <string name="t_039fff92" formatted="false">non è firmata con la chiave di questa app</string>
     <string name="t_03a46a38" formatted="false">Android non lo consente. Disattiva e riattiva il permesso di accessibilità dell\'app</string>
+    <string name="t_03ad407d" formatted="false">La memoria è quasi piena.</string>
     <string name="t_03ba1dfb" formatted="false">Credito rimasto su Vercel: %1$s</string>
     <string name="t_03c09783" formatted="false">nessuna chiave per tradurre</string>
     <string name="t_04528f67" formatted="false">Android non ha fornito un file in cui scrivere.</string>
@@ -124,12 +125,15 @@
     <string name="t_202cf888" formatted="false">L’ultima parte non è ancora salvata. Memoria piena?</string>
     <string name="t_2041c79d" formatted="false">Inviato a %1$s</string>
     <string name="t_21077124" formatted="false">Modifica</string>
+    <string name="t_210ec1cc" formatted="false">Nessuna registrazione dello schermo</string>
     <string name="t_21544d1c" formatted="false">Questo è stato eliminato.</string>
     <string name="t_21b28cb8" formatted="false">la tua chiave lì non è accettata</string>
+    <string name="t_21c15dbc" formatted="false">La registrazione dello schermo è stata eliminata.</string>
     <string name="t_21c22a66" formatted="false">Se Android dice che un\'impostazione è limitata: Informazioni app → ⋮ → Consenti impostazioni con limitazioni.</string>
     <string name="t_2262717e" formatted="false">L\'audio non può essere conservato: %1$s</string>
     <string name="t_22747cc0" formatted="false">Messaggi</string>
     <string name="t_22a3ef54" formatted="false">Legale</string>
+    <string name="t_22e89bd3" formatted="false">La registrazione dello schermo non è stata accettata (%1$s). È conservata qui.</string>
     <string name="t_22eaeaba" formatted="false">il tuo credito lì è finito</string>
     <string name="t_230211c2" formatted="false">%1$s (non arrivato)</string>
     <string name="t_230cee95" formatted="false">Niente testo dal vivo: OpenRouter richiede circa 1 $ di credito libero. La registrazione continua e si riprova; ciò che manca viene scritto dopo lo stop.</string>
@@ -242,6 +246,7 @@
     <string name="t_3e15b1f4" formatted="false">$%1$s in / $%2$s out per 1M token</string>
     <string name="t_3e3e1ada" formatted="false">La tua chiave Anthropic non è valida. Controllala in Impostazioni → Modelli e chiavi.</string>
     <string name="t_3e5678cd" formatted="false">Più veloce</string>
+    <string name="t_3e802b39" formatted="false">%1$d minuti sono il massimo.</string>
     <string name="t_3f96e9c6" formatted="false">Continua</string>
     <string name="t_3fa7f659" formatted="false">Ascolta anche quello che riproduce il telefono</string>
     <string name="t_3fe74576" formatted="false">%1$s attende: %2$s</string>
@@ -265,6 +270,7 @@
     <string name="t_446b3ccc" formatted="false">%1$d h %2$d min</string>
     <string name="t_449d8bae" formatted="false">Rimuovi %1$s</string>
     <string name="t_44ecafff" formatted="false">un testo non è stato salvato su questo telefono</string>
+    <string name="t_4595a292" formatted="false">La connessione si è interrotta: la registrazione dello schermo viene inviata di nuovo</string>
     <string name="t_45d08313" formatted="false">OpenRouter non ha potuto eseguire questa richiesta (HTTP %1$d).</string>
     <string name="t_46e4fba1" formatted="false">%1$d s</string>
     <string name="t_477837bd" formatted="false">Eliminare l\'account?</string>
@@ -273,6 +279,7 @@
     <string name="t_47fbfb16" formatted="false">Cambia</string>
     <string name="t_48b31da3" formatted="false">Impossibile installare l\'aggiornamento: %1$s</string>
     <string name="t_49807c01" formatted="false">Dallo a %1$s</string>
+    <string name="t_498bcc8e" formatted="false">Si è interrotta: %1$s</string>
     <string name="t_4a14f028" formatted="false">Saltate perché avevano valori inattesi: %1$s.</string>
     <string name="t_4a1f77c1" formatted="false">La tua chiave Anthropic</string>
     <string name="t_4a347160" formatted="false">Non è stato accettato: %1$s.</string>
@@ -323,10 +330,12 @@
     <string name="t_5331500e" formatted="false">Finora non era trascritto, quindi non è partito da solo.</string>
     <string name="t_53b19702" formatted="false">Non è stato possibile allegare: %1$s</string>
     <string name="t_53e69361" formatted="false">Bluetooth</string>
+    <string name="t_545e663d" formatted="false">Non inviato: la registrazione dello schermo è stata eliminata</string>
     <string name="t_54dcf9c9" formatted="false">Eliminare questa conversazione?</string>
     <string name="t_55026b0c" formatted="false">Attività</string>
     <string name="t_551d8c4b" formatted="false">Nessuna app per selezionare i file.</string>
     <string name="t_5581e58b" formatted="false">non trascritta: %1$s L\'audio è conservato.</string>
+    <string name="t_55c066e5" formatted="false">È conservata e non è stata inviata. Aprila per eliminarla o inviarla.</string>
     <string name="t_55f04687" formatted="false">Ancora niente di registrato.\n\nTocca Avvia e parla: quello che dici viene scritto. Puoi anche darlo a un assistente, che ne ricava il testo che ti serve o fa qualcosa per te.</string>
     <string name="t_55f69d3e" formatted="false">La pagina della riunione non può essere mostrata su questo telefono: %1$s</string>
     <string name="t_5677afc2" formatted="false">Impossibile salvare la cronologia.</string>
@@ -357,6 +366,7 @@
     <string name="t_5caf7ca0" formatted="false">• In modalità cloud, quello che registri e dai all\'assistente integrato passa dal server a cui sei stato invitato e da lì agli stessi fornitori. Il server non conserva voce né testo, solo il tuo nome, i tuoi dispositivi e quanti crediti sono stati usati, quando e per cosa.</string>
     <string name="t_5cffefec" formatted="false">%1$s Viene recuperato di nuovo.</string>
     <string name="t_5d00536d" formatted="false">Copiato</string>
+    <string name="t_5d2abe5a" formatted="false">non è stato possibile comporre il video: %1$s</string>
     <string name="t_5da707be" formatted="false">Mese successivo</string>
     <string name="t_5dbc0406" formatted="false">Pagato</string>
     <string name="t_5defafba" formatted="false">Scritto dalla registrazione</string>
@@ -371,6 +381,7 @@
     <string name="t_5f1d3026" formatted="false">Ancora nessuna parola: ciò che hai allegato parte con loro</string>
     <string name="t_5f7326e7" formatted="false">Il successivo subentra da solo, e la registrazione lo indica. Se sono tutti disattivati, ciò che manca viene trascritto dopo lo stop. Inworld, ElevenLabs e MAI nelle pause usano tutti la tua chiave OpenRouter: quando il credito è esaurito, non funziona nessuno.</string>
     <string name="t_5f891f05" formatted="false">Con un assistente scelto, di’ questa parola alla fine di ciò che vuoi inviare. Un piccolo modello controlla che la intendessi. Invia soltanto: la registrazione continua. Separane più d’una con virgole.</string>
+    <string name="t_5f90dc8b" formatted="false">Registrazione dello schermo non inviata</string>
     <string name="t_5fc11a64" formatted="false">I provider gestiscono i dati secondo le rispettive informative sulla privacy.</string>
     <string name="t_5fce37b2" formatted="false">Persona %1$d</string>
     <string name="t_6018ba9d" formatted="false">nessun parlato riconosciuto, niente da inviare.</string>
@@ -415,6 +426,7 @@
     <string name="t_66fadc54" formatted="false">Non trascritta o non inviata</string>
     <string name="t_672a25b3" formatted="false">(al %1$s: %2$s)</string>
     <string name="t_67c5a895" formatted="false">Ieri</string>
+    <string name="t_67d1c733" formatted="false">È arrivato il %1$d %% della registrazione dello schermo</string>
     <string name="t_681c74cc" formatted="false">Il tuo secondo assistente ha bisogno di un nuovo link</string>
     <string name="t_68e294d0" formatted="false">Prova</string>
     <string name="t_6980db38" formatted="false">Il link non si può leggere dalla memoria di questo telefono: %1$s. Incollalo di nuovo in Assistenti.</string>
@@ -453,6 +465,7 @@
     <string name="t_73aec661" formatted="false">Dictate &amp; Delegate usa il permesso di accessibilità di Android solo per tre cose: mettere il tuo testo al cursore quando tocchi Inserisci, accorgersi quando tieni premuto il tasto del volume scelto e fare uno screenshot quando tocchi la fotocamera. Non richiede eventi di accessibilità e non osserva lo schermo; cerca il campo di testo in cui scrivi solo quando tocchi Inserisci. Dictate &amp; Delegate è open source, quindi puoi controllare.</string>
     <string name="t_74ea6182" formatted="false">L’audio di questa registrazione (%1$s)</string>
     <string name="t_750222ec" formatted="false">Assistente e decisioni</string>
+    <string name="t_750c9475" formatted="false">Nessun assistente collegato accetta registrazioni dello schermo. Resta qui.</string>
     <string name="t_75b09250" formatted="false">In arrivo</string>
     <string name="t_75c4b7f4" formatted="false">non ancora inviata</string>
     <string name="t_75cfcf01" formatted="false">Esci</string>
@@ -469,11 +482,13 @@
     <string name="t_77e1dd28" formatted="false">Sostituito con questo testo</string>
     <string name="t_783d9fbc" formatted="false">Impossibile leggere questa immagine.</string>
     <string name="t_78686f20" formatted="false">Lì non si accettano file: i messaggi partono senza.</string>
+    <string name="t_78715fb6" formatted="false">La registrazione dello schermo non c\'è più.</string>
     <string name="t_7895b0cb" formatted="false">Rapporti automatici a %1$s:</string>
     <string name="t_7a933498" formatted="false">Impossibile eliminare tutto l\'audio</string>
     <string name="t_7b647fb8" formatted="false">Sempre: il registro di rete e i passaggi delle ultime registrazioni, senza testo</string>
     <string name="t_7b65d791" formatted="false">Dictate &amp; Delegate richiama i modelli vocali e di testo tramite OpenRouter con questa chiave.</string>
     <string name="t_7b6adb04" formatted="false">Unirsi a %1$s?</string>
+    <string name="t_7b718141" formatted="false">Android ha fermato la condivisione (schermo bloccato, o fermata dalla barra di stato).</string>
     <string name="t_7c0675c9" formatted="false">Come vuoi usarla?</string>
     <string name="t_7c3766eb" formatted="false">Dictate &amp; Delegate è in Impostazioni rapide, alla fine. Scorri verso il basso, poi a sinistra per trovarlo.</string>
     <string name="t_7c42fa74" formatted="false">Almeno 8 caratteri</string>
@@ -530,6 +545,7 @@
     <string name="t_874caa6a" formatted="false">Microfono non disponibile.</string>
     <string name="t_8754b956" formatted="false">Colore %1$d</string>
     <string name="t_87cbe654" formatted="false">Testo e audio vengono eliminati da questo telefono.</string>
+    <string name="t_87cfaef7" formatted="false">%1$d MB sono il massimo.</string>
     <string name="t_88483147" formatted="false">Scegli</string>
     <string name="t_895d6ab0" formatted="false">Voce</string>
     <string name="t_8975e212" formatted="false">non è stato possibile inviarlo per %1$d minuti</string>
@@ -597,6 +613,7 @@
     <string name="t_9e4d5639" formatted="false">Le informazioni su di te, le tue parole e il modello specificato vengono aggiunti automaticamente.</string>
     <string name="t_9e68cad6" formatted="false">3 · Inserisci dove scrivi</string>
     <string name="t_9ea68bf4" formatted="false">Parla. Viene scritto.</string>
+    <string name="t_9eab35f5" formatted="false">Una registrazione dello schermo alla volta: prima invia o elimina quella in attesa.</string>
     <string name="t_9f536a40" formatted="false">Non è raggiungibile ora. Il rapporto parte da solo appena possibile.</string>
     <string name="t_9f89304e" formatted="false">Aggiorna</string>
     <string name="t_9fa5c669" formatted="false">Un testo è pronto. Mostralo</string>
@@ -620,6 +637,7 @@
     <string name="t_a3c82a2d" formatted="false">offline, gratis</string>
     <string name="t_a3ce4adb" formatted="false">Lo screenshot è arrivato troppo tardi per il tuo messaggio. Parte con il prossimo.</string>
     <string name="t_a40ac5d0" formatted="false">%1$s: pronto. Mostra</string>
+    <string name="t_a4238c69" formatted="false">%1$s non accetta registrazioni dello schermo.</string>
     <string name="t_a42608c9" formatted="false">incompleto</string>
     <string name="t_a43d1375" formatted="false">Salva i testi che scrivi spesso, come la richiesta per un appartamento. Poi detta quale vuoi usare e cosa cambia questa volta.</string>
     <string name="t_a4c401e1" formatted="false">Non inviato o senza risposta</string>
@@ -637,6 +655,7 @@
     <string name="t_a6dd9b86" formatted="false">la tua chiave</string>
     <string name="t_a83678c3" formatted="false">Con i crediti rimanenti</string>
     <string name="t_a85cd08a" formatted="false">microfono integrato</string>
+    <string name="t_a8da0097" formatted="false">Lo schermo non viene registrato: %1$s</string>
     <string name="t_a8dca956" formatted="false">Non partita per %1$s: %2$s, quindi aspetta te. Leggila, poi Invia o Non inviare.</string>
     <string name="t_a9751db1" formatted="false">Il microfono è in ascolto</string>
     <string name="t_a9bfad25" formatted="false">Gli ultimi 14 giorni</string>
@@ -673,7 +692,9 @@
     <string name="t_b3772c36" formatted="false">Letto in parte</string>
     <string name="t_b4211199" formatted="false">Unità di prezzo non verificata · vedi fonte</string>
     <string name="t_b497a17c" formatted="false">Le tue chiavi rimangono salvate su questo telefono: puoi ripristinarle in Impostazioni → Modelli e chiavi.</string>
+    <string name="t_b5586d69" formatted="false">La registrazione dello schermo non c\'è più. Le tue parole partono senza.</string>
     <string name="t_b55bf6f3" formatted="false">Elimina l\'audio conservato</string>
+    <string name="t_b5c65663" formatted="false">Android non ha dato nessuna immagine dello schermo</string>
     <string name="t_b5d2aec3" formatted="false">Fermato. È nella cronologia.</string>
     <string name="t_b67d60c1" formatted="false">Impossibile salvare il modello</string>
     <string name="t_b6cac25b_many" formatted="false">%1$d di file</string>
@@ -698,6 +719,7 @@
     <string name="t_b99de9e8" formatted="false">Nessuna chiave Anthropic impostata.</string>
     <string name="t_b9bde03c" formatted="false">In ascolto</string>
     <string name="t_ba9e20d4" formatted="false">L\'audio non c\'è più. Il testo fino a quel punto è nella cronologia.</string>
+    <string name="t_bb4b9b3a" formatted="false">non contiene nessuna immagine</string>
     <string name="t_bb72c083" formatted="false">Connetti</string>
     <string name="t_bbb4c248" formatted="false">C\'è altro che Dictate &amp; Delegate dovrebbe sapere?</string>
     <string name="t_bbed6caa" formatted="false">%1$s del tuo credito su Vercel</string>
@@ -757,6 +779,7 @@
     <string name="t_cb255396" formatted="false">Accedi al cloud per usare l\'app</string>
     <string name="t_cb6060a2" formatted="false">Nessuna connessione a %1$s: %2$s</string>
     <string name="t_cb6c3793" formatted="false">L\'hai annullato. Se era in corso di invio, può ancora arrivare.</string>
+    <string name="t_cb9799c6" formatted="false">Registra lo schermo</string>
     <string name="t_cba5c7dd" formatted="false">Volume giù</string>
     <string name="t_cbf43077" formatted="false">impossibile leggere l\'elenco degli aggiornamenti</string>
     <string name="t_cc47b015" formatted="false">Mentre registri, tocca un assistente: riceve quello che dici quando tocchi Invia o Stop. Senza, viene solo scritto.</string>
@@ -772,6 +795,7 @@
     <string name="t_cdfc6e09" formatted="false">Indietro</string>
     <string name="t_ce6ba6c6" formatted="false">Fai uno screenshot</string>
     <string name="t_cea295c0" formatted="false">Il tuo account sta già ascoltando altrove. Termina quella conversazione e riprova.</string>
+    <string name="t_cec1cb38" formatted="false">La registrazione dello schermo non è passata: %1$s È conservata qui.</string>
     <string name="t_cedd9d0a" formatted="false">Per ogni richiesta: quando, quanto è durata, quanto è stato inviato, il tipo di rete, il modello e l\'errore se non è riuscita. Per ogni registrazione: quanto era lunga, quanto ci è voluto e se ha funzionato.\n\nMai quello che hai detto, registrazioni, nomi, chiavi o indirizzi. Va solo all\'indirizzo del tuo link e aspetta qui finché non c\'è rete.</string>
     <string name="t_cf0d8151" formatted="false">Hai effettuato l\'accesso come %1$s; il telefono passerà all\'altro account.</string>
     <string name="t_cf584634" formatted="false">Dettatura</string>
@@ -782,6 +806,7 @@
     <string name="t_d097b346" formatted="false">Trascrizione di %1$s in corso…</string>
     <string name="t_d0fac387" formatted="false">Partita per %1$s · %2$s</string>
     <string name="t_d1e4a3ee" formatted="false">Home</string>
+    <string name="t_d244981d" formatted="false">Registrazione dello schermo eliminata. Quello che hai detto intanto resta qui, non inviato.</string>
     <string name="t_d2be91b6" formatted="false">Trascrizione, poi va a %1$s</string>
     <string name="t_d2c0aec0" formatted="false">Chiudi</string>
     <string name="t_d2dacdb7" formatted="false">La chiave di OpenRouter basta per tutto. Le altre sono facoltative: Soniox scrive mentre parli, distingue le voci e traduce subito; Vercel serve per MAI; con Anthropic, Claude si paga con il tuo credito lì.</string>
@@ -817,6 +842,7 @@
     <string name="t_dd280f83" formatted="false">Non letto ad alta voce</string>
     <string name="t_ddcf127b" formatted="false">Eliminare tutto su questo telefono?</string>
     <string name="t_ddef1d65" formatted="false">%1$s traduce · Tocca Invia</string>
+    <string name="t_de187a02" formatted="false">Parte con la registrazione dello schermo</string>
     <string name="t_de1c39ce" formatted="false">solo silenzio</string>
     <string name="t_de68fc3b" formatted="false">%1$s ha risposto. Mostra</string>
     <string name="t_de6d63d9" formatted="false">circa %1$s $ per milione di caratteri</string>
@@ -845,6 +871,7 @@
     <string name="t_e3ee070f" formatted="false">Impossibile leggere questo file.</string>
     <string name="t_e48c652a" formatted="false">Con invito. Nessuna chiave da configurare: tutto passa dal server a cui hai ricevuto l\'invito e scala crediti.</string>
     <string name="t_e4b44b7c" formatted="false">Gli altri dispositivi sono stati disconnessi.</string>
+    <string name="t_e4e44ccb" formatted="false">il codificatore video di questo telefono non parte (%1$s)</string>
     <string name="t_e4e46133" formatted="false">Niente testo dal vivo: %1$s Continua a registrare.</string>
     <string name="t_e51efa51" formatted="false">%1$s ha risposto con un errore (HTTP %2$d). Riprova tra un momento.</string>
     <string name="t_e5251fab" formatted="false">Completa la configurazione per iniziare a dettare</string>
@@ -862,11 +889,13 @@
     <string name="t_e73c424c" formatted="false">Un’altra app…</string>
     <string name="t_e74d1bb4" formatted="false">Non ancora salvato. L’audio viene conservato e si riprova a salvare. (%1$s)</string>
     <string name="t_e75c6468" formatted="false">Aggiungi la chiave OpenRouter per iniziare a dettare</string>
+    <string name="t_e76f0639" formatted="false">Registrazione schermo · %1$s</string>
     <string name="t_e7fc8e27" formatted="false">Qui nessuna app apre pagine web.</string>
     <string name="t_e80749d7" formatted="false">Cronologia</string>
     <string name="t_e8576304" formatted="false">il link è stato cambiato prima dell\'invio</string>
     <string name="t_e8683fe0" formatted="false">Studio</string>
     <string name="t_e8914ef2" formatted="false">Non verrà inviata.</string>
+    <string name="t_e8d45dd9" formatted="false">Android ha chiuso l\'app.</string>
     <string name="t_e9079371" formatted="false">non ancora trascritta (l\'app si è fermata). L\'audio è conservato.</string>
     <string name="t_e9165d51" formatted="false">Un invio è ancora in corso.</string>
     <string name="t_e93394b4" formatted="false">Password modificata</string>
@@ -878,6 +907,7 @@
     <string name="t_eb150f22" formatted="false">Impossibile completare l\'azione. Controlla il permesso del microfono, lo spazio disponibile e la chiave salvata, poi riprova.</string>
     <string name="t_eb352ca5" formatted="false">Importa impostazioni</string>
     <string name="t_eb70c6e4" formatted="false">Lingua dell\'app</string>
+    <string name="t_eb70cf33" formatted="false">Quello che dici ora parte con la registrazione dello schermo, quando la invii</string>
     <string name="t_eb89173a" formatted="false">Apri impostazioni Accessibilità</string>
     <string name="t_ebd0e1a7" formatted="false">È scelto MAI, ma manca la chiave per Vercel. Aggiungila in Impostazioni → Modelli e chiavi.</string>
     <string name="t_ec384be0" formatted="false">Registrato solo silenzio, non inviato a %1$s</string>
@@ -894,6 +924,7 @@
     <string name="t_edd9ff2d" formatted="false">Modelli</string>
     <string name="t_ee8ff9ee" formatted="false">Nessun indirizzo email richiesto. Le password perse non si recuperano: chiedi a chi ti ha invitato un nuovo link.</string>
     <string name="t_eead0b91" formatted="false">✓  Connesso a %1$s.</string>
+    <string name="t_eeea36c1" formatted="false">Invia a:</string>
     <string name="t_ef262bd2" formatted="false">L\'audio conservato si può condividere o trascrivere di nuovo. Se lo elimini, i testi restano.</string>
     <string name="t_ef2aaaf9" formatted="false">Appare ovunque qualcosa vada a lui.</string>
     <string name="t_ef5f854e" formatted="false">Chiave salvata. Varrà quando userai le tue chiavi invece del cloud.</string>
@@ -926,6 +957,7 @@
     <string name="t_f39d39d0" formatted="false">Cloud</string>
     <string name="t_f3a02ffa" formatted="false">Una parte non si può leggere dalla memoria.</string>
     <string name="t_f3d1cc3c" formatted="false">C\'è una chiamata su questo telefono: Android dà il microfono alla chiamata, quindi questa registrazione riceve solo silenzio finché la chiamata non finisce. Nemmeno il suo audio si può registrare.</string>
+    <string name="t_f4078972" formatted="false">Quello che hai detto fa parte della registrazione dello schermo: parte quando la invii.</string>
     <string name="t_f43772fa" formatted="false">Credito su Vercel (MAI): %1$s usati</string>
     <string name="t_f43c716e" formatted="false">l\'audio non può essere letto dalla memoria</string>
     <string name="t_f49e6d7a" formatted="false">Solo silenzio (%1$s), non inviato. Microfono disattivato nelle Impostazioni rapide o usato da un\'altra app?</string>
@@ -934,6 +966,7 @@
     <string name="t_f55495e0" formatted="false">Salva</string>
     <string name="t_f5e73ad1" formatted="false">Connessione a OpenRouter persa. Controlla la connessione internet e riprova.</string>
     <string name="t_f5f79d68" formatted="false">Non consentito</string>
+    <string name="t_f601b387" formatted="false">Lo schermo viene registrato. Ferma</string>
     <string name="t_f73016bd" formatted="false">Con la tua chiave Anthropic, l\'assistente integrato usa il modello Claude scelto qui. Se Anthropic non funziona, passa da OpenRouter, al modello OpenRouter.</string>
     <string name="t_f747e8fc" formatted="false">Trascritta.</string>
     <string name="t_f7e960db" formatted="false">Non inviato a %1$s</string>
@@ -941,6 +974,7 @@
     <string name="t_f90f4637" formatted="false">Scrive mentre parli. Una modifica vale dalla prossima registrazione. I prezzi sono all\'incirca il costo di un\'ora di parlato.</string>
     <string name="t_f9250f25" formatted="false">Registrazioni eliminate</string>
     <string name="t_f927dded" formatted="false">%1$s registrati</string>
+    <string name="t_f930a01b" formatted="false">Registrazione dello schermo eliminata.</string>
     <string name="t_f9538cf1" formatted="false">Una parte di quello che hai detto in una chiamata non è stata trascritta.</string>
     <string name="t_f96ac9bf" formatted="false">%1$s (lì non si accettano file)</string>
     <string name="t_f9db5ec8" formatted="false">non è questa app</string>

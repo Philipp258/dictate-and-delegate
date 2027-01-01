@@ -8,6 +8,8 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
+import android.hardware.display.DisplayManager;
+import android.hardware.display.VirtualDisplay;
 import android.media.projection.MediaProjection;
 import android.media.projection.MediaProjectionManager;
 import android.os.Handler;
@@ -36,6 +38,17 @@ public final class ChatService extends Service {
   private ChatAudio audio;
   private MediaProjection projection;
   private CallAudio call;
+  /** The screen while it's recorded, and where it's drawn: Android gives one for each time you allow it, so it's kept as long as that. */
+  private ScreenRecorder recorder;
+  private VirtualDisplay display;
+  private final MediaProjection.Callback sharing =
+      new MediaProjection.Callback() {
+        @Override
+        public void onStop() {
+          stopScreen(tr("Android stopped the sharing (the screen locked, or it was stopped from the status bar)."));
+          release();
+        }
+      };
   private ChatPanel panel;
   private PowerManager.WakeLock wake;
   private String notified = "";
@@ -75,14 +88,27 @@ public final class ChatService extends Service {
   static void phoneSound(Context c, boolean on) {
     ChatService s = instance;
     if (s == null) return;
-    if (on) c.startActivity(new Intent(c, PhoneSoundActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    if (on && s.projection != null) s.usePhone(); // It's shared already, for the screen.
+    else if (on) c.startActivity(new Intent(c, PhoneSoundActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
     else s.dropPhone();
   }
 
-  /** Android's answer: you allowed it (data), or not. */
-  static void allowed(Context c, int code, Intent data) {
+  /** The screen is recorded, or no more. Android asks you each time. */
+  static void screen(Context c, boolean on) {
     ChatService s = instance;
-    if (s != null) s.addPhone(code, data);
+    if (s == null) return;
+    if (!on) s.stopScreen("");
+    else if (s.recorder != null || s.hub.now == null || s.hub.now.stopped) return;
+    else if (s.projection != null) s.startScreen(); // It's shared already, for the phone's sound.
+    else c.startActivity(new Intent(c, PhoneSoundActivity.class).putExtra(PhoneSoundActivity.SCREEN, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+  }
+
+  /** Android's answer: you allowed it (data), or not. */
+  static void allowed(Context c, int code, Intent data, boolean screen) {
+    ChatService s = instance;
+    if (s == null) return;
+    if (screen) s.addScreen(code, data);
+    else s.addPhone(code, data);
   }
 
   @Override
@@ -180,8 +206,14 @@ public final class ChatService extends Service {
                     r.phoneSound = false;
                     r.session.phone(false);
                     r.phoneNote = why == null ? "" : why;
-                    MAIN.post(() -> projection = null);
                     hub.changed();
+                  }
+
+                  public void letGo(MediaProjection sharing) {
+                    MAIN.post(() -> {
+                      if (projection == sharing) letGoShared();
+                      else stop(sharing);
+                    });
                   }
 
                   public void log(String line) {
@@ -206,8 +238,12 @@ public final class ChatService extends Service {
   /** The microphone stopped. Only you end a recording: it says that nothing is recorded, and goes on when there's sound again. */
   private void broke(ChatHub.Recording r, ChatAudio which, String why) {
     if (audio != which || hub.now != r) return;
-    boolean phone = projection != null;
+    boolean phone = r.phoneSound;
     closeAudio();
+    if (phone) {
+      r.phoneSound = false;
+      r.session.phone(false);
+    }
     if (phone) r.phoneNote = tr("The phone's sound is no longer heard: tap its button to switch it on again.");
     openAgain(r, why);
   }
@@ -237,30 +273,151 @@ public final class ChatService extends Service {
       return;
     }
     try {
-      startForeground(ID, notification(r.session.view()), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE | ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
-      projection = getSystemService(MediaProjectionManager.class).getMediaProjection(code, data);
-      if (projection == null) throw new IllegalStateException(tr("Android didn't hand it over"));
+      share(r, code, data);
+    } catch (RuntimeException ex) {
+      noPhone(r, ex);
+      return;
+    }
+    usePhone();
+  }
+
+  private void noPhone(ChatHub.Recording r, RuntimeException ex) {
+    r.phoneNote = tr("The phone's sound can't be used (%1$s). The microphone goes on.", String.valueOf(ex.getMessage()));
+    hub.log("chat: " + r.phoneNote);
+    hub.changed();
+  }
+
+  private void usePhone() {
+    ChatHub.Recording r = hub.now;
+    if (r == null || audio == null || projection == null) return;
+    try {
       r.phoneNote = "";
       audio.addPhone(projection);
       r.phoneSound = audio.phoneSound();
       r.session.phone(r.phoneSound);
     } catch (RuntimeException ex) {
-      r.phoneNote = tr("The phone's sound can't be used (%1$s). The microphone goes on.", String.valueOf(ex.getMessage()));
-      hub.log("chat: " + r.phoneNote);
+      noPhone(r, ex);
+      letGoShared();
     }
     hub.changed();
   }
 
   private void dropPhone() {
     if (audio != null) audio.dropPhone();
+  }
+
+  // ------------------------------------------------------------------ what Android shares: the phone's sound, the screen
+
+  private void share(ChatHub.Recording r, int code, Intent data) {
+    startForeground(ID, notification(r.session.view()), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE | ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
+    MediaProjection p = getSystemService(MediaProjectionManager.class).getMediaProjection(code, data);
+    if (p == null) throw new IllegalStateException(tr("Android didn't hand it over"));
+    release();
+    projection = p;
+    p.registerCallback(sharing, MAIN);
+  }
+
+  /** One of the two doesn't need it any more: it ends with the other. */
+  private void letGoShared() {
+    ChatHub.Recording r = hub.now;
+    if (recorder == null && (r == null || !r.phoneSound || audio == null)) release();
+  }
+
+  private void release() {
+    if (display != null) display.release();
+    display = null;
+    MediaProjection p = projection;
     projection = null;
+    if (p == null) return;
+    p.unregisterCallback(sharing);
+    stop(p);
+  }
+
+  private static void stop(MediaProjection p) {
+    try {
+      p.stop();
+    } catch (RuntimeException ignored) {
+      /* Stopped already. */
+    }
+  }
+
+  private void addScreen(int code, Intent data) {
+    ChatHub.Recording r = hub.now;
+    if (r == null || r.stopped || data == null || recorder != null) return;
+    try {
+      share(r, code, data);
+    } catch (RuntimeException ex) {
+      hub.noScreen(r.id, String.valueOf(ex.getMessage()));
+      return;
+    }
+    startScreen();
+  }
+
+  private void startScreen() {
+    ChatHub.Recording r = hub.now;
+    if (r == null || r.stopped || recorder != null || ScreenVideo.waiting(this, r.id) != null) return;
+    ScreenVideo video = null;
+    ScreenRecorder rec = null;
+    try {
+      android.graphics.Rect b = getSystemService(android.view.WindowManager.class).getMaximumWindowMetrics().getBounds();
+      video = ScreenVideo.create(this, r.id, r.part, System.currentTimeMillis());
+      ScreenVideo v = video;
+      ScreenRecorder[] mine = {null};
+      rec =
+          mine[0] =
+              new ScreenRecorder(
+                  v,
+                  b.width(),
+                  b.height(),
+                  new ScreenRecorder.Listener() {
+                    public void began(long ago) {
+                      hub.screenBegan(r, v, Math.max(0, r.ms() - ago));
+                    }
+
+                    public void over(String why) {
+                      hub.screenOver(r, v, why);
+                      MAIN.post(() -> screenOver(r, mine[0]));
+                    }
+                  });
+      int dpi = getResources().getConfiguration().densityDpi;
+      if (display == null) display = projection.createVirtualDisplay("Dictate & Delegate", rec.width, rec.height, dpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, rec.surface(), null, MAIN);
+      else {
+        display.resize(rec.width, rec.height, dpi);
+        display.setSurface(rec.surface());
+      }
+      if (display == null) throw new IllegalStateException(tr("Android didn't hand it over"));
+    } catch (Exception ex) {
+      if (rec != null) rec.drop();
+      if (video != null) video.delete();
+      letGoShared();
+      hub.noScreen(r.id, String.valueOf(ex.getMessage()));
+      return;
+    }
+    recorder = rec;
+    r.screenMs = rec::ms;
+    r.screen = video;
+    rec.start();
+    hub.changed();
+  }
+
+  /** why: "" you did. It's over once the last pictures are on the disk. */
+  private void stopScreen(String why) {
+    if (recorder != null) recorder.stop(why);
+  }
+
+  private void screenOver(ChatHub.Recording r, ScreenRecorder which) {
+    if (recorder != which) return;
+    recorder = null;
+    r.screen = null;
+    if (display != null) display.setSurface(null);
+    letGoShared();
+    hub.changed();
   }
 
   private void closeAudio() {
     ChatAudio a = audio;
     audio = null;
     if (a != null) a.stop();
-    projection = null;
     if (call != null) call.stop();
     call = null;
   }
@@ -277,7 +434,7 @@ public final class ChatService extends Service {
     if (r == null || audio == null) return;
     ChatSession.View v = r.session.view();
     boolean aloud = v.aloud() && v.assistant() != Chat.NOBODY;
-    if (call != null == aloud || projection != null) return; // Android's permission for the phone's sound holds once.
+    if (call != null == aloud || r.phoneSound) return; // Android's permission for the phone's sound holds once.
     closeAudio();
     String wrong = open(r);
     if (!wrong.isEmpty()) openAgain(r, wrong);
@@ -293,14 +450,16 @@ public final class ChatService extends Service {
     ChatHub.Recording r = hub.now;
     ChatSession.View v = r == null ? null : r.session.view();
     if (v != null && v.phase() != ChatSession.Phase.RECORDING && audio != null) closeAudio(); // You stopped: nothing more is heard.
+    if (v == null || v.phase() != ChatSession.Phase.RECORDING) stopScreen(""); // Nor seen. It waits for your Delete or Send.
     MAIN.removeCallbacks(tick);
     if (r != null) MAIN.postDelayed(tick, 1000 - r.ms() % 1000 + 20);
-    if (r == null && hub.shown.isEmpty() && !hub.working()) {
+    if (r == null && hub.shown.isEmpty() && !hub.working() && recorder == null) {
       end();
       return;
     }
     String now = v == null ? "over" + title() : v.phase() + r.warning + v.line() + title();
     if (now.equals(notified)) return;
+    if (v == null && recorder != null) return; // Its end comes here.
     boolean over = v == null && !notified.startsWith("over");
     notified = now;
     try {
@@ -317,6 +476,7 @@ public final class ChatService extends Service {
     if (panel != null) panel.hide();
     panel = null;
     closeAudio();
+    release();
     if (wake != null && wake.isHeld()) wake.release();
     instance = null;
     stopForeground(STOP_FOREGROUND_REMOVE);
@@ -337,6 +497,8 @@ public final class ChatService extends Service {
       if (panel != null) panel.hide();
       panel = null;
       closeAudio();
+      stopScreen(tr("Android stopped the recording."));
+      release();
       if (wake != null && wake.isHeld()) wake.release();
       instance = null;
       if (r != null) hub.stop(tr("Android stopped the recording."));

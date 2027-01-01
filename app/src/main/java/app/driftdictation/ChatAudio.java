@@ -40,6 +40,9 @@ final class ChatAudio {
     /** The phone's sound is no longer recorded (why); the microphone goes on. */
     void phoneSoundStopped(String why);
 
+    /** Android's sharing isn't needed for the sound any more. */
+    void letGo(MediaProjection sharing);
+
     void log(String line);
   }
 
@@ -189,11 +192,8 @@ final class ChatAudio {
       } finally {
         p.release();
       }
-    try {
-      projection.stop();
-    } catch (RuntimeException ignored) {
-      /* Stopped already. */
-    }
+    projection.unregisterCallback(stopped);
+    sink.letGo(projection);
     if (was || why != null) sink.phoneSoundStopped(why);
   }
 
@@ -330,11 +330,9 @@ final class ChatAudio {
         }
     }
     if (projection != null)
-      try {
+      {
         projection.unregisterCallback(stopped);
-        projection.stop();
-      } catch (RuntimeException ignored) {
-        /* Stopped already. */
+        sink.letGo(projection);
       }
     try {
       if (micThread != null) micThread.join(2000);
