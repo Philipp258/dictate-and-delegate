@@ -58,7 +58,7 @@ public class LostTest {
   volatile boolean modelsAway;
   volatile String says = FROM_SOUND;
   volatile long slow;
-  volatile long slowSound; // The model that writes down takes so long.
+  volatile boolean holdSound; // The model that writes down takes until this is over.
   /** Android's error instead of sound, 0 none. */
   volatile int micError;
   volatile boolean quiet;
@@ -132,7 +132,7 @@ public class LostTest {
       }
       String out = "{}";
       if (h.contains("/audio/transcriptions")) {
-        LockSupport.parkNanos(slowSound * 1_000_000);
+        for (int i = 0; holdSound && i < 200; i++) LockSupport.parkNanos(100_000_000);
         if (!modelsAway) sounds.add(body.size());
         out = "{\"text\":\"" + says + "\",\"usage\":{\"cost\":0.001}}";
       } else if (h.contains("/chat/completions")) {
@@ -1082,7 +1082,7 @@ public class LostTest {
   @Test
   public void aScreenRecordingSentWhileTheLastWordsAreWrittenDownLeavesTheirMessage() throws Exception {
     ada();
-    slowSound = 4000;
+    holdSound = true;
     try {
       String id = begin(0, "");
       ScreenVideo v = screen();
@@ -1098,12 +1098,14 @@ public class LostTest {
       assertEquals(0, link.taken("said").size());
       hub.sendScreen(id, 0);
       until("the recording goes", 15000, () -> came(true).size() == 1);
+      assertEquals(0, came(false).size());
+      holdSound = false;
       until("and the message that waited", 15000, () -> came(false).size() == 1);
       assertEquals("Here, this order.", came(true).get(0).getString("text"));
       String text = came(false).get(0).getString("text");
       assertTrue(text, text.contains("This is after it.") && text.contains(FROM_SOUND));
     } finally {
-      slowSound = 0;
+      holdSound = false;
       noAda();
     }
   }
@@ -1112,7 +1114,7 @@ public class LostTest {
   @Test
   public void aScreenRecordingDeletedWhileTheLastWordsAreWrittenDownLeavesNothingBehind() throws Exception {
     ada();
-    slowSound = 4000;
+    holdSound = true;
     try {
       String id = begin(0, "");
       ScreenVideo v = screen();
@@ -1128,6 +1130,8 @@ public class LostTest {
       hub.deleteScreen(id);
       pump(300);
       hub.give(id, 0);
+      pump(300);
+      holdSound = false;
       until("all of it", 15000, () -> came(false).size() == 1);
       String text = came(false).get(0).getString("text");
       assertTrue(text, text.contains("Here, this order.") && text.contains("This is after it.") && text.contains(FROM_SOUND));
@@ -1135,7 +1139,7 @@ public class LostTest {
       assertEquals(1, came(false).size());
       assertFalse(DictationService.load(app, id).json.has("chatAsks"));
     } finally {
-      slowSound = 0;
+      holdSound = false;
       noAda();
     }
   }
