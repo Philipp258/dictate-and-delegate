@@ -45,7 +45,6 @@
     <string name="t_09d59b20" formatted="false">Mniejsze</string>
     <string name="t_09ea3edd" formatted="false">Aplikacja została zatrzymana w trakcie transkrypcji.</string>
     <string name="t_0a02afc6" formatted="false">Każde żądanie z ostatnich dni: kiedy, co, wynik, jak długo, rozmiary i treść odpowiedzi z błędem. Bez kluczy i bez tego, co powiedziałeś.</string>
-    <string name="t_0a0b5f3e" formatted="false">Wysłać pełny raport: %1$s?</string>
     <string name="t_0a7ebfef" formatted="false">Dodano</string>
     <string name="t_0abc2614" formatted="false">Android go nie przekazał</string>
     <string name="t_0ae539d0" formatted="false">Twoje słowa</string>
@@ -56,6 +55,7 @@
     <string name="t_0c392094" formatted="false">Prywatność</string>
     <string name="t_0c4ebb56" formatted="false">Ceny za milion tokenów wejścia / wyjścia, cennik Anthropic.</string>
     <string name="t_0c72b3fd" formatted="false">Czeka na język inny niż %1$s · %2$s tłumaczy</string>
+    <string name="t_0d316ff6" formatted="false">Eksport zawiera ustawienia, szablony i słowa, na inny telefon lub komputer. Nie zawiera kluczy, asystentów ani historii.</string>
     <string name="t_0dc15c5d" formatted="false">Dane</string>
     <string name="t_0dc541d5" formatted="false">Przywróć domyślne</string>
     <string name="t_0de44d68" formatted="false">1 wiadomość</string>
@@ -241,6 +241,8 @@
     <string name="t_3fa7f659" formatted="false">Słuchaj też tego, co odtwarza telefon</string>
     <string name="t_3fe74576" formatted="false">%1$s czeka: %2$s</string>
     <string name="t_3ff3516d" formatted="false">Zmienione przez ciebie</string>
+    <string name="t_4034fe7d" formatted="false">Głosy działają przez OpenRouter z twoim kluczem; ich koszt jest w szczegółach każdego nagrania. Głos Androida działa bez internetu i zastępuje je, gdy OpenRouter zawiedzie. Gdy głos zawiedzie, okno mówi dlaczego.</string>
+    <string name="t_40653ae0" formatted="false">Usunąć przechowywane audio?</string>
     <string name="t_40848737" formatted="false">Chwileczkę…</string>
     <string name="t_4089d1d0" formatted="false">Tekst i koszty zostają. Tych nagrań nie można już zapisać ponownie.</string>
     <string name="t_40de4e2a" formatted="false">Skopiowano. Wklej to w miejscu zgłaszania problemu.</string>
@@ -277,6 +279,7 @@
     <string name="t_4aea3d2d" formatted="false">Gdy jest zajęty</string>
     <string name="t_4b2ded64" formatted="false">E-maile</string>
     <string name="t_4b3b3168" formatted="false">Część nie jest zapisana</string>
+    <string name="t_4b74e828" formatted="false">Przechowywane audio zostało usunięte</string>
     <string name="t_4b8a7ff5" formatted="false">Vercel wymaga metody płatności na Twoim koncie, zanim MAI zacznie pisać.</string>
     <string name="t_4c1cd0fc" formatted="false">Opcjonalnie. Z własnym kluczem Anthropic wbudowany asystent używa Claude bezpośrednio, opłacany z twoich środków Anthropic. Mowa i Jev zostają w OpenRouter. Jeśli Anthropic zawiedzie, idzie przez OpenRouter.</string>
     <string name="t_4c2540de" formatted="false">Anthropic nie mógł przetworzyć tego żądania (HTTP %1$d): %2$s</string>
@@ -479,7 +482,6 @@
     <string name="t_7f528ab8" formatted="false">%1$s jest na czacie. Dotknij, aby go puścić</string>
     <string name="t_7f819dcb" formatted="false">Każdy krok i próba tego nagrania, z tym, co poszło źle. Skopiuj, aby wysłać dalej.</string>
     <string name="t_7f88ff45" formatted="false">Na razie bez tego</string>
-    <string name="t_7fb13a0d" formatted="false">Usunąć zachowany dźwięk?</string>
     <string name="t_7ff603a4" formatted="false">%1$s To, co powiedziano do tej pory, jest zachowane.</string>
     <string name="t_80254deb" formatted="false">nie przetranskrybowano: nagranie urwało się bez Stop. Dźwięk zostaje zachowany.</string>
     <string name="t_80334c7b" formatted="false">Modele i klucze</string>
@@ -611,6 +613,7 @@
     <string name="t_a5af6804" formatted="false">Usługa odrzuciła rozmowę: %1$s</string>
     <string name="t_a5b51395" formatted="false">Problem z Anthropic (HTTP %1$d).</string>
     <string name="t_a5c4f605" formatted="false">Zapomnij ten link</string>
+    <string name="t_a5c5aaf6" formatted="false">Ten klawisz dla %1$s, drugi klawisz głośności dla %2$s: Stop to przekazuje. Wyłączone: wybierasz w oknie.</string>
     <string name="t_a60a1afb" formatted="false">Tłumaczenie, gdy tylko pojawi się inny język</string>
     <string name="t_a68a9fbe" formatted="false">Nagrania</string>
     <string name="t_a6a5d215" formatted="false">Otwórz Ustawienia Androida → Ułatwienia dostępu → Dictate &amp; Delegate.</string>
@@ -645,7 +648,6 @@
     <string name="t_b0ad5840" formatted="false">Brak szablonów.</string>
     <string name="t_b0aeebfa" formatted="false">Co się nie uda, jest ponawiane samo.</string>
     <string name="t_b0c515f3" formatted="false">✓  Włączone</string>
-    <string name="t_b1513f45" formatted="false">Głosy działają przez OpenRouter z twoim kluczem; ich koszt jest w szczegółach każdego nagrania i w Kosztach. Głos Androida działa bez internetu i zastępuje je, gdy OpenRouter zawiedzie. Gdy głos zawiedzie, okno mówi dlaczego.</string>
     <string name="t_b214280c" formatted="false">Usuń szablon</string>
     <string name="t_b23526a1" formatted="false">Nie można połączyć się z %1$s. Sprawdź połączenie z internetem i spróbuj ponownie.</string>
     <string name="t_b28b6f38" formatted="false">Konto</string>
@@ -736,6 +738,7 @@
     <string name="t_c96b1a45" formatted="false">Uruchamianie…</string>
     <string name="t_c99694b4" formatted="false">Łączenie…</string>
     <string name="t_c998a38e" formatted="false">Dźwięk wygasł lub został usunięty. Tekst jest nadal zapisany.</string>
+    <string name="t_ca3522b4" formatted="false">Wysłać raport do: %1$s?</string>
     <string name="t_ca997db3" formatted="false">%1$s: %2$s Dotknij, aby spróbować ponownie.</string>
     <string name="t_cb255396" formatted="false">Zaloguj się do chmury, aby korzystać z aplikacji</string>
     <string name="t_cb6060a2" formatted="false">Brak połączenia z %1$s: %2$s</string>
@@ -861,6 +864,7 @@
     <string name="t_eb89173a" formatted="false">Otwórz ustawienia dostępności</string>
     <string name="t_ebd0e1a7" formatted="false">Wybrano MAI, ale brakuje klucza Vercel. Dodaj go w Ustawienia → Modele i klucze.</string>
     <string name="t_ec384be0" formatted="false">Nagrano tylko ciszę, nie wysłano do %1$s</string>
+    <string name="t_ec8ed595" formatted="false">Stop wtedy to przekazuje. Wyłączone: wybierasz w oknie.</string>
     <string name="t_eccf343e" formatted="false">Masz za mało kredytów na to. Poproś o więcej osobę, która Cię zaprosiła, lub użyj własnych kluczy (Ustawienia → Modele i klucze).</string>
     <string name="t_ed0307bd" formatted="false">Szanowny panie Weber, yyy, kran w kuchni, nie, ten w łazience, kapie od poniedziałku. Zrób z tego uprzejmy e-mail.</string>
     <string name="t_ed03477c" formatted="false">Dwie próby, potem %1$s, potem oba jeszcze raz, przez około minutę. Szczegóły nagrania mówią, który model je zapisał.</string>
@@ -873,6 +877,7 @@
     <string name="t_edd9ff2d" formatted="false">Szablony</string>
     <string name="t_ee8ff9ee" formatted="false">Adres e-mail nie jest potrzebny. Nie można odzyskać zapomnianego hasła: poproś osobę, która Cię zaprosiła, o nowy link.</string>
     <string name="t_eead0b91" formatted="false">✓  Połączono z: %1$s.</string>
+    <string name="t_ef262bd2" formatted="false">Przechowywane audio można udostępnić lub zapisać jeszcze raz. Po usunięciu teksty zostają.</string>
     <string name="t_ef2aaaf9" formatted="false">Widoczne wszędzie, gdzie coś do niego idzie.</string>
     <string name="t_ef5f854e" formatted="false">Klucz zapisany. Zadziała, gdy użyjesz własnych kluczy zamiast chmury.</string>
     <string name="t_efb9f133" formatted="false">Nagrano tylko ciszę</string>
@@ -938,7 +943,6 @@
     <string name="t_fd64c210" formatted="false">Na co</string>
     <string name="t_fd8eab38" formatted="false">zapłacono</string>
     <string name="t_fe11d138" formatted="false">Nazwa</string>
-    <string name="t_fec26ec0" formatted="false">Zachowany dźwięk został usunięty</string>
     <string name="t_feccad76" formatted="false">Dzisiejszy limit chmury został wyczerpany. Spróbuj jutro. Z własnymi kluczami działa od razu (Ustawienia → Modele i klucze).</string>
     <string name="t_ffaa5e79" formatted="false">Połączono z: %1$s</string>
 </resources>

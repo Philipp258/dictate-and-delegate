@@ -544,7 +544,7 @@ class Telemetry {
     }
   }
 
-  /** Settings → Data: how many events wait, when they last went, and why not. */
+  /** Settings → Debugging: how many events wait, when they last went, and why not. */
   line() {
     if (!this.on()) return tr('Off. Nothing technical is sent by itself.');
     let waiting = 0;

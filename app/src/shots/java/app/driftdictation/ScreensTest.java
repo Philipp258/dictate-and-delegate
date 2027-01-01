@@ -1,5 +1,7 @@
 package app.driftdictation;
 
+import static app.driftdictation.I18n.tr;
+
 import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -153,6 +155,35 @@ public class ScreensTest {
     e.json.put("created", System.currentTimeMillis() - daysAgo * 86_400_000L - 600_000).put("text", "The tap in the bathroom drips.").put("status", "complete").put("requests", 1);
     if (reported != null) e.charge(new java.math.BigDecimal(reported));
     return e;
+  }
+
+  /** In a month without a recording the way to the costs stays; and nothing is called up to date that wasn't asked for. */
+  @Test
+  public void aNewMonth() throws Exception {
+    prefs.edit().putString("accessMode", "keys").commit();
+    try (HistoryStore h = new HistoryStore(app)) {
+      h.save(paid("50", 40, 60, "0.5"));
+    }
+    MainActivity a = main();
+    String so = tr("%1$s so far", MainActivity.monthName(0));
+    for (int i = 0; i < 50 && !says(a.getWindow().getDecorView(), so); i++) {
+      Thread.sleep(60);
+      org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(200));
+    }
+    org.junit.Assert.assertTrue(says(a.getWindow().getDecorView(), so));
+    String current = tr("%1$s · up to date", BuildConfig.VERSION_NAME);
+    a.show("general");
+    org.junit.Assert.assertFalse(says(a.getWindow().getDecorView(), current));
+    prefs.edit().putLong("updateChecked", System.currentTimeMillis()).commit();
+    a.show("general");
+    org.junit.Assert.assertTrue(says(a.getWindow().getDecorView(), current));
+  }
+
+  private static boolean says(android.view.View v, String text) {
+    if (v.getVisibility() != android.view.View.VISIBLE) return false;
+    if (v instanceof android.widget.TextView t) return t.getText().toString().equals(text);
+    if (v instanceof android.view.ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) if (says(g.getChildAt(i), text)) return true;
+    return false;
   }
 
   /** What the month cost: with keys of one's own and credit at Vercel, with a service that doesn't answer, in the cloud. */

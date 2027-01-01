@@ -30,7 +30,7 @@ const openrouter = require('./openrouter');
 const { VoiceStream, heardChars: heardCharsOf } = require('./voice-stream');
 
 /**
- * A choice in Settings → Models & providers → Text-to-speech: the OpenRouter model and voice (""
+ * A choice in Settings → Models and keys → Reading aloud: the OpenRouter model and voice (""
  * when the model needs none), or the Mac's; format is what's asked for: raw samples, which every
  * model sends, because the silences are shortened in them (pauses.js). Android decodes MP3 itself.
  */

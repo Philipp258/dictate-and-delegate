@@ -45,7 +45,6 @@
     <string name="t_09d59b20" formatted="false">Plus petit</string>
     <string name="t_09ea3edd" formatted="false">L\'appli a été arrêtée pendant la transcription.</string>
     <string name="t_0a02afc6" formatted="false">Chaque requête des derniers jours : quand, quoi, le résultat, la durée, les tailles et le contenu des réponses d\'erreur. Ni clés ni ce que tu as dit.</string>
-    <string name="t_0a0b5f3e" formatted="false">Envoyer un rapport complet à %1$s ?</string>
     <string name="t_0a7ebfef" formatted="false">Ajouté</string>
     <string name="t_0abc2614" formatted="false">Android ne l\'a pas donné</string>
     <string name="t_0ae539d0" formatted="false">Tes mots</string>
@@ -56,6 +55,7 @@
     <string name="t_0c392094" formatted="false">Confidentialité</string>
     <string name="t_0c4ebb56" formatted="false">Prix par million de tokens en entrée / sortie, tarifs publics d\'Anthropic.</string>
     <string name="t_0c72b3fd" formatted="false">En attente d’une autre langue que : %1$s · %2$s traduit</string>
+    <string name="t_0d316ff6" formatted="false">Un export contient tes réglages, modèles de texte et mots, pour un autre téléphone ou un ordinateur. Il ne contient ni clés, ni assistants, ni historique.</string>
     <string name="t_0dc15c5d" formatted="false">Données</string>
     <string name="t_0dc541d5" formatted="false">Rétablir par défaut</string>
     <string name="t_0de44d68" formatted="false">1 message</string>
@@ -240,6 +240,8 @@
     <string name="t_3fa7f659" formatted="false">Écouter aussi ce que joue le téléphone</string>
     <string name="t_3fe74576" formatted="false">%1$s attend : %2$s</string>
     <string name="t_3ff3516d" formatted="false">Modifié par toi</string>
+    <string name="t_4034fe7d" formatted="false">Les voix passent par OpenRouter avec ta clé ; leur coût est dans les détails de chaque enregistrement. La voix d’Android marche sans internet et prend le relais si OpenRouter échoue. Si une voix échoue, la fenêtre dit pourquoi.</string>
+    <string name="t_40653ae0" formatted="false">Supprimer l\'audio gardé ?</string>
     <string name="t_40848737" formatted="false">Un instant…</string>
     <string name="t_4089d1d0" formatted="false">Le texte et les coûts restent. Ces enregistrements ne peuvent plus être transcrits de nouveau.</string>
     <string name="t_40de4e2a" formatted="false">Copié. Colle-le là où tu signales le problème.</string>
@@ -276,6 +278,7 @@
     <string name="t_4aea3d2d" formatted="false">Quand il est saturé</string>
     <string name="t_4b2ded64" formatted="false">E-mails</string>
     <string name="t_4b3b3168" formatted="false">Une partie n\'est pas transcrite</string>
+    <string name="t_4b74e828" formatted="false">L\'audio gardé est supprimé</string>
     <string name="t_4b8a7ff5" formatted="false">Vercel demande un moyen de paiement sur ton compte avant que MAI n’écrive.</string>
     <string name="t_4c1cd0fc" formatted="false">Facultatif. Avec ta propre clé Anthropic, l\'assistant intégré utilise Claude directement, payé sur tes crédits Anthropic. La voix et Jev restent sur OpenRouter. Si Anthropic échoue, il passe par OpenRouter.</string>
     <string name="t_4c2540de" formatted="false">Anthropic n\'a pas pu traiter cette requête (HTTP %1$d) : %2$s</string>
@@ -477,7 +480,6 @@
     <string name="t_7f528ab8" formatted="false">%1$s est dans la discussion. Touche pour le laisser partir</string>
     <string name="t_7f819dcb" formatted="false">Chaque étape et essai de cet enregistrement, avec ce qui a échoué. Copie-le pour le transmettre.</string>
     <string name="t_7f88ff45" formatted="false">Sans clé pour l\'instant</string>
-    <string name="t_7fb13a0d" formatted="false">Supprimer le son gardé ?</string>
     <string name="t_7ff603a4" formatted="false">%1$s Ce qui a été dit jusque-là est conservé.</string>
     <string name="t_80254deb" formatted="false">pas transcrit : l\'enregistrement a été coupé sans toucher Arrêter. L\'audio est conservé.</string>
     <string name="t_80334c7b" formatted="false">Modèles et clés</string>
@@ -609,6 +611,7 @@
     <string name="t_a5af6804" formatted="false">Le service a rejeté la conversation : %1$s</string>
     <string name="t_a5b51395" formatted="false">Anthropic a rencontré un problème (HTTP %1$d).</string>
     <string name="t_a5c4f605" formatted="false">Oublier ce lien</string>
+    <string name="t_a5c5aaf6" formatted="false">Cette touche pour %1$s, l\'autre touche de volume pour %2$s : Stop le transmet. Désactivé : tu choisis dans la fenêtre.</string>
     <string name="t_a60a1afb" formatted="false">Traduit dès qu’une autre langue est entendue</string>
     <string name="t_a68a9fbe" formatted="false">Enregistrements</string>
     <string name="t_a6a5d215" formatted="false">Ouvre les paramètres Android → Accessibilité → Dictate &amp; Delegate.</string>
@@ -643,7 +646,6 @@
     <string name="t_b0ad5840" formatted="false">Aucun modèle pour l\'instant.</string>
     <string name="t_b0aeebfa" formatted="false">Ce qui échoue est réessayé tout seul.</string>
     <string name="t_b0c515f3" formatted="false">✓  Activé</string>
-    <string name="t_b1513f45" formatted="false">Les voix passent par OpenRouter avec ta clé ; leur coût est dans les détails de chaque enregistrement et sous Coûts. La voix d’Android marche sans internet et prend le relais si OpenRouter échoue. Si une voix échoue, la fenêtre dit pourquoi.</string>
     <string name="t_b214280c" formatted="false">Supprimer le modèle</string>
     <string name="t_b23526a1" formatted="false">%1$s est injoignable. Vérifie ta connexion internet, puis réessaie.</string>
     <string name="t_b28b6f38" formatted="false">Compte</string>
@@ -732,6 +734,7 @@
     <string name="t_c96b1a45" formatted="false">Démarrage…</string>
     <string name="t_c99694b4" formatted="false">Connexion…</string>
     <string name="t_c998a38e" formatted="false">L\'audio a expiré ou a été supprimé. Le texte reste enregistré.</string>
+    <string name="t_ca3522b4" formatted="false">Envoyer le rapport à %1$s ?</string>
     <string name="t_ca997db3" formatted="false">%1$s : %2$s Touche pour réessayer.</string>
     <string name="t_cb255396" formatted="false">Connecte-toi au cloud pour utiliser l\'app</string>
     <string name="t_cb6060a2" formatted="false">Pas de connexion à %1$s : %2$s</string>
@@ -857,6 +860,7 @@
     <string name="t_eb89173a" formatted="false">Ouvrir les paramètres d\'accessibilité</string>
     <string name="t_ebd0e1a7" formatted="false">MAI est choisi, mais il n’y a pas de clé pour Vercel. Ajoute-la dans Paramètres → Modèles et clés.</string>
     <string name="t_ec384be0" formatted="false">Seulement du silence enregistré, rien envoyé à %1$s</string>
+    <string name="t_ec8ed595" formatted="false">Stop le transmet alors. Désactivé : tu choisis dans la fenêtre.</string>
     <string name="t_eccf343e" formatted="false">Il ne te reste pas assez de crédits pour cela. Demande-en d\'autres à la personne qui t\'a invité, ou utilise tes propres clés (Paramètres → Modèles et clés).</string>
     <string name="t_ed0307bd" formatted="false">Cher Monsieur Weber, euh, le robinet de la cuisine, non, celui de la salle de bain, goutte depuis lundi. Fais-en un e-mail poli.</string>
     <string name="t_ed03477c" formatted="false">Deux essais, puis %1$s, puis les deux encore une fois, sur environ une minute. Les détails de l\'enregistrement disent quel modèle l\'a transcrit.</string>
@@ -869,6 +873,7 @@
     <string name="t_edd9ff2d" formatted="false">Modèles</string>
     <string name="t_ee8ff9ee" formatted="false">Aucune adresse e-mail requise. Les mots de passe oubliés ne peuvent pas être récupérés : demande un nouveau lien à la personne qui t\'a invité.</string>
     <string name="t_eead0b91" formatted="false">✓  Connecté à %1$s.</string>
+    <string name="t_ef262bd2" formatted="false">L\'audio gardé peut être partagé ou transcrit à nouveau. Le supprimer laisse les textes.</string>
     <string name="t_ef2aaaf9" formatted="false">Affiché partout où quelque chose lui est envoyé.</string>
     <string name="t_ef5f854e" formatted="false">Clé enregistrée. Elle servira quand tu utiliseras tes propres clés au lieu du cloud.</string>
     <string name="t_efb9f133" formatted="false">Seulement du silence enregistré</string>
@@ -934,7 +939,6 @@
     <string name="t_fd64c210" formatted="false">Pour quoi</string>
     <string name="t_fd8eab38" formatted="false">payés</string>
     <string name="t_fe11d138" formatted="false">Nom</string>
-    <string name="t_fec26ec0" formatted="false">Le son gardé est supprimé</string>
     <string name="t_feccad76" formatted="false">La limite quotidienne du cloud est atteinte. Réessaie demain ; avec tes propres clés, cela fonctionne dès maintenant (Paramètres → Modèles et clés).</string>
     <string name="t_ffaa5e79" formatted="false">Connecté à %1$s</string>
 </resources>

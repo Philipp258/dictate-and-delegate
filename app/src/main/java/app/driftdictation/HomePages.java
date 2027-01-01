@@ -129,8 +129,8 @@ final class HomePages {
   }
 
   /** What the recordings cost, once all are read. */
-  void show(Spending read, String wrong) {
-    month.show(read, wrong);
+  void show(Spending read, String wrong, boolean before) {
+    month.show(read, wrong, before);
   }
 
   // ------------------------------------------------------------------ recordings

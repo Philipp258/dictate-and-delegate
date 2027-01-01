@@ -109,7 +109,7 @@ const language = () => S.languages.find((l) => l.code === S.settings.mine) || { 
 
 function pageSettings(root) {
   heading(root, 'Settings');
-  const u = S.update && S.update.available, b = S.blocked, key = b && ['access', 'key'].includes(b.page);
+  const u = S.update && S.update.available, b = S.blocked, key = b && b.page === 'access';
   const missing = permissionRows().filter((x) => x.missing).length;
   const to = (title, page, value, bad) => row({ title, value, bad, onclick: () => open(page) });
   add(root, card('list gap-16',
@@ -117,7 +117,7 @@ function pageSettings(root) {
     to('Speech', 'speech'),
     to('Shortcuts', 'start', S.shortcuts.dictate.problem ? 'Not working' : '', true),
     to('Assistants', 'assistants'),
-    to('Models and keys', 'access', !key ? '' : S.cloud.on && !S.cloud.signedIn ? 'Not signed in' : 'Key missing', key && b.page === 'access'),
+    to('Models and keys', 'access', !key ? '' : S.cloud.on && !S.cloud.signedIn ? 'Not signed in' : 'Key missing', true),
     to('Permissions', 'permissions', missing ? fmt('%1$d missing', missing) : '', micOff()),
     to('Data', 'data'),
     to('Debugging', 'debug')));
@@ -421,7 +421,7 @@ function choiceCard(title, text, on, onclick) {
 /** Your own keys, or a cloud. then(): where it goes on. */
 function accessCards(setup) {
   const { cloud } = S;
-  const keysNext = () => (setup ? (S.cloud.on = false, nextSetupPage()) : S.keys.own || S.keys.soniox ? goBack() : open('key'));
+  const keysNext = () => (setup ? (S.cloud.on = false, nextSetupPage()) : (goBack(), S.keys.own || S.keys.soniox || open('key')));
   return [
     choiceCard('Your own keys', 'With your accounts at OpenRouter and, for the best translation, Soniox. The app talks to them directly, and you pay them.', !cloud.on && (!setup || S.onboarded), () => act(() => api('useKeys'), keysNext)),
     choiceCard('Cloud', 'With an invite. No keys to set up: everything runs through the server you were invited to, and counts against your credits.', cloud.on, () => {
@@ -718,7 +718,7 @@ async function pageModels(root) {
 }
 
 async function pageVoices(root) {
-  explained(root, 'Reading aloud', ["With Read aloud on, this voice reads what an assistant answers. Made for English; German works too, other languages aren't tried.", 'The voice models run through OpenRouter' + (S.cloud && S.cloud.on ? '' : ' with your key') + '; what they cost shows on each recording and in Costs. ' + S.systemVoice + ' works offline and takes over when OpenRouter fails; the app then says so.']);
+  explained(root, 'Reading aloud', ["With Read aloud on, this voice reads what an assistant answers. Made for English; German works too, other languages aren't tried.", 'The voice models run through OpenRouter' + (S.cloud && S.cloud.on ? '' : ' with your key') + '; what they cost shows on each recording. ' + S.systemVoice + ' works offline and takes over when OpenRouter fails; the app then says so.']);
   const v = await api('voices');
   add(root, card('list gap-12', v.choices.map((c) => row({
     title: (c.id === v.current ? '✓  ' : '') + c.name,

@@ -45,7 +45,6 @@
     <string name="t_09d59b20" formatted="false">Kleiner</string>
     <string name="t_09ea3edd" formatted="false">De app werd gestopt terwijl hij werd uitgeschreven.</string>
     <string name="t_0a02afc6" formatted="false">Elk verzoek van de afgelopen dagen: wanneer, wat, het resultaat, hoe lang, groottes en de inhoud van foutantwoorden. Geen sleutels en niets van wat je zei.</string>
-    <string name="t_0a0b5f3e" formatted="false">%1$s een volledig rapport sturen?</string>
     <string name="t_0a7ebfef" formatted="false">Toegevoegd</string>
     <string name="t_0abc2614" formatted="false">Android gaf het niet vrij</string>
     <string name="t_0ae539d0" formatted="false">Jouw woorden</string>
@@ -56,6 +55,7 @@
     <string name="t_0c392094" formatted="false">Privacy</string>
     <string name="t_0c4ebb56" formatted="false">Prijzen per miljoen tokens in / uit, lijstprijzen van Anthropic.</string>
     <string name="t_0c72b3fd" formatted="false">Wacht op een andere taal dan %1$s · %2$s vertaalt</string>
+    <string name="t_0d316ff6" formatted="false">Een export bevat je instellingen, sjablonen en woorden, voor een andere telefoon of een computer. Sleutels, assistenten en geschiedenis zitten er niet in.</string>
     <string name="t_0dc15c5d" formatted="false">Gegevens</string>
     <string name="t_0dc541d5" formatted="false">Herstellen naar standaard</string>
     <string name="t_0de44d68" formatted="false">1 bericht</string>
@@ -239,6 +239,8 @@
     <string name="t_3fa7f659" formatted="false">Ook horen wat de telefoon afspeelt</string>
     <string name="t_3fe74576" formatted="false">%1$s wacht: %2$s</string>
     <string name="t_3ff3516d" formatted="false">Door jou gewijzigd</string>
+    <string name="t_4034fe7d" formatted="false">De stemmen lopen via OpenRouter met je sleutel; wat ze kosten staat in de details van elke opname. De stem van Android werkt zonder internet en neemt het over als OpenRouter faalt. Als een stem faalt, zegt het venster waarom.</string>
+    <string name="t_40653ae0" formatted="false">Bewaarde audio verwijderen?</string>
     <string name="t_40848737" formatted="false">Een moment…</string>
     <string name="t_4089d1d0" formatted="false">Tekst en kosten blijven. Die opnamen kunnen niet meer opnieuw worden opgeschreven.</string>
     <string name="t_40de4e2a" formatted="false">Gekopieerd. Plak het waar je het probleem meldt.</string>
@@ -275,6 +277,7 @@
     <string name="t_4aea3d2d" formatted="false">Als het overbelast is</string>
     <string name="t_4b2ded64" formatted="false">E-mails</string>
     <string name="t_4b3b3168" formatted="false">Een deel is niet opgeschreven</string>
+    <string name="t_4b74e828" formatted="false">De bewaarde audio is verwijderd</string>
     <string name="t_4b8a7ff5" formatted="false">Vercel wil een betaalmethode op je account voordat MAI schrijft.</string>
     <string name="t_4c1cd0fc" formatted="false">Optioneel. Met je eigen Anthropic-sleutel gebruikt de ingebouwde assistent Claude rechtstreeks, betaald van je Anthropic-tegoed. Spraak en Jev blijven bij OpenRouter. Valt Anthropic uit, dan gaat het via OpenRouter.</string>
     <string name="t_4c2540de" formatted="false">Anthropic kon dit verzoek niet uitvoeren (HTTP %1$d): %2$s</string>
@@ -475,7 +478,6 @@
     <string name="t_7f528ab8" formatted="false">%1$s is in de chat. Tik om hem te laten gaan</string>
     <string name="t_7f819dcb" formatted="false">Elke stap en poging van deze opname, met wat er misging. Kopieer het om het door te sturen.</string>
     <string name="t_7f88ff45" formatted="false">Voorlopig zonder</string>
-    <string name="t_7fb13a0d" formatted="false">Het bewaarde geluid verwijderen?</string>
     <string name="t_7ff603a4" formatted="false">%1$s Wat tot dan gezegd is, is bewaard.</string>
     <string name="t_80254deb" formatted="false">niet uitgeschreven: de opname is afgebroken zonder Stop. De audio is bewaard.</string>
     <string name="t_80334c7b" formatted="false">Modellen en sleutels</string>
@@ -607,6 +609,7 @@
     <string name="t_a5af6804" formatted="false">De dienst weigerde het gesprek: %1$s</string>
     <string name="t_a5b51395" formatted="false">Er was een probleem met Anthropic (HTTP %1$d).</string>
     <string name="t_a5c4f605" formatted="false">Deze link vergeten</string>
+    <string name="t_a5c5aaf6" formatted="false">Deze toets voor %1$s, de andere volumetoets voor %2$s: Stop geeft het door. Uit: je kiest in het venster.</string>
     <string name="t_a60a1afb" formatted="false">Wordt vertaald zodra er een andere taal te horen is</string>
     <string name="t_a68a9fbe" formatted="false">Opnamen</string>
     <string name="t_a6a5d215" formatted="false">Open Android-instellingen → Toegankelijkheid → Dictate &amp; Delegate.</string>
@@ -641,7 +644,6 @@
     <string name="t_b0ad5840" formatted="false">Nog geen sjablonen.</string>
     <string name="t_b0aeebfa" formatted="false">Wat mislukt, wordt vanzelf opnieuw geprobeerd.</string>
     <string name="t_b0c515f3" formatted="false">✓  Aan</string>
-    <string name="t_b1513f45" formatted="false">De stemmen lopen via OpenRouter met je sleutel; wat ze kosten staat in de details van elke opname en onder Kosten. De stem van Android werkt zonder internet en neemt het over als OpenRouter faalt. Als een stem faalt, zegt het venster waarom.</string>
     <string name="t_b214280c" formatted="false">Sjabloon verwijderen</string>
     <string name="t_b23526a1" formatted="false">%1$s is niet bereikbaar. Controleer je internetverbinding en probeer het opnieuw.</string>
     <string name="t_b28b6f38" formatted="false">Account</string>
@@ -728,6 +730,7 @@
     <string name="t_c96b1a45" formatted="false">Starten…</string>
     <string name="t_c99694b4" formatted="false">Verbinden…</string>
     <string name="t_c998a38e" formatted="false">Audio is verlopen of verwijderd. Tekst is nog bewaard.</string>
+    <string name="t_ca3522b4" formatted="false">Rapport naar %1$s sturen?</string>
     <string name="t_ca997db3" formatted="false">%1$s: %2$s Tik om het opnieuw te proberen.</string>
     <string name="t_cb255396" formatted="false">Log in bij de cloud om de app te gebruiken</string>
     <string name="t_cb6060a2" formatted="false">Geen verbinding met %1$s: %2$s</string>
@@ -853,6 +856,7 @@
     <string name="t_eb89173a" formatted="false">Open Toegankelijkheidsinstellingen</string>
     <string name="t_ebd0e1a7" formatted="false">MAI is gekozen, maar er is geen sleutel voor Vercel. Voeg die toe bij Instellingen → Modellen en sleutels.</string>
     <string name="t_ec384be0" formatted="false">Alleen stilte opgenomen, niet verstuurd naar %1$s</string>
+    <string name="t_ec8ed595" formatted="false">Stop geeft het dan door. Uit: je kiest in het venster.</string>
     <string name="t_eccf343e" formatted="false">Je tegoed is hiervoor niet genoeg. Vraag degene die je heeft uitgenodigd om meer, of gebruik je eigen sleutels (Instellingen → Modellen en sleutels).</string>
     <string name="t_ed0307bd" formatted="false">Geachte heer Weber, eh, de kraan in de keuken, nee, die in de badkamer, druppelt sinds maandag. Maak daar een nette e-mail van.</string>
     <string name="t_ed03477c" formatted="false">Twee pogingen, dan %1$s, dan beide nog één keer, in ongeveer een minuut. In de details van de opname staat welk model die opschreef.</string>
@@ -865,6 +869,7 @@
     <string name="t_edd9ff2d" formatted="false">Sjablonen</string>
     <string name="t_ee8ff9ee" formatted="false">Geen e-mailadres nodig. Vergeten wachtwoorden kunnen niet worden hersteld: vraag degene die je heeft uitgenodigd om een nieuwe link.</string>
     <string name="t_eead0b91" formatted="false">✓  Verbonden met %1$s.</string>
+    <string name="t_ef262bd2" formatted="false">Bewaarde audio kun je delen of opnieuw laten opschrijven. Als je die verwijdert, blijven de teksten.</string>
     <string name="t_ef2aaaf9" formatted="false">Wordt getoond waar iets naar hem gaat.</string>
     <string name="t_ef5f854e" formatted="false">Sleutel opgeslagen. Hij telt zodra je eigen sleutels gebruikt in plaats van de cloud.</string>
     <string name="t_efb9f133" formatted="false">Alleen stilte opgenomen</string>
@@ -930,7 +935,6 @@
     <string name="t_fd64c210" formatted="false">Waarvoor</string>
     <string name="t_fd8eab38" formatted="false">betaald</string>
     <string name="t_fe11d138" formatted="false">Naam</string>
-    <string name="t_fec26ec0" formatted="false">Het bewaarde geluid is verwijderd</string>
     <string name="t_feccad76" formatted="false">De cloudlimiet voor vandaag is bereikt. Probeer het morgen opnieuw; met je eigen sleutels werkt het nu al (Instellingen → Modellen en sleutels).</string>
     <string name="t_ffaa5e79" formatted="false">Verbonden met %1$s</string>
 </resources>

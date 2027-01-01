@@ -17,7 +17,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * Settings → If something doesn't work → Send a full report: all the app knows about its problems, to whoever looks after it
+ * Settings → Debugging → Send report: all the app knows about its problems, to whoever looks after it
  * behind the link of the assistant you choose, in one report. Only on your tap, and only what the switches
  * say: call logs hold what was said, recordings are your voice.
  *

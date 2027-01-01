@@ -237,6 +237,12 @@ final class Updates {
     }
   }
 
+  /** A check in the last two days found nothing newer. */
+  static boolean upToDate(Context context) {
+    long ago = System.currentTimeMillis() - prefs(context).getLong(CHECKED, 0);
+    return available(context) == null && ago >= 0 && ago < 2 * EVERY_MS;
+  }
+
   /** On start: checks in the background when the last check is EVERY_MS old; done runs after (on that thread). */
   static void checkIfDue(Context context, Runnable done) {
     if (System.currentTimeMillis() - prefs(context).getLong(CHECKED, 0) < EVERY_MS) return;

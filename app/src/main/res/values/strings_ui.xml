@@ -45,7 +45,6 @@
     <string name="t_09d59b20" formatted="false">Smaller</string>
     <string name="t_09ea3edd" formatted="false">The app was stopped while it was being written down.</string>
     <string name="t_0a02afc6" formatted="false">Every request of the last days: when, what, the result, how long, sizes, and the body of error answers. No keys or what you said.</string>
-    <string name="t_0a0b5f3e" formatted="false">Send %1$s a full report?</string>
     <string name="t_0a7ebfef" formatted="false">Added</string>
     <string name="t_0abc2614" formatted="false">Android didn\'t hand it over</string>
     <string name="t_0ae539d0" formatted="false">Your words</string>
@@ -56,6 +55,7 @@
     <string name="t_0c392094" formatted="false">Privacy</string>
     <string name="t_0c4ebb56" formatted="false">Prices per million tokens in / out, Anthropic\'s list prices.</string>
     <string name="t_0c72b3fd" formatted="false">Waiting for a language other than %1$s · %2$s translates</string>
+    <string name="t_0d316ff6" formatted="false">An export holds your settings, templates and words, for another phone or a computer. It has no keys, assistants or history.</string>
     <string name="t_0dc15c5d" formatted="false">Data</string>
     <string name="t_0dc541d5" formatted="false">Reset to default</string>
     <string name="t_0de44d68" formatted="false">1 message</string>
@@ -241,6 +241,8 @@
     <string name="t_3fa7f659" formatted="false">Hear what the phone plays, too</string>
     <string name="t_3fe74576" formatted="false">%1$s waits: %2$s</string>
     <string name="t_3ff3516d" formatted="false">Changed by you</string>
+    <string name="t_4034fe7d" formatted="false">The voice models run through OpenRouter with your key; what they cost shows in each recording\'s details. Android\'s voice works offline, and takes over when OpenRouter fails. When a voice model fails, the window says why.</string>
+    <string name="t_40653ae0" formatted="false">Delete kept audio?</string>
     <string name="t_40848737" formatted="false">One moment…</string>
     <string name="t_4089d1d0" formatted="false">Text and costs stay. Those recordings can no longer be written down again.</string>
     <string name="t_40de4e2a" formatted="false">Copied. Paste it where you report the problem.</string>
@@ -277,6 +279,7 @@
     <string name="t_4aea3d2d" formatted="false">When it\'s busy</string>
     <string name="t_4b2ded64" formatted="false">Emails</string>
     <string name="t_4b3b3168" formatted="false">Part of it isn\'t written down</string>
+    <string name="t_4b74e828" formatted="false">The kept audio is deleted</string>
     <string name="t_4b8a7ff5" formatted="false">Vercel wants a payment method on your account before MAI writes.</string>
     <string name="t_4c1cd0fc" formatted="false">Optional. With your own Anthropic key, the built-in assistant uses Claude directly, paid from your Anthropic credits. Speech and Jev stay on OpenRouter. If Anthropic fails, it goes through OpenRouter instead.</string>
     <string name="t_4c2540de" formatted="false">Anthropic couldn\'t run this request (HTTP %1$d): %2$s</string>
@@ -479,7 +482,6 @@
     <string name="t_7f528ab8" formatted="false">%1$s is in the chat. Tap to let go</string>
     <string name="t_7f819dcb" formatted="false">Every step and try of this recording, with what went wrong. Copy it to send it on.</string>
     <string name="t_7f88ff45" formatted="false">Without it for now</string>
-    <string name="t_7fb13a0d" formatted="false">Delete the kept sound?</string>
     <string name="t_7ff603a4" formatted="false">%1$s What was said until then is kept.</string>
     <string name="t_80254deb" formatted="false">not written down: the recording was cut off without Stop. The audio is kept.</string>
     <string name="t_80334c7b" formatted="false">Models and keys</string>
@@ -611,6 +613,7 @@
     <string name="t_a5af6804" formatted="false">The service refused the conversation: %1$s</string>
     <string name="t_a5b51395" formatted="false">Anthropic had a problem (HTTP %1$d).</string>
     <string name="t_a5c4f605" formatted="false">Forget this link</string>
+    <string name="t_a5c5aaf6" formatted="false">This key for %1$s, the other volume key for %2$s: Stop hands it over. Off: you choose in the window.</string>
     <string name="t_a60a1afb" formatted="false">Translated once another language is heard</string>
     <string name="t_a68a9fbe" formatted="false">Recordings</string>
     <string name="t_a6a5d215" formatted="false">Open Android settings → Accessibility → Dictate &amp; Delegate.</string>
@@ -645,7 +648,6 @@
     <string name="t_b0ad5840" formatted="false">No templates yet.</string>
     <string name="t_b0aeebfa" formatted="false">What fails is tried again by itself.</string>
     <string name="t_b0c515f3" formatted="false">✓  On</string>
-    <string name="t_b1513f45" formatted="false">The voice models run through OpenRouter with your key; what they cost shows in each recording\'s details and under Costs. Android\'s voice works offline, and takes over when OpenRouter fails. When a voice model fails, the window says why.</string>
     <string name="t_b214280c" formatted="false">Delete template</string>
     <string name="t_b23526a1" formatted="false">%1$s can\'t be reached. Check your internet connection, then try again.</string>
     <string name="t_b28b6f38" formatted="false">Account</string>
@@ -736,6 +738,7 @@
     <string name="t_c96b1a45" formatted="false">Starting…</string>
     <string name="t_c99694b4" formatted="false">Connecting…</string>
     <string name="t_c998a38e" formatted="false">Audio has expired or was deleted. Text is still saved.</string>
+    <string name="t_ca3522b4" formatted="false">Send report to %1$s?</string>
     <string name="t_ca997db3" formatted="false">%1$s: %2$s Tap to try again.</string>
     <string name="t_cb255396" formatted="false">Sign in to the cloud to use the app</string>
     <string name="t_cb6060a2" formatted="false">No connection to %1$s: %2$s</string>
@@ -861,6 +864,7 @@
     <string name="t_eb89173a" formatted="false">Open Accessibility settings</string>
     <string name="t_ebd0e1a7" formatted="false">MAI is chosen, but there is no key for Vercel. Add it in Settings → Models and keys.</string>
     <string name="t_ec384be0" formatted="false">Only silence recorded, not sent to %1$s</string>
+    <string name="t_ec8ed595" formatted="false">Stop then hands it over. Off: you choose in the window.</string>
     <string name="t_eccf343e" formatted="false">You don\'t have enough credits left for this. Ask whoever invited you for more, or use your own keys (Settings → Models and keys).</string>
     <string name="t_ed0307bd" formatted="false">Dear Mr. Weber, uh, the tap in the kitchen, no actually the one in the bathroom, has been dripping since Monday. Make that a polite email.</string>
     <string name="t_ed03477c" formatted="false">Tried twice, then %1$s, then both once more, over about a minute. The recording\'s details say which model wrote it down.</string>
@@ -873,6 +877,7 @@
     <string name="t_edd9ff2d" formatted="false">Templates</string>
     <string name="t_ee8ff9ee" formatted="false">No email address is needed. Forgotten passwords can\'t be recovered: ask whoever invited you for a new link.</string>
     <string name="t_eead0b91" formatted="false">✓  Connected to %1$s.</string>
+    <string name="t_ef262bd2" formatted="false">Kept audio can be shared or written down again. Deleting it leaves the texts.</string>
     <string name="t_ef2aaaf9" formatted="false">Shown wherever something goes to it.</string>
     <string name="t_ef5f854e" formatted="false">Key saved. It counts once you use your own keys instead of the cloud.</string>
     <string name="t_efb9f133" formatted="false">Only silence recorded</string>
@@ -938,7 +943,6 @@
     <string name="t_fd64c210" formatted="false">What for</string>
     <string name="t_fd8eab38" formatted="false">paid</string>
     <string name="t_fe11d138" formatted="false">Name</string>
-    <string name="t_fec26ec0" formatted="false">The kept sound is deleted</string>
     <string name="t_feccad76" formatted="false">The cloud\'s limit for today is reached. Try again tomorrow; with your own keys it works now (Settings → Models and keys).</string>
     <string name="t_ffaa5e79" formatted="false">Connected to %1$s</string>
 </resources>

@@ -30,7 +30,7 @@ import org.json.JSONObject;
  */
 final class Voice {
   /**
-   * A choice in Settings → Models & providers → Text-to-speech: the OpenRouter model and voice
+   * A choice in Settings → Models and keys → Reading aloud: the OpenRouter model and voice
    * ("" when the model needs none), or Android's; format is what's asked for, "mp3" or "pcm" (for
    * the models that only send raw samples).
    */

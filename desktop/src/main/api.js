@@ -902,7 +902,7 @@ function createMethods(ctx, shell) {
     deleteSavedAudio() {
       archive.deleteAll();
       ctx.emit('notes', '');
-      return tr('The kept sound is deleted');
+      return tr('The kept audio is deleted');
     },
     setTelemetry(on) {
       ctx.telemetry.turn(on === true);

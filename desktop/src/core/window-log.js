@@ -1,5 +1,5 @@
 'use strict';
-// The window log (Settings → Data, opt-in): what macOS and the app did with the windows and the
+// The window log (Settings → Debugging, opt-in): what macOS and the app did with the windows and the
 // focus — the app activated, a window shown or focused, which code opened the main window, a
 // click on the floating panel and whether the app was active then — to see why a window appeared
 // when it shouldn't. Off by default; never text, keys or addresses.

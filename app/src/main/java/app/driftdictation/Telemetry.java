@@ -540,7 +540,7 @@ final class Telemetry {
     add(new Event("alive").put("waiting", DictationService.unfinished(c).size()).put("queued", Outbox.waitingCount(c)), now, network(), SOON_MS);
   }
 
-  /** Settings → Data: how many events wait, when they last went, and why not. */
+  /** Settings → Debugging: how many events wait, when they last went, and why not. */
   static String line(Context c) {
     if (!on(c)) return tr("Off. Nothing is sent by itself.");
     int waiting;

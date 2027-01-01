@@ -71,7 +71,7 @@ function create({ log, flavor }) {
         systemSound:
           version[0] > 14 || (version[0] === 14 && version[1] >= 2)
             ? YES('Core Audio')
-            : { ok: false, how: '', why: `macOS ${release} doesn't let apps record what the Mac plays (that came with 14.2). The microphone works.`, fix: null },
+            : { ok: false, how: '', why: `macOS ${release} doesn't let apps record what the Mac plays (that came with 14.2).`, fix: null },
         keys: YES('a file only your macOS user can read'),
         update: YES('by itself, when you click Update'),
         autostart: YES('a login item'),

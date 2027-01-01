@@ -375,7 +375,7 @@ public final class MainActivity extends Activity {
     ui.add(content, ui.button(label, Ui.Kind.PRIMARY, v -> nextSetupPage()), 24);
   }
 
-  /** The user's OpenRouter key: the first setup page, and Settings → Models & providers → OpenRouter key. */
+  /** The user's OpenRouter key: the first setup page, and Settings → Models and keys → OpenRouter. */
   private void keyPage(boolean onboarding) {
     boolean saved = OpenRouter.hasKey(this);
     if (onboarding) {
@@ -386,7 +386,7 @@ public final class MainActivity extends Activity {
           tr("With your own keys, what you say and write goes straight from this phone to the services, and you pay them for what you use. Dictate & Delegate takes no cut. Only in cloud mode does it go through a server, paid with credits."));
     } else
       heading(
-          tr("Settings"),
+          tr("Back"),
           tr("OpenRouter key"),
           tr("Dictate & Delegate calls the speech and text models through OpenRouter with this key."));
     if (saved)
@@ -491,7 +491,7 @@ public final class MainActivity extends Activity {
         });
   }
 
-  /** Settings → Models & providers → Anthropic key (optional): Refine goes to Anthropic directly, on its credits. */
+  /** Settings → Models and keys → Anthropic (optional): Refine goes to Anthropic directly, on its credits. */
   private void anthropicKeyPage() {
     boolean saved = Anthropic.hasKey(this);
     heading(
@@ -657,7 +657,7 @@ public final class MainActivity extends Activity {
 
   /** Starting from any app: the volume key and the tile. */
   private void startSettingsPage() {
-    explained(tr("Settings"), tr("Shortcuts"), tr("Hold the key to start, hold it again to stop. A short press still changes the volume. Works while the screen is on and unlocked, not during calls.") + "\n\n" + tr("The tile starts and stops too. It is in Quick Settings, which you open by swiping down from the top of the screen."));
+    explained(tr("Settings"), tr("Shortcuts"), tr("Hold the key to start, hold it again to stop. A short press still changes the volume. Works while the screen is on and unlocked, not during calls.") + "\n\n" + tr("The tile starts and stops too. It is in Quick Settings, which you open by swiping down from the top of the screen.") + keyChoosesInfo());
     String key = prefs.getString(TalkAccessibility.VOLUME_KEY, TalkAccessibility.OFF);
     LinearLayout keys = group(null);
     List<String> which = List.of(TalkAccessibility.OFF, TalkAccessibility.DOWN, TalkAccessibility.UP);
@@ -688,6 +688,15 @@ public final class MainActivity extends Activity {
     LinearLayout tile = group(null);
     boolean added = prefs.getBoolean("tileAdded", false);
     entry(tile, tr("Quick Settings tile"), added ? tr("Added") : tr("Add"), added ? null : this::addTile);
+  }
+
+  /** What the switch for the assistants does, for those there are. */
+  private String keyChoosesInfo() {
+    List<Integer> offered = Assistants.offered(this);
+    if (offered.isEmpty()) return "";
+    boolean two = offered.contains(1);
+    String first = Assistants.name(this, two ? 0 : offered.get(0));
+    return "\n\n" + (two ? tr("One key per assistant") + ": " + tr("This key for %1$s, the other volume key for %2$s: Stop hands it over. Off: you choose in the window.", first, Assistants.name(this, 1)) : tr("Key chooses %1$s", first) + ": " + tr("Stop then hands it over. Off: you choose in the window."));
   }
 
   private static String seconds(int ms) {
@@ -786,7 +795,7 @@ public final class MainActivity extends Activity {
   /** What Android has to allow: how each stands, and the way to change it. */
   private void setupPage() {
     boolean mic = microphone(), window = Settings.canDrawOverlays(this), insert = TalkAccessibility.enabled(this);
-    explained(tr("Settings"), tr("Permissions"), tr("The microphone is only used while you record. The window over other apps is where you stop and insert.") + "\n\n" + tr("Accessibility puts your text at the cursor when you tap Insert, and notices when you hold the volume key you chose. It reads nothing on your screen; it looks up the text field you're typing in only when you tap Insert."));
+    explained("start".equals(stack.peek()) ? tr("Back") : tr("Settings"), tr("Permissions"), tr("The microphone is only used while you record. The window over other apps is where you stop and insert.") + "\n\n" + tr("Accessibility puts your text at the cursor when you tap Insert, and notices when you hold the volume key you chose. It reads nothing on your screen; it looks up the text field you're typing in only when you tap Insert."));
     LinearLayout box = group(null);
     permission(box, tr("Microphone"), mic, mic ? this::appInfo : this::askMicrophone);
     permission(box, tr("Window over other apps"), window, this::openOverlay);
@@ -829,7 +838,7 @@ public final class MainActivity extends Activity {
 
   /**
    * Connect your assistant: paste its link, see whether it works, open its page, forget it. The
-   * last setup page, and Settings → Assistant.
+   * last setup page, and Assistants.
    */
   private void connectPage(boolean onboarding) {
     if (onboarding) steps(false);
@@ -1579,7 +1588,7 @@ public final class MainActivity extends Activity {
     boolean[] ticked = new boolean[choices.size()];
     ticked[0] = true;
     new AlertDialog.Builder(this)
-        .setTitle(tr("Send %1$s a full report?", Assistants.name(this, to)))
+        .setTitle(tr("Send report to %1$s?", Assistants.name(this, to)))
         .setMultiChoiceItems(
             choices.toArray(new String[0]),
             ticked,
@@ -1736,14 +1745,14 @@ public final class MainActivity extends Activity {
       return;
     }
     new AlertDialog.Builder(this)
-        .setTitle(tr("Delete the kept sound?"))
+        .setTitle(tr("Delete kept audio?"))
         .setMessage(tr("Text and costs stay. Those recordings can no longer be written down again."))
         .setPositiveButton(
             tr("Delete"),
             (d, w) -> {
               try {
                 new AudioArchive(this).deleteAll();
-                toast(tr("The kept sound is deleted"));
+                toast(tr("The kept audio is deleted"));
               } catch (Exception ex) {
                 toast(tr("Could not delete all audio"));
               }
@@ -1909,9 +1918,9 @@ public final class MainActivity extends Activity {
     return note + " · " + (c.model().equals(Voice.GEMINI) ? tr("about $%1$s per million characters", price) : tr("$%1$s per million characters", price));
   }
 
-  /** Settings → Models & providers → Text-to-speech: the voice that reads the replies. */
+  /** Settings → Models and keys → Reading aloud: the voice that reads the replies. */
   private void voicesPage() {
-    explained(tr("Back"), tr("Reading aloud"), tr("This voice reads answers aloud when you switch that on in a chat. Made for English; German works too, other languages aren't tried. Android's own voice expects English.") + "\n\n" + tr("The voice models run through OpenRouter with your key; what they cost shows in each recording's details and under Costs. Android's voice works offline, and takes over when OpenRouter fails. When a voice model fails, the window says why."));
+    explained(tr("Back"), tr("Reading aloud"), tr("This voice reads answers aloud when you switch that on in a chat. Made for English; German works too, other languages aren't tried. Android's own voice expects English.") + "\n\n" + tr("The voice models run through OpenRouter with your key; what they cost shows in each recording's details. Android's voice works offline, and takes over when OpenRouter fails. When a voice model fails, the window says why."));
     String current = Voice.choice(prefs.getString(SendWord.VOICE, Voice.DEFAULT.id())).id();
     LinearLayout card = ui.add(content, ui.card(Ui.BG, 0), 12);
     card.setPadding(0, 0, 0, 0);
@@ -1990,7 +1999,7 @@ public final class MainActivity extends Activity {
         .show();
   }
 
-  /** Settings → Dictation → Refine instructions: what Refine is told, with an example. */
+  /** Assistants → Built-in assistant → Instructions: what Refine is told, with an example. */
   private void refinePage() {
     heading(
         tr("Back"),
@@ -2028,7 +2037,7 @@ public final class MainActivity extends Activity {
   private LinearLayout refineList;
 
   /**
-   * Settings → Models & providers → Refine: the Claude models on the Anthropic key, or any text
+   * Settings → Models and keys → Built-in assistant: the Claude models on the Anthropic key, or any text
    * model in OpenRouter's catalog. With an Anthropic key, the OpenRouter model is the fallback.
    */
   private void refineModelPage() {
@@ -2340,7 +2349,7 @@ public final class MainActivity extends Activity {
         .start();
   }
 
-  /** Settings → About: what the last check found. */
+  /** Settings → General → Version: what the last check found. */
   private String updateState() {
     Updates.Release r = Updates.available(this);
     return r != null ? tr("Update to %1$s", r.version()) : tr("Up to date (%1$s)", BuildConfig.VERSION_NAME);
@@ -2348,22 +2357,25 @@ public final class MainActivity extends Activity {
 
   /** Check for updates: asks GitHub now; a newer version shows on Home. */
   private void checkUpdates() {
+    updateFailed = "";
     toast(tr("Checking…"));
     new Thread(
             () -> {
               String said;
-              boolean found = false;
+              boolean found = false, failed = false;
               try {
                 Updates.Release r = Updates.check(this);
                 found = r != null;
                 said = found ? tr("Update to %1$s", r.version()) : tr("Up to date (%1$s)", BuildConfig.VERSION_NAME);
               } catch (Exception ex) {
                 said = tr("Couldn't check for updates: %1$s", why(ex));
+                failed = true;
               }
               String shown = said;
-              boolean open = found;
+              boolean open = found, wrong = failed;
               main.post(
                   () -> {
+                    updateFailed = wrong ? shown : "";
                     toast(shown);
                     if (open) open("home");
                     else if (page.equals("general")) show("general");
@@ -2372,6 +2384,9 @@ public final class MainActivity extends Activity {
             "update-check")
         .start();
   }
+
+  /** Why the last check you asked for failed; "" when it didn't. */
+  private String updateFailed = "";
 
   private static String why(Exception ex) {
     for (Throwable t = ex; t != null; t = t.getCause())
@@ -2661,7 +2676,9 @@ public final class MainActivity extends Activity {
           }
           List<NoteList.Note> all = NoteList.group(entries);
           String why = wrong;
-          Spending month = Spending.of(entries, HistoryStore.deletedCosts(prefs), monthStart(0).getTimeInMillis(), monthStart(-1).getTimeInMillis(), 14, System.currentTimeMillis(), MainActivity::dayStart);
+          JSONObject deleted = HistoryStore.deletedCosts(prefs);
+          boolean before = !entries.isEmpty() || deleted.length() > 0;
+          Spending month = Spending.of(entries, deleted, monthStart(0).getTimeInMillis(), monthStart(-1).getTimeInMillis(), 14, System.currentTimeMillis(), MainActivity::dayStart);
           main.post(
               () -> {
                 loading = false;
@@ -2669,7 +2686,7 @@ public final class MainActivity extends Activity {
                 if (!why.isEmpty()) toast(why);
                 boolean first = !home.tried();
                 home.show(all);
-                home.show(month, why);
+                home.show(month, why, before);
                 if (page.equals("try1") && !all.isEmpty() && first) show("try1");
                 if (reloadNotes) loadNotes();
               });
@@ -2845,7 +2862,7 @@ public final class MainActivity extends Activity {
     LinearLayout box = group(null);
     Updates.Release r = Updates.available(this);
     String name = BuildConfig.BETA ? getString(R.string.app_name) + " " : "";
-    entry(box, tr("Version"), name + (r == null ? tr("%1$s · up to date", BuildConfig.VERSION_NAME) : tr("%1$s · update to %2$s", BuildConfig.VERSION_NAME, r.version())), this::checkUpdates);
+    entry(box, tr("Version"), name + (r == null ? Updates.upToDate(this) && updateFailed.isEmpty() ? tr("%1$s · up to date", BuildConfig.VERSION_NAME) : BuildConfig.VERSION_NAME : tr("%1$s · update to %2$s", BuildConfig.VERSION_NAME, r.version())), this::checkUpdates);
     entry(box, tr("App language"), getResources().getConfiguration().getLocales().get(0).getDisplayLanguage(), () -> {
       // Android keeps the per-app language; this opens its picker for Dictate & Delegate.
       try {
@@ -2855,6 +2872,7 @@ public final class MainActivity extends Activity {
       }
     });
     entry(box, tr("Source code"), "GitHub", () -> openUrl(SOURCE_URL));
+    if (r == null && !updateFailed.isEmpty()) ui.add(content, ui.text(updateFailed, 13, Ui.WARN), 8);
   }
 
   private void speechPage() {
@@ -2879,7 +2897,7 @@ public final class MainActivity extends Activity {
       boolean needs = !Link.ready(this, a) && Assistants.needsLink(this, a);
       if (!Link.ready(this, a) && !needs) continue;
       box.addView(ui.divider());
-      box.addView(ui.setting(Assistants.name(this, a), needs ? tr("Needs a new link") : null, needs, null, v -> openConnection(as)));
+      box.addView(needs ? ui.setting(Assistants.name(this, a), tr("Needs a new link"), true, null, v -> openConnection(as)) : ui.row(Assistants.name(this, a), Link.line(this, a), null, v -> openConnection(as)));
     }
     if (free < 0) return;
     int next = free;
@@ -2887,7 +2905,7 @@ public final class MainActivity extends Activity {
   }
 
   private void dataPage() {
-    heading(tr("Settings"), tr("Data"), null);
+    explained(tr("Settings"), tr("Data"), tr("Kept audio can be shared or written down again. Deleting it leaves the texts.") + "\n\n" + tr("An export holds your settings, templates and words, for another phone or a computer. It has no keys, assistants or history."));
     LinearLayout sound = group(null);
     sound.addView(keepAudioRow());
     entry(sound, tr("Delete kept audio"), null, this::deleteAudio);
@@ -2993,12 +3011,13 @@ public final class MainActivity extends Activity {
     TalkAccess.Live s = TalkAccess.SERVICES.get(service);
     boolean key = Cloud.on() || TalkAccess.hasKey(this, service);
     String line = Cloud.on() ? null : "$" + s.hour() + "/h" + (key ? "" : " · " + tr("needs a key"));
-    entry(box, (on ? "✓  " : "") + TalkAccess.title(service), line, () -> {
+    if (box.getChildCount() > 0) box.addView(ui.divider());
+    box.addView(ui.setting((on ? "✓  " : "") + TalkAccess.title(service), line, false, key ? noArrow() : null, v -> {
       if (key) {
         prefs.edit().putString(TalkAccess.SERVICE, service).apply();
         show(page);
       } else keyFor(TalkAccess.SERVICE, service);
-    });
+    }));
   }
 
   /** The page for its key; saving one chooses it for that setting. */

@@ -104,7 +104,7 @@ round. Keys and links aren't in it.
 - The app is in English only. You can speak and translate in any language the service knows.
 - On a Mac with a Bluetooth headset, the Mac's own microphone records the first two seconds or so, until the headset's
   microphone gives sound. On the phone, a dictation uses the phone's microphone; when you talk with an assistant over a
-  Bluetooth headset, the headset's is used from the start (unless Settings → Hands-free leaves Bluetooth out).
+  Bluetooth headset, the headset's is used from the start (unless you chose “Phone only” under Settings → Speech → Microphone).
 - The computer's sound can be switched on and off at any time while recording, whether or not an assistant is chosen.
   On the phone, the button for the phone's sound is only there while no assistant is chosen: switch it on before
   choosing one; it stays on.

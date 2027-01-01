@@ -1,5 +1,5 @@
 'use strict';
-// Settings → Data → Send everything: all the app knows about its problems, in one
+// Settings → Debugging → Send report: all the app knows about its problems, in one
 // report. Only on the user's click, and only what the boxes say: call logs hold what was said, a
 // recording is their voice. A port of Everything.java.
 //

@@ -32,6 +32,7 @@ final class MonthCard {
   private final Ui ui;
   private LinearLayout card;
   private Spending month;
+  private boolean any;
   /** Why the history couldn't be read, "" when it could: a sum of a part of it would be wrong. */
   private String unread = "";
   /** Why the service didn't say it just now, "" when it did or wasn't asked. */
@@ -58,8 +59,9 @@ final class MonthCard {
     ask();
   }
 
-  /** The recordings are read. */
-  void show(Spending read, String wrong) {
+  /** The recordings are read; before: there are some, or costs of deleted ones, from any time. */
+  void show(Spending read, String wrong, boolean before) {
+    any = before;
     month = read;
     unread = wrong;
     render();
@@ -68,8 +70,8 @@ final class MonthCard {
   private void render() {
     if (card == null) return;
     boolean cloud = Cloud.on(), vercel = !cloud && !TalkAccess.vercelKey(a).isEmpty();
-    // Before the first recording there's nothing to say.
-    card.setVisibility(cloud ? Cloud.signedIn() ? View.VISIBLE : View.GONE : month == null || !unread.isEmpty() || month.recordings > 0 || month.paid.signum() > 0 || month.vercel.signum() > 0 || vercel ? View.VISIBLE : View.GONE);
+    // Before the first recording there's nothing to say. After it the card stays, also in a new month: it is the way to the costs.
+    card.setVisibility(cloud ? Cloud.signedIn() ? View.VISIBLE : View.GONE : month == null || !unread.isEmpty() || any || month.recordings > 0 || month.paid.signum() > 0 || month.vercel.signum() > 0 || vercel ? View.VISIBLE : View.GONE);
     card.removeAllViews();
     LinearLayout head = ui.horizontal();
     head.addView(ui.text(tr("%1$s so far", MainActivity.monthName(0)), 13.5f, Ui.MUTED), new LinearLayout.LayoutParams(0, -2, 1));
