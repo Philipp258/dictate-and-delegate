@@ -430,7 +430,7 @@ class Link {
   }
 
   state(to, what, reason) {
-    const away = what === 'waiting' ? reason || tr('no answer') : '';
+    const away = reason || (what === 'waiting' ? tr('no answer') : ''); // With what is there: what went wrong with its screen recording.
     if (this.knows(to)) this.sent(to, 'THERE', away);
     else if (this.ctx.emit) this.ctx.emit('notes', ''); // Its note says that it waits.
   }

@@ -298,6 +298,7 @@ function createMethods(ctx, shell) {
     out.push(tr("Translating, the built-in assistant, reading aloud and what's written down afterwards go to the models you chose, %1$s.", on ? tr('through the cloud') : hasKey(anthropic.KEY) ? tr('through OpenRouter, the built-in assistant to Anthropic') : tr('through OpenRouter')));
     for (const a of assistants.ready(ctx)) out.push(tr('What you give %1$s goes to %2$s, over one encrypted connection.', assistants.name(ctx, a), link().host(ctx, a)));
     out.push(tr('Your recordings, texts and settings are kept on %1$s, %3$s. Your keys: %2$s.', platform.computer, platform.caps().keys.how, prefs.get('retainAudio', true) === false ? tr('the sound only until it is written down') : tr('the sound for 7 days')));
+    if (ctx.screens.all.size || assistants.ready(ctx).some((x) => link().accepts(ctx, x, 'recording'))) out.push(tr('The screen is recorded only while the button beside the camera shows a red dot. The video stays here until you send or delete it, and is deleted once it was answered.'));
     return out;
   }
 

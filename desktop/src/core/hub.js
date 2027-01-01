@@ -632,8 +632,6 @@ class Hub extends EventEmitter {
     this.changed();
   }
 
-  // ---------------------------------------------------------------- handing over
-
   // ---------------------------------------------------------------- recordings of the screen
 
   /** The connected assistants that can take one. */
@@ -814,6 +812,8 @@ class Hub extends EventEmitter {
     for (const r of kept) this.trouble(r.chat, tr('A screen recording ended by itself'), tr('The app was closed while it was made. What was recorded until then is kept: open it to delete or send it.'));
     for (const r of empty) this.trouble(r.chat, tr('Nothing of a screen recording is there'), tr('The app was closed before anything of it was recorded.'));
   }
+
+  // ---------------------------------------------------------------- handing over
 
   /** Said to an assistant. r: the recording it's from, null after Stop. every: sent by itself every so many seconds. */
   hand(r, id, request, to, text, every, at, missed, aloud) {

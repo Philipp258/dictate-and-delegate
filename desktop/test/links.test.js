@@ -291,3 +291,16 @@ test('onlyWhoHadAnAssistantBeforeLinksIsToldItNeedsOne', async (t) => {
   assistants.linkSettled(ctx, 1);
   assert.equal(assistants.needsLink(ctx, 1), false, 'you go on without it');
 });
+
+// Nobody could look at a recording of the screen: the message is there all the same, and why is said (dd-link's PROTOCOL.md).
+test('theReasonThatComesWithWhatIsThereIsKept', async (t) => {
+  const a = await server(t), h = hub(), ctx = app(t, { hub: h }), id = CHAT + '-1';
+  await links.connect(ctx, 0, a.link());
+  await links.need(ctx, 0).turn(id, '', 'Hello', Date.now(), [], [], [], []);
+  a.state(id, 'delivered', 'The screen recording could not be looked at.');
+  a.state(id, 'working');
+  a.state(id, 'waiting');
+  const states = () => h.told.filter((x) => x[0] === 'sent' && x[3] === 'THERE').map((x) => x[4]);
+  await waitFor(() => states().includes('no answer'));
+  assert.deepEqual(states().slice(-3), ['The screen recording could not be looked at.', '', 'no answer']);
+});

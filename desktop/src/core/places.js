@@ -9,6 +9,7 @@
 
 const { Chat, Item, NOBODY, BUILT_IN, YOU, HEARD, PART, MISSED } = require('./chat');
 const markdown = require('./markdown');
+const { KEPT } = require('./screen-recordings');
 const { tr } = require('./util');
 
 const AUTO = 0, TEXT = 1, CHAT = 2;
@@ -22,6 +23,12 @@ function sentence(why) {
   const w = String(why || '').trim();
   return !w ? '' : /[.!?…]$/.test(w) ? w : w + '.';
 }
+
+/** It goes along with a recording of the screen: what is said about it then is a sentence of its own. */
+const ofScreen = (c, item) => !!item.why && c.items.some((i) => i.screen && i.request === item.request);
+
+/** The last of what was said during the same recording of the screen, which has it with it until you send that. */
+const heldLast = (c, item) => c.items.filter((i) => person(i) && i.held === item.held && !i.request).pop() === item;
 
 class Places {
   /** hub: name(item or number), robot(a) → {image, color}, filling(id, item), along(request) → names. over: the small window. */
@@ -178,7 +185,7 @@ class Places {
       on = on || !!goesOn;
       out.push(this.bubble(s, i, goesOn, n > 0 && sameAnswer(c.items[n - 1], i)));
       // Its answer isn't there yet: three dots stand for it.
-      if (person(i) && i.sent === 'THERE' && lastOf(c, i)) out.push({ key: 'w' + i.request, k: 'waits', robot: this.hub.robot(i.handedTo), who: this.hub.name(i.handedTo), text: i.why ? tr('%1$s waits: %2$s', this.hub.name(i.handedTo), i.why) : '' });
+      if (person(i) && i.sent === 'THERE' && lastOf(c, i)) out.push({ key: 'w' + i.request, k: 'waits', robot: this.hub.robot(i.handedTo), who: this.hub.name(i.handedTo), text: ofScreen(c, i) ? sentence(i.why) : i.why ? tr('%1$s waits: %2$s', this.hub.name(i.handedTo), i.why) : '' });
     }
     if (live && live.text && !on) {
       const i = new Item();
@@ -218,12 +225,13 @@ class Places {
     let mark = '', bad = false, files = '';
     if (person(i) && i.request && lastOf(s.chat, i)) {
       files = this.hub.along(i.request);
-      if (i.sent === 'SENDING') mark = i.why ? tr('Goes to %1$s by itself: %2$s', who, i.why) : tr('On its way to %1$s…', who);
+      if (i.sent === 'SENDING') mark = ofScreen(s.chat, i) ? sentence(i.why) : i.why ? tr('Goes to %1$s by itself: %2$s', who, i.why) : tr('On its way to %1$s…', who);
       if (i.sent === 'FAILED') {
         mark = `${who}: ${sentence(i.why)}`;
         bad = true;
       }
     }
+    if (person(i) && i.held && !i.request && heldLast(s.chat, i)) mark = i.held === KEPT ? tr('Not sent: the screen recording was deleted') : tr('Goes with the screen recording');
     if (i.trFailed) {
       mark = tr('Not translated: %1$s', sentence(i.trFailed));
       bad = true;
@@ -257,6 +265,7 @@ class Places {
   /** How a message stands that has no answer. */
   state(s, item) {
     const who = this.hub.name(item.handedTo);
+    if (['SENDING', 'THERE'].includes(item.sent) && ofScreen(s.chat, item)) return { text: sentence(item.why), color: 'muted', busy: item.sent === 'THERE' };
     if (item.sent === 'SENDING') return { text: s.writing ? tr('Writing it down, then it goes to %1$s', who) : item.why ? tr('Goes to %1$s by itself: %2$s', who, item.why) : tr('On its way to %1$s…', who), color: 'muted' };
     if (item.sent === 'THERE') return { text: item.why ? tr('%1$s waits: %2$s', who, item.why) : tr('%1$s is answering…', who), color: 'muted', busy: true };
     if (item.sent === 'FAILED') return { text: `${who}: ${sentence(item.why)}`, color: 'bad', act: 'sendAgain', arg: item.request };
