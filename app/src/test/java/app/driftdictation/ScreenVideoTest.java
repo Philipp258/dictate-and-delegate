@@ -60,4 +60,19 @@ public class ScreenVideoTest {
     for (long ms = 0; ms < ScreenVideo.MAX_MS; ms += 5_000) bytes += ScreenRecorder.bits(bytes, ms) / 8 * 5L;
     assertTrue("" + bytes, bytes < ScreenVideo.MAX_BYTES - 1_000_000);
   }
+
+  @Test
+  public void whatBelongsToItIsNotInWhatTheBuiltInAssistantIsTold() throws Exception {
+    Chat c = new Chat();
+    for (String text : new String[] {"Before.", "Kept back.", "Now this."}) {
+      Chat.Item i = new Chat.Item();
+      i.text = text;
+      i.kept = text.startsWith("Kept");
+      if (i.kept) i.video = "v";
+      if (text.startsWith("Now")) i.request = "r-1";
+      c.add(i);
+    }
+    String told = BuiltIn.messages(c, "r-1", n -> "", new org.json.JSONArray()).toString();
+    assertTrue(told, told.contains("Before.") && told.contains("Now this.") && !told.contains("Kept back."));
+  }
 }

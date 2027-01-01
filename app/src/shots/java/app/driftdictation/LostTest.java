@@ -1086,6 +1086,7 @@ public class LostTest {
       pump(600);
       now("Here, this order.", "and that one");
       picture(v, 1500);
+      pump(2600); // It's saved every two seconds.
       kill();
       Field f = ScreenVideo.class.getDeclaredField("loaded");
       f.setAccessible(true);

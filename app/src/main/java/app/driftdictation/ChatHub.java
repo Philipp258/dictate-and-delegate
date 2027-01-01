@@ -1716,7 +1716,7 @@ final class ChatHub {
     for (Chat.Item i : s.chat().items) {
       if (i.person() && i.request.equals(request)) break;
       if (i.who == Chat.Who.ASSISTANT && i.number == to || i.person() && i.handedTo == to) return "";
-      if (i.who != Chat.Who.GAP) before.add(i);
+      if (i.who != Chat.Who.GAP && !i.kept && !(i.sound && !i.video.isEmpty())) before.add(i); // What belongs to a recording of the screen goes only with that.
     }
     StringBuilder b = new StringBuilder();
     for (Chat.Item i : before) if (!i.text.isBlank()) b.append(b.length() == 0 ? "" : "\n\n").append(i.who == Chat.Who.ASSISTANT ? name(i) : Chat.english(i)).append(": ").append(i.text.trim());

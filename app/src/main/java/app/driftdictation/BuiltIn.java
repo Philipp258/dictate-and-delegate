@@ -56,6 +56,7 @@ final class BuiltIn {
     String answered = null; // The message its last answer was for: a sentence and a text are one answer.
     for (int i = 0; i <= last; i++) {
       Chat.Item x = chat.items.get(i);
+      if (x.kept || x.sound && !x.video.isEmpty()) continue; // What belongs to a recording of the screen goes only with that.
       if (x.person()) {
         said.add(x);
         continue;
