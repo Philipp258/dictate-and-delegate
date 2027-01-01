@@ -9,6 +9,7 @@
 # against SHA256SUMS. Android needs .signing/ (see release.sh); the computers need DD_SIGNING_PEM and
 # RCODESIGN, Windows and Linux docker (see desktop/README.md). DRAFT=1 leaves the release a draft, seen
 # only by you. PACKAGES=<folder> takes desktop packages that were built and tried before. Run on the commit to release; it tags and pushes it.
+# At the end the local files of the release go, compared with GitHub's first (after-release.js). Exit 3: it is out, but they are still here.
 set -eu
 cd "$(dirname "$0")/.."
 platform=${1:-}
@@ -61,4 +62,11 @@ git push origin HEAD "$tag"
 # A draft until every file is there: an app must never find half a release.
 # shellcheck disable=SC2086
 gh release create "$tag" --verify-tag --draft --title "$title" --notes-file "$notes" $files
-[ -n "${DRAFT:-}" ] || gh release edit "$tag" --draft=false --latest
+[ -z "${DRAFT:-}" ] || exit 0
+gh release edit "$tag" --draft=false --latest
+# The release is out. Its files here are no longer needed once GitHub is seen to have the same ones.
+if [ "$platform" = desktop ] && [ -n "${PACKAGES:-}" ]; then set -- "$PACKAGES"; else set --; fi
+node scripts/after-release.js "$tag" "$@" || {
+    echo "PUBLISHED: $tag is out, don't publish it again. But its local files are still here (why: above). Then: node scripts/after-release.js $tag $*" >&2
+    exit 3
+}

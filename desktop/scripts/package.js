@@ -231,6 +231,8 @@ async function main() {
       else await require('./linux/make').linux({ dir, arch, common: common(dir, arch), ROOT, NAME, VERSION, SCHEME, BETA, file: FILE + 'linux-' + arch, outDir, only, run, tools, fewerLocales });
     }
   }
+  // The unpacked apps are several GB and already in the packages. After a failure they stay, to look at.
+  for (const name of ['out', 'stage', 'linux']) fs.rmSync(path.join(ROOT, 'build', name), { recursive: true, force: true });
 }
 
 async function mac(dir, arch) {
