@@ -1076,6 +1076,36 @@ public class LostTest {
     }
   }
 
+  /** Stop's message still waits for its last words when the recording of the screen is sent: both get there. */
+  @Test
+  public void aScreenRecordingSentWhileTheLastWordsAreWrittenDownLeavesTheirMessage() throws Exception {
+    ada();
+    slow = 5000;
+    try {
+      String id = begin(0, "");
+      ScreenVideo v = screen();
+      pump(1200);
+      now("Here, this order.", "");
+      screenStops(v);
+      pump(1500);
+      now("This is after it.", "and this is the important part");
+      hub.stop("");
+      over();
+      pump(300);
+      assertTrue(sent(id), DictationService.load(app, id).json.has("chatAsk"));
+      assertEquals(0, link.taken("said").size());
+      hub.sendScreen(id, 0);
+      until("the recording goes", 15000, () -> came(true).size() == 1);
+      until("and the message that waited", 15000, () -> came(false).size() == 1);
+      assertEquals("Here, this order.", came(true).get(0).getString("text"));
+      String text = came(false).get(0).getString("text");
+      assertTrue(text, text.contains("This is after it.") && text.contains(FROM_SOUND));
+    } finally {
+      slow = 0;
+      noAda();
+    }
+  }
+
   @Test
   public void killedWhileTheScreenIsRecorded() throws Exception {
     ada();

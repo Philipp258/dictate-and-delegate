@@ -1556,6 +1556,26 @@ test('whatIsSaidWhileTheScreenIsRecordedGoesNowhereByItself', () => {
   assert.deepEqual(items().filter((i) => i.held).map((i) => i.text), ['Here, this one, over.', 'And this.']);
 });
 
+test('anOverSaidWhileTheScreenIsRecordedDoesntSendWhatWasSaidBefore', () => {
+  s.choose(0);
+  w.sound = 'I have two questions.';
+  say('I have two questions.');
+  w.pass(5000);
+  s.screenBegins('v');
+  w.sound = 'And it stays there until the show is over.';
+  say('And it stays there until the show is over.');
+  w.pass(5000);
+  s.screenEnds('v');
+  w.pass(60_000);
+  assert.deepEqual(w.handed, [], 'also once the recording is over');
+  w.sound = 'That was it. Over.';
+  w.pass(5000);
+  say('That was it, over.');
+  w.pass(5000);
+  assert.equal(w.handed.length, 1, 'the next one does');
+  assert.match(w.handed[0].text, /^I have two questions\. That was it/);
+});
+
 test('sendingTheRecordingTakesItsWordsWithTheirTimes', () => {
   s.choose(0);
   say('Look.');

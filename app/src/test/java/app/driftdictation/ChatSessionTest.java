@@ -1766,6 +1766,25 @@ public class ChatSessionTest {
   }
 
   @Test
+  public void anOverSaidWhileTheScreenIsRecordedDoesntSendWhatWasSaidBefore() {
+    s.choose(0);
+    w.sound = "I have two questions.";
+    say("I have two questions.");
+    w.pass(5000);
+    s.screen("film", w.ear.length);
+    w.sound = "And it stays there until the show is over.";
+    say("And it stays there until the show is over.");
+    s.screenOver("film", w.ear.length);
+    w.pass(60_000);
+    assertEquals("also once the recording is over", List.of(), texts());
+    w.sound = "That was it. Over.";
+    say("That was it, over.");
+    w.pass(5000);
+    assertEquals("the next one does", 1, w.handed.size());
+    assertTrue(texts().get(0), texts().get(0).startsWith("I have two questions. That was it"));
+  }
+
+  @Test
   public void whatIsSaidWhileTheScreenIsRecordedGoesOnlyWithItsSend() {
     s.choose(0);
     say("Look at my order.");

@@ -830,9 +830,16 @@ class ChatSession {
     return all.join(' ');
   }
 
+  /** What was said last belongs to a recording of the screen, also once that is over: its "over" doesn't send what was said before it. */
+  saidOnScreen() {
+    if (this.live) return !!this.live.held;
+    const last = this.chat.items.filter((i) => i.person() && !i.screen).pop();
+    return !!last && !!last.held && !last.request;
+  }
+
   /** Did what was said just now end with the send word? Asked once it's quiet; it only ever sends. */
   check() {
-    if (this.assistant === NOBODY || this.phase !== 'RECORDING' || !this.sendWords.length) return;
+    if (this.assistant === NOBODY || this.phase !== 'RECORDING' || !this.sendWords.length || this.saidOnScreen()) return;
     const text = this.unsentText();
     if (!text.trim()) return;
     const asked = this.version,
@@ -891,6 +898,7 @@ class ChatSession {
       voiceEnd = length - (voiceUnknown ? now - this.lastWordAt : quiet),
       // Words come within about 3 s: when they are later than that, there was a voice nobody noticed.
       to = Math.min(length, Math.max(voiceEnd, length - (now - this.lastWordAt) - WORDS_AFTER_MS) + LISTEN_AFTER_MS);
+    if (this.heldAt(voiceEnd - 1000, voiceEnd)) return; // That voice belongs to a recording of the screen; its words are on their way.
     // Never from before the last message: its "over" is there.
     this.listenTo(asked, text, Math.max(this.handedMs, voiceEnd - LISTEN_MS), to, now, this.lastSpoke(), 0);
   }

@@ -461,11 +461,16 @@ final class ChatSession implements SpeechLine.Events {
     return !screens.isEmpty() && screens.get(screens.size() - 1).to == Long.MAX_VALUE;
   }
 
-  /** What was said last belongs to the recording of the screen that goes on: no send word sends that. */
+  /** What was said last belongs to a recording of the screen, also once that is over: its "over" doesn't send what was said before it. */
   private boolean ofScreen() {
+    if (live != null) {
+      // Live words come up to about 3 s after the voice. Whose they are is settled with the finished line.
+      long end = hearing.length() - (parts.now() - lastWordAt);
+      return screenNow() || !during(Math.max(0, end - 3000), end).isEmpty();
+    }
     Chat.Item last = null;
-    for (Chat.Item i : chat.items) if (i.person()) last = i;
-    return live != null || last == null || last.kept;
+    for (Chat.Item i : chat.items) if (i.person() && !i.sound) last = i;
+    return last == null ? screenNow() : last.kept && last.request.isEmpty();
   }
 
   /** Whether this stretch was said during that one: not for a syllable at its edge. */
@@ -1004,7 +1009,7 @@ final class ChatSession implements SpeechLine.Events {
 
   /** Did what was said just now end with the send word? Asked once it's quiet; it only ever sends. */
   private void check() {
-    if (assistant == Chat.NOBODY || phase != Phase.RECORDING || sendWords.isEmpty() || screenNow() && ofScreen()) return;
+    if (assistant == Chat.NOBODY || phase != Phase.RECORDING || sendWords.isEmpty() || ofScreen()) return;
     String text = unsentText();
     if (text.isBlank()) return;
     int asked = version;
@@ -1073,6 +1078,7 @@ final class ChatSession implements SpeechLine.Events {
     long length = hearing.length(), voiceEnd = length - (voiceUnknown ? now - lastWordAt : quiet);
     // Words come within about 3 s: when they are later than that, there was a voice nobody noticed.
     long to = Math.min(length, Math.max(voiceEnd, length - (now - lastWordAt) - WORDS_AFTER_MS) + LISTEN_AFTER_MS);
+    if (!during(Math.max(0, voiceEnd - 1000), voiceEnd).isEmpty()) return; // That voice belongs to a recording of the screen; its words are on their way.
     // Never from before the last message: its "over" is there.
     listenTo(asked, text, Math.max(handedMs, voiceEnd - LISTEN_MS), to, now, lastSpoke(), 0);
   }

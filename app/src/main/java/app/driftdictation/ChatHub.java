@@ -1828,13 +1828,14 @@ final class ChatHub {
           JSONObject asked = e.json.optJSONObject("chatAsk");
           ScreenVideo screen = video.isEmpty() ? null : ScreenVideo.get(app, video);
           if (!video.isEmpty() && (screen == null || screen.state() != ScreenVideo.State.WAITS)) return; // Tapped twice.
-          boolean later = waits;
+          // A message of before still waits for its words: that stays as it is, and the recording goes beside it with what nobody has yet.
+          boolean beside = screen != null && asked != null, later = waits && !beside;
           String[] request = {""}, text = {""};
           long[] at = {0};
           change(
               id,
               x -> {
-                x.json.remove("chatAsk"); // Another one was tapped before it went: only that one gets it.
+                if (!beside) x.json.remove("chatAsk"); // Another one was tapped before it went: only that one gets it.
                 if (later && !request[0].isEmpty()) x.json.put("chatAsk", new JSONObject().put("to", to).put("request", request[0]).put("at", tapped > 0 ? tapped : System.currentTimeMillis()));
               },
               c -> {
@@ -1858,7 +1859,7 @@ final class ChatHub {
           claim(video, request[0]);
           try {
             Attachments a = new Attachments(app);
-            a.share(asked == null ? id : asked.optString("request"), request[0]);
+            if (!beside) a.share(asked == null ? id : asked.optString("request"), request[0]);
             a.claimPending(request[0]);
           } catch (IOException ex) {
             run(() -> sent(id, request[0], Chat.Sent.FAILED, DictationService.friendly(ex)));
