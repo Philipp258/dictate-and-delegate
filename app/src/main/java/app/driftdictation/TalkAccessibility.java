@@ -69,6 +69,22 @@ public final class TalkAccessibility extends AccessibilityService {
     main.removeCallbacksAndMessages(null);
   }
 
+  /** Android's Accessibility settings, with Dictate & Delegate highlighted where Settings supports it. */
+  static void openSettings(Context context) {
+    String me = new ComponentName(context, TalkAccessibility.class).flattenToString();
+    android.os.Bundle args = new android.os.Bundle();
+    args.putString(":settings:fragment_args_key", me);
+    try {
+      context.startActivity(
+          new android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
+              .putExtra(":settings:fragment_args_key", me)
+              .putExtra(":settings:show_fragment_args", args)
+              .addFlags(context instanceof android.app.Activity ? 0 : android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+    } catch (android.content.ActivityNotFoundException ex) {
+      android.widget.Toast.makeText(context, I18n.tr("Open Android settings → Accessibility → Dictate & Delegate."), android.widget.Toast.LENGTH_LONG).show();
+    }
+  }
+
   /** Whether Android has the service switched on for Dictate & Delegate (it may still be starting). */
   static boolean enabled(Context context) {
     String on =
@@ -86,9 +102,12 @@ public final class TalkAccessibility extends AccessibilityService {
 
   // ------------------------------------------------------------------ a screenshot
 
-  /** What is on the screen, or why there is no picture of it. */
+  /** Why there is no picture: Android doesn't let this app, the app on the screen doesn't let anybody, or something else. */
+  enum No { PERMISSION, BLOCKED, OTHER }
+
+  /** What is on the screen (why null), or why there is no picture of it, for OTHER with what. */
   interface Shot {
-    void taken(android.graphics.Bitmap picture, String why);
+    void taken(android.graphics.Bitmap picture, No why, String what);
   }
 
   /** Android takes at most about three a second, and says so. */
@@ -98,16 +117,16 @@ public final class TalkAccessibility extends AccessibilityService {
   /** One picture of the screen as it is now. Answers once, on the main thread, after SHOT_MS at the latest. */
   void screenshot(Shot then) {
     boolean[] over = {false};
-    Shot once = (picture, why) -> main.post(() -> {
+    Shot once = (picture, why, what) -> main.post(() -> {
       if (over[0]) return;
       over[0] = true;
-      then.taken(picture, why);
+      then.taken(picture, why, what);
     });
     // Not the service's own handler: what it has waiting goes when it is switched off.
     new Handler(Looper.getMainLooper()).postDelayed(() -> {
       if (over[0]) return;
       over[0] = true;
-      then.taken(null, I18n.tr("Android didn't answer"));
+      then.taken(null, No.OTHER, I18n.tr("Android didn't answer"));
     }, SHOT_MS);
     shoot(once, 1);
   }
@@ -127,9 +146,9 @@ public final class TalkAccessibility extends AccessibilityService {
               } catch (RuntimeException | OutOfMemoryError ex) {
                 NetLog.event("screenshot: " + ex, "", "", "", "");
               }
-              if (picture == null) then.taken(null, I18n.tr("the picture couldn't be read"));
-              else if (black(picture)) then.taken(null, I18n.tr("this app doesn't allow screenshots"));
-              else then.taken(picture, "");
+              if (picture == null) then.taken(null, No.OTHER, I18n.tr("the picture couldn't be read"));
+              else if (black(picture)) then.taken(null, No.BLOCKED, "black");
+              else then.taken(picture, null, "");
             }
 
             @Override
@@ -138,16 +157,16 @@ public final class TalkAccessibility extends AccessibilityService {
                 main.postDelayed(() -> shoot(then, attempt + 1), SHOT_AGAIN_MS);
                 return;
               }
-              then.taken(null, switch (code) {
-                case ERROR_TAKE_SCREENSHOT_SECURE_WINDOW -> I18n.tr("this app doesn't allow screenshots");
-                case ERROR_TAKE_SCREENSHOT_NO_ACCESSIBILITY_ACCESS -> I18n.tr("Android doesn't allow it. Switch the app's Accessibility permission off and on again");
-                default -> I18n.tr("Android refused (%1$d)", code);
-              });
+              switch (code) {
+                case ERROR_TAKE_SCREENSHOT_SECURE_WINDOW -> then.taken(null, No.BLOCKED, "secure");
+                case ERROR_TAKE_SCREENSHOT_NO_ACCESSIBILITY_ACCESS -> then.taken(null, No.PERMISSION, "no access");
+                default -> then.taken(null, No.OTHER, I18n.tr("Android refused (%1$d)", code));
+              }
             }
           });
     } catch (RuntimeException ex) { // The service was given its rights before there were screenshots.
       NetLog.event("screenshot: " + ex, "", "", "", "");
-      then.taken(null, I18n.tr("Android doesn't allow it. Switch the app's Accessibility permission off and on again"));
+      then.taken(null, No.PERMISSION, ex.getClass().getSimpleName());
     }
   }
 

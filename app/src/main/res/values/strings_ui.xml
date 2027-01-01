@@ -18,7 +18,6 @@
     <string name="t_035b4948" formatted="false">Words that hadn\'t been sent yet couldn\'t be stored either.</string>
     <string name="t_03748cab" formatted="false">The model is busy or rate-limited (%1$s).</string>
     <string name="t_039fff92" formatted="false">it isn\'t signed with this app\'s key</string>
-    <string name="t_03a46a38" formatted="false">Android doesn\'t allow it. Switch the app\'s Accessibility permission off and on again</string>
     <string name="t_03ad407d" formatted="false">The storage is nearly full.</string>
     <string name="t_03ba1dfb" formatted="false">Credit left at Vercel: %1$s</string>
     <string name="t_03c09783" formatted="false">no key for translating</string>
@@ -66,6 +65,7 @@
     <string name="t_0e83b3b8" formatted="false">Device</string>
     <string name="t_0e8e2295" formatted="false">Cost %1$s</string>
     <string name="t_0f3c6ed4" formatted="false">The cloud doesn\'t offer this (%1$s).</string>
+    <string name="t_1080e0ed" formatted="false">No screenshot: the app on the screen blocks them. Only that app can change it.</string>
     <string name="t_111e611c" formatted="false">The service behind the cloud had a problem.</string>
     <string name="t_11291bb3" formatted="false">the assistant</string>
     <string name="t_115acf0a" formatted="false">Allow the microphone first</string>
@@ -154,6 +154,7 @@
     <string name="t_2652688c" formatted="false">Microphone</string>
     <string name="t_26643376" formatted="false">Checking…</string>
     <string name="t_26f13420" formatted="false">Your settings here are replaced by those in the file. Templates and words are added to yours. Keys, assistants and your history stay as they are.</string>
+    <string name="t_27047b69" formatted="false">No screenshot: the Accessibility permission is off. Tap to switch it on.</string>
     <string name="t_271daf95" formatted="false">The model provider had a problem (%1$s).</string>
     <string name="t_2727ebfc" formatted="false">The cloud is busy. Try again in a moment.</string>
     <string name="t_272abb25" formatted="false">under 0.1 credits</string>
@@ -719,6 +720,7 @@
     <string name="t_b92fed8d" formatted="false">Swipe down from the top of the screen and tap Dictate &amp; Delegate to start, tap it again to stop. Android adds new tiles at the end: swipe left to the last page, or tap the pencil and drag Dictate &amp; Delegate to the front.</string>
     <string name="t_b93cda2e" formatted="false">OpenRouter · %1$s</string>
     <string name="t_b93d7431" formatted="false">Bluetooth for listening only</string>
+    <string name="t_b98468cd" formatted="false">No screenshot: switch the Accessibility permission off and on. Tap to open it.</string>
     <string name="t_b99de9e8" formatted="false">No Anthropic key is set.</string>
     <string name="t_b9bde03c" formatted="false">Listening</string>
     <string name="t_ba9e20d4" formatted="false">Its sound is gone. The text so far is in the history.</string>
@@ -830,6 +832,7 @@
     <string name="t_d6d7613f" formatted="false">Your template</string>
     <string name="t_d736d92d" formatted="false">OK</string>
     <string name="t_d8174ac1" formatted="false">Android refused (%1$d)</string>
+    <string name="t_d835f78a" formatted="false">No screenshot: a key or password can be on this page.</string>
     <string name="t_d839c2bd" formatted="false">Android closed the app around %1$s. What was said until then is kept.</string>
     <string name="t_d84148b6" formatted="false">It goes to %1$s once it\'s written down.</string>
     <string name="t_d8427f19" formatted="false">Your OpenRouter key</string>
@@ -860,7 +863,6 @@
     <string name="t_dfc12e95" formatted="false">no answer</string>
     <string name="t_e007d492" formatted="false">Open the log</string>
     <string name="t_e0b75585" formatted="false">Needs a new link</string>
-    <string name="t_e0c84d64" formatted="false">this app doesn\'t allow screenshots</string>
     <string name="t_e11ab899" formatted="false">OpenRouter needs about $1 of credit that isn\'t in use for live text.</string>
     <string name="t_e16301de" formatted="false">Anthropic · %1$s</string>
     <string name="t_e19165b0" formatted="false">I have an account</string>
@@ -882,7 +884,6 @@
     <string name="t_e5322398" formatted="false">A recording that wasn\'t written down, or a message that didn\'t reach your assistant.</string>
     <string name="t_e534f035" formatted="false">Code &amp; tech</string>
     <string name="t_e53d6024" formatted="false">sending</string>
-    <string name="t_e5b0e7ad" formatted="false">No screenshot: it needs the Accessibility permission. Tap to allow it.</string>
     <string name="t_e613edc6" formatted="false">This invite code was used already. Sign in with your name and password, or ask for a new code.</string>
     <string name="t_e644f214" formatted="false">Chat with %1$s</string>
     <string name="t_e6483b67" formatted="false">you stopped it</string>

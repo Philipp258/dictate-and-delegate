@@ -66,6 +66,7 @@
     <string name="t_0e83b3b8" formatted="false">Urządzenie</string>
     <string name="t_0e8e2295" formatted="false">Koszt %1$s</string>
     <string name="t_0f3c6ed4" formatted="false">Chmura tego nie obsługuje (%1$s).</string>
+    <string name="t_1080e0ed" formatted="false">Brak zrzutu: aplikacja na ekranie je blokuje. Tylko ona może to zmienić.</string>
     <string name="t_111e611c" formatted="false">Wystąpił problem z usługą w chmurze.</string>
     <string name="t_11291bb3" formatted="false">asystent</string>
     <string name="t_115acf0a" formatted="false">Najpierw zezwól na dostęp do mikrofonu</string>
@@ -154,6 +155,7 @@
     <string name="t_2652688c" formatted="false">Mikrofon</string>
     <string name="t_26643376" formatted="false">Sprawdzanie…</string>
     <string name="t_26f13420" formatted="false">Twoje ustawienia zostaną zastąpione tymi z pliku. Szablony i słowa zostaną dodane do twoich. Klucze, asystenci i historia pozostaną bez zmian.</string>
+    <string name="t_27047b69" formatted="false">Brak zrzutu: ułatwienia dostępu są wyłączone. Dotknij, aby je włączyć.</string>
     <string name="t_271daf95" formatted="false">Wystąpił problem u dostawcy modelu (%1$s).</string>
     <string name="t_2727ebfc" formatted="false">Chmura jest zajęta. Spróbuj ponownie za chwilę.</string>
     <string name="t_272abb25" formatted="false">poniżej 0,1 kredytu</string>
@@ -719,6 +721,7 @@
     <string name="t_b92fed8d" formatted="false">Przesuń palcem z góry ekranu i dotknij Dictate &amp; Delegate, aby zacząć. Dotknij ponownie, aby zatrzymać. Android dodaje nowe kafelki na końcu: przesuń w lewo do ostatniej strony lub dotknij ołówka i przeciągnij Dictate &amp; Delegate na początek.</string>
     <string name="t_b93cda2e" formatted="false">OpenRouter · %1$s</string>
     <string name="t_b93d7431" formatted="false">Bluetooth tylko do słuchania</string>
+    <string name="t_b98468cd" formatted="false">Brak zrzutu: wyłącz i włącz ułatwienia dostępu. Dotknij, aby otworzyć.</string>
     <string name="t_b99de9e8" formatted="false">Brak klucza Anthropic.</string>
     <string name="t_b9bde03c" formatted="false">Słucha</string>
     <string name="t_ba9e20d4" formatted="false">Dźwięku już nie ma. Dotychczasowy tekst jest w historii.</string>
@@ -830,6 +833,7 @@
     <string name="t_d6d7613f" formatted="false">Twój szablon</string>
     <string name="t_d736d92d" formatted="false">OK</string>
     <string name="t_d8174ac1" formatted="false">Android odmówił (%1$d)</string>
+    <string name="t_d835f78a" formatted="false">Brak zrzutu: na tej stronie może być klucz lub hasło.</string>
     <string name="t_d839c2bd" formatted="false">Android zamknął aplikację około %1$s. To, co powiedziano do tej pory, jest zachowane.</string>
     <string name="t_d84148b6" formatted="false">Po transkrypcji zostanie wysłane do: %1$s.</string>
     <string name="t_d8427f19" formatted="false">Twój klucz OpenRouter</string>

@@ -66,6 +66,7 @@
     <string name="t_0e83b3b8" formatted="false">Dispositivo</string>
     <string name="t_0e8e2295" formatted="false">Coste %1$s</string>
     <string name="t_0f3c6ed4" formatted="false">La nube no ofrece esto (%1$s).</string>
+    <string name="t_1080e0ed" formatted="false">Sin captura: la aplicación en pantalla las bloquea. Solo ella puede cambiarlo.</string>
     <string name="t_111e611c" formatted="false">El servicio detrás de la nube tuvo un problema.</string>
     <string name="t_11291bb3" formatted="false">el asistente</string>
     <string name="t_115acf0a" formatted="false">Permite el acceso al micrófono primero</string>
@@ -154,6 +155,7 @@
     <string name="t_2652688c" formatted="false">Micrófono</string>
     <string name="t_26643376" formatted="false">Comprobando…</string>
     <string name="t_26f13420" formatted="false">Tus ajustes aquí se sustituyen por los del archivo. Las plantillas y palabras se añaden a las tuyas. Las claves, los asistentes y tu historial quedan como están.</string>
+    <string name="t_27047b69" formatted="false">Sin captura: la accesibilidad está desactivada. Toca para activarla.</string>
     <string name="t_271daf95" formatted="false">El proveedor del modelo tuvo un problema (%1$s).</string>
     <string name="t_2727ebfc" formatted="false">La nube está ocupada. Vuelve a intentarlo en un momento.</string>
     <string name="t_272abb25" formatted="false">menos de 0,1 créditos</string>
@@ -716,6 +718,7 @@
     <string name="t_b92fed8d" formatted="false">Desliza desde arriba y toca Dictate &amp; Delegate para empezar; tócalo otra vez para parar. Android añade los iconos al final: desliza a la última página o toca el lápiz y arrastra Dictate &amp; Delegate al principio.</string>
     <string name="t_b93cda2e" formatted="false">OpenRouter · %1$s</string>
     <string name="t_b93d7431" formatted="false">Bluetooth solo para escuchar</string>
+    <string name="t_b98468cd" formatted="false">Sin captura: apaga y enciende la accesibilidad. Toca para abrirla.</string>
     <string name="t_b99de9e8" formatted="false">No hay ninguna clave de Anthropic configurada.</string>
     <string name="t_b9bde03c" formatted="false">Escuchando</string>
     <string name="t_ba9e20d4" formatted="false">El sonido ya no está. El texto hasta ese punto está en el historial.</string>
@@ -826,6 +829,7 @@
     <string name="t_d6d7613f" formatted="false">Tu plantilla</string>
     <string name="t_d736d92d" formatted="false">Aceptar</string>
     <string name="t_d8174ac1" formatted="false">Android lo ha rechazado (%1$d)</string>
+    <string name="t_d835f78a" formatted="false">Sin captura: en esta página puede haber una clave o contraseña.</string>
     <string name="t_d839c2bd" formatted="false">Android cerró la aplicación hacia las %1$s. Lo dicho hasta entonces está guardado.</string>
     <string name="t_d84148b6" formatted="false">Irá a %1$s en cuanto esté transcrita.</string>
     <string name="t_d8427f19" formatted="false">Tu clave de OpenRouter</string>

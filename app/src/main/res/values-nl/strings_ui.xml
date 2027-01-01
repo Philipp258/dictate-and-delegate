@@ -66,6 +66,7 @@
     <string name="t_0e83b3b8" formatted="false">Apparaat</string>
     <string name="t_0e8e2295" formatted="false">Kosten %1$s</string>
     <string name="t_0f3c6ed4" formatted="false">De cloud biedt dit niet aan (%1$s).</string>
+    <string name="t_1080e0ed" formatted="false">Geen screenshot: de app op het scherm blokkeert ze. Alleen die kan dat wijzigen.</string>
     <string name="t_111e611c" formatted="false">De dienst achter de cloud had een probleem.</string>
     <string name="t_11291bb3" formatted="false">de assistent</string>
     <string name="t_115acf0a" formatted="false">Geef eerst toegang tot de microfoon</string>
@@ -154,6 +155,7 @@
     <string name="t_2652688c" formatted="false">Microfoon</string>
     <string name="t_26643376" formatted="false">Controleren…</string>
     <string name="t_26f13420" formatted="false">Je instellingen hier worden vervangen door die in het bestand. Sjablonen en woorden komen bij die van jou. Sleutels, assistenten en je geschiedenis blijven zoals ze zijn.</string>
+    <string name="t_27047b69" formatted="false">Geen screenshot: toegankelijkheid staat uit. Tik om die aan te zetten.</string>
     <string name="t_271daf95" formatted="false">Er was een probleem bij de modelprovider (%1$s).</string>
     <string name="t_2727ebfc" formatted="false">De cloud is bezet. Probeer het zo meteen opnieuw.</string>
     <string name="t_272abb25" formatted="false">minder dan 0,1 credits</string>
@@ -713,6 +715,7 @@
     <string name="t_b92fed8d" formatted="false">Veeg omlaag vanaf de bovenkant van het scherm en tik op Dictate &amp; Delegate om te starten, tik nogmaals om te stoppen. Android plaatst nieuwe tegels achteraan: veeg naar links naar de laatste pagina, of tik op het potlood en sleep Dictate &amp; Delegate naar voren.</string>
     <string name="t_b93cda2e" formatted="false">OpenRouter · %1$s</string>
     <string name="t_b93d7431" formatted="false">Bluetooth alleen om te luisteren</string>
+    <string name="t_b98468cd" formatted="false">Geen screenshot: zet toegankelijkheid uit en weer aan. Tik om te openen.</string>
     <string name="t_b99de9e8" formatted="false">Geen Anthropic-sleutel ingesteld.</string>
     <string name="t_b9bde03c" formatted="false">Luistert</string>
     <string name="t_ba9e20d4" formatted="false">Het geluid is weg. De tekst tot dan toe staat in de geschiedenis.</string>
@@ -822,6 +825,7 @@
     <string name="t_d6d7613f" formatted="false">Je sjabloon</string>
     <string name="t_d736d92d" formatted="false">OK</string>
     <string name="t_d8174ac1" formatted="false">Android weigerde (%1$d)</string>
+    <string name="t_d835f78a" formatted="false">Geen screenshot: op deze pagina kan een sleutel of wachtwoord staan.</string>
     <string name="t_d839c2bd" formatted="false">Android heeft de app rond %1$s gesloten. Wat tot dan gezegd is, is bewaard.</string>
     <string name="t_d84148b6" formatted="false">Hij gaat naar %1$s zodra hij is uitgeschreven.</string>
     <string name="t_d8427f19" formatted="false">Je OpenRouter-sleutel</string>

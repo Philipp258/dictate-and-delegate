@@ -66,6 +66,7 @@
     <string name="t_0e83b3b8" formatted="false">Appareil</string>
     <string name="t_0e8e2295" formatted="false">Coût %1$s</string>
     <string name="t_0f3c6ed4" formatted="false">Le cloud ne propose pas cela (%1$s).</string>
+    <string name="t_1080e0ed" formatted="false">Pas de capture : l\'appli à l\'écran les bloque. Elle seule peut le changer.</string>
     <string name="t_111e611c" formatted="false">Le service derrière le cloud a rencontré un problème.</string>
     <string name="t_11291bb3" formatted="false">l’assistant</string>
     <string name="t_115acf0a" formatted="false">Autorise d\'abord le micro</string>
@@ -154,6 +155,7 @@
     <string name="t_2652688c" formatted="false">Microphone</string>
     <string name="t_26643376" formatted="false">Vérification…</string>
     <string name="t_26f13420" formatted="false">Tes réglages ici sont remplacés par ceux du fichier. Les modèles et les mots s\'ajoutent aux tiens. Les clés, les assistants et ton historique restent tels quels.</string>
+    <string name="t_27047b69" formatted="false">Pas de capture : l\'accessibilité est désactivée. Touche pour l\'activer.</string>
     <string name="t_271daf95" formatted="false">Le fournisseur du modèle a rencontré un problème (%1$s).</string>
     <string name="t_2727ebfc" formatted="false">Le cloud est occupé. Réessaie dans un instant.</string>
     <string name="t_272abb25" formatted="false">moins de 0,1 crédit</string>
@@ -716,6 +718,7 @@
     <string name="t_b92fed8d" formatted="false">Glisse vers le bas depuis le haut de l\'écran et touche Dictate &amp; Delegate pour démarrer, touche à nouveau pour arrêter. Android ajoute les nouvelles tuiles à la fin : glisse vers la gauche jusqu\'à la dernière page, ou touche le crayon et glisse Dictate &amp; Delegate vers l\'avant.</string>
     <string name="t_b93cda2e" formatted="false">OpenRouter · %1$s</string>
     <string name="t_b93d7431" formatted="false">Bluetooth pour l\'écoute seule</string>
+    <string name="t_b98468cd" formatted="false">Pas de capture : désactive puis réactive l\'accessibilité. Touche pour l\'ouvrir.</string>
     <string name="t_b99de9e8" formatted="false">Aucune clé Anthropic configurée.</string>
     <string name="t_b9bde03c" formatted="false">À l’écoute</string>
     <string name="t_ba9e20d4" formatted="false">Le son n\'existe plus. Le texte obtenu jusque-là est dans l\'historique.</string>
@@ -826,6 +829,7 @@
     <string name="t_d6d7613f" formatted="false">Ton modèle</string>
     <string name="t_d736d92d" formatted="false">OK</string>
     <string name="t_d8174ac1" formatted="false">Android a refusé (%1$d)</string>
+    <string name="t_d835f78a" formatted="false">Pas de capture : une clé ou un mot de passe peut être sur cette page.</string>
     <string name="t_d839c2bd" formatted="false">Android a fermé l\'application vers %1$s. Ce qui a été dit jusque-là est conservé.</string>
     <string name="t_d84148b6" formatted="false">Il part à %1$s dès qu\'il est transcrit.</string>
     <string name="t_d8427f19" formatted="false">Ta clé OpenRouter</string>

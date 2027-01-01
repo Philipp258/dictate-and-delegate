@@ -108,7 +108,7 @@ round. Keys and links aren't in it.
 - The computer's sound can be switched on and off at any time while recording, whether or not an assistant is chosen.
   On the phone, the button for the phone's sound is only there while no assistant is chosen: switch it on before
   choosing one; it stays on.
-- A screenshot is of the screen the pointer is on. On a Mac it needs macOS's permission for screen recording; on the phone, Accessibility. On Linux with Wayland the desktop asks each time which screen.
+- A screenshot is of the screen the pointer is on. On a Mac it needs macOS's permission for screen recording; on the phone, Accessibility. On Linux with Wayland the desktop asks each time which screen. On the phone, pages where a key, a password or a link is entered are in no screenshot; on the computer they are.
 - The small window's width is set at its sides, also folded; on the phone at the corner of the unfolded one.
 - Files are dropped on the window, chosen or pasted (the paper clip); there's no share menu to give the app something from.
 - While you speak over an answer, the Mac's own voice gets quieter and pauses like the others. The own voices of Android, Windows and Linux
