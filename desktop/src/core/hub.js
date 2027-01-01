@@ -82,6 +82,7 @@ class Hub extends EventEmitter {
     this.networkAt = 0;
     this.networks = 0; // How often it changed: the clock may be set back.
     /** How often stretches of a recording failed since the app's start, and those that are looked at again. */
+    this.askLater = new Set(); // Messages whose longest wait for their words is being timed.
     this.fillTries = new Map();
     this.fillWaits = new Set();
     /** The last try by itself of each recording since the app's start, { at, tries }: also when its note can't be saved (a full disk). */
@@ -603,7 +604,15 @@ class Hub extends EventEmitter {
   askOne(id, e, ask) {
     const { to, request } = ask, late = Date.now() - ask.at > flow.AUTO_MS;
     // A part of it is still being written down: it goes when that's there too (fill).
-    if (!late && this.chat(e).items.some((i) => i.who === 'GAP' && i.request === request && fs.existsSync(this.file(id, i.part)))) return;
+    if (!late && this.chat(e).items.some((i) => i.who === 'GAP' && i.request === request && fs.existsSync(this.file(id, i.part)))) {
+      // The next try can be hours away: when it has waited long enough, that is said then.
+      if (this.askLater.has(request)) return;
+      this.askLater.add(request);
+      return void this.later(Math.max(0, ask.at + flow.AUTO_MS - Date.now()) + 1000, () => {
+        this.askLater.delete(request);
+        this.ask(id);
+      });
+    }
     let now = null;
     this.change(id, (c) => {
       if (late) ChatSession.mark(c, request, 'FAILED', tr("It wasn't written down until now, so it didn't go by itself."));
@@ -972,7 +981,8 @@ class Hub extends EventEmitter {
       let of = c.items.filter((i) => person(i) && i.sent === 'NO' && !i.request && (!i.held || i.held === KEPT) && !blank(i.text));
       if (of.length && taken.length) of = c.items.filter((i) => of.includes(i) || (person(i) && !blank(i.text) && taken.includes(i.request)));
       if (!of.length) of = c.items.filter((i) => person(i) && !i.sound && !blank(i.text) && (i.request ? !stay.includes(i.request) : !i.held));
-      if (!of.length && !later) return;
+      const waits = (i) => (i.job || i.who === 'GAP') && (!i.held || i.held === KEPT) && (!i.request || taken.includes(i.request));
+      if (!of.length && !(later && (e.json.status === 'pending' || c.items.some(waits)))) return;
       request = next(id, c);
       for (const i of of) {
         if (!i.request && !i.dictated) i.dictated = request;

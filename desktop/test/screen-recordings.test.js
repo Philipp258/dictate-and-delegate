@@ -355,3 +355,34 @@ test('twoMessagesThatWaitedGoAsOneWithThePicturesOfBoth', async (t) => {
   assert.equal(f.files.length, 2);
   assert.equal(new Set(items().map((i) => i.request)).size, 1);
 });
+
+test('wordsThatCantBeWrittenDownHoldARecordingOnlySoLongAndThatIsSaid', async (t) => {
+  const { hub, service, rec, strip } = await waiting(t), timed = [], real = Date.now;
+  hub.fill = () => {}; // Its next try is hours away.
+  fs.mkdirSync(path.dirname(hub.file(CHAT, 0)), { recursive: true });
+  fs.writeFileSync(hub.file(CHAT, 0), Buffer.alloc(32));
+  hub.change(CHAT, (c) => c.add(new Item({ who: 'GAP', at: 2, from: 4000, to: 4500, held: rec.id })));
+  hub.later = (ms, fn) => timed.push([ms, fn]);
+  hub.sendScreen(CHAT);
+  hub.ask(CHAT);
+  hub.ask(CHAT);
+  const mine = timed.filter(([ms]) => ms > 60_000);
+  assert.equal(mine.length, 1);
+  t.after(() => (Date.now = real));
+  Date.now = () => real() + mine[0][0];
+  mine[0][1]();
+  assert.ok(strip() && strip().failed, 'yours to send or delete again');
+  assert.equal(service.of('said').length, 0);
+});
+
+test('aClickWithNothingToGiveLeavesNothingBehind', async (t) => {
+  const { ctx, hub, rec } = await waiting(t);
+  hub.fill = () => {};
+  fs.mkdirSync(path.dirname(hub.file(CHAT, 0)), { recursive: true });
+  fs.writeFileSync(hub.file(CHAT, 0), Buffer.alloc(32));
+  hub.fillingNow.add(`${CHAT}/0/4000`);
+  hub.change(CHAT, (c) => c.add(new Item({ who: 'GAP', at: 2, from: 4000, to: 4500, held: rec.id })));
+  hub.sendScreen(CHAT);
+  hub.give(CHAT, 0);
+  assert.equal(ctx.history.get(CHAT).json.chatAsks.length, 1);
+});

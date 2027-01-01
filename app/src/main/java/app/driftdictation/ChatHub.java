@@ -1424,12 +1424,24 @@ final class ChatHub {
     if (e != null) for (JSONObject ask : asks(e.json)) ask(id, e, ask);
   }
 
+  private final Set<String> askLater = new HashSet<>();
+
   private void ask(String id, HistoryEntry e, JSONObject ask) {
     int to = ask.optInt("to", Chat.NOBODY);
     String request = ask.optString("request");
     boolean late = System.currentTimeMillis() - ask.optLong("at") > NoteFlow.AUTO_MS;
     // A part of it is still being written down: it goes when that's there too (fill).
-    if (!late) for (Chat.Item i : chat(e).items) if (i.who == Chat.Who.GAP && i.request.equals(request) && file(id, i.part).exists()) return;
+    if (!late)
+      for (Chat.Item i : chat(e).items)
+        if (i.who == Chat.Who.GAP && i.request.equals(request) && file(id, i.part).exists()) {
+          // The next try can be hours away: when it has waited long enough, that is said then.
+          if (askLater.add(request))
+            later(Math.max(0, ask.optLong("at") + NoteFlow.AUTO_MS - System.currentTimeMillis()) + 1000, () -> {
+              askLater.remove(request);
+              ask(id);
+            });
+          return;
+        }
     Chat[] now = {null};
     change(
         id,
