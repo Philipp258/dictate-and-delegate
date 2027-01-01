@@ -37,6 +37,7 @@ While you talk with an assistant, the button that expands the window has a third
 | **Microphone and sound** | What it hears. Tap to hear what the phone plays too, a video or a video call (not phone or WhatsApp calls, Android keeps those to itself). Android asks each time. |
 | **Globe** | Translation on or off, also while an assistant is chosen |
 | **Camera** | A screenshot for what you send next, see [Attachments](#attachments). In the small window and the bar. |
+| **Screen with a dot** | Records the screen for your assistant, see [Attachments](#attachments). Beside the camera, when a connected assistant takes such recordings. |
 | **Robots** | Your assistants. Tap one and it joins the chat. |
 | **✕** | Ends the recording. It stays in the history and goes to nobody. |
 
@@ -96,6 +97,10 @@ The app records all the same and says so. What was said is written down once the
 **Screenshots.** While you record, the camera button in the small window or the bar takes a picture of what is on the screen, without the window itself. Each tap takes one, up to 12 attachments at once; the number on the button says how many go along. They go with what you send next: Send, the send word or Stop, also while answers are read aloud. Tap the line "Screenshot added" to see or remove one; later the list is behind the paper clip of the expanded window. On the phone it needs the Accessibility permission, the same as Insert. On a Mac, macOS asks to allow screen recording at the first one, and lets the app use it after you quit and open it again. Some apps (banking, for example) allow no screenshots; the window then says so.
 
 A picture that doesn't get through doesn't hold back your words: they go without it, the assistant is told which one is missing, and the window says so. It then waits and goes along with what you say next in the same recording. A message waits for its pictures at most 45 seconds, and says so after a moment. A screenshot needs words: with none, Send, the send word and Stop say so, and it goes to nobody. It never goes along in another recording.
+
+**Recording the screen.** The button beside the camera records what the screen shows, while you record or are in a call. Android asks each time. A red dot and the time stand in the row meanwhile, and the same button ends it. Then there is one line: "Screen recording", how long it is, **Delete** and **Send**. Nothing else sends it: not the send word, not sending by itself, not Stop. What you say while the screen is recorded stays with it and goes when you tap its Send; the call goes on meanwhile. Delete removes the video; your words stay in the chat, unsent. If you don't decide, it waits in the recording, and the history says so.
+
+The video has no sound, at most 10 minutes and 85 MB; at the limit only the recording of the screen ends, and its line stands there. It also ends when you lock the phone, as Android then stops the sharing; what there is by then is kept, also when Android closes the app. The small window is a black place in it, and so are apps that allow no screenshots. Turn the phone and the picture gets smaller, with black beside it. If it doesn't get there, both your words and the video wait: the line is back, with the reason at your message. What an assistant answered is removed from the phone a day later.
 
 ## History
 

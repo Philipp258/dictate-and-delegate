@@ -210,12 +210,18 @@ final class ChatPlaces extends LinearLayout {
     return said == null ? null : new Line(Markdown.plain(said.text).replaceAll("\\s+", " "), look.over(Robots.color(getContext(), said.number)), this::toChat);
   }
 
+  /** It goes along with a recording of the screen. */
+  private static boolean ofScreen(Chat c, Chat.Item item) {
+    for (Chat.Item i : c.items) if (i.videoMs > 0 && i.request.equals(item.request)) return true;
+    return false;
+  }
+
   /** How a message stands that has no answer. */
   Line state(ChatHub.Shown s, Chat.Item item) {
     String who = hub.name(item.handedTo);
     return switch (item.sent) {
-      case SENDING -> new Line(s.writing() ? tr("Writing it down, then it goes to %1$s", who) : item.why.isEmpty() ? tr("On its way to %1$s…", who) : tr("Goes to %1$s by itself: %2$s", who, item.why), look.muted(), null);
-      case THERE -> new Line(item.why.isEmpty() ? tr("%1$s is answering…", who) : tr("%1$s waits: %2$s", who, item.why), look.muted(), null);
+      case SENDING -> ofScreen(s.chat(), item) && !item.why.isEmpty() ? new Line(ChatView.sentence(item.why), look.muted(), null) : new Line(s.writing() ? tr("Writing it down, then it goes to %1$s", who) : item.why.isEmpty() ? tr("On its way to %1$s…", who) : tr("Goes to %1$s by itself: %2$s", who, item.why), look.muted(), null);
+      case THERE -> ofScreen(s.chat(), item) && !item.why.isEmpty() ? new Line(ChatView.sentence(item.why), look.muted(), null) : new Line(item.why.isEmpty() ? tr("%1$s is answering…", who) : tr("%1$s waits: %2$s", who, item.why), look.muted(), null);
       case FAILED -> new Line(tr("%1$s: %2$s Tap to try again.", who, ChatView.sentence(item.why)), look.bad(), () -> hub.sendAgain(s.id(), item.request));
       default -> null;
     };

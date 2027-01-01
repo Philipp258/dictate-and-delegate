@@ -40,6 +40,8 @@ final class FakeLink implements Closeable {
   String box = "box-1", name = "Ada", open = "https://example.org/chat", key = KEY;
   /** What a file is answered with instead, 0 for as it should be. */
   volatile int fileStatus;
+  /** The same for one that is brought, and how often one was. */
+  volatile int uploadStatus, uploads;
   /** Not empty: the key is an invitation; this one comes with the welcome and, once used, is the only one. */
   volatile String newKey = "";
   JSONArray accepts = new JSONArray().put("files").put("report").put("data").put("meeting");
@@ -229,6 +231,11 @@ final class FakeLink implements Closeable {
       }
       if (request[0].equals("PUT") && request[1].startsWith("/v1/files/")) {
         byte[] body = bytes(in, Integer.parseInt(h.get("Content-Length")));
+        uploads++;
+        if (uploadStatus > 0) {
+          out.write(("HTTP/1.1 " + uploadStatus + " x\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+          return;
+        }
         synchronized (this) {
           files.put(request[1].substring(10), body);
         }

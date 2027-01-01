@@ -717,7 +717,8 @@ final class ChatView extends FrameLayout {
         l.gravity = me ? Gravity.END : Gravity.START;
         column.addView(f, l);
       }
-      if (i.sent == Chat.Sent.SENDING) text = i.why.isEmpty() ? tr("On its way to %1$s…", hub.name(i.handedTo)) : tr("Goes to %1$s by itself: %2$s", hub.name(i.handedTo), i.why);
+      if ((i.sent == Chat.Sent.SENDING || i.sent == Chat.Sent.THERE) && i.videoMs > 0 && !i.why.isEmpty()) text = sentence(i.why); // How far its video is, and what became of it there.
+      else if (i.sent == Chat.Sent.SENDING) text = i.why.isEmpty() ? tr("On its way to %1$s…", hub.name(i.handedTo)) : tr("Goes to %1$s by itself: %2$s", hub.name(i.handedTo), i.why);
       if (i.sent == Chat.Sent.FAILED) {
         text = tr("%1$s: %2$s Tap to try again.", hub.name(i.handedTo), sentence(i.why));
         bad = true;

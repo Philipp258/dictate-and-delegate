@@ -634,6 +634,84 @@ public class ScreensTest {
     new Attachments(app).clearPending();
   }
 
+  /** The button, the screen being recorded, and the recording that waits for Delete or Send. */
+  @Test
+  @Config(qualifiers = "w412dp-h892dp-night-420dpi")
+  public void screenRecording() throws Exception {
+    screenRecording("32-");
+  }
+
+  @Test
+  @Config(qualifiers = "de-w412dp-h892dp-night-420dpi")
+  public void screenRecordingGerman() throws Exception {
+    RuntimeEnvironment.setFontScale(1.3f); // Nothing may be cut off.
+    screenRecording("32-de-");
+  }
+
+  private void screenRecording(String name) throws Exception {
+    cloud();
+    prefs.edit().putString(Link.HOST, "example.org").putString(Link.NAME, "Robin").putString(Link.ACCEPTS, "files recording").putString(Assistants.key(1, Link.HOST), "two.example.org").putString(Assistants.key(1, Link.NAME), "Kim").putString(Assistants.key(1, Link.ACCEPTS), "files recording").commit();
+    stage = Robolectric.buildActivity(Activity.class).setup().get();
+    java.lang.reflect.Field un = Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsafe");
+    un.setAccessible(true);
+    for (String x : new String[] {"button", "going", "waits", "cut", "choose", "none", "stopped"}) {
+      ScreenVideo.deleteAll(app);
+      ChatHub hub = ChatHub.get(app);
+      Chat c = new Chat();
+      said(c, "How long do I boil eggs so the yolk stays soft?", 0, "a");
+      made(c, 0, "a", "", "About six minutes from the moment the water boils, seven for large eggs.").heard = Chat.HEARD;
+      ScreenVideo v = null;
+      if (!x.equals("button")) {
+        v = ScreenVideo.create(app, "x", 0, System.currentTimeMillis());
+        v.began(0);
+        Chat.Item i = said(c, "Here, this order: the price in the second line is the old one.", Chat.NOBODY, "");
+        i.video = v.id;
+        i.kept = true;
+      }
+      if (x.equals("going")) {
+        ChatHub.Recording r = (ChatHub.Recording) un.getType().getMethod("allocateInstance", Class.class).invoke(un.get(null), ChatHub.Recording.class);
+        for (java.lang.reflect.Field f : ChatHub.Recording.class.getDeclaredFields())
+          if (f.getType() == String.class && !java.lang.reflect.Modifier.isStatic(f.getModifiers())) {
+            f.setAccessible(true);
+            f.set(r, "");
+          }
+        r.screen = v;
+        r.screenMs = () -> 72_000L;
+        hub.now = r;
+      } else if (v != null) {
+        java.nio.file.Files.write(v.pictures().toPath(), new byte[2]);
+        java.nio.file.Files.write(v.list().toPath(), ScreenVideo.entry(0, 2, 1));
+        v.over(x.equals("cut") ? tr("Android stopped the sharing (the screen locked, or it was stopped from the status bar).") : "", 72_000);
+      }
+      if (x.equals("none")) prefs.edit().putString(Link.ACCEPTS, "files").putString(Assistants.key(1, Link.ACCEPTS), "files").commit();
+      else prefs.edit().putString(Link.ACCEPTS, "files recording").putString(Assistants.key(1, Link.ACCEPTS), "files recording").commit();
+      for (int wide : new int[] {400, 348})
+        for (boolean bar : new boolean[] {false, true}) {
+          ChatHub.Shown s = x.equals("stopped") ? new ChatHub.Shown("x", c, null, false, "", "", false, 84_000, over(c).entry()) : live(c, "", 0, x.equals("choose") ? Chat.NOBODY : 0);
+          ChatPanel p = new ChatPanel(app, hub);
+          View w = p.look(s, false, bar);
+          android.widget.FrameLayout under = new android.widget.FrameLayout(stage);
+          under.addView(w, new android.widget.FrameLayout.LayoutParams(Math.round(wide * 2.625f), Math.round(((bar ? 52 : 158) + (x.equals("button") || x.equals("going") ? 0 : ScreenLine.HIGH)) * 2.625f)));
+          stage.setContentView(under);
+          idle(700);
+          if (x.equals("choose")) {
+            tap(w, tr("Send"));
+            p.look(s, false, bar);
+            idle(700);
+          }
+          shoot(w, name + x + (bar ? "-bar" : "") + (wide == 348 ? "-narrow" : ""));
+        }
+      hub.now = null;
+    }
+    ScreenVideo.deleteAll(app);
+  }
+
+  private static boolean tap(View v, String text) {
+    if (v instanceof android.widget.TextView t && t.getText().toString().equals(text) && t.hasOnClickListeners()) return t.performClick();
+    if (v instanceof android.view.ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) if (tap(g.getChildAt(i), text)) return true;
+    return false;
+  }
+
   @Test
   @Config(qualifiers = "w412dp-h892dp-night-420dpi")
   public void whole() throws Exception {

@@ -33,7 +33,7 @@ import org.json.JSONObject;
 final class ScreenVideo {
   enum State {
     RECORDING,
-    /** For your Delete or Send. */
+    /** For your Delete or Send; also when its message didn't get there (request). */
     WAITS,
     /** It belongs to a message. */
     SENT
@@ -42,7 +42,7 @@ final class ScreenVideo {
   /** The other side takes files up to 90 MB; no longer than this. */
   static final long MAX_BYTES = 85_000_000, MAX_MS = 10 * 60_000;
   static final String TYPE = "video/mp4";
-  private static final long KEPT_MS = 86_400_000;
+  private static final long DAY_MS = 86_400_000;
 
   final String id;
   private final File dir;
@@ -116,8 +116,25 @@ final class ScreenVideo {
 
   /** The one that goes along with this message, null none (any more). */
   static synchronized ScreenVideo sent(Context c, String request) {
-    for (ScreenVideo v : all(c).values()) if (v.state() == State.SENT && v.about.optString("request").equals(request)) return v;
+    if (!request.isEmpty()) for (ScreenVideo v : all(c).values()) if (v.request().equals(request)) return v;
     return null;
+  }
+
+  /** The app's start: those whose message failed, or isn't there, wait again. message: how it stands, null there is none. */
+  static void strays(Context c, java.util.function.Function<ScreenVideo, Chat.Sent> message) {
+    List<ScreenVideo> all;
+    synchronized (ScreenVideo.class) {
+      all = new ArrayList<>(all(c).values());
+    }
+    for (ScreenVideo v : all) {
+      if (v.state() != State.SENT || v.there()) continue;
+      Chat.Sent how = message.apply(v);
+      try {
+        if (how == null || how == Chat.Sent.FAILED) v.back(how != null);
+      } catch (IOException ex) {
+        NetLog.event("screen recording: it couldn't be settled: " + ex.getMessage(), "", "", "", "");
+      }
+    }
   }
 
   /** While which recording of the screen (its ID) this stretch of the chat's sound was said, "" none. */
@@ -150,9 +167,9 @@ final class ScreenVideo {
     return cut;
   }
 
-  /** What went is there for another try for a day. What waits for you stays. */
+  /** What got there is kept for another try: a day once it's answered, a week without. What waits for you stays. */
   private static synchronized void letGo(Context c) {
-    for (ScreenVideo v : new ArrayList<>(all(c).values())) if (v.state() == State.SENT && System.currentTimeMillis() - v.at() > KEPT_MS) v.delete();
+    for (ScreenVideo v : new ArrayList<>(all(c).values())) if (v.there() && System.currentTimeMillis() > v.number("until", 0)) v.delete();
   }
 
   static synchronized void deleteChat(Context c, String chat) {
@@ -180,6 +197,11 @@ final class ScreenVideo {
   /** Why it ended, "" when you ended it. */
   String why() {
     return read(about, "why");
+  }
+
+  /** The message it goes along with, or went and didn't get there; "" none. */
+  String request() {
+    return read(about, "request");
   }
 
   State state() {
@@ -270,7 +292,29 @@ final class ScreenVideo {
 
   /** It belongs to this message from now on; also when that is sent once more as another one. */
   void send(String request) throws IOException {
-    change(o -> o.put("state", State.SENT.name()).put("request", request));
+    change(o -> {
+      o.put("state", State.SENT.name()).put("request", request);
+      o.remove("until");
+    });
+  }
+
+  /** Its message got there. */
+  void there(boolean answered) throws IOException {
+    long until = System.currentTimeMillis() + (answered ? DAY_MS : 7 * DAY_MS);
+    change(o -> o.put("until", until));
+  }
+
+  private boolean there() {
+    return state() == State.SENT && number("until", 0) > 0;
+  }
+
+  /** Its message didn't get there, or (of: false) there is none: it waits for you again. */
+  void back(boolean of) throws IOException {
+    change(o -> {
+      o.put("state", State.WAITS.name());
+      o.remove("until");
+      if (!of) o.remove("request");
+    });
   }
 
   void delete() {

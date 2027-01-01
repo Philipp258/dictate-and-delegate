@@ -870,7 +870,7 @@ final class Link implements LinkClient.Listener {
 
   @Override
   public void state(String to, String what, String why) {
-    String away = what.equals("waiting") ? (why.isEmpty() ? tr("no answer") : why) : "";
+    String away = what.equals("waiting") && why.isEmpty() ? tr("no answer") : why; // With what is there: what went wrong with its screen recording.
     if (chats().knows(to)) chats().sent(ChatHub.chatOf(to), to, Chat.Sent.THERE, away);
     else settings(context).edit().putLong("historyRevision", System.nanoTime()).apply(); // Its note says that it waits.
   }

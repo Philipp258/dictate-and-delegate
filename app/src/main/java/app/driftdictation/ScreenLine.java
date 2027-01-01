@@ -39,7 +39,7 @@ final class ScreenLine extends LinearLayout {
     ChatHub.Recording r = hub.now;
     boolean sending = s.live() && r != null && r.id.equals(s.id()) && r.session.sendingScreen().equals(v.id);
     java.util.List<Integer> to = hub.screenTo(s);
-    String key = v.id + v.ms() + sending + to + choosing + s.writing() + (s.live() && s.view().phase() != ChatSession.Phase.RECORDING);
+    String key = v.id + v.ms() + v.request() + sending + to + choosing + s.writing() + (s.live() && s.view().phase() != ChatSession.Phase.RECORDING);
     if (key.equals(built)) return true;
     built = key;
     removeAllViews();
@@ -51,7 +51,7 @@ final class ScreenLine extends LinearLayout {
     what.setSingleLine(true);
     what.setEllipsize(TextUtils.TruncateAt.END);
     about.addView(what);
-    String why = to.isEmpty() ? tr("No connected assistant takes screen recordings. It stays here.") : v.why();
+    String why = to.isEmpty() ? tr("No connected assistant takes screen recordings. It stays here.") : v.request().isEmpty() ? v.why() : tr("not sent");
     if (!why.isEmpty() && !ask) {
       TextView t = ui.text(why, 11.5f, look.muted());
       t.setMaxLines(2);

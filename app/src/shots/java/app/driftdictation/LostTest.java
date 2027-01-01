@@ -931,6 +931,217 @@ public class LostTest {
     over();
   }
 
+  // ------------------------------------------------------------------ the recording of the screen
+
+  FakeLink link;
+
+  /** Ada, who takes recordings of the screen. */
+  void ada() throws Exception {
+    link = new FakeLink();
+    link.accepts.put("recording");
+    Throwable[] no = {null};
+    Thread t = new Thread(() -> {
+      try {
+        Link.connect(app, 0, link.link());
+      } catch (Throwable ex) {
+        no[0] = ex;
+      }
+    });
+    t.start();
+    until("connected", 15000, () -> !t.isAlive());
+    if (no[0] != null) throw new AssertionError(no[0]);
+  }
+
+  void noAda() throws Exception {
+    Link.forget(app, 0);
+    link.close();
+  }
+
+  /** What the encoder would write, by hand: a picture every half second. */
+  ScreenVideo screen() throws Exception {
+    ChatHub.Recording r = hub.now;
+    ScreenVideo v = ScreenVideo.create(app, r.id, r.part, System.currentTimeMillis());
+    android.media.MediaFormat f = android.media.MediaFormat.createVideoFormat("video/avc", 1080, 2424);
+    f.setByteBuffer("csd-0", java.nio.ByteBuffer.wrap(new byte[] {0, 0, 0, 1, 103}));
+    f.setByteBuffer("csd-1", java.nio.ByteBuffer.wrap(new byte[] {0, 0, 0, 1, 104}));
+    v.format(f);
+    picture(v, 0);
+    r.screen = v;
+    hub.screenBegan(r, v, r.ms());
+    return v;
+  }
+
+  void picture(ScreenVideo v, long ms) throws IOException {
+    Files.write(v.pictures().toPath(), new byte[1000], java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+    Files.write(v.list().toPath(), ScreenVideo.entry(5_000_000 + ms * 1000, 1000, ms == 0 ? 1 : 0), java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+  }
+
+  void screenStops(ScreenVideo v) throws Exception {
+    ChatHub.Recording r = hub.now;
+    v.over("", r.ms() - v.sound());
+    hub.screenOver(r, v, "");
+    r.screen = null;
+    pump(300);
+  }
+
+  String sent(String id) {
+    StringBuilder b = new StringBuilder();
+    for (Chat.Item i : hub.of(id).chat().items) if (i.person()) b.append("'" + i.text + "' " + i.sent + (i.kept ? " kept" : "") + "; ");
+    return b.toString();
+  }
+
+  @Test
+  public void aScreenRecordingGoesOnlyWithItsOwnSend() throws Exception {
+    ada();
+    try {
+      String id = begin(0, "");
+      say("Before the screen.", "");
+      ScreenVideo v = screen();
+      pump(1200);
+      say("Here, this order.", "");
+      screenStops(v);
+      hub.now.session.send();
+      until("what was said before goes", 8000, () -> link.taken("said").size() == 1);
+      assertEquals("Before the screen.", link.taken("said").get(0).getString("text"));
+      assertEquals(0, link.uploads);
+      hub.now.session.send();
+      pump(1500);
+      assertEquals("nothing else does", 1, link.taken("said").size());
+      assertSame(v, ScreenVideo.waiting(app, id));
+      hub.sendScreen(id, 0);
+      until("with its video", 15000, () -> link.taken("said").size() == 2);
+      JSONObject said = link.taken("said").get(1), file = said.getJSONArray("files").getJSONObject(0), rec = file.getJSONObject("recording");
+      assertEquals("Here, this order.", said.getString("text"));
+      assertEquals("video/mp4", file.getString("type"));
+      assertTrue(file.getString("name"), file.getString("name").matches("Screen recording \\d\\d-\\d\\d-\\d\\d\\.mp4"));
+      assertTrue(link.files.containsKey(file.getString("file")));
+      assertEquals(v.ms(), rec.getLong("ms"));
+      assertEquals(1, rec.getJSONArray("words").length());
+      assertEquals("Here, this order.", rec.getJSONArray("words").getJSONObject(0).getString("text"));
+      long at = rec.getJSONArray("words").getJSONObject(0).getLong("at");
+      assertTrue("at " + at, at >= 0 && at <= v.ms());
+      assertNull(ScreenVideo.waiting(app, id));
+      assertNotNull("the call goes on", hub.now);
+      hub.stop("");
+      over();
+    } finally {
+      noAda();
+    }
+  }
+
+  @Test
+  public void aScreenRecordingWaitsAfterStopAlsoWithoutAWord() throws Exception {
+    ada();
+    try {
+      String id = begin(0, "");
+      ScreenVideo v = screen();
+      pump(1000);
+      screenStops(v);
+      hub.stop("");
+      over();
+      pump(1500);
+      assertEquals(0, link.taken("said").size());
+      assertSame(v, ScreenVideo.waiting(app, id));
+      hub.sendScreen(id, 0);
+      hub.sendScreen(id, 0); // Tapped twice.
+      until("it goes", 15000, () -> link.taken("said").size() == 1);
+      pump(1000);
+      assertEquals(1, link.taken("said").size());
+      JSONObject rec = link.taken("said").get(0).getJSONArray("files").getJSONObject(0).getJSONObject("recording");
+      assertEquals(FROM_SOUND + " or nothing", true, rec.getJSONArray("words").length() <= 1);
+    } finally {
+      noAda();
+    }
+  }
+
+  @Test
+  public void killedWhileTheScreenIsRecorded() throws Exception {
+    ada();
+    try {
+      String id = begin(0, "");
+      say("Before the screen.", "");
+      ScreenVideo v = screen();
+      pump(600);
+      say("Here, this order.", "and that one");
+      picture(v, 1500);
+      kill();
+      Field f = ScreenVideo.class.getDeclaredField("loaded");
+      f.setAccessible(true);
+      f.set(null, "");
+      restart();
+      hub.recover();
+      until("written down", 9000, () -> status(id).equals("complete") && text(id).contains(FROM_SOUND));
+      ScreenVideo there = ScreenVideo.waiting(app, id);
+      assertNotNull(there);
+      assertEquals(1500, there.ms());
+      assertFalse(there.why().isEmpty());
+      pump(1000);
+      assertEquals("nothing goes by itself", 0, link.taken("said").size());
+      assertTrue(sent(id), sent(id).contains("'Here, this order.' NO kept"));
+      hub.deleteScreen(id);
+      pump(300);
+      assertNull(ScreenVideo.waiting(app, id));
+      assertEquals(0, new File(app.getNoBackupFilesDir(), "screen").list().length);
+      assertTrue("your words stay", text(id).contains("Here, this order."));
+      assertTrue(sent(id), sent(id).contains("'Here, this order.' NO kept"));
+    } finally {
+      noAda();
+    }
+  }
+
+  @Test
+  public void aScreenRecordingThatIsntTakenWaitsAgain() throws Exception {
+    ada();
+    try {
+      String id = begin(0, "");
+      ScreenVideo v = screen();
+      pump(600);
+      say("Here, this order.", "");
+      screenStops(v);
+      link.uploadStatus = 413;
+      hub.sendScreen(id, 0);
+      until("it says so", 15000, () -> sent(id).contains("FAILED"));
+      assertSame("it's back", v, ScreenVideo.waiting(app, id));
+      assertEquals("not without its video", 0, link.taken("said").size());
+      assertEquals(1, link.uploads);
+      link.uploadStatus = 503; // That passes: it's tried again by itself.
+      hub.sendScreen(id, 0);
+      until("again", 20000, () -> link.uploads >= 3);
+      link.uploadStatus = 0;
+      until("it goes", 30000, () -> link.taken("said").size() == 1);
+      assertEquals("Here, this order.", link.taken("said").get(0).getString("text"));
+      assertNull(ScreenVideo.waiting(app, id));
+      hub.stop("");
+      over();
+    } finally {
+      noAda();
+    }
+  }
+
+  @Test
+  public void aScreenRecordingThatFailedIsDeleted() throws Exception {
+    ada();
+    try {
+      String id = begin(0, "");
+      ScreenVideo v = screen();
+      pump(600);
+      say("Here, this order.", "");
+      screenStops(v);
+      hub.stop("");
+      over();
+      until("saved", 8000, () -> status(id).equals("complete"));
+      link.uploadStatus = 413;
+      hub.sendScreen(id, 0);
+      until("it says so", 15000, () -> sent(id).contains("FAILED"));
+      hub.deleteScreen(id);
+      pump(500);
+      assertNull(ScreenVideo.get(app, v.id));
+      assertTrue(sent(id), sent(id).contains("'Here, this order.' NO kept") && !sent(id).contains("FAILED"));
+    } finally {
+      noAda();
+    }
+  }
+
   // ------------------------------------------------------------------ the bar without the text
 
   ChatPanel panel() throws Exception {

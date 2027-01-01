@@ -1418,6 +1418,7 @@ final class ChatHub {
           if (late) ChatSession.mark(c, request, Chat.Sent.FAILED, tr("It wasn't written down until now, so it didn't go by itself."));
           now[0] = c.copy();
         });
+    if (late) video(request, Chat.Sent.FAILED);
     if (late || now[0] == null) return;
     List<Chat.Item> of = new ArrayList<>();
     for (Chat.Item i : now[0].items) if (i.person() && i.request.equals(request)) of.add(i);
@@ -1567,7 +1568,23 @@ final class ChatHub {
     if (v == null || r != null && r.session.sendingScreen().equals(v.id)) return;
     boolean words = false;
     Shown s = of(id);
-    if (s != null) for (Chat.Item i : s.chat().items) words |= i.video.equals(v.id);
+    if (s != null) for (Chat.Item i : s.chat().items) words |= i.person() && !i.sound && (i.video.equals(v.id) || !v.request().isEmpty() && i.request.equals(v.request()));
+    // Its message didn't get there: what you said in it stays as never sent.
+    String failed = v.request();
+    if (!failed.isEmpty())
+      change(id, c -> {
+        c.items.removeIf(i -> i.request.equals(failed) && i.sound && i.video.equals(v.id));
+        for (Chat.Item i : c.items)
+          if (i.person() && i.request.equals(failed)) {
+            i.request = "";
+            i.handedTo = Chat.NOBODY;
+            i.sent = Chat.Sent.NO;
+            i.why = "";
+            i.video = v.id;
+            i.videoMs = 0;
+            i.kept = true;
+          }
+      });
     v.delete();
     cancel(id);
     log("chat: a screen recording was deleted");
@@ -1580,6 +1597,11 @@ final class ChatHub {
     ScreenVideo v = ScreenVideo.waiting(app, id);
     if (v == null) return;
     cancel(id);
+    Shown s = of(id);
+    if (!v.request().isEmpty() && s != null && s.chat().items.stream().anyMatch(i -> i.request.equals(v.request()))) {
+      sendAgain(id, v.request(), to);
+      return;
+    }
     Recording r = now;
     if (r == null || !r.id.equals(id) || r.stopped) {
       give(id, to, 0, v.id);
@@ -1904,6 +1926,11 @@ final class ChatHub {
 
   /** A message that didn't get there, or got no answer: once more, as a new one. */
   void sendAgain(String id, String request) {
+    sendAgain(id, request, Chat.NOBODY);
+  }
+
+  /** other: to this one instead; NOBODY: to the same. */
+  private void sendAgain(String id, String request, int other) {
     run(
         () -> {
           Shown s = of(id);
@@ -1911,7 +1938,7 @@ final class ChatHub {
           List<Chat.Item> of = new ArrayList<>();
           for (Chat.Item i : s.chat().items) if (i.person() && i.request.equals(request)) of.add(i);
           if (of.isEmpty() || of.get(0).sent != Chat.Sent.FAILED) return;
-          int to = of.get(0).handedTo;
+          int to = other == Chat.NOBODY ? of.get(0).handedTo : other;
           String again = next(id, s.chat()), text = Chat.words(of);
           ScreenVideo video = ScreenVideo.sent(app, request);
           boolean had = of.stream().anyMatch(i -> i.videoMs > 0);
@@ -1998,11 +2025,24 @@ final class ChatHub {
   void sent(String id, String request, Chat.Sent state, String why) {
     run(
         () -> {
+          video(request, state);
           Recording r = now;
           if (r != null && r.id.equals(id) && !r.over) r.session.sent(request, state, why);
           else change(id, c -> ChatSession.mark(c, request, state, why));
           if (state == Chat.Sent.FAILED && !seenNow.contains(id)) problem(id, tr("Not sent or not answered"), why);
         });
+  }
+
+  /** The recording of the screen that goes along with it: for your Delete or Send again when it failed. */
+  private void video(String request, Chat.Sent state) {
+    ScreenVideo v = state == Chat.Sent.SENDING ? null : ScreenVideo.sent(app, request);
+    if (v == null) return;
+    try {
+      if (state == Chat.Sent.FAILED) v.back(true);
+      else if (v.state() == ScreenVideo.State.SENT) v.there(state == Chat.Sent.ANSWERED);
+    } catch (IOException ex) {
+      log("chat: how it stands with a screen recording couldn't be noted: " + ex.getMessage());
+    }
   }
 
   /** The window goes away by itself, and a message in it didn't get there: that isn't lost sight of. */
@@ -2494,6 +2534,11 @@ final class ChatHub {
           writeOn();
           settleMessages();
           fillAll();
+          ScreenVideo.strays(app, v -> {
+            Shown s = of(v.chat());
+            if (s != null) for (Chat.Item i : s.chat().items) if (i.person() && i.request.equals(v.request())) return i.sent;
+            return null;
+          });
         });
   }
 
