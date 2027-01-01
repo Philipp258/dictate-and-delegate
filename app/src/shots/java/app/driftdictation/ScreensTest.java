@@ -172,6 +172,7 @@ public class ScreensTest {
     }
     org.junit.Assert.assertTrue(says(a.getWindow().getDecorView(), so));
     String current = tr("%1$s · up to date", BuildConfig.VERSION_NAME);
+    prefs.edit().remove("updateChecked").remove("updateRelease").commit(); // The app asks by itself as it starts.
     a.show("general");
     org.junit.Assert.assertFalse(says(a.getWindow().getDecorView(), current));
     prefs.edit().putLong("updateChecked", System.currentTimeMillis()).commit();
