@@ -696,7 +696,7 @@
     <string name="t_b92fed8d" formatted="false">Desliza desde arriba y toca Dictate &amp; Delegate para empezar; tócalo otra vez para parar. Android añade los iconos al final: desliza a la última página o toca el lápiz y arrastra Dictate &amp; Delegate al principio.</string>
     <string name="t_b93cda2e" formatted="false">OpenRouter · %1$s</string>
     <string name="t_b93d7431" formatted="false">Bluetooth solo para escuchar</string>
-    <string name="t_b98468cd" formatted="false">Sin captura: desactiva y vuelve a activar la accesibilidad. Toca para abrirla.</string>
+    <string name="t_b98468cd" formatted="false">Sin captura: apaga y enciende la accesibilidad. Toca para abrirla.</string>
     <string name="t_b99de9e8" formatted="false">No hay ninguna clave de Anthropic configurada.</string>
     <string name="t_b9bde03c" formatted="false">Escuchando</string>
     <string name="t_ba9e20d4" formatted="false">El sonido ya no está. El texto hasta ese punto está en el historial.</string>
