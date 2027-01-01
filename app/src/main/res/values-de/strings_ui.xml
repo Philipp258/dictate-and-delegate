@@ -267,6 +267,7 @@
     <string name="t_45d08313" formatted="false">OpenRouter konnte diese Anfrage nicht ausführen (HTTP %1$d).</string>
     <string name="t_46e4fba1" formatted="false">%1$d s</string>
     <string name="t_477837bd" formatted="false">Konto löschen?</string>
+    <string name="t_47aa26ff" formatted="false">Bild nicht gesendet</string>
     <string name="t_47fbe122" formatted="false">Seit diesem Update erreicht die App ihn über einen Link. Füg deinen ein, um weiterzumachen.</string>
     <string name="t_47fbfb16" formatted="false">Ändern</string>
     <string name="t_48b31da3" formatted="false">Das Update konnte nicht installiert werden: %1$s</string>
@@ -660,7 +661,6 @@
     <string name="t_b0ad5840" formatted="false">Noch keine Vorlagen vorhanden.</string>
     <string name="t_b0aeebfa" formatted="false">Was nicht klappt, wird von selbst noch einmal versucht.</string>
     <string name="t_b0c515f3" formatted="false">✓  An</string>
-    <string name="t_b0cc1f76" formatted="false">Ein Bild kam nicht durch</string>
     <string name="t_b214280c" formatted="false">Vorlage löschen</string>
     <string name="t_b23526a1" formatted="false">%1$s ist nicht erreichbar. Prüf deine Internetverbindung und versuch es noch einmal.</string>
     <string name="t_b28b6f38" formatted="false">Konto</string>

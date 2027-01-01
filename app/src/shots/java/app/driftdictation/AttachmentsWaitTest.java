@@ -49,7 +49,7 @@ public class AttachmentsWaitTest {
     assertFalse("not for what is said here", a.lost("one", "one-1", List.of("Sent"), true));
     assertEquals(Attachments.Taken.APART, shot(late, "Late"));
     assertEquals(List.of(), names(a.pending()));
-    assertEquals(List.of("Late"), names(a.of("one")));
+    assertEquals(List.of("Sent", "Late"), names(a.of("one")));
 
     // Stopped without words, then an older chat is given to an assistant.
     assertEquals(Attachments.Taken.WAITS, shot(Attachments.taking("two"), "Mine"));

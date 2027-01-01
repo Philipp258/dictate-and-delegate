@@ -268,6 +268,7 @@
     <string name="t_45d08313" formatted="false">OpenRouter n\'a pas pu traiter cette requête (HTTP %1$d).</string>
     <string name="t_46e4fba1" formatted="false">%1$d s</string>
     <string name="t_477837bd" formatted="false">Supprimer le compte ?</string>
+    <string name="t_47aa26ff" formatted="false">Image non envoyée</string>
     <string name="t_47fbe122" formatted="false">Depuis cette mise à jour, l\'appli le joint par un lien. Colle le tien pour continuer.</string>
     <string name="t_47fbfb16" formatted="false">Modifier</string>
     <string name="t_48b31da3" formatted="false">La mise à jour n\'a pas pu être installée : %1$s</string>
@@ -662,7 +663,6 @@
     <string name="t_b0ad5840" formatted="false">Aucun modèle pour l\'instant.</string>
     <string name="t_b0aeebfa" formatted="false">Ce qui échoue est réessayé tout seul.</string>
     <string name="t_b0c515f3" formatted="false">✓  Activé</string>
-    <string name="t_b0cc1f76" formatted="false">Une image n\'est pas passée</string>
     <string name="t_b214280c" formatted="false">Supprimer le modèle</string>
     <string name="t_b23526a1" formatted="false">%1$s est injoignable. Vérifie ta connexion internet, puis réessaie.</string>
     <string name="t_b28b6f38" formatted="false">Compte</string>

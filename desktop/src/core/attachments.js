@@ -261,15 +261,15 @@ class Attachments {
    */
   lost(chat, note, names, again) {
     try {
-      const wait = again && !this.apart(chat); // Another recording is going on: it stays where it was lost.
-      let all = wait;
+      const wait = !this.apart(chat); // Another recording is going on: then it stays with its own, for when that is given to an assistant.
+      let all = again && wait;
       const items = this.of(note);
       for (const i of items) {
         if (i.kind !== 'image' || !names.includes(i.name)) continue;
         i.lost = true;
-        if (wait)
+        if (again)
           try {
-            this.add('image', i.name, fs.readFileSync(path.join(this.folder(note), path.basename(i.file))), path.extname(i.file), imageType(i), 'pending', { chat, from: note });
+            this.add('image', i.name, fs.readFileSync(path.join(this.folder(note), path.basename(i.file))), path.extname(i.file), imageType(i), wait ? 'pending' : chat, wait ? { chat, from: note } : {});
           } catch {
             all = false;
           }

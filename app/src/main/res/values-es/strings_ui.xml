@@ -268,6 +268,7 @@
     <string name="t_45d08313" formatted="false">OpenRouter no pudo procesar esta petición (HTTP %1$d).</string>
     <string name="t_46e4fba1" formatted="false">%1$d s</string>
     <string name="t_477837bd" formatted="false">¿Eliminar la cuenta?</string>
+    <string name="t_47aa26ff" formatted="false">Imagen no enviada</string>
     <string name="t_47fbe122" formatted="false">Desde esta actualización la app llega a él por un enlace. Pega el tuyo para seguir.</string>
     <string name="t_47fbfb16" formatted="false">Cambiar</string>
     <string name="t_48b31da3" formatted="false">No se pudo instalar la actualización: %1$s</string>
@@ -662,7 +663,6 @@
     <string name="t_b0ad5840" formatted="false">Aún no hay plantillas.</string>
     <string name="t_b0aeebfa" formatted="false">Lo que falla se vuelve a intentar automáticamente.</string>
     <string name="t_b0c515f3" formatted="false">✓  Activado</string>
-    <string name="t_b0cc1f76" formatted="false">Una imagen no ha llegado</string>
     <string name="t_b214280c" formatted="false">Eliminar plantilla</string>
     <string name="t_b23526a1" formatted="false">No se puede contactar con %1$s. Comprueba tu conexión a internet e inténtalo de nuevo.</string>
     <string name="t_b28b6f38" formatted="false">Cuenta</string>

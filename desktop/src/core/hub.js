@@ -620,7 +620,7 @@ class Hub extends EventEmitter {
   /** Something about what is attached in this chat: where you see it, else as a notification. */
   tell(id, text, bad = true) {
     if (this.seenNow.has(id)) this.emit('told', { id, text, bad });
-    else this.trouble(id, tr("A picture didn't get through"), text);
+    else this.trouble(id, tr('Picture not sent'), text);
     this.changed();
   }
 

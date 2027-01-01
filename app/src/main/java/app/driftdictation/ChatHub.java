@@ -1493,7 +1493,7 @@ final class ChatHub {
     else if (seenNow.contains(id)) {
       tell.put(id, new Told(text, bad));
       changed();
-    } else problem(id, tr("A picture didn't get through"), text);
+    } else problem(id, tr("Picture not sent"), text);
   }
 
   private static void context(JSONArray parts, String text) throws Exception {

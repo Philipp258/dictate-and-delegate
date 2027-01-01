@@ -269,6 +269,7 @@
     <string name="t_45d08313" formatted="false">OpenRouter nie mógł przetworzyć tego żądania (HTTP %1$d).</string>
     <string name="t_46e4fba1" formatted="false">%1$d s</string>
     <string name="t_477837bd" formatted="false">Usunąć konto?</string>
+    <string name="t_47aa26ff" formatted="false">Obraz nie został wysłany</string>
     <string name="t_47fbe122" formatted="false">Od tej aktualizacji aplikacja łączy się z nim przez link. Wklej swój, aby kontynuować.</string>
     <string name="t_47fbfb16" formatted="false">Zmień</string>
     <string name="t_48b31da3" formatted="false">Nie udało się zainstalować aktualizacji: %1$s</string>
@@ -664,7 +665,6 @@
     <string name="t_b0ad5840" formatted="false">Brak szablonów.</string>
     <string name="t_b0aeebfa" formatted="false">Co się nie uda, jest ponawiane samo.</string>
     <string name="t_b0c515f3" formatted="false">✓  Włączone</string>
-    <string name="t_b0cc1f76" formatted="false">Obraz nie dotarł</string>
     <string name="t_b214280c" formatted="false">Usuń szablon</string>
     <string name="t_b23526a1" formatted="false">Nie można połączyć się z %1$s. Sprawdź połączenie z internetem i spróbuj ponownie.</string>
     <string name="t_b28b6f38" formatted="false">Konto</string>

@@ -269,6 +269,7 @@
     <string name="t_45d08313" formatted="false">OpenRouter couldn\'t run this request (HTTP %1$d).</string>
     <string name="t_46e4fba1" formatted="false">%1$d s</string>
     <string name="t_477837bd" formatted="false">Delete the account?</string>
+    <string name="t_47aa26ff" formatted="false">Picture not sent</string>
     <string name="t_47fbe122" formatted="false">Since this update the app reaches it over a link. Paste yours to go on.</string>
     <string name="t_47fbfb16" formatted="false">Change</string>
     <string name="t_48b31da3" formatted="false">The update couldn\'t be installed: %1$s</string>
@@ -664,7 +665,6 @@
     <string name="t_b0ad5840" formatted="false">No templates yet.</string>
     <string name="t_b0aeebfa" formatted="false">What fails is tried again by itself.</string>
     <string name="t_b0c515f3" formatted="false">✓  On</string>
-    <string name="t_b0cc1f76" formatted="false">A picture didn\'t get through</string>
     <string name="t_b214280c" formatted="false">Delete template</string>
     <string name="t_b23526a1" formatted="false">%1$s can\'t be reached. Check your internet connection, then try again.</string>
     <string name="t_b28b6f38" formatted="false">Account</string>

@@ -262,19 +262,19 @@ final class Attachments {
     synchronized (Attachments.class) {
       try {
         List<Item> all = read(folder(note)), marked = new ArrayList<>();
-        boolean kept = true, wait = again && !apart(chat); // Another recording is going on: it stays where it was lost.
+        boolean kept = true, wait = !apart(chat); // Another recording is going on: then it stays with its own, for when that is given to an assistant.
         for (Item i : all) {
           boolean gone = i.kind().equals("image") && names.contains(i.name());
           marked.add(gone ? i.lost(true) : i);
-          if (gone && wait)
+          if (gone && again)
             try {
-              put(PENDING, i.kind(), i.name(), Files.readAllBytes(new File(folder(note), i.file()).toPath()), ".jpg", chat, note);
+              put(wait ? PENDING : chat, i.kind(), i.name(), Files.readAllBytes(new File(folder(note), i.file()).toPath()), ".jpg", wait ? chat : "", wait ? note : "");
             } catch (Exception ex) {
               kept = false;
             }
         }
         write(folder(note), marked);
-        return wait && kept;
+        return again && wait && kept;
       } catch (Exception ex) {
         return false;
       }

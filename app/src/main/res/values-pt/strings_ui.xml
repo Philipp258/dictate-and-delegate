@@ -268,6 +268,7 @@
     <string name="t_45d08313" formatted="false">O OpenRouter não conseguiu processar o pedido (HTTP %1$d).</string>
     <string name="t_46e4fba1" formatted="false">%1$d s</string>
     <string name="t_477837bd" formatted="false">Eliminar a conta?</string>
+    <string name="t_47aa26ff" formatted="false">Imagem não enviada</string>
     <string name="t_47fbe122" formatted="false">Desde esta atualização a app chega a ele por um link. Cola o teu para continuar.</string>
     <string name="t_47fbfb16" formatted="false">Alterar</string>
     <string name="t_48b31da3" formatted="false">Não foi possível instalar a atualização: %1$s</string>
@@ -662,7 +663,6 @@
     <string name="t_b0ad5840" formatted="false">Ainda sem modelos.</string>
     <string name="t_b0aeebfa" formatted="false">O que falha é tentado de novo automaticamente.</string>
     <string name="t_b0c515f3" formatted="false">✓  Ativado</string>
-    <string name="t_b0cc1f76" formatted="false">Uma imagem não chegou</string>
     <string name="t_b214280c" formatted="false">Eliminar modelo</string>
     <string name="t_b23526a1" formatted="false">Não foi possível contactar %1$s. Verifica a tua ligação à internet e tenta de novo.</string>
     <string name="t_b28b6f38" formatted="false">Conta</string>

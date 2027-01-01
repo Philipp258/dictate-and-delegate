@@ -267,6 +267,7 @@
     <string name="t_45d08313" formatted="false">OpenRouter kon dit verzoek niet uitvoeren (HTTP %1$d).</string>
     <string name="t_46e4fba1" formatted="false">%1$d s</string>
     <string name="t_477837bd" formatted="false">Account verwijderen?</string>
+    <string name="t_47aa26ff" formatted="false">Afbeelding niet verzonden</string>
     <string name="t_47fbe122" formatted="false">Sinds deze update bereikt de app hem via een link. Plak die van jou om verder te gaan.</string>
     <string name="t_47fbfb16" formatted="false">Wijzigen</string>
     <string name="t_48b31da3" formatted="false">De update kon niet worden geïnstalleerd: %1$s</string>
@@ -660,7 +661,6 @@
     <string name="t_b0ad5840" formatted="false">Nog geen sjablonen.</string>
     <string name="t_b0aeebfa" formatted="false">Wat mislukt, wordt vanzelf opnieuw geprobeerd.</string>
     <string name="t_b0c515f3" formatted="false">✓  Aan</string>
-    <string name="t_b0cc1f76" formatted="false">Een afbeelding kwam niet door</string>
     <string name="t_b214280c" formatted="false">Sjabloon verwijderen</string>
     <string name="t_b23526a1" formatted="false">%1$s is niet bereikbaar. Controleer je internetverbinding en probeer het opnieuw.</string>
     <string name="t_b28b6f38" formatted="false">Account</string>

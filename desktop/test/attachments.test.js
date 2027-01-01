@@ -211,7 +211,7 @@ test('aPictureThatComesLateStaysOutOfTheNextRecording', async (t) => {
   assert.equal(await a.taken(shot, 'Late', PNG), 'apart');
   a.end(shot);
   assert.deepEqual(a.pending(), []);
-  assert.deepEqual(names(a.of('one')), ['Late']);
+  assert.deepEqual(names(a.of('one')), ['Lost', 'Late']);
 
   // Stopped without words, then an older chat is given to an assistant: what waits isn't for that.
   const two = a.taking('two');
