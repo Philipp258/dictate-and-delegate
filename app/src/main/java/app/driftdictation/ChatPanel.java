@@ -662,73 +662,78 @@ final class ChatPanel implements ChatRow.Host {
   private static final long UNCOVER_MS = 350;
   private static final int STARTING_TRIES = 10;
   private static final long STARTING_MS = 300;
-  private boolean starting;
 
   @Override
   public void screenshot() {
-    screenshot(STARTING_TRIES);
-  }
-
-  /** Right after an update Android starts the permission's service anew: waited for that many times. */
-  private void screenshot(int tries) {
-    if (shooting) return; // The window isn't to be seen then, so nobody taps it on purpose.
-    TalkAccessibility a = TalkAccessibility.instance;
-    if (a == null) {
-      boolean allowed = TalkAccessibility.enabled(context);
-      if (!allowed || tries == 0) notAllowed(allowed);
-      else if (!starting) {
-        starting = true;
-        main.postDelayed(
-            () -> {
-              starting = false;
-              screenshot(tries - 1);
-            },
-            STARTING_MS);
-      }
+    if (shooting) return; // One after the other; while it is taken the window isn't to be seen.
+    if (TalkAccessibility.instance == null && !TalkAccessibility.enabled(context)) {
+      notAllowed(false);
       return;
     }
     shooting = true;
     touch();
-    Attachments.Taking t = Attachments.taking(of);
+    if (TalkAccessibility.instance == null) say(tr("One moment…"), false);
+    shoot(Attachments.taking(of), STARTING_TRIES); // From the tap on it belongs to what you say now.
+  }
+
+  /** Right after an update Android starts the permission's service anew: waited for that many times. */
+  private void shoot(Attachments.Taking t, int tries) {
+    TalkAccessibility a = TalkAccessibility.instance;
+    if (a == null && tries > 0) {
+      main.postDelayed(() -> shoot(t, tries - 1), STARTING_MS);
+      return;
+    }
+    if (a == null) {
+      shooting = false;
+      Attachments.end(t);
+      notAllowed(TalkAccessibility.enabled(context));
+      return;
+    }
     String name = "Screenshot " + new java.text.SimpleDateFormat("HH-mm-ss", java.util.Locale.ROOT).format(new java.util.Date());
     away(true);
     Runnable cover = MainActivity.uncover();
-    main.postDelayed(
-        () ->
-            a.screenshot(
-                (picture, why, detail) -> {
-                  away(false);
-                  if (cover != null) cover.run();
-                  shooting = false;
-                  if (picture == null) {
-                    Attachments.end(t);
-                    notTaken(why, detail);
-                    return;
-                  }
-                  INSERTER.execute(
-                      () -> {
-                        String failed = "";
-                        Attachments.Taken what = Attachments.Taken.WAITS;
-                        try {
-                          what = new Attachments(context).taken(t, name, picture);
-                        } catch (Exception | OutOfMemoryError ex) {
-                          failed = ex instanceof Exception e ? DictationService.friendly(e) : String.valueOf(ex);
-                        } finally {
-                          Attachments.end(t);
-                        }
-                        String wrong = failed;
-                        Attachments.Taken taken = what;
-                        main.post(
-                            () -> {
-                              if (!wrong.isEmpty()) notTaken(TalkAccessibility.No.OTHER, wrong);
-                              else if (taken == Attachments.Taken.ALONG) say(tr("The screenshot goes along with your message"), false);
-                              else if (taken == Attachments.Taken.APART) say(tr("The screenshot stays with the recording it was taken in."), true);
-                              else if (taken == Attachments.Taken.LATE) say(tr("The screenshot came too late for your message. It goes along with the next one."), true, this::attach);
-                              else say(tr("Screenshot added. Tap to see or remove it"), false, this::attach);
-                            });
-                      });
-                }),
-        cover != null ? UNCOVER_MS : AWAY_MS);
+    main.postDelayed(() -> shoot(a, t, name, cover, cover != null), cover != null ? UNCOVER_MS : AWAY_MS);
+  }
+
+  /** cover: hides the app's own page again, null when none was hidden. again: that page may not be seen yet, so once more. */
+  private void shoot(TalkAccessibility a, Attachments.Taking t, String name, Runnable cover, boolean again) {
+    a.screenshot(
+        (picture, why, detail) -> {
+          if (again && why == TalkAccessibility.No.BLOCKED) {
+            main.postDelayed(() -> shoot(a, t, name, cover, false), UNCOVER_MS);
+            return;
+          }
+          away(false);
+          if (cover != null) cover.run();
+          shooting = false;
+          if (picture == null) {
+            Attachments.end(t);
+            notTaken(why, detail);
+            return;
+          }
+          INSERTER.execute(
+              () -> {
+                String failed = "";
+                Attachments.Taken what = Attachments.Taken.WAITS;
+                try {
+                  what = new Attachments(context).taken(t, name, picture);
+                } catch (Exception | OutOfMemoryError ex) {
+                  failed = ex instanceof Exception e ? DictationService.friendly(e) : String.valueOf(ex);
+                } finally {
+                  Attachments.end(t);
+                }
+                String wrong = failed;
+                Attachments.Taken taken = what;
+                main.post(
+                    () -> {
+                      if (!wrong.isEmpty()) notTaken(TalkAccessibility.No.OTHER, wrong);
+                      else if (taken == Attachments.Taken.ALONG) say(tr("The screenshot goes along with your message"), false);
+                      else if (taken == Attachments.Taken.APART) say(tr("The screenshot stays with the recording it was taken in."), true);
+                      else if (taken == Attachments.Taken.LATE) say(tr("The screenshot came too late for your message. It goes along with the next one."), true, this::attach);
+                      else say(tr("Screenshot added. Tap to see or remove it"), false, this::attach);
+                    });
+              });
+        });
   }
 
   /** Not to be seen, and a tap goes to what is under it. */
@@ -750,7 +755,10 @@ final class ChatPanel implements ChatRow.Host {
   /** Android doesn't let the app take one; a tap leads to where that changes. on: the permission is given, but doesn't work (yet). */
   private void notAllowed(boolean on) {
     hub.log("screenshot: the permission is " + (on ? "on, but doesn't work" : "off"));
-    say(on ? tr("No screenshot: switch the Accessibility permission off and on. Tap to open it.") : tr("No screenshot: the Accessibility permission is off. Tap to switch it on."), true, () -> TalkAccessibility.openSettings(context));
+    say(on ? tr("No screenshot: switch the Accessibility permission off and on. Tap to open it.") : tr("No screenshot: the Accessibility permission is off. Tap to switch it on."), true, () -> {
+      TalkAccessibility.openSettings(context);
+      if (!on) android.widget.Toast.makeText(context, tr("If Android calls a setting restricted: App info → ⋮ → Allow restricted settings."), android.widget.Toast.LENGTH_LONG).show();
+    });
   }
 
   @Override

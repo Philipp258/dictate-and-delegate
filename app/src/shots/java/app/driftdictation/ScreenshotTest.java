@@ -95,10 +95,19 @@ public class ScreenshotTest {
     assertTrue(TalkAccessibility.enabled(app));
     p.screenshot();
     p.screenshot();
+    assertEquals("One moment…", of(p, "message"));
+    assertEquals("once, and from the tap on", 1, taking());
     Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1000));
-    assertEquals("", of(p, "message"));
+    assertEquals("One moment…", of(p, "message"));
     Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(2500));
     saysAndLeads(p, "No screenshot: switch the Accessibility permission off and on. Tap to open it.");
+    assertEquals("nobody waits for it", 0, taking());
+  }
+
+  private static int taking() throws Exception {
+    java.lang.reflect.Field f = Attachments.class.getDeclaredField("TAKING");
+    f.setAccessible(true);
+    return ((java.util.Collection<?>) f.get(null)).size();
   }
 
   /** Every word of it can be read, in the window and in the bar, with large letters and in the longest language. */
@@ -108,6 +117,8 @@ public class ScreenshotTest {
     for (String lang : new String[] {"en", "de", "fr", "es", "it", "pt", "nl", "pl"}) {
       RuntimeEnvironment.setQualifiers("+" + lang);
       RuntimeEnvironment.setFontScale(1.3f);
+      I18n.init(app);
+      assertEquals(lang, lang.equals("en"), I18n.tr("No screenshot: the Accessibility permission is off. Tap to switch it on.").startsWith("No screenshot"));
       android.app.Activity stage = Robolectric.buildActivity(android.app.Activity.class).setup().get();
       int n = 0;
       for (String text :
