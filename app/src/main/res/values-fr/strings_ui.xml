@@ -803,6 +803,7 @@
     <string name="t_d6d7613f" formatted="false">Ton modèle</string>
     <string name="t_d736d92d" formatted="false">OK</string>
     <string name="t_d8174ac1" formatted="false">Android a refusé (%1$d)</string>
+    <string name="t_d835f78a" formatted="false">Pas de capture : une clé ou un mot de passe peut être sur cette page.</string>
     <string name="t_d839c2bd" formatted="false">Android a fermé l\'application vers %1$s. Ce qui a été dit jusque-là est conservé.</string>
     <string name="t_d84148b6" formatted="false">Il part à %1$s dès qu\'il est transcrit.</string>
     <string name="t_d8427f19" formatted="false">Ta clé OpenRouter</string>

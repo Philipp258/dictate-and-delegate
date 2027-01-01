@@ -803,6 +803,7 @@
     <string name="t_d6d7613f" formatted="false">Il tuo modello</string>
     <string name="t_d736d92d" formatted="false">OK</string>
     <string name="t_d8174ac1" formatted="false">Android ha rifiutato (%1$d)</string>
+    <string name="t_d835f78a" formatted="false">Nessuno screenshot: in questa pagina può esserci una chiave o una password.</string>
     <string name="t_d839c2bd" formatted="false">Android ha chiuso l\'app verso le %1$s. Quanto detto fino ad allora è conservato.</string>
     <string name="t_d84148b6" formatted="false">Parte per %1$s appena è trascritta.</string>
     <string name="t_d8427f19" formatted="false">La tua chiave OpenRouter</string>

@@ -807,6 +807,7 @@
     <string name="t_d6d7613f" formatted="false">Your template</string>
     <string name="t_d736d92d" formatted="false">OK</string>
     <string name="t_d8174ac1" formatted="false">Android refused (%1$d)</string>
+    <string name="t_d835f78a" formatted="false">No screenshot: a key or password can be on this page.</string>
     <string name="t_d839c2bd" formatted="false">Android closed the app around %1$s. What was said until then is kept.</string>
     <string name="t_d84148b6" formatted="false">It goes to %1$s once it\'s written down.</string>
     <string name="t_d8427f19" formatted="false">Your OpenRouter key</string>

@@ -49,7 +49,19 @@ public class ScreenshotTest {
     assertFalse(hidden(a));
     cover.run();
     assertTrue(hidden(a));
+    for (String keys : new String[] {"key", "anthropic", "soniox", "vercel", "cloud", "connect", "key1", "soniox1", "cloud1", "connect1"}) {
+      a.show("activity");
+      Runnable again = MainActivity.uncover();
+      a.show(keys); // Also when it comes up just then.
+      assertTrue(keys, hidden(a));
+      assertTrue(keys, MainActivity.keys());
+      again.run();
+      assertTrue(keys, hidden(a));
+      assertNull(keys, MainActivity.uncover());
+      assertTrue(keys, hidden(a));
+    }
     a.show("setup");
+    assertFalse(MainActivity.keys());
     assertNull("nothing is hidden there", MainActivity.uncover());
     a.show("activity");
     c.pause().stop();
@@ -125,7 +137,8 @@ public class ScreenshotTest {
           new String[] {
             "No screenshot: the app on the screen blocks them. Only that app can change it.",
             "No screenshot: switch the Accessibility permission off and on. Tap to open it.",
-            "No screenshot: the Accessibility permission is off. Tap to switch it on."
+            "No screenshot: the Accessibility permission is off. Tap to switch it on.",
+            "No screenshot: a key or password can be on this page."
           }) {
         n++;
         for (boolean bar : new boolean[] {false, true}) {

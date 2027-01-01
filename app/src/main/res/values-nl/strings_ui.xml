@@ -799,6 +799,7 @@
     <string name="t_d6d7613f" formatted="false">Je sjabloon</string>
     <string name="t_d736d92d" formatted="false">OK</string>
     <string name="t_d8174ac1" formatted="false">Android weigerde (%1$d)</string>
+    <string name="t_d835f78a" formatted="false">Geen screenshot: op deze pagina kan een sleutel of wachtwoord staan.</string>
     <string name="t_d839c2bd" formatted="false">Android heeft de app rond %1$s gesloten. Wat tot dan gezegd is, is bewaard.</string>
     <string name="t_d84148b6" formatted="false">Hij gaat naar %1$s zodra hij is uitgeschreven.</string>
     <string name="t_d8427f19" formatted="false">Je OpenRouter-sleutel</string>

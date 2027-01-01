@@ -803,6 +803,7 @@
     <string name="t_d6d7613f" formatted="false">Tu plantilla</string>
     <string name="t_d736d92d" formatted="false">Aceptar</string>
     <string name="t_d8174ac1" formatted="false">Android lo ha rechazado (%1$d)</string>
+    <string name="t_d835f78a" formatted="false">Sin captura: en esta página puede haber una clave o contraseña.</string>
     <string name="t_d839c2bd" formatted="false">Android cerró la aplicación hacia las %1$s. Lo dicho hasta entonces está guardado.</string>
     <string name="t_d84148b6" formatted="false">Irá a %1$s en cuanto esté transcrita.</string>
     <string name="t_d8427f19" formatted="false">Tu clave de OpenRouter</string>

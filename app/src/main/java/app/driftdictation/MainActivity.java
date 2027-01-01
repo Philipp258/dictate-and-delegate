@@ -222,10 +222,18 @@ public final class MainActivity extends Activity {
   private static MainActivity onScreen;
   private boolean lifted;
 
+  /** Where a key, a password, an invite or an assistant's link is typed or pasted: in no picture at all, also not in your own. */
+  private static final java.util.Set<String> KEYS = java.util.Set.of("key", "key1", "anthropic", "soniox", "soniox1", "vercel", "cloud", "cloud1", "connect", "connect1");
+
+  /** A page with a key is on the screen. Main thread. */
+  static boolean keys() {
+    return onScreen != null && KEYS.contains(onScreen.page);
+  }
+
   /** What you said is hidden from screenshots and recents, except from a screenshot you take with the camera button. */
   private void hide() {
-    boolean secret = HomePages.has(page) || List.of("note", "activity", "notelog").contains(page);
-    if (secret && !allowScreenshots && !lifted) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+    boolean said = HomePages.has(page) || List.of("note", "activity", "notelog").contains(page);
+    if (!allowScreenshots && (KEYS.contains(page) || said && !lifted)) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
     else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
   }
 
@@ -235,7 +243,7 @@ public final class MainActivity extends Activity {
    */
   static Runnable uncover() {
     MainActivity a = onScreen;
-    if (a == null || (a.getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_SECURE) == 0) return null;
+    if (a == null || keys() || (a.getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_SECURE) == 0) return null;
     a.lifted = true;
     a.hide();
     return () -> {

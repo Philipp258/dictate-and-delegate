@@ -807,6 +807,7 @@
     <string name="t_d6d7613f" formatted="false">Twój szablon</string>
     <string name="t_d736d92d" formatted="false">OK</string>
     <string name="t_d8174ac1" formatted="false">Android odmówił (%1$d)</string>
+    <string name="t_d835f78a" formatted="false">Brak zrzutu: na tej stronie może być klucz lub hasło.</string>
     <string name="t_d839c2bd" formatted="false">Android zamknął aplikację około %1$s. To, co powiedziano do tej pory, jest zachowane.</string>
     <string name="t_d84148b6" formatted="false">Po transkrypcji zostanie wysłane do: %1$s.</string>
     <string name="t_d8427f19" formatted="false">Twój klucz OpenRouter</string>
