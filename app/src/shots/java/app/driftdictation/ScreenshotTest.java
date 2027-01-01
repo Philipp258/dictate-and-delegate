@@ -60,6 +60,9 @@ public class ScreenshotTest {
       assertNull(keys, MainActivity.uncover());
       assertTrue(keys, hidden(a));
     }
+    android.app.AlertDialog d = CloudPages.unseen(new android.app.AlertDialog.Builder(a).setMessage("a link"));
+    assertTrue("a dialog with a link", (d.getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_SECURE) != 0);
+    d.dismiss();
     a.show("setup");
     assertFalse(MainActivity.keys());
     assertNull("nothing is hidden there", MainActivity.uncover());

@@ -670,11 +670,6 @@ final class ChatPanel implements ChatRow.Host {
       notAllowed(false);
       return;
     }
-    if (MainActivity.keys()) {
-      hub.log("screenshot: not taken: a page with a key");
-      say(tr("No screenshot: a key or password can be on this page."), true);
-      return;
-    }
     shooting = true;
     touch();
     if (TalkAccessibility.instance == null) say(tr("One moment…"), false);
@@ -692,6 +687,13 @@ final class ChatPanel implements ChatRow.Host {
       shooting = false;
       Attachments.end(t);
       notAllowed(TalkAccessibility.enabled(context));
+      return;
+    }
+    if (MainActivity.keys()) { // Looked at last: one can have come up while Android started.
+      shooting = false;
+      Attachments.end(t);
+      hub.log("screenshot: not taken: a page with a key");
+      say(tr("No screenshot: a key or password can be on this page."), true);
       return;
     }
     String name = "Screenshot " + new java.text.SimpleDateFormat("HH-mm-ss", java.util.Locale.ROOT).format(new java.util.Date());

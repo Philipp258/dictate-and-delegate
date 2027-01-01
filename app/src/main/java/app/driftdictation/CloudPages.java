@@ -579,16 +579,24 @@ final class CloudPages {
         });
   }
 
+  /** In no picture, like the page it comes from: a dialog is a window of its own. */
+  static AlertDialog unseen(AlertDialog.Builder b) {
+    AlertDialog d = b.create();
+    d.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+    d.show();
+    return d;
+  }
+
   private void newDevice() {
     act(
         () -> {
           String link = Cloud.linkForDevice();
           a.main.post(() -> {
-            if (a.isDestroyed()) return;
+            if (a.isDestroyed() || !a.page.startsWith("cloud")) return; // Left meanwhile: the link isn't put over another page.
             TextView t = ui.text(link, 14, Ui.INK);
             t.setTextIsSelectable(true);
             t.setPadding(ui.dp(24), ui.dp(8), ui.dp(24), 0);
-            new AlertDialog.Builder(a)
+            unseen(new AlertDialog.Builder(a)
                 .setTitle(tr("Open this on the other device"))
                 .setMessage(tr("It signs in to your account, once, within a short time. Give it to nobody else."))
                 .setView(t)
@@ -599,8 +607,7 @@ final class CloudPages {
                   clip.getDescription().setExtras(extras);
                   a.getSystemService(ClipboardManager.class).setPrimaryClip(clip);
                 })
-                .setNegativeButton(tr("Close"), null)
-                .show();
+                .setNegativeButton(tr("Close"), null));
           });
         });
   }
@@ -609,7 +616,7 @@ final class CloudPages {
     LinearLayout box = ui.vertical();
     box.setPadding(ui.dp(24), ui.dp(8), ui.dp(24), 0);
     EditText old = ui.add(box, secret(tr("Password now")), 0), now = ui.add(box, secret(tr("New password, at least 8 characters")), 10);
-    new AlertDialog.Builder(a)
+    unseen(new AlertDialog.Builder(a)
         .setTitle(tr("Change the password"))
         .setMessage(tr("Your other devices are signed out."))
         .setView(box)
@@ -621,8 +628,7 @@ final class CloudPages {
             a.main.post(() -> a.toast(tr("Password changed")));
           });
         })
-        .setNegativeButton(tr("Cancel"), null)
-        .show();
+        .setNegativeButton(tr("Cancel"), null));
   }
 
   /** Nothing changes over to another account or to other keys while something runs on them. */
