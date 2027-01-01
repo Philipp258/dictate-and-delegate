@@ -147,8 +147,11 @@ public class LostTest {
     }
   }
 
+  private final long steady = SpeechLine.STEADY_MS;
+
   @After
   public void end() throws Exception {
+    SpeechLine.STEADY_MS = steady;
     if (live == null) return;
     full(null);
     kill();
@@ -580,7 +583,10 @@ public class LostTest {
     pump(1000);
     assertEquals(List.of(id + ".0.pcm"), files(id));
     begin(Chat.NOBODY, id);
-    pump(4500); // Longer than the first.
+    // Longer than the first. By the sound, not the clock: on a slow server the made-up microphone falls behind.
+    until("enough sound", 20000, () -> hub.now.ms() > 4500);
+    long heard = new File(ChatHub.folder(app), id + ".1.pcm").length() / LiveSpeech.BYTES_PER_MS;
+    assertTrue("it is on the disk: " + heard, heard > 4000);
     kill();
     restart();
     hub.recover();
@@ -588,7 +594,7 @@ public class LostTest {
     assertEquals(List.of(id + ".0.pcm", id + ".1.pcm"), files(id));
     long[] longest = {0};
     for (Chat.Item i : hub.of(id).chat().items) if (i.who == Chat.Who.GAP && i.part == 1) longest[0] = Math.max(longest[0], i.to - i.from);
-    assertTrue("all of the second part waits: " + told(id), longest[0] > 4000);
+    assertTrue("all of the second part waits: " + told(id), longest[0] >= heard);
     modelsAway = false;
     ChatHub.networkChanged();
     until("both written down", 9000, () -> text(id).split(FROM_SOUND, -1).length == 3 && files(id).isEmpty());
@@ -628,7 +634,7 @@ public class LostTest {
     assertFalse("it says that nothing is heard", hub.of(id).problem().isEmpty());
     long before = hub.now.ms();
     micError = 0;
-    until("sound again", 5000, () -> hub.now.ms() > before + 500);
+    until("sound again", 20000, () -> hub.now.ms() > before + 500); // Tried every 2 s; a busy server took more than 5.
     until("nothing is wrong any more", 3000, () -> hub.of(id).problem().isEmpty());
     micError = -6;
     pump(1500);
@@ -935,6 +941,7 @@ public class LostTest {
 
   @Test
   public void theBarStaysForTheNextTalkAndADictationHasItsText() throws Exception {
+    SpeechLine.STEADY_MS = Long.MAX_VALUE / 1_000_000; // One that held for long is tried again at once, and nothing is said.
     String id = begin(Chat.BUILT_IN, "");
     assertFalse("the text, until you hide it", panel().bar());
     panel().bar(true);
