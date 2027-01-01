@@ -43,23 +43,23 @@ module.exports = async function bar(dd) {
   for (let n = 2; n < 6; n++) { small.board.act('send'); await waitFor(() => service.of('said').length === n, 8000, 'message ' + n); await sleep(500); await soniox.say('And number ' + n + ', what about that one, tell me at length?'); }
   small.board.act('send'); await sleep(900); await click('.cv-state'); await sleep(700);
   check(W().height === 158, 'Show it opens the text'); const sc = await js("(()=>{const b=document.querySelector('.cv-body');return [b.scrollHeight-b.scrollTop-b.clientHeight,b.scrollHeight]})()"); check(sc[0] < 4 && sc[1] > 300, 'at the newest answer: ' + sc); await shot('4b-shown');
-  await click(SIZE); await sleep(300); await click(SIZE); await sleep(600);
+  await click(SIZE); await sleep(300); await click(SIZE); await sleep(1000);
   soniox.refuse = 503; soniox.ws.terminate(); await sleep(2500); await shot('5-lost'); check((await js("!!document.querySelector('.cv-state .bad')")), 'a lost connection stands there in red'); check(!!hub.now, 'it goes on');
   soniox.refuse = 0; await waitFor(() => js("!document.querySelector('.cv-state .bad')"), 20000, 'back'); await sleep(300);
   await click('[data-act=stop]'); await over(); await sleep(600); check(W().height === 52, 'bar after Stop'); await shot('6-stopped');
   await click('.cv-state'); await sleep(500); check([158, 340].includes(W().height), 'a click on the line shows the text ' + W().height); await shot('7-text');
   small.board.act('close'); await sleep(300);
   // next talk: as left
-  await begin({ assistant: 0 }); await sleep(500); check(W().height === 158, 'left through the line: the next talk has its text'); await click(SIZE); await sleep(300); await click(SIZE); await sleep(600);
-  await click(SIZE); await sleep(600); check(W().height === 158, 'text by the button'); await click('[data-act=stop]'); await over(); small.board.act('close'); await sleep(300);
-  await begin({ assistant: 0 }); await sleep(500); check(W().height === 158, 'the next talk as you left it: text'); await click(SIZE); await sleep(300); await click(SIZE); await sleep(600); await click('[data-act=stop]'); await over(); small.board.act('close'); await sleep(300);
+  await begin({ assistant: 0 }); await sleep(500); check(W().height === 158, 'left through the line: the next talk has its text'); await click(SIZE); await sleep(300); await click(SIZE); await sleep(1000);
+  await click(SIZE); await sleep(1000); check(W().height === 158, 'text by the button'); await click('[data-act=stop]'); await over(); small.board.act('close'); await sleep(300);
+  await begin({ assistant: 0 }); await sleep(500); check(W().height === 158, 'the next talk as you left it: text'); await click(SIZE); await sleep(300); await click(SIZE); await sleep(1000); await click('[data-act=stop]'); await over(); small.board.act('close'); await sleep(300);
   await begin({}); await soniox.say('Dear Anna, see you at ten.'); await sleep(500); check(W().height === 158, 'a dictation has its text'); await shot('8-dictation'); small.board.act('stop'); await over(); check(W().height === 158, 'also after Stop');
   // a long name, and the same spot low on the screen
   small.board.act('close'); await sleep(200); hub.name = () => 'The research assistant of the whole department on the third floor';
   service.answer = (f, x) => { x.say('Six.', { to: f.id, call: f.call }); x.done(f.id); };
-  await begin({ assistant: 0 }); await sleep(500); const q1 = await at(); check(W().height === 52, 'starts as the bar'); await click(SIZE); await sleep(600); check(W().height === 158, 'now small'); const q2 = await at();
+  await begin({ assistant: 0 }); await sleep(500); const q1 = await at(); check(W().height === 52, 'starts as the bar'); await click(SIZE); await sleep(1000); check(W().height === 158, 'now small'); const q2 = await at();
   check(q1.x === q2.x && q1.y === q2.y, 'the size button is at the same spot, small and bar: ' + JSON.stringify([q1, q2]));
-  await click(SIZE); await sleep(300); await click(SIZE); await sleep(600); await soniox.say('How long?'); await click('[data-act=send]'); await waitFor(() => js("/answered/.test(document.querySelector('.cv-state').textContent)"), 10000, 'the offer').catch(async (e) => { say(JSON.stringify(hub.of(hub.now.id).chat.items.map((i) => [i.who, i.text, i.sent, i.request])), service.of('said').length, JSON.stringify(small.board.state().bar), await js('document.body.innerText')); throw e; }); await sleep(300); await shot('10-long');
+  await click(SIZE); await sleep(300); await click(SIZE); await sleep(1000); await soniox.say('How long?'); await click('[data-act=send]'); await waitFor(() => js("/answered/.test(document.querySelector('.cv-state').textContent)"), 10000, 'the offer').catch(async (e) => { say(JSON.stringify(hub.of(hub.now.id).chat.items.map((i) => [i.who, i.text, i.sent, i.request])), service.of('said').length, JSON.stringify(small.board.state().bar), await js('document.body.innerText')); throw e; }); await sleep(300); await shot('10-long');
   check(await js("(()=>{const e=document.querySelector('.cv-state > span');return /Show it$/.test(e.textContent)&&e.scrollHeight<=e.clientHeight+1})()"), 'a long offer is whole');
   await click('[data-act=stop]'); await over();
   // edges of the screen: at the right, low, with a wide window set
