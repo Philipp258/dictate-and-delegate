@@ -1594,6 +1594,33 @@ for (const [how, live] of [['written', 'This one is done, over.'], ['misheard', 
     assert.equal(w.handed.length, 1, 'what was said in it waits for its own Send');
   });
 
+for (const late of [300, 1200, 2500])
+  test(`aServiceWithoutTimesWritesTheOverBeforeTheRecordingLate, ${late} ms`, () => {
+    s.choose(0);
+    const voice = (ms) => {
+      for (let i = 0; i < ms; i += 100) {
+        s.audio(Buffer.alloc(100 * BYTES_PER_MS), 100 * BYTES_PER_MS, true, false);
+        w.pass(100);
+      }
+    };
+    const line = (text) => {
+      w.ear.written = w.ear.length;
+      s.line({ text, lang: 'de', voice: '', tr: null, startMs: -1, endMs: -1 });
+    };
+    w.sound = 'This one is done. Over.';
+    voice(1500);
+    s.screenBegins('v');
+    voice(late); // He talks on at once.
+    line('This one is done, over.');
+    voice(2000);
+    line('Now look at this, over.');
+    w.pass(5000);
+    assert.equal(w.handed.length, 1);
+    assert.match(w.handed[0].text, /^This one is done/);
+    assert.equal(items().at(-1).held, 'v');
+    assert.equal(items().at(-1).sent, 'NO', 'what was said in it waits for its own Send');
+  });
+
 test('sendingTheRecordingTakesItsWordsWithTheirTimes', () => {
   s.choose(0);
   say('Look.');

@@ -146,6 +146,10 @@ final class ChatSession implements SpeechLine.Events {
   static final long LISTEN_MS = 5000, LISTEN_AFTER_MS = 500, WORDS_AFTER_MS = 3000;
   /** OpenRouter refuses it while the credit is set aside for a request that runs or has just ended (the live text's own, when that is written at pauses): asked again after these. */
   static final long[] HELD_AGAIN_MS = {700, 1500, 2500};
+  /** So long the words said before a recording of the screen may take to come. */
+  private static final long BEFORE_SCREEN_MS = 4000;
+  /** When a recording of the screen began while words said before it were still on their way, 0: none are. */
+  private long beforeScreen;
   /** The words for a voice are there by then, also when it goes on without a pause (Pieces: cut after 12 s). */
   static final long TALKED_ON_MS = 20_000;
   /** Voices in the room or a noise put it off no longer than this after your last word. */
@@ -408,6 +412,7 @@ final class ChatSession implements SpeechLine.Events {
     parts.run(
         () -> {
           screens.add(new Screen(id, from));
+          if (phase == Phase.RECORDING && (live != null || lastVoiceAt > lastLineAt)) beforeScreen = parts.now();
           if (hearing.state() == SpeechLine.State.OPEN) hearing.finish(); // What was said before is a line of its own.
           changed(false);
         });
@@ -666,7 +671,10 @@ final class ChatSession implements SpeechLine.Events {
     boolean translating = !want.into().isEmpty();
     // Where its words were shown while they came, there the line stays.
     boolean seen = was != null && was.who() == who && was.number() == number;
-    String video = screens.isEmpty() ? "" : during(from >= 0 ? from : began(text, to), to);
+    // A service that doesn't tell when its words were said: the first line after a recording of the screen began is what was still on its way then.
+    boolean before = l.endMs() < 0 && beforeScreen > 0 && now - beforeScreen < BEFORE_SCREEN_MS;
+    beforeScreen = 0;
+    String video = screens.isEmpty() || before ? "" : during(from >= 0 ? from : began(text, to), to);
     boolean goesOn =
         video.isEmpty() && (last == null || last.video.isEmpty()) // Each line on its own: when it was said goes along with it.
             && (seen ? open(last, who, number) && last.id == was.on() : goesOn(who, number, last == null || last.to < 0 || l.startMs() < 0 ? now - lastWordAt : from - last.to) != null)

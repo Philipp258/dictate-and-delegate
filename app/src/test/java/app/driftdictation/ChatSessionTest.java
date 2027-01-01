@@ -1810,6 +1810,50 @@ public class ChatSessionTest {
   }
 
   @Test
+  public void aServiceWithoutTimesWritesTheOverBeforeTheRecordingAtOnce() {
+    overWrittenLate(300);
+  }
+
+  @Test
+  public void aServiceWithoutTimesWritesTheOverBeforeTheRecordingASecondLate() {
+    overWrittenLate(1200);
+  }
+
+  @Test
+  public void aServiceWithoutTimesWritesTheOverBeforeTheRecordingLate() {
+    overWrittenLate(2500);
+  }
+
+  private void overWrittenLate(int late) {
+    s.choose(0);
+    w.sound = "This one is done. Over.";
+    voice(1500);
+    s.screen("film", w.ear.length);
+    voice(late); // You talk on at once.
+    untimed("This one is done, over.");
+    voice(2000);
+    untimed("Now look at this, over.");
+    w.pass(5000);
+    assertEquals(1, w.handed.size());
+    assertTrue(texts().get(0), texts().get(0).startsWith("This one is done"));
+    Chat.Item last = items().get(items().size() - 1);
+    assertEquals("what was said in it waits for its own Send", "film", last.video);
+    assertEquals(Chat.Sent.NO, last.sent);
+  }
+
+  private void voice(int ms) {
+    for (int i = 0; i < ms; i += 100) {
+      s.audio(new byte[100 * LiveSpeech.BYTES_PER_MS], 100 * LiveSpeech.BYTES_PER_MS, true, true, true, false);
+      w.pass(100);
+    }
+  }
+
+  private void untimed(String text) {
+    w.ear.written = w.ear.length;
+    s.line(new LiveSpeech.Line(text, "de", "", null, -1, -1));
+  }
+
+  @Test
   public void whatIsSaidWhileTheScreenIsRecordedGoesOnlyWithItsSend() {
     s.choose(0);
     say("Look at my order.");

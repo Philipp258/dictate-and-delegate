@@ -81,6 +81,8 @@ const LISTEN_MS = 5000,
 const NOISE_HOLDS_MS = 5000;
 /** OpenRouter refuses the second listen while the credit is set aside for a request that runs or has just ended (the live text's own, when that is written at pauses): asked again after these. */
 const HELD_AGAIN_MS = [700, 1500, 2500];
+/** So long the words said before a recording of the screen may take to come. */
+const BEFORE_SCREEN_MS = 4000;
 /** The words for a voice are there by then, also when it goes on without a pause (Pieces: cut after 12 s). */
 const TALKED_ON_MS = 20_000;
 /** For so long after a break the words may still be from before it. */
@@ -128,6 +130,7 @@ class ChatSession {
     this.sendScreen = null;
     /** Recordings of the screen made in this one: { id (held, in chat.js), from, to, at }, by the sound's ms. */
     this.screens = [];
+    this.beforeScreen = 0; // When a recording of the screen began while words said before it were still on their way, 0: none are.
     /** About where the words being recognised began, ms. */
     this.liveFrom = 0;
     /** What was said up to here belongs to it, ms. */
@@ -313,7 +316,13 @@ class ChatSession {
   screenBegins(id, at = this.parts.now()) {
     const from = Math.max(0, Math.trunc(this.hearing.length() - (this.parts.now() - at)));
     this.screens.push({ id, from, to: Infinity, at });
-    this.parts.run(() => this.changed(true));
+    this.parts.run(() => {
+      if (this.phase === 'RECORDING' && (this.live || this.lastVoiceAt > this.lastLineAt)) {
+        this.beforeScreen = at;
+        if (this.hearing.state() === 'OPEN') this.hearing.finish(); // What was said before is a line of its own.
+      }
+      this.changed(true);
+    });
     return from;
   }
 
@@ -351,6 +360,11 @@ class ChatSession {
     this.sendScreen = null;
     this.sendAsked = false;
     this.changed(false);
+  }
+
+  /** A service that doesn't tell when its words were said: the first line after a recording of the screen began is what was still on its way then. */
+  saidBeforeScreen() {
+    return this.beforeScreen > 0 && this.parts.now() - this.beforeScreen < BEFORE_SCREEN_MS;
   }
 
   /** The recording of the screen that a stretch of the sound belongs to, "" none. A word that begins as it starts or stops doesn't count. */
@@ -448,7 +462,7 @@ class ChatSession {
     const { live, chat } = this;
     const same = live !== null && live.who === who && live.number === number;
     if (live === null) this.liveFrom = Math.max(0, end - 1000);
-    const held = (live && live.held) || this.heldAt(this.liveFrom, end);
+    const held = !this.timed && this.saidBeforeScreen() ? '' : (live && live.held) || this.heldAt(this.liveFrom, end);
     // Services take back their last words and bring them again a moment later: on screen they stay meanwhile.
     if (same && !tr && !live.tr && words.begins(live.text, text)) text = live.text;
     let on = same ? (live.on === 0 ? null : chat.get(live.on)) : this.goesOn(who, number, this.parts.now() - this.lastWordAt);
@@ -545,7 +559,9 @@ class ChatSession {
     // Where its words were shown while they came, there the line stays.
     const seen = was !== null && was.who === who && was.number === number;
     const since = from >= 0 ? from : was ? this.liveFrom : Math.max(0, surely - 1000);
-    const held = (from < 0 && was && was.held) || this.heldAt(since, Math.max(surely, since + 1));
+    const before = l.endMs < 0 && this.saidBeforeScreen();
+    this.beforeScreen = 0;
+    const held = before ? '' : (from < 0 && was && was.held) || this.heldAt(since, Math.max(surely, since + 1));
     const goesOn =
       !!last && last.held === held &&
       (seen
