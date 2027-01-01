@@ -137,6 +137,7 @@
     <string name="t_236a5def" formatted="false">Wat je zei</string>
     <string name="t_237733d2" formatted="false">Je assistent heeft een nieuwe link nodig: plak hem onder Assistenten.</string>
     <string name="t_237de5f1" formatted="false">geen beveiligde verbinding</string>
+    <string name="t_23bb956c" formatted="false">De screenshot blijft bij de opname waarin hij is gemaakt.</string>
     <string name="t_23d594b6" formatted="false">Tegoed bij Vercel (MAI): %1$s gebruikt, %2$s over</string>
     <string name="t_23ee1c01" formatted="false">Android liet het nu niet opschrijven: %1$s</string>
     <string name="t_24c7367a" formatted="false">Geplakte tekst invoegen</string>
@@ -394,6 +395,7 @@
     <string name="t_639488d5" formatted="false">Ingelogd op</string>
     <string name="t_63db1307" formatted="false">Er is geen assistent gekoppeld.</string>
     <string name="t_63f7db46" formatted="false">Wachtwoord wijzigen</string>
+    <string name="t_64093fd2" formatted="false">De screenshot is nog onderweg.</string>
     <string name="t_644f10ce" formatted="false">%1$s credits over</string>
     <string name="t_6454319c" formatted="false">MAI bij pauzes</string>
     <string name="t_649cbcd2_one" formatted="false">Zonder de livetekst van %1$d opname van vóór versie 5.5</string>

@@ -284,3 +284,16 @@ test('refusedInPiecesTheNextServiceTakesOverAndSaysSo', async (t) => {
   hub.stop();
   await r.session.hurry();
 });
+
+test('aScreenshotWithoutWordsIsToldAndWaitsAgain', async (t) => {
+  const ctx = app(t), hub = hubOn(ctx), e = HistoryEntry.create('r9', '', 1), told = [], png = Buffer.from('JPG');
+  hub.on('told', (x) => told.push(x.text));
+  Object.assign(e.json, { status: 'complete', chat: new Chat().json(), parts: 1, chatAsk: { to: 0, request: 'r9-1', at: Date.now() } });
+  ctx.history.save(e);
+  hub.attachments.add('image', 'Screenshot', png, '.jpg', 'image/jpeg', 'r9-1');
+  hub.seenNow.add('r9');
+  hub.ask('r9');
+  assert.match(told[0], /^Nothing was said, so the screenshot went to nobody/);
+  assert.deepEqual(hub.attachments.pending().map((i) => i.name), ['Screenshot']);
+  assert.equal(ctx.history.get('r9').json.chatAsk, undefined);
+});

@@ -436,6 +436,7 @@ function start() {
       if (!(await screenshot.allowed())) throw new screenshot.NotTaken(tr('No screenshot: allow it in macOS, then restart the app. Click to allow'), true);
       const what = await attachments.taken(t, name, await small.away(() => screenshot.take()));
       if (what === 'along') b.say(tr('The screenshot goes along with your message'), false);
+      else if (what === 'apart') b.say(tr('The screenshot stays with the recording it was taken in.'), true);
       else if (what === 'waits') b.say(tr('Screenshot added. Click to see or remove it'), false, 'attach');
       else b.say(tr('The screenshot came too late for your message. It goes along with the next one.'), true, 'attach');
     } catch (e) {

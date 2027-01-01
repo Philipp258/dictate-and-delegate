@@ -13,6 +13,7 @@ const { FilePrefs } = require('../src/core/store');
 const { HistoryEntry } = require('../src/core/history-entry');
 const { waitFor } = require('../src/core/util');
 const { app } = require('./support/app');
+const { FileRefused } = require('../src/core/link-client');
 const { linkServer } = require('./support/link-server');
 
 const CHAT = '11111111-2222-3333-4444-555555555555';
@@ -144,6 +145,39 @@ test('aPictureThatDoesntGetThroughHoldsBackNoWords', async (t) => {
     throw new Error('broken off');
   };
   await assert.rejects(l.turn(CHAT + '-4', '', 'Sound', Date.now(), [], [], [], [{ kind: 'file', name: 'a.flac', type: 'audio/flac', bytes: Buffer.from('X') }]), /broken off/);
+});
+
+test('aPictureRefusedForNowIsTriedAgainAndOneThatStandsStillIsLeftOut', async (t) => {
+  const s = await server(t), ctx = app(t, { hub: hub() });
+  await links.connect(ctx, 0, s.link());
+  const l = links.need(ctx, 0), up = l.client.upload, lost = [], slow = [];
+  const turn = (n, name) => l.turn(`${CHAT}-${n}`, '', name, Date.now(), [], [], [], [{ kind: 'image', name, type: 'image/jpeg', bytes: Buffer.from('JPG'), file: null }], (names, refused) => lost.push([...names, refused]), () => slow.push(name));
+  // A proxy, while the service starts again.
+  let status = 503;
+  l.client.upload = async (...a) => {
+    l.client.upload = up;
+    throw new FileRefused(status);
+  };
+  await turn(1, 'Proxy');
+  assert.equal(s.of('said')[0].files.length, 1);
+  assert.deepEqual([lost, slow], [[], ['Proxy']]);
+  l.client.upload = async () => {
+    throw new FileRefused(status);
+  };
+  await turn(2, 'Still');
+  status = 415;
+  await turn(3, 'Never');
+  assert.deepEqual(lost, [['Still', false], ['Never', true]]);
+  // It stands still: the words go all the same.
+  const was = links.TIMES.PICTURE_MS;
+  links.TIMES.PICTURE_MS = 300;
+  t.after(() => (links.TIMES.PICTURE_MS = was));
+  l.client.upload = () => new Promise(() => {});
+  const began = Date.now();
+  await turn(4, 'Stuck');
+  assert.ok(Date.now() - began < 3000, String(Date.now() - began));
+  assert.deepEqual(lost.at(-1), ['Stuck', false]);
+  assert.equal(s.of('said').length, 4);
 });
 
 test('aCallTellsWhatYouDidntHear', async (t) => {

@@ -324,8 +324,8 @@ final class ChatPanel implements ChatRow.Host {
       }
     }
     news(s);
-    String told = hub.told(id);
-    if (!told.isEmpty()) say(told, true, this::attach);
+    ChatHub.Told told = hub.told(id);
+    if (told != null) say(told.text(), told.bad(), this::attach);
     fill(s);
     if (inserting && !s.writing()) insertNow(s);
     main.removeCallbacks(idle);
@@ -690,6 +690,7 @@ final class ChatPanel implements ChatRow.Host {
                             () -> {
                               if (!wrong.isEmpty()) notTaken(wrong);
                               else if (taken == Attachments.Taken.ALONG) say(tr("The screenshot goes along with your message"), false);
+                              else if (taken == Attachments.Taken.APART) say(tr("The screenshot stays with the recording it was taken in."), true);
                               else if (taken == Attachments.Taken.LATE) say(tr("The screenshot came too late for your message. It goes along with the next one."), true, this::attach);
                               else say(tr("Screenshot added. Tap to see or remove it"), false, this::attach);
                             });
@@ -703,11 +704,6 @@ final class ChatPanel implements ChatRow.Host {
     at.alpha = now ? 0 : 1;
     at.flags = now ? at.flags | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE : at.flags & ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
     if (on) windows.updateViewLayout(box, at);
-  }
-
-  @Override
-  public void noWords() {
-    say(tr("No words yet: what you attached goes along with them"), false, this::attach);
   }
 
   private void notTaken(String why) {

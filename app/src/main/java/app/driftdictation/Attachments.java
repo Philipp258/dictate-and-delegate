@@ -122,11 +122,13 @@ final class Attachments {
     }
   }
 
-  /** What became of one: it waits for the next message, went along with the one sent meanwhile, or came too late for it. */
-  enum Taken { WAITS, ALONG, LATE }
+  /** What became of one: it waits for the next message, went along with the one sent meanwhile, came too late for it, or stays with its recording, as another one is going on. */
+  enum Taken { WAITS, ALONG, LATE, APART }
 
   private static final String PENDING = "pending";
   private static final List<Taking> TAKING = new ArrayList<>();
+  /** The recording that began last: what belongs to another one doesn't wait for what is said in it. */
+  private static String current = "";
   /** A message waits this long for a screenshot that is being taken; it goes without one that takes longer. */
   static final long TAKING_MS = 4_000;
 
@@ -142,6 +144,10 @@ final class Attachments {
   Taken taken(Taking t, String name, Bitmap picture) throws Exception {
     byte[] data = jpeg(picture);
     synchronized (Attachments.class) {
+      if (t.note.equals(PENDING) && apart(t.chat)) {
+        put(t.chat, "image", name, data, ".jpg", "", "");
+        return Taken.APART;
+      }
       put(t.note, "image", name, data, ".jpg", t.chat, "");
       return !t.note.equals(PENDING) ? Taken.ALONG : t.over ? Taken.LATE : Taken.WAITS;
     }
@@ -152,26 +158,58 @@ final class Attachments {
     return pending().stream().anyMatch(i -> i.chat().equals(chat));
   }
 
+  private static boolean apart(String chat) {
+    return !chat.isEmpty() && !current.isEmpty() && !chat.equals(current);
+  }
+
+  /** Whether what was taken in this recording may go along with this message (or note). */
+  private static boolean belongs(String chat, String note) {
+    return chat.isEmpty() || note.equals(chat) || note.startsWith(chat + "-");
+  }
+
+  /** What belonged to this message waits again, as there were no words to go with: whether a picture is among it, and whether it waits (else it is with its recording). */
+  record Back(boolean picture, boolean waits) {}
+
+  Back back(String chat, String note) {
+    synchronized (Attachments.class) {
+      String to = apart(chat) ? chat : PENDING;
+      for (Taking t : TAKING) if (t.note.equals(note)) t.note = PENDING;
+      boolean picture = false;
+      try {
+        for (Item i : read(folder(note))) {
+          picture |= i.kind().equals("image");
+          String suffix = i.file().replaceFirst("^[^.]*", "");
+          put(to, i.kind(), i.name(), Files.readAllBytes(new File(folder(note), i.file()).toPath()), suffix, chat, "");
+        }
+        delete(folder(note));
+        return new Back(picture, to.equals(PENDING));
+      } catch (Exception ex) {
+        ChatHub.get(context).log("attachments: they stay with the message that had no words: " + ex);
+        return new Back(picture, false);
+      }
+    }
+  }
+
   /** A recording begins: what was taken in another one stays with that, and goes to nobody by surprise. */
   void keepApart(String chat) {
     synchronized (Attachments.class) {
+      current = chat;
       try {
-        List<Item> stay = new ArrayList<>(), all = read(folder(PENDING));
-        for (Item i : all) {
-          if (i.chat().isEmpty() || i.chat().equals(chat)) {
-            stay.add(i);
-            continue;
-          }
+        List<Item> stay = new ArrayList<>(), go = new ArrayList<>();
+        for (Item i : read(folder(PENDING))) (i.chat().isEmpty() || i.chat().equals(chat) ? stay : go).add(i);
+        if (go.isEmpty()) return;
+        for (Item i : go) {
           File to = folder(i.chat()), file = new File(folder(PENDING), i.file());
+          List<Item> there = read(to);
+          if (!file.exists() || there.stream().anyMatch(x -> x.file().equals(i.file()))) continue; // Broken off in the middle of this before.
           to.mkdirs();
           Files.copy(file.toPath(), new File(to, i.file()).toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-          List<Item> there = read(to);
           there.add(new Item(i.kind(), i.name(), i.file(), i.size()));
           write(to, there);
-          file.delete();
         }
-        if (stay.size() < all.size()) write(folder(PENDING), stay);
-      } catch (Exception ex) {
+        write(folder(PENDING), stay);
+        for (Item i : go) new File(folder(PENDING), i.file()).delete();
+      } catch (Exception ex) { // They go to nobody else meanwhile (belongs).
         ChatHub.get(context).log("attachments: from another recording, still waiting: " + ex);
       }
     }
@@ -188,7 +226,7 @@ final class Attachments {
   /** What is being taken now belongs to this message. */
   static void claimTaking(String note) {
     synchronized (Attachments.class) {
-      for (Taking t : TAKING) if (t.note.equals(PENDING)) t.note = note;
+      for (Taking t : TAKING) if (t.note.equals(PENDING) && belongs(t.chat, note)) t.note = note;
     }
   }
 
@@ -224,11 +262,11 @@ final class Attachments {
     synchronized (Attachments.class) {
       try {
         List<Item> all = read(folder(note)), marked = new ArrayList<>();
-        boolean kept = true;
+        boolean kept = true, wait = again && !apart(chat); // Another recording is going on: it stays where it was lost.
         for (Item i : all) {
           boolean gone = i.kind().equals("image") && names.contains(i.name());
           marked.add(gone ? i.lost(true) : i);
-          if (gone && again)
+          if (gone && wait)
             try {
               put(PENDING, i.kind(), i.name(), Files.readAllBytes(new File(folder(note), i.file()).toPath()), ".jpg", chat, note);
             } catch (Exception ex) {
@@ -236,7 +274,7 @@ final class Attachments {
             }
         }
         write(folder(note), marked);
-        return again && kept;
+        return wait && kept;
       } catch (Exception ex) {
         return false;
       }
@@ -257,13 +295,25 @@ final class Attachments {
     delete(folder("pending"));
   }
 
-  /** The finished dictation keeps what was attached while it was recorded, beside what it had already. */
+  /** The finished dictation keeps what was attached while it was recorded, beside what it had already; a picture from another recording isn't for it. */
   void claimPending(String note) {
     synchronized (Attachments.class) {
       claimTaking(note);
       root().mkdirs();
       try {
-        claim(folder("pending"), folder(note));
+        List<Item> all = pending(), others = new ArrayList<>(), mine = new ArrayList<>();
+        for (Item i : all) (belongs(i.chat(), note) ? mine : others).add(i);
+        if (others.isEmpty()) claim(folder(PENDING), folder(note));
+        else if (!mine.isEmpty()) {
+          File to = folder(note);
+          List<Item> there = read(to);
+          to.mkdirs();
+          for (Item i : mine) Files.copy(new File(folder(PENDING), i.file()).toPath(), new File(to, i.file()).toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+          there.addAll(mine);
+          write(to, there);
+          write(folder(PENDING), others);
+          for (Item i : mine) new File(folder(PENDING), i.file()).delete();
+        }
       } catch (Exception ex) {
         ChatHub.get(context).log("attachments: they stay for the next message: " + ex);
       }

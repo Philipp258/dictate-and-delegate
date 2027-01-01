@@ -273,10 +273,14 @@ class Hub extends EventEmitter {
     const r = new Recording(this, e.id(), part, Math.round(e.duration() * 1000), chat);
     try {
       this.writer.save(e);
-      this.attachments.keepApart(e.id());
     } catch (ex) {
       r.discard();
       throw ex;
+    }
+    try {
+      this.attachments.keepApart(e.id());
+    } catch (ex) { // They go to nobody else meanwhile; what you say goes on.
+      this.log('attachments: from another recording, still waiting: ' + ex.message);
     }
     this.now = r;
     this.shown = r.id;
@@ -471,7 +475,7 @@ class Hub extends EventEmitter {
         e.json.chatAsk = { to, request, at: ended };
         for (const i of chat.items) if (!i.request && (person(i) || i.job || (i.who === 'GAP' && i.part === r.part))) handTo(i, request, to);
       } else if (any) this.attachments.claimPending(r.id);
-      else if (this.attachments.waits(r.id)) setImmediate(() => this.emit('told', { id: r.id, text: tr('Nothing was said, so the screenshot went to nobody. Say more, and it goes along.') }));
+      else if (this.attachments.waits(r.id)) setImmediate(() => this.tell(r.id, tr('Nothing was said, so the screenshot went to nobody. Say more, and it goes along.')));
       this.put(e, chat);
       e.json.endedAt = ended;
       if (r.cut) {
@@ -598,8 +602,26 @@ class Hub extends EventEmitter {
     }, (x) => delete x.json.chatAsk);
     if (late || !now) return;
     const of = now.items.filter((i) => person(i) && i.request === request), text = Chat.said(of, Chat.english, true);
-    if (blank(text)) return;
+    if (blank(text)) return this.nothingSaid(id, request);
     this.hand(null, id, request, to, text, 0, of[0].at, [], false);
+  }
+
+  /** It was written down, and there is nothing: what was to go along with it waits again. */
+  nothingSaid(id, request) {
+    try {
+      const { picture, waits } = this.attachments.back(id, request);
+      if (picture) this.tell(id, waits ? tr('Nothing was said, so the screenshot went to nobody. Say more, and it goes along.') : tr('The screenshot stays with the recording it was taken in.'));
+    } catch (ex) {
+      this.log('attachments: they stay with the message that had no words: ' + ex.message);
+      this.tell(id, tr('The screenshot stays with the recording it was taken in.'));
+    }
+  }
+
+  /** Something about what is attached in this chat: where you see it, else as a notification. */
+  tell(id, text, bad = true) {
+    if (this.seenNow.has(id)) this.emit('told', { id, text, bad });
+    else this.trouble(id, tr("A picture didn't get through"), text);
+    this.changed();
   }
 
   // ---------------------------------------------------------------- handing over
@@ -638,7 +660,7 @@ class Hub extends EventEmitter {
         if (earlier) context(parts, 'What was said in this recording before, not sent to you until now:\n\n' + earlier);
         const inCall = !!r && r.callWith === to;
         await this.attachments.settled(request);
-        await this.links.need(to).turn(request, inCall ? r.callId : '', text, at, inCall ? missed.map((m) => ({ n: m.number, upTo: m.upTo })) : [], parts, this.attachments.pasted(request), this.attachments.binaries(request), (names, refused) => this.lost(id, request, names, refused));
+        await this.links.need(to).turn(request, inCall ? r.callId : '', text, at, inCall ? missed.map((m) => ({ n: m.number, upTo: m.upTo })) : [], parts, this.attachments.pasted(request), this.attachments.binaries(request), (names, refused) => this.lost(id, request, names, refused), () => this.sent(id, request, 'SENDING', tr('The screenshot is still on its way.')));
       } catch (ex) {
         // It's kept, and goes by itself once there's a connection.
         if (ex && ex.later) this.sent(id, request, 'SENDING', ex.message);
@@ -654,9 +676,7 @@ class Hub extends EventEmitter {
     const which = names.join(', '), again = this.attachments.lost(id, request, names, !refused);
     const text = again ? tr("%1$s didn't get through. Your words go without it; it goes along with what you say next here.", which) : refused ? tr("%1$s wasn't taken there. Your words go without it.", which) : tr("%1$s didn't get through. Your words go without it.", which);
     this.log(`chat: ${names.length} picture(s) didn't get through`);
-    if (this.seenNow.has(id)) this.emit('told', { id, text });
-    else this.trouble(id, tr("A picture didn't get through"), text);
-    this.changed();
+    this.tell(id, text);
   }
 
   /** What was handed to others before an assistant's first message in this chat, "" when it isn't its first or there is nothing. */
@@ -1585,6 +1605,10 @@ class Recording {
   hand(t) {
     this.hub.attachments.claimPending(t.request);
     this.hub.hand(this, this.id, t.request, t.assistant, t.text, t.auto ? this.session.view().every : 0, t.at, t.missed, t.aloud);
+  }
+
+  noWords() {
+    if (this.hub.attachments.pending().length) this.hub.tell(this.id, tr('No words yet: what you attached goes along with them'), false);
   }
 
   speak(p, ended) {

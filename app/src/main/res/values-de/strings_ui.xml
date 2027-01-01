@@ -137,6 +137,7 @@
     <string name="t_236a5def" formatted="false">Was du gesagt hast</string>
     <string name="t_237733d2" formatted="false">Dein Assistent braucht einen neuen Link: Füg ihn unter Assistenten ein.</string>
     <string name="t_237de5f1" formatted="false">keine sichere Verbindung</string>
+    <string name="t_23bb956c" formatted="false">Der Screenshot bleibt bei der Aufnahme, in der er gemacht wurde.</string>
     <string name="t_23d594b6" formatted="false">Guthaben bei Vercel (MAI): %1$s verbraucht, %2$s übrig</string>
     <string name="t_23ee1c01" formatted="false">Android ließ es jetzt nicht aufschreiben: %1$s</string>
     <string name="t_24c7367a" formatted="false">Kopierten Text einfügen</string>
@@ -394,6 +395,7 @@
     <string name="t_639488d5" formatted="false">Angemeldet auf</string>
     <string name="t_63db1307" formatted="false">Kein Assistent ist verbunden.</string>
     <string name="t_63f7db46" formatted="false">Passwort ändern</string>
+    <string name="t_64093fd2" formatted="false">Der Screenshot ist noch unterwegs.</string>
     <string name="t_644f10ce" formatted="false">%1$s Credits übrig</string>
     <string name="t_6454319c" formatted="false">MAI in Pausen</string>
     <string name="t_649cbcd2_one" formatted="false">Ohne den Live-Text von %1$d Aufnahme vor Version 5.5</string>

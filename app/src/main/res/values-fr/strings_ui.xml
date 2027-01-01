@@ -137,6 +137,7 @@
     <string name="t_236a5def" formatted="false">Ce que tu as dit</string>
     <string name="t_237733d2" formatted="false">Ton assistant a besoin d’un nouveau lien : colle-le dans Assistants.</string>
     <string name="t_237de5f1" formatted="false">pas de connexion sécurisée</string>
+    <string name="t_23bb956c" formatted="false">La capture reste avec l\'enregistrement où elle a été prise.</string>
     <string name="t_23d594b6" formatted="false">Crédit chez Vercel (MAI) : %1$s utilisés, %2$s restants</string>
     <string name="t_23ee1c01" formatted="false">Android n\'a pas permis de le transcrire maintenant : %1$s</string>
     <string name="t_24c7367a" formatted="false">Coller ce qui a été copié</string>
@@ -395,6 +396,7 @@
     <string name="t_639488d5" formatted="false">Connecté sur</string>
     <string name="t_63db1307" formatted="false">Aucun assistant n\'est connecté.</string>
     <string name="t_63f7db46" formatted="false">Changer le mot de passe</string>
+    <string name="t_64093fd2" formatted="false">La capture est encore en route.</string>
     <string name="t_644f10ce" formatted="false">%1$s crédits restants</string>
     <string name="t_6454319c" formatted="false">MAI aux pauses</string>
     <string name="t_649cbcd2_many" formatted="false">Sans le texte en direct de %1$d d\'enregistrements d\'avant la version 5.5</string>

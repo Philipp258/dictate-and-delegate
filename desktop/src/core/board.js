@@ -54,7 +54,7 @@ class Board extends EventEmitter {
     this.sent = new Map();
     this.timers = new Set();
     // A picture of this chat that didn't get through.
-    hub.on('told', ({ id, text }) => id === this.id && this.say(text, true, 'attach'));
+    hub.on('told', ({ id, text, bad }) => id === this.id && this.say(text, bad, 'attach'));
   }
 
   reset() {
@@ -370,7 +370,6 @@ class Board extends EventEmitter {
         break;
       case 'send':
         if (!live) break;
-        if (!s.view.live && !s.chat.unsent().length && this.shell.attached().length) this.say(tr('No words yet: what you attached goes along with them'), false, 'attach');
         h.send(); // What was said just now may still be on its way.
         break;
       case 'give':

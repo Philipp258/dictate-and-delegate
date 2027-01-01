@@ -521,17 +521,17 @@ final class Link implements LinkClient.Listener {
    * waits a while for that. Throws Later when it isn't there yet, and why when it isn't taken.
    */
   void turn(String request, String ofCall, String text, long at, List<LinkClient.Missed> missed, JSONArray parts, List<String> pasted, List<Attachments.Binary> files) throws Exception {
-    turn(request, ofCall, text, at, missed, parts, pasted, files, (names, refused) -> {});
+    turn(request, ofCall, text, at, missed, parts, pasted, files, (names, refused) -> {}, () -> {});
   }
 
-  /** lost: the names of pictures that didn't get through, and whether they were refused there; told before the words go without them. */
-  void turn(String request, String ofCall, String text, long at, List<LinkClient.Missed> missed, JSONArray parts, List<String> pasted, List<Attachments.Binary> files, java.util.function.BiConsumer<List<String>, Boolean> lost) throws Exception {
+  /** lost: the names of pictures that didn't get through, and whether they were refused there; told before the words go without them. slow: once, when the words wait for a picture for more than a moment. */
+  void turn(String request, String ofCall, String text, long at, List<LinkClient.Missed> missed, JSONArray parts, List<String> pasted, List<Attachments.Binary> files, java.util.function.BiConsumer<List<String>, Boolean> lost, Runnable slow) throws Exception {
     client.hold("send", WAIT_MS * 3);
     try {
       JSONArray named = new JSONArray();
       for (String p : pasted) parts.put(new JSONObject().put("kind", "pasted").put("text", p));
       List<String> missing = new ArrayList<>(), refused = new ArrayList<>();
-      for (String f : upload(request, files, named, missing, refused)) parts.put(new JSONObject().put("kind", "context").put("from", "Dictate & Delegate").put("text", "Attached, but it couldn't be passed on: " + f));
+      for (String f : upload(request, files, named, missing, refused, slow)) parts.put(new JSONObject().put("kind", "context").put("from", "Dictate & Delegate").put("text", "Attached, but it couldn't be passed on: " + f));
       if (!missing.isEmpty()) lost.accept(missing, false);
       if (!refused.isEmpty()) lost.accept(refused, true);
       client.hold("send", WAIT_MS * 3); // A large file took a while.
@@ -607,18 +607,19 @@ final class Link implements LinkClient.Listener {
 
   static volatile long PICTURE_MS = 45_000;
   private static final int PICTURE_TRIES = 3;
+  private static final long SLOW_MS = 3_000;
 
   private List<String> upload(String message, List<Attachments.Binary> files, JSONArray named) throws Exception {
-    return upload(message, files, named, new ArrayList<>(), new ArrayList<>());
+    return upload(message, files, named, new ArrayList<>(), new ArrayList<>(), () -> {});
   }
 
   /**
    * Uploads them, named into the list; returns those that don't go, with why. A network that fails throws,
    * except for a picture: it holds back no words. While there is no connection the words can't go either,
-   * so it is waited for (PICTURE_MS); with one, a picture is tried PICTURE_TRIES times. Then it is left
+   * so it is waited for; with one, a picture is tried PICTURE_TRIES times. After PICTURE_MS at the latest it is left
    * out, and the ones behind it aren't tried. lost, refused: the names of the pictures that don't go.
    */
-  private List<String> upload(String message, List<Attachments.Binary> files, JSONArray named, List<String> lost, List<String> refused) throws Exception {
+  private List<String> upload(String message, List<Attachments.Binary> files, JSONArray named, List<String> lost, List<String> refused, Runnable slow) throws Exception {
     List<String> failed = new ArrayList<>();
     if (files.isEmpty()) return failed;
     if (!accepts(context, assistant, "files")) {
@@ -631,28 +632,38 @@ final class Link implements LinkClient.Listener {
     int i = 0;
     boolean down = false;
     long until = System.nanoTime() + PICTURE_MS * 1_000_000;
+    boolean[] said = {false};
+    Runnable once = () -> {
+      if (!said[0]) slow.run();
+      said[0] = true;
+    };
     for (Attachments.Binary f : files) {
       // The same file of the same message has the same ID: sent again it's no second one.
       String id = "f" + java.util.UUID.nameUUIDFromBytes((message + "/" + i++ + "/" + f.name()).getBytes(StandardCharsets.UTF_8));
       try {
         for (int tries = 1; ; tries++)
-          try (java.io.InputStream in = f.open()) {
+          try {
             if (down && f.image()) throw new IOException("not tried");
-            client.upload(id, in, f.size(), f.mimeType());
+            if (f.image()) picture(id, f, until, once);
+            else
+              try (java.io.InputStream in = f.open()) {
+                client.upload(id, in, f.size(), f.mimeType());
+              }
             break;
           } catch (IOException ex) {
-            if (!f.image() || down || ex instanceof LinkClient.FileRefused) throw ex;
+            if (!f.image() || down || forGood(ex)) throw ex;
             if (!client.connected()) tries = 0;
             if (tries >= PICTURE_TRIES || System.nanoTime() > until) throw ex;
+            once.run();
             client.hold("send", WAIT_MS * 3);
             Thread.sleep(1_000);
             while (!client.connected() && System.nanoTime() < until) Thread.sleep(200);
           }
       } catch (IOException ex) {
         if (f.image()) {
-          (ex instanceof LinkClient.FileRefused ? refused : lost).add(f.name());
+          (forGood(ex) ? refused : lost).add(f.name());
           failed.add(f.name() + (ex instanceof LinkClient.FileRefused no ? " (HTTP " + no.status + ")" : " (the upload failed)"));
-          down |= !(ex instanceof LinkClient.FileRefused);
+          down |= !forGood(ex);
           continue;
         }
         if (!(ex instanceof LinkClient.FileRefused no)) throw ex;
@@ -663,6 +674,36 @@ final class Link implements LinkClient.Listener {
       named.put(new JSONObject().put("file", id).put("name", f.fileName()).put("type", f.mimeType()));
     }
     return failed;
+  }
+
+  /** The other side doesn't take this picture. Any other status (a proxy before it, a service that restarts, too much at once) passes. */
+  private static boolean forGood(IOException ex) {
+    return ex instanceof LinkClient.FileRefused no && List.of(400, 403, 405, 413, 415, 422).contains(no.status);
+  }
+
+  /** One try, given up when the time is over, also while it stands still. */
+  private void picture(String id, Attachments.Binary f, long until, Runnable slow) throws IOException, InterruptedException {
+    java.util.concurrent.FutureTask<Void> t = new java.util.concurrent.FutureTask<>(() -> {
+      try (java.io.InputStream in = f.open()) {
+        client.upload(id, in, f.size(), f.mimeType());
+      }
+      return null;
+    });
+    Thread by = new Thread(t, "link-picture");
+    by.setDaemon(true);
+    by.start();
+    try {
+      try {
+        t.get(Math.min(SLOW_MS * 1_000_000, Math.max(0, until - System.nanoTime())), java.util.concurrent.TimeUnit.NANOSECONDS);
+      } catch (java.util.concurrent.TimeoutException ex) {
+        slow.run();
+        t.get(Math.max(0, until - System.nanoTime()), java.util.concurrent.TimeUnit.NANOSECONDS);
+      }
+    } catch (java.util.concurrent.TimeoutException ex) {
+      throw new IOException("it took too long");
+    } catch (java.util.concurrent.ExecutionException ex) {
+      throw ex.getCause() instanceof IOException io ? io : new IOException(ex.getCause());
+    }
   }
 
   // ------------------------------------------------------------------ what comes

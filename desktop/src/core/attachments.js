@@ -106,6 +106,12 @@ class Attachments {
     this.clock = clock;
     /** Screenshots being taken: { note, over, ended }. */
     this.takes = new Set();
+    /** The recording that began last: what belongs to another one doesn't wait for what is said in it. */
+    this.current = '';
+  }
+
+  apart(chat) {
+    return !!chat && !!this.current && chat !== this.current;
   }
 
   folder(note) {
@@ -189,9 +195,13 @@ class Attachments {
     return t;
   }
 
-  /** It is there: 'waits' for the next message, went 'along' with the one sent meanwhile, or came too 'late' for it. */
+  /** It is there: 'waits' for the next message, went 'along' with the one sent meanwhile, came too 'late' for it, or stays 'apart' with its recording, as another one is going on. */
   async taken(t, name, data) {
     const jpeg = await this.jpeg(data, SCREEN_MAX_WIDTH);
+    if (t.note === 'pending' && this.apart(t.chat)) {
+      this.add('image', name, jpeg, '.jpg', 'image/jpeg', t.chat);
+      return 'apart';
+    }
     this.add('image', name, jpeg, '.jpg', 'image/jpeg', t.note, t.chat ? { chat: t.chat } : {});
     return t.note !== 'pending' ? 'along' : t.over ? 'late' : 'waits';
   }
@@ -203,15 +213,30 @@ class Attachments {
 
   /** A recording begins: what was taken in another one stays with that, and goes to nobody by surprise. */
   keepApart(chat) {
-    const from = this.folder('pending'), all = read(from), stay = all.filter((i) => !i.chat || i.chat === chat);
-    for (const { chat: other, from: _, ...i } of all.filter((x) => !stay.includes(x))) {
-      const to = this.folder(other), file = path.basename(i.file);
+    this.current = chat;
+    const from = this.folder('pending'), all = read(from), go = all.filter((i) => i.chat && i.chat !== chat), at = (i) => path.join(from, path.basename(i.file));
+    if (!go.length) return;
+    for (const { chat: other, from: _, ...i } of go) {
+      const to = this.folder(other), there = read(to);
+      if (!fs.existsSync(at(i)) || there.some((x) => x.file === i.file)) continue; // Broken off in the middle of this before.
       fs.mkdirSync(to, { recursive: true });
-      fs.copyFileSync(path.join(from, file), path.join(to, file));
-      write(to, read(to).concat(i));
-      fs.rmSync(path.join(from, file), { force: true });
+      fs.copyFileSync(at(i), path.join(to, path.basename(i.file)));
+      write(to, there.concat(i));
     }
-    if (stay.length < all.length) write(from, stay);
+    write(from, all.filter((i) => !go.includes(i)));
+    for (const i of go) fs.rmSync(at(i), { force: true });
+  }
+
+  /**
+   * What belonged to this message waits again, as there were no words to go with. Returns whether a picture
+   * is among it, and whether it waits (else it is with its recording).
+   */
+  back(chat, note) {
+    const to = this.apart(chat) ? chat : 'pending', items = this.of(note), picture = items.some((i) => i.kind === 'image');
+    for (const t of this.takes) if (t.note === note) t.note = 'pending';
+    for (const i of items) this.add(i.kind, i.name, fs.readFileSync(path.join(this.folder(note), path.basename(i.file))), path.extname(i.file), i.mime, to, { chat });
+    fs.rmSync(this.folder(note), { recursive: true, force: true });
+    return { picture, waits: to === 'pending' };
   }
 
   /** Taken or not: nobody waits for it any more. */
@@ -236,12 +261,13 @@ class Attachments {
    */
   lost(chat, note, names, again) {
     try {
-      let all = again;
+      const wait = again && !this.apart(chat); // Another recording is going on: it stays where it was lost.
+      let all = wait;
       const items = this.of(note);
       for (const i of items) {
         if (i.kind !== 'image' || !names.includes(i.name)) continue;
         i.lost = true;
-        if (again)
+        if (wait)
           try {
             this.add('image', i.name, fs.readFileSync(path.join(this.folder(note), path.basename(i.file))), path.extname(i.file), imageType(i), 'pending', { chat, from: note });
           } catch {
@@ -267,22 +293,28 @@ class Attachments {
   }
 
   /**
-   * The finished dictation keeps what was attached while it was recorded, beside what it had already.
+   * The finished dictation keeps what was attached while it was recorded, beside what it had already; a
+   * picture from another recording isn't for it.
    * Returns how many it has now.
    */
   claimPending(note) {
-    for (const t of this.takes) if (t.note === 'pending') t.note = note;
+    for (const t of this.takes) if (t.note === 'pending' && belongs(t.chat, note)) t.note = note;
     const from = this.folder('pending'), to = this.folder(note);
-    const more = read(from), all = read(to);
+    const waiting = read(from), more = waiting.filter((i) => belongs(i.chat, note)), all = read(to);
     if (!more.length) return all.length;
-    if (!all.length) {
+    if (!all.length && more.length === waiting.length) {
       fs.rmSync(to, { recursive: true, force: true });
       fs.mkdirSync(this.dir, { recursive: true });
       fs.renameSync(from, to); // When that fails they stay, for the next message.
     } else {
+      fs.mkdirSync(to, { recursive: true });
       for (const i of more) fs.copyFileSync(path.join(from, path.basename(i.file)), path.join(to, path.basename(i.file)));
       write(to, all.concat(more));
-      fs.rmSync(from, { recursive: true, force: true });
+      if (more.length === waiting.length) fs.rmSync(from, { recursive: true, force: true });
+      else {
+        write(from, waiting.filter((i) => !more.includes(i)));
+        for (const i of more) fs.rmSync(path.join(from, path.basename(i.file)), { force: true });
+      }
     }
     return all.length + more.length;
   }
@@ -446,6 +478,11 @@ class Attachments {
     list.push(item);
     write(f, list);
   }
+}
+
+/** Whether what was taken in this recording may go along with this message (or note). */
+function belongs(chat, note) {
+  return !chat || note === chat || note.startsWith(chat + '-');
 }
 
 function imageType(item) {

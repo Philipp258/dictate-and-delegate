@@ -7,6 +7,13 @@ const os = require('os');
 const path = require('path');
 const { Attachments, MAX_ITEMS, MAX_FILE, sniff } = require('../src/core/attachments');
 
+/** A folder of its own, gone after the test. */
+function tmp(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dd-attach-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  return path.join(dir, 'attachments');
+}
+
 const PNG = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.alloc(20)]);
 const PDF = Buffer.from('%PDF-1.4\n...');
 
@@ -190,4 +197,52 @@ test('aScreenshotGoesToNobodyInAnotherRecording', async (t) => {
   await a.taken(late, 'Late', PNG);
   a.end(late);
   assert.ok(a.of('two-1').some((i) => i.name === 'Late'));
+});
+
+test('aPictureThatComesLateStaysOutOfTheNextRecording', async (t) => {
+  const a = new Attachments({ dir: tmp(t) }), names = (x) => x.map((i) => i.name);
+  a.keepApart('one');
+  const shot = a.taking('one');
+  // Sent in one, and it is over; another one goes on when its picture turns out lost, and one more is only there now.
+  a.add('image', 'Lost', PNG, '.jpg', 'image/jpeg', 'one-1', {});
+  a.keepApart('two');
+  assert.equal(a.lost('one', 'one-1', ['Lost'], true), false, 'it does not wait for what is said here');
+  assert.equal(a.of('one-1')[0].lost, true);
+  assert.equal(await a.taken(shot, 'Late', PNG), 'apart');
+  a.end(shot);
+  assert.deepEqual(a.pending(), []);
+  assert.deepEqual(names(a.of('one')), ['Late']);
+
+  // Stopped without words, then an older chat is given to an assistant: what waits isn't for that.
+  const two = a.taking('two');
+  await a.taken(two, 'Mine', PNG);
+  a.end(two);
+  a.addText('for whatever comes next');
+  const going = a.taking('two');
+  assert.equal(a.claimPending('old-3'), 1);
+  assert.equal(going.note, 'pending');
+  a.end(going);
+  assert.deepEqual(names(a.of('old-3')), ['for whatever comes next']);
+  assert.deepEqual(names(a.pending()), ['Mine']);
+  assert.equal(a.claimPending('two-1'), 1);
+  assert.equal(a.binaries('two-1').length, 1);
+
+  // Written down after Stop, and there were no words.
+  assert.deepEqual(a.back('two', 'two-1'), { picture: true, waits: true });
+  assert.deepEqual(names(a.pending()), ['Mine']);
+  a.claimPending('two-1');
+  a.keepApart('three');
+  assert.deepEqual(a.back('two', 'two-1'), { picture: true, waits: false });
+  assert.deepEqual([a.pending(), names(a.of('two'))], [[], ['Mine']]);
+  assert.deepEqual(a.back('three', 'three-1'), { picture: false, waits: true });
+});
+
+test('aLeftoverWithoutItsFileStopsNothing', async (t) => {
+  const a = new Attachments({ dir: tmp(t) });
+  const one = a.taking('one');
+  await a.taken(one, 'Gone', PNG);
+  a.end(one);
+  fs.rmSync(path.join(a.folder('pending'), a.pending()[0].file));
+  a.keepApart('two');
+  assert.deepEqual(a.pending(), []);
 });

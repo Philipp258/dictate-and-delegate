@@ -137,6 +137,7 @@
     <string name="t_236a5def" formatted="false">What you said</string>
     <string name="t_237733d2" formatted="false">Your assistant needs a new link: paste it under Assistants.</string>
     <string name="t_237de5f1" formatted="false">no secure connection</string>
+    <string name="t_23bb956c" formatted="false">The screenshot stays with the recording it was taken in.</string>
     <string name="t_23d594b6" formatted="false">Credit at Vercel (MAI): %1$s used, %2$s left</string>
     <string name="t_23ee1c01" formatted="false">Android didn\'t let it be written down now: %1$s</string>
     <string name="t_24c7367a" formatted="false">Paste what you copied</string>
@@ -396,6 +397,7 @@
     <string name="t_639488d5" formatted="false">Signed in on</string>
     <string name="t_63db1307" formatted="false">No assistant is connected.</string>
     <string name="t_63f7db46" formatted="false">Change the password</string>
+    <string name="t_64093fd2" formatted="false">The screenshot is still on its way.</string>
     <string name="t_644f10ce" formatted="false">%1$s credits left</string>
     <string name="t_6454319c" formatted="false">MAI at pauses</string>
     <string name="t_649cbcd2_few" formatted="false">Without the live text of %1$d recordings from before version 5.5</string>

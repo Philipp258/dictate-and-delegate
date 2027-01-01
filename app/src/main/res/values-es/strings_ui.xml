@@ -137,6 +137,7 @@
     <string name="t_236a5def" formatted="false">Lo que dijiste</string>
     <string name="t_237733d2" formatted="false">Tu asistente necesita un enlace nuevo: pégalo en Asistentes.</string>
     <string name="t_237de5f1" formatted="false">sin conexión segura</string>
+    <string name="t_23bb956c" formatted="false">La captura se queda con la grabación en la que se hizo.</string>
     <string name="t_23d594b6" formatted="false">Crédito en Vercel (MAI): %1$s usados, quedan %2$s</string>
     <string name="t_23ee1c01" formatted="false">Android no permitió escribirlo ahora: %1$s</string>
     <string name="t_24c7367a" formatted="false">Pega lo que copiaste</string>
@@ -395,6 +396,7 @@
     <string name="t_639488d5" formatted="false">Sesión iniciada en</string>
     <string name="t_63db1307" formatted="false">No hay ningún asistente conectado.</string>
     <string name="t_63f7db46" formatted="false">Cambiar la contraseña</string>
+    <string name="t_64093fd2" formatted="false">La captura aún está en camino.</string>
     <string name="t_644f10ce" formatted="false">%1$s créditos restantes</string>
     <string name="t_6454319c" formatted="false">MAI en las pausas</string>
     <string name="t_649cbcd2_many" formatted="false">Sin el texto en vivo de %1$d de grabaciones anteriores a la versión 5.5</string>

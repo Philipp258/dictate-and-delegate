@@ -297,11 +297,6 @@ public final class ChatActivity extends Activity implements ChatRow.Host {
   public void screenshot() {} // Only the window over other apps has the button.
 
   @Override
-  public void noWords() {
-    android.widget.Toast.makeText(this, tr("No words yet: what you attached goes along with them"), android.widget.Toast.LENGTH_LONG).show();
-  }
-
-  @Override
   public void attach() {
     startActivity(new Intent(this, AttachActivity.class));
   }

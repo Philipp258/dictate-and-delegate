@@ -61,6 +61,9 @@ final class ChatSession implements SpeechLine.Events {
 
     void hand(Turn t);
 
+    /** You sent it, and there are no words. */
+    default void noWords() {}
+
     /** These come next: their sound can be fetched while another one is read. */
     default void soon(List<Piece> next) {}
 
@@ -1152,6 +1155,7 @@ final class ChatSession implements SpeechLine.Events {
       }
     }
     if (of.isEmpty()) {
+      if (!auto) parts.noWords();
       changed(true);
       return;
     }

@@ -273,9 +273,9 @@ test('theCameraTakesOnePerClickAndWhatBecameOfItLeadsToTheList', () => {
     b.act('attach');
     assert.equal(b.state().bar, false, 'the list stands where the text is');
     assert.equal(b.state().picker.choices[0].act, 'detach');
-    b.hub.emit('told', { id: 'another', text: 'Not this one' });
+    b.hub.emit('told', { id: 'another', text: 'Not this one', bad: true });
     assert.equal(b.message.text, 'Screenshot added');
-    b.hub.emit('told', { id: 'a', text: "It didn't get through" });
+    b.hub.emit('told', { id: 'a', text: "It didn't get through", bad: true });
     assert.equal(b.message.bad, true);
     s.view = null;
     assert.equal(camera(), undefined, 'only while it records');

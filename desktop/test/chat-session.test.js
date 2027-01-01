@@ -279,6 +279,21 @@ test('theSendWordSendsAndIsntPartOfTheMessageAndTheRecordingGoesOn', () => {
   assert.equal(s.view().phase, 'RECORDING');
 });
 
+test('sentWithoutWordsItIsSaid', () => {
+  let said = 0;
+  w.parts.noWords = () => said++;
+  s.choose(0);
+  s.send();
+  w.pass(3000);
+  assert.equal(said, 1);
+  say('Over.');
+  w.pass(5000);
+  assert.equal(said, 2);
+  say('Hello. Over.');
+  w.pass(5000);
+  assert.deepEqual([said, w.handed.length], [2, 1]);
+});
+
 test('aSendWordThatWasntMeantSendsNothing', () => {
   s.choose(0);
   w.verdict = { send: 0.2, cost: null };

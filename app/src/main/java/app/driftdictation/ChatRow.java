@@ -54,9 +54,6 @@ final class ChatRow extends LinearLayout {
     /** A picture of what is on the screen, for what you send next. */
     void screenshot();
 
-    /** Send was tapped, and there is only something attached. */
-    void noWords();
-
     /** Goes on recording in this chat. */
     void more();
 
@@ -283,7 +280,6 @@ final class ChatRow extends LinearLayout {
     round(R.drawable.i_send, v.sending() ? tr("Sending…") : tr("Send to %1$s", hub.name(v.assistant())), v.sending() ? look.dim() : look.text(), 0, x -> {
       ChatHub.Recording r = hub.now;
       if (r == null) return;
-      if (r.session.view().live() == null && r.session.view().chat().unsent().isEmpty() && !new Attachments(getContext()).pending().isEmpty()) host.noWords();
       r.session.send(); // What was said just now may still be on its way.
     });
   }

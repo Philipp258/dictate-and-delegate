@@ -137,6 +137,7 @@
     <string name="t_236a5def" formatted="false">Co powiedziano</string>
     <string name="t_237733d2" formatted="false">Twój asystent potrzebuje nowego linku: wklej go w Asystenci.</string>
     <string name="t_237de5f1" formatted="false">brak bezpiecznego połączenia</string>
+    <string name="t_23bb956c" formatted="false">Zrzut zostaje przy nagraniu, w którym go zrobiono.</string>
     <string name="t_23d594b6" formatted="false">Środki w Vercel (MAI): zużyto %1$s, zostało %2$s</string>
     <string name="t_23ee1c01" formatted="false">Android nie pozwolił teraz tego zapisać: %1$s</string>
     <string name="t_24c7367a" formatted="false">Wklej to, co masz w schowku</string>
@@ -396,6 +397,7 @@
     <string name="t_639488d5" formatted="false">Zalogowano na</string>
     <string name="t_63db1307" formatted="false">Żaden asystent nie jest połączony.</string>
     <string name="t_63f7db46" formatted="false">Zmień hasło</string>
+    <string name="t_64093fd2" formatted="false">Zrzut jest jeszcze w drodze.</string>
     <string name="t_644f10ce" formatted="false">Pozostało kredytów: %1$s</string>
     <string name="t_6454319c" formatted="false">MAI w pauzach</string>
     <string name="t_649cbcd2_few" formatted="false">Bez tekstu na żywo z %1$d nagrań sprzed wersji 5.5</string>

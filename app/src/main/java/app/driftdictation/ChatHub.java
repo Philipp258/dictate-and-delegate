@@ -709,6 +709,10 @@ final class ChatHub {
       ChatHub.this.hand(this, id, t.request(), t.assistant(), t.text(), t.auto() ? session.view().every() : 0, t.at(), t.missed(), t.aloud());
     }
 
+    public void noWords() {
+      if (!new Attachments(app).pending().isEmpty()) tell(id, tr("No words yet: what you attached goes along with them"), false);
+    }
+
     public void speak(ChatSession.Piece p, Consumer<Integer> ended) {
       speaker().read(p.text(), ended);
     }
@@ -1170,7 +1174,7 @@ final class ChatHub {
           for (Chat.Item i : chat.items) any |= i.job || i.request.isEmpty() && (i.person() && !i.text.isBlank() || i.who == Chat.Who.GAP && i.part == r.part);
           String request = to != Chat.NOBODY && any ? next(e.id(), chat) : "";
           if (any && !end.claimed) new Attachments(app).claimPending(request.isEmpty() ? r.id : request); // Nothing said: what you attached waits for what you say next.
-          else if (!any && new Attachments(app).waits(r.id)) tell.put(r.id, tr("Nothing was said, so the screenshot went to nobody. Say more, and it goes along."));
+          else if (!any && new Attachments(app).waits(r.id)) tell(r.id, tr("Nothing was said, so the screenshot went to nobody. Say more, and it goes along."));
           end.claimed = true;
           if (!request.isEmpty()) {
             e.json.put("chatAsk", new JSONObject().put("to", to).put("request", request).put("at", end.at));
@@ -1399,7 +1403,11 @@ final class ChatHub {
     List<Chat.Item> of = new ArrayList<>();
     for (Chat.Item i : now[0].items) if (i.person() && i.request.equals(request)) of.add(i);
     String text = Chat.said(of, Chat::english, true);
-    if (text.isBlank()) return;
+    if (text.isBlank()) { // It was written down, and there is nothing: what was to go along with it waits again.
+      Attachments.Back back = new Attachments(app).back(id, request);
+      if (back.picture()) tell(id, back.waits() ? tr("Nothing was said, so the screenshot went to nobody. Say more, and it goes along.") : tr("The screenshot stays with the recording it was taken in."));
+      return;
+    }
     hand(null, id, request, to, text, 0, of.get(0).at, List.of(), false);
   }
 
@@ -1443,7 +1451,7 @@ final class ChatHub {
             Attachments.await(request, Attachments.TAKING_MS);
             Attachments attachments = new Attachments(app);
             Link link = Link.need(app, to);
-            link.turn(request, inCall ? r.call : "", text, at, m, parts, attachments.pasted(request), attachments.binaries(request), (names, refused) -> lost(id, request, names, refused));
+            link.turn(request, inCall ? r.call : "", text, at, m, parts, attachments.pasted(request), attachments.binaries(request), (names, refused) -> lost(id, request, names, refused), () -> run(() -> sent(id, request, Chat.Sent.SENDING, tr("The screenshot is still on its way."))));
           } catch (LinkClient.Later later) {
             // It's kept, and goes by itself once there's a connection.
             run(() -> sent(id, request, Chat.Sent.SENDING, Link.words(String.valueOf(later.getMessage()))));
@@ -1458,11 +1466,12 @@ final class ChatHub {
   }
 
   /** What to say in the small window about a chat, once. */
-  private final java.util.Map<String, String> tell = new java.util.concurrent.ConcurrentHashMap<>();
+  record Told(String text, boolean bad) {}
 
-  String told(String id) {
-    String t = tell.remove(id);
-    return t == null ? "" : t;
+  private final java.util.Map<String, Told> tell = new java.util.concurrent.ConcurrentHashMap<>();
+
+  Told told(String id) {
+    return tell.remove(id);
   }
 
   /** Pictures that didn't get through: the words go without them, and you are told. */
@@ -1471,9 +1480,18 @@ final class ChatHub {
     String which = String.join(", ", names);
     String text = again ? tr("%1$s didn't get through. Your words go without it; it goes along with what you say next here.", which) : refused ? tr("%1$s wasn't taken there. Your words go without it.", which) : tr("%1$s didn't get through. Your words go without it.", which);
     log("chat: " + names.size() + " picture(s) didn't get through");
+    tell(id, text);
+  }
+
+  /** Something about what is attached in this chat: where you see it, else as a notification. */
+  private void tell(String id, String text) {
+    tell(id, text, true);
+  }
+
+  private void tell(String id, String text, boolean bad) {
     if (ChatActivity.front(id)) main.post(() -> android.widget.Toast.makeText(app, text, android.widget.Toast.LENGTH_LONG).show());
     else if (seenNow.contains(id)) {
-      tell.put(id, text);
+      tell.put(id, new Told(text, bad));
       changed();
     } else problem(id, tr("A picture didn't get through"), text);
   }

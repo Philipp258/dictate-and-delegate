@@ -45,6 +45,8 @@ const TIMES = {
   /** A picture holds its message back at most so long, and is tried so often while there is a connection. */
   PICTURE_MS: 45_000,
   PICTURE_TRIES: 3,
+  /** Then its message says what it waits for. */
+  SLOW_MS: 3_000,
   PICTURE_AGAIN_MS: 1_000,
   /** After a message the connection stays this long for its answer. */
   ANSWER_MS: 10 * 60_000,
@@ -83,6 +85,21 @@ async function store(ctx, name, value) {
   } catch (ex) {
     ctx.vault.set(name, before);
     throw ex;
+  }
+}
+
+/** The other side doesn't take this picture. Any other status (a proxy before it, a service that restarts, too much at once) passes. */
+const forGood = (ex) => ex instanceof FileRefused && [400, 403, 405, 413, 415, 422].includes(ex.status);
+
+/** One try, given up when the time is over, also while it stands still. */
+async function within(going, until, slow) {
+  let end;
+  const moment = setTimeout(slow, TIMES.SLOW_MS);
+  try {
+    await Promise.race([going, new Promise((_, no) => (end = setTimeout(() => no(new Error('it took too long')), Math.max(0, until - Date.now()))))]);
+  } finally {
+    clearTimeout(moment);
+    clearTimeout(end);
   }
 }
 
@@ -168,14 +185,15 @@ class Link {
   /**
    * A message of a chat with what belongs to it. It's kept until it's there and goes again by itself;
    * waits a while for that. lost: gets the names of pictures that didn't get through, and whether they were
-   * refused there, before the words go without them. Throws Later (ex.later) when it isn't there yet, and why when it isn't taken.
+   * refused there, before the words go without them. slow: once, when the words wait for a picture for more than a moment.
+   * Throws Later (ex.later) when it isn't there yet, and why when it isn't taken.
    */
-  async turn(request, ofCall, text, at, missed, parts, pasted, files, lost = () => {}) {
+  async turn(request, ofCall, text, at, missed, parts, pasted, files, lost = () => {}, slow = () => {}) {
     const { client: c, ctx } = this;
     c.hold('send', TIMES.WAIT_MS * 3);
     try {
       const all = [...parts, ...pasted.map((p) => ({ kind: 'pasted', text: p }))];
-      const { named, failed, missing, refused } = await this.upload(request, files);
+      const { named, failed, missing, refused } = await this.upload(request, files, slow);
       if (missing.length) lost(missing, false);
       if (refused.length) lost(refused, true);
       all.push(...failed.map(notPassedOn));
@@ -223,17 +241,22 @@ class Link {
    * Uploads them: Binary (attachments.js), or { name, type, bytes } or { name, type, file }. Returns the
    * frame's list of them, and those that don't go, with why. A network that fails throws, except for a
    * picture: it holds back no words. While there is no connection the words can't go either, so it is
-   * waited for (PICTURE_MS); with one, a picture is tried PICTURE_TRIES times. Then it is left out, and the
+   * waited for; with one, a picture is tried PICTURE_TRIES times. After PICTURE_MS at the latest it is left out, and the
    * ones behind it aren't tried. missing, refused: the names of the pictures that don't go.
    */
-  async upload(message, files) {
+  async upload(message, files, slow = () => {}) {
     const named = [],
       failed = [],
       missing = [],
       refused = [],
       picture = (f) => f.kind === 'image',
       until = Date.now() + TIMES.PICTURE_MS;
-    let down = false;
+    let down = false,
+      said = false;
+    const once = () => {
+      if (!said) slow();
+      said = true;
+    };
     if (!files.length) return { named, failed, missing, refused };
     if (!this.accepts('files')) return { named, missing, refused: files.filter(picture).map((f) => f.name), failed: files.map((f) => tr("%1$s (files aren't taken there)", f.name)) };
     for (const [i, f] of files.entries()) {
@@ -244,21 +267,23 @@ class Link {
         for (let tries = 1; ; tries++)
           try {
             if (down && picture(f)) throw new Error('not tried');
-            await this.client.upload(id, f.file || f.data || f.bytes, type);
+            const going = this.client.upload(id, f.file || f.data || f.bytes, type);
+            await (picture(f) ? within(going, until, once) : going);
             break;
           } catch (no) {
-            if (!picture(f) || down || no instanceof FileRefused) throw no;
+            if (!picture(f) || down || forGood(no)) throw no;
             if (!this.client.connected()) tries = 0;
             if (tries >= TIMES.PICTURE_TRIES || Date.now() > until) throw no;
+            once();
             this.client.hold('send', TIMES.WAIT_MS * 3);
             await sleep(TIMES.PICTURE_AGAIN_MS);
             while (!this.client.connected() && Date.now() < until) await sleep(200);
           }
       } catch (no) {
         if (picture(f)) {
-          const there = no instanceof FileRefused;
+          const there = forGood(no);
           (there ? refused : missing).push(f.name);
-          failed.push(f.name + (there ? ' (HTTP ' + no.status + ')' : ' (the upload failed)'));
+          failed.push(f.name + (no instanceof FileRefused ? ' (HTTP ' + no.status + ')' : ' (the upload failed)'));
           down ||= !there;
           continue;
         }

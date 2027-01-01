@@ -137,6 +137,7 @@
     <string name="t_236a5def" formatted="false">Quello che hai detto</string>
     <string name="t_237733d2" formatted="false">Il tuo assistente ha bisogno di un nuovo link: incollalo in Assistenti.</string>
     <string name="t_237de5f1" formatted="false">nessuna connessione sicura</string>
+    <string name="t_23bb956c" formatted="false">Lo screenshot resta con la registrazione in cui è stato fatto.</string>
     <string name="t_23d594b6" formatted="false">Credito su Vercel (MAI): %1$s usati, %2$s rimasti</string>
     <string name="t_23ee1c01" formatted="false">Android non ha permesso di trascriverlo ora: %1$s</string>
     <string name="t_24c7367a" formatted="false">Incolla ciò che hai copiato</string>
@@ -395,6 +396,7 @@
     <string name="t_639488d5" formatted="false">Accesso effettuato su</string>
     <string name="t_63db1307" formatted="false">Nessun assistente è collegato.</string>
     <string name="t_63f7db46" formatted="false">Cambia password</string>
+    <string name="t_64093fd2" formatted="false">Lo screenshot è ancora in viaggio.</string>
     <string name="t_644f10ce" formatted="false">%1$s crediti rimasti</string>
     <string name="t_6454319c" formatted="false">MAI nelle pause</string>
     <string name="t_649cbcd2_many" formatted="false">Senza il testo dal vivo di %1$d di registrazioni precedenti alla versione 5.5</string>

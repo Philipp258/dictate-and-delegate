@@ -999,6 +999,7 @@ class ChatSession {
       }
     }
     if (!of.length) {
+      if (!auto && this.parts.noWords) this.parts.noWords();
       this.changed(true);
       return;
     }
