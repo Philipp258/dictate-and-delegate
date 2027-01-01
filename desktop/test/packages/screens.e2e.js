@@ -26,9 +26,9 @@ module.exports = async function screens(dd) {
   await go("go('settings')");
   await sleep(800);
   picture('3-settings');
-  await go("go('allowed')");
+  await go("go('permissions')");
   await sleep(800);
-  picture('4-allowed');
+  picture('4-permissions');
   win.close();
   await sleep(800);
   await dd.recorder.press();

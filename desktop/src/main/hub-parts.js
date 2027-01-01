@@ -32,7 +32,7 @@ function refused(code, detail = '') {
     case '':
       return tr("no internet, or the service can't be reached");
     case 'key_refused':
-      return tr("The service didn't accept your key. Check it in Settings → Services and keys.");
+      return tr("The service didn't accept your key. Check it in Settings → Models and keys.");
     case 'service_no_credit':
       return tr('Your account at the service has no credit left. Add some there, then resume.');
     case 'key_limit':

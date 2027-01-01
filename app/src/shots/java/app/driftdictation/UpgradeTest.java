@@ -333,7 +333,7 @@ public class UpgradeTest {
     s.append("The app opens on: ").append(page.get(a)).append('\n');
     java.lang.reflect.Method show = MainActivity.class.getDeclaredMethod("show", String.class);
     show.setAccessible(true);
-    for (String p : new String[] {"home", "assistants", "builtin", "settings", "access", "soniox", "key", "anthropic", "about", "words", "models", "service", "send", "sound", "refine", "refineModel", "templates", "activity", "usage", "start", "voices", "connect", "setup"}) {
+    for (String p : new String[] {"home", "assistants", "builtin", "settings", "general", "speech", "helpers", "data", "debug", "access", "soniox", "key", "anthropic", "about", "words", "models", "service", "order", "send", "sound", "refine", "refineModel", "templates", "activity", "usage", "start", "voices", "connect", "setup"}) {
       show.invoke(a, p);
       for (int i = 0; i < 10; i++) {
         Thread.sleep(30);

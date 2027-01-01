@@ -51,38 +51,40 @@ final class CloudPages {
   // ------------------------------------------------------------------ the choice
 
   void access(boolean onboarding) {
-    LinearLayout c = a.content;
-    boolean chosen = Cloud.chosen(), cloud = Cloud.on();
-    if (onboarding) a.steps(false);
-    a.heading(onboarding ? null : tr("Settings"), onboarding ? tr("How do you want to use it?") : tr("Services and keys"), onboarding ? tr("You can change this later in Settings.") : tr("Writing down, answering and reading aloud is done by services on the internet. This is how the app reaches them, and which ones it uses."));
-    LinearLayout one = choice(c, "☁️", tr("Cloud"), tr("With an invite. No keys to set up: everything runs through the server you were invited to, and counts against your credits."), chosen && cloud);
-    one.setOnClickListener(v -> choose(Cloud.CLOUD, onboarding));
-    LinearLayout two = choice(c, "🔑", tr("Your own keys"), tr("With your accounts at OpenRouter and, for the best translation, Soniox. The app talks to them directly, and you pay them."), chosen && !cloud);
-    two.setOnClickListener(v -> choose(Cloud.KEYS, onboarding));
-    if (onboarding || !chosen) return;
-    if (cloud || Cloud.signedIn()) {
-      LinearLayout account = rows(c, tr("Cloud account"));
-      account.addView(ui.row(Cloud.signedIn() ? Cloud.name() : tr("Not signed in"), Cloud.signedIn() ? tr("Credits, devices, password") : null, null, v -> a.open("cloud")));
+    if (onboarding) {
+      a.steps(false);
+      a.heading(null, tr("How do you want to use it?"), tr("You can change this later in Settings."));
+      modes(true);
+      return;
     }
-    if (!cloud) {
-      LinearLayout keys = rows(c, tr("Your keys"));
-      String saved = tr("Saved on this phone, encrypted");
-      keys.addView(ui.row("OpenRouter", (OpenRouter.hasKey(a) ? saved : tr("Not set")) + " · " + tr("the one key that is enough for everything"), null, v -> a.open("key")));
-      keys.addView(ui.divider());
-      keys.addView(ui.row("Soniox", (TalkAccess.sonioxKey(a).isEmpty() ? tr("Not set") : saved) + " · " + tr("optional: writes down while you talk, tells voices apart, translates at once"), null, v -> a.open("soniox")));
-      keys.addView(ui.divider());
-      keys.addView(ui.row("Vercel", (TalkAccess.vercelKey(a).isEmpty() ? tr("Not set") : saved) + " · " + tr("optional: MAI writes down while you talk"), null, v -> a.open("vercel")));
-      keys.addView(ui.divider());
-      keys.addView(ui.row("Anthropic", (Anthropic.hasKey(a) ? saved : tr("Not set")) + " · " + tr("optional: the built-in assistant, paid from your credits there"), null, v -> a.open("anthropic")));
-    }
-    a.whoDoesWhat(rows(c, tr("What is used for what")));
+    boolean cloud = Cloud.on();
+    a.explained(tr("Settings"), tr("Models and keys"), tr("Writing down, answering and reading aloud is done by services on the internet. With your own keys you pay them directly; with an invite it runs through a cloud and its credits.") + "\n\n" + tr("The OpenRouter key is enough for everything. The others are optional: Soniox writes down while you talk, tells voices apart and translates at once; Vercel is for MAI; with Anthropic, Claude is paid from your credits there."));
+    LinearLayout mode = a.group(null);
+    a.entry(mode, tr("Access"), !Cloud.chosen() ? tr("Choose") : cloud ? tr("Cloud") : tr("Your own keys"), () -> a.open("mode"));
+    if (!Cloud.chosen()) return;
+    if (cloud || Cloud.signedIn()) a.entry(mode, tr("Cloud account"), Cloud.signedIn() ? Cloud.name() : tr("Not signed in"), () -> a.open("cloud"));
+    a.models(a.group(tr("Models")));
+    if (cloud) return;
+    LinearLayout keys = a.group(tr("Keys"));
+    String saved = tr("Saved"), none = tr("Not set");
+    a.entry(keys, "OpenRouter", OpenRouter.hasKey(a) ? saved : none, () -> a.open("key"));
+    a.entry(keys, "Soniox", TalkAccess.sonioxKey(a).isEmpty() ? none : saved, () -> a.open("soniox"));
+    a.entry(keys, "Vercel", TalkAccess.vercelKey(a).isEmpty() ? none : saved, () -> a.open("vercel"));
+    a.entry(keys, "Anthropic", Anthropic.hasKey(a) ? saved : none, () -> a.open("anthropic"));
   }
 
-  private LinearLayout rows(LinearLayout c, String label) {
-    ui.add(c, ui.label(label), 22);
-    LinearLayout box = ui.add(c, ui.card(Ui.BG, Ui.LINE), 8);
-    box.setPadding(0, 0, 0, 0);
-    return box;
+  /** Settings: the cloud or keys of your own. */
+  void mode() {
+    a.heading(tr("Back"), tr("Access"), null);
+    modes(false);
+  }
+
+  private void modes(boolean onboarding) {
+    boolean chosen = Cloud.chosen(), cloud = Cloud.on();
+    LinearLayout one = choice(a.content, "☁️", tr("Cloud"), tr("With an invite. No keys to set up: everything runs through the server you were invited to, and counts against your credits."), chosen && cloud);
+    one.setOnClickListener(v -> choose(Cloud.CLOUD, onboarding));
+    LinearLayout two = choice(a.content, "🔑", tr("Your own keys"), tr("With your accounts at OpenRouter and, for the best translation, Soniox. The app talks to them directly, and you pay them."), chosen && !cloud);
+    two.setOnClickListener(v -> choose(Cloud.KEYS, onboarding));
   }
 
   private LinearLayout choice(LinearLayout c, String glyph, String title, String text, boolean on) {
@@ -95,19 +97,27 @@ final class CloudPages {
 
   private void choose(String mode, boolean onboarding) {
     if (!onboarding && Cloud.chosen() && Cloud.on() == mode.equals(Cloud.CLOUD)) {
-      if (Cloud.on() && !Cloud.signedIn()) a.open("cloud");
+      if (Cloud.on() && !Cloud.signedIn()) signInPage();
+      else a.goBack();
       return;
     }
     if (busy()) return;
     if (mode.equals(Cloud.CLOUD) && !Cloud.signedIn()) {
       // Own keys stay in use until somebody is signed in: turning back here changes nothing.
-      a.open(onboarding ? "cloud1" : "cloud");
+      if (onboarding) a.open("cloud1");
+      else signInPage();
       return;
     }
     Cloud.mode(mode);
     if (onboarding) a.nextSetupPage();
-    else if (!Cloud.on() && !OpenRouter.hasKey(a)) a.open("key");
-    else a.show("access");
+    else if (!Cloud.on() && !OpenRouter.hasKey(a)) a.show("key"); // In place of the choice: back leads to Models and keys.
+    else a.goBack();
+  }
+
+  /** In place of the choice, so that back leads to Models and keys. */
+  private void signInPage() {
+    forgetShown();
+    a.show("cloud");
   }
 
   // ------------------------------------------------------------------ own Soniox key
@@ -344,7 +354,7 @@ final class CloudPages {
         .setTitle(link.invite().isEmpty() ? tr("Sign in at %1$s?", link.host()) : tr("Join at %1$s?", link.host()))
         .setMessage(
             tr("What you say and write in this app then goes through this server. Go on only if this link was made for you.")
-                + (OpenRouter.savedKey(a) ? "\n\n" + tr("Your own keys stay saved on this phone: you can go back to them in Settings → Services and keys.") : "")
+                + (OpenRouter.savedKey(a) ? "\n\n" + tr("Your own keys stay saved on this phone: you can go back to them in Settings → Models and keys.") : "")
                 + (other ? "\n\n" + tr("You are signed in as %1$s now; this phone then changes to the other account.", Cloud.name()) : ""))
         .setNegativeButton(tr("Cancel"), null)
         .setPositiveButton(
@@ -655,7 +665,7 @@ final class CloudPages {
   static String facts() {
     String here = tr("• Your history, words and templates stay on this phone.");
     String own =
-        tr("• With your own keys nothing goes through a server of this app. To write down what you said, your recording goes straight to OpenRouter with your key, and on to the speech model's provider. If you have templates, the text goes the same way to Jev, a fast model that picks the template you named, with your template names. When you give it to the built-in assistant, it goes to the text model, with what you told Dictate & Delegate about you, your words, the template you named and what you attached.\n• With an assistant chosen, the text also goes to Jev when it ends with your send word, to tell whether you meant it.\n• While you record, the sound goes to the live service: Soniox with your key, MAI through Vercel with your key, or Inworld, ElevenLabs or MAI at pauses through OpenRouter. If the one you chose doesn't work, it goes to the one that takes over (Settings → Speech models). While you translate, Soniox or ElevenLabs can write in place of Inworld or MAI, and while the phone's sound is on, in place of MAI at pauses. What is translated or read aloud goes through OpenRouter to the models that do it.\n• With your own Anthropic key, the built-in assistant goes straight to Anthropic instead.");
+        tr("• With your own keys nothing goes through a server of this app. To write down what you said, your recording goes straight to OpenRouter with your key, and on to the speech model's provider. If you have templates, the text goes the same way to Jev, a fast model that picks the template you named, with your template names. When you give it to the built-in assistant, it goes to the text model, with what you told Dictate & Delegate about you, your words, the template you named and what you attached.\n• With an assistant chosen, the text also goes to Jev when it ends with your send word, to tell whether you meant it.\n• While you record, the sound goes to the live service: Soniox with your key, MAI through Vercel with your key, or Inworld, ElevenLabs or MAI at pauses through OpenRouter. If the one you chose doesn't work, it goes to the one that takes over (Settings → Models and keys). While you translate, Soniox or ElevenLabs can write in place of Inworld or MAI, and while the phone's sound is on, in place of MAI at pauses. What is translated or read aloud goes through OpenRouter to the models that do it.\n• With your own Anthropic key, the built-in assistant goes straight to Anthropic instead.");
     String cloud =
         tr("• In cloud mode, what you record and give to the built-in assistant goes through the server you were invited to, and from there to the same providers. The server keeps no speech and no text, only your name, your devices, and how many credits were used when and for what.");
     return here

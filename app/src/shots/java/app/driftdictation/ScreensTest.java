@@ -100,7 +100,7 @@ public class ScreensTest {
       idle(50);
     }
     shoot(a.getWindow().getDecorView(), "10-home");
-    for (String p : new String[] {"assistants", "builtin", "connect", "settings", "access", "cloud", "service", "models", "voices", "send", "words", "start", "sound", "templates", "usage", "activity"}) {
+    for (String p : new String[] {"assistants", "builtin", "connect", "settings", "general", "speech", "helpers", "access", "mode", "cloud", "service", "models", "voices", "send", "words", "start", "sound", "setup", "data", "debug", "templates", "usage", "activity"}) {
       a.show(p);
       shoot(a.getWindow().getDecorView(), "11-" + p);
     }
@@ -118,6 +118,10 @@ public class ScreensTest {
     whole(a, "access", "12-keys-access");
     prefs.edit().putString(Assistants.key(1, Link.HOST), "two.example.org").putString(Assistants.key(1, Link.NAME), "Kim").commit();
     whole(a, "settings", "12-two-assistants-settings");
+    whole(a, "debug", "12-two-assistants-debug");
+    whole(a, "helpers", "12-two-assistants-helpers");
+    prefs.edit().putString(TalkAccessibility.VOLUME_KEY, TalkAccessibility.DOWN).commit();
+    whole(a, "start", "12-two-assistants-start");
   }
 
   @Test
@@ -136,9 +140,9 @@ public class ScreensTest {
     new Vault(app).put(OpenRouter.KEY, "sk-or-v1-made-up");
     new Vault(app).put(TalkAccess.SONIOX_KEY, "made-up");
     prefs.edit().putString(TalkAccess.SERVICE, TalkAccess.SONIOX).putString(TalkAccess.BACKUP, "scribe,-inworld").commit();
-    whole(a, "service", "12-de-service-order");
-    whole(a, "settings", "12-de-settings-order");
-    for (String p : new String[] {"sound", "voices", "send", "words", "start", "setup", "netlog"}) {
+    whole(a, "order", "12-de-order");
+    whole(a, "access", "12-de-access-saved");
+    for (String p : new String[] {"general", "speech", "sound", "voices", "send", "words", "start", "setup", "data", "debug", "netlog"}) {
       a.show(p);
       shoot(a.getWindow().getDecorView(), "12-de-" + p);
     }

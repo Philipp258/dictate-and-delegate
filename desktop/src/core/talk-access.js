@@ -129,10 +129,10 @@ function names(ctx) {
 function missing(ctx) {
   if (cloudOn(ctx)) return ctx.cloud.signedIn() ? '' : cloudLib.words('signed_out');
   const s = which(ctx, false);
-  if (s === MAI) return vercelKey(ctx) ? '' : tr('MAI is chosen, but there is no key for Vercel. Add it in Settings → Services and keys.');
-  if (s === SONIOX) return sonioxKey(ctx) ? '' : tr('Soniox is chosen, but there is no key for it. Add it in Settings → Services and keys.');
+  if (s === MAI) return vercelKey(ctx) ? '' : tr('MAI is chosen, but there is no key for Vercel. Add it in Settings → Models and keys.');
+  if (s === SONIOX) return sonioxKey(ctx) ? '' : tr('Soniox is chosen, but there is no key for it. Add it in Settings → Models and keys.');
   if (openrouter.savedKey(ctx.vault)) return '';
-  return sonioxKey(ctx) ? tr('%1$s is chosen, but there is no key for OpenRouter. Add it in Settings → Services and keys.', title(s)) : tr('Add a key for OpenRouter or Soniox first, or use the cloud (Settings → Services and keys).');
+  return sonioxKey(ctx) ? tr('%1$s is chosen, but there is no key for OpenRouter. Add it in Settings → Models and keys.', title(s)) : tr('Add a key for OpenRouter or Soniox first, or use the cloud (Settings → Models and keys).');
 }
 
 /** Text models are there: translating, the built-in assistant, reading aloud. */

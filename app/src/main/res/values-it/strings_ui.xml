@@ -3,11 +3,12 @@
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation,UnusedResources">
     <string name="t_002deb27" formatted="false">non trascritta (%1$d giri di tentativi, l\'ultimo alle %2$s): %3$s L\'audio è conservato.</string>
     <string name="t_00836dbd" formatted="false">Caricamento dei modelli di OpenRouter…</string>
-    <string name="t_0094ddab" formatted="false">O una cuffia collegata con il cavo.</string>
     <string name="t_0122be9a" formatted="false">Collega il tuo assistente</string>
     <string name="t_01476aa7" formatted="false">La voce selezionata non risponde: legge la voce del telefono.</string>
+    <string name="t_01940fd6" formatted="false">Generali</string>
     <string name="t_01a4fac4" formatted="false">Questo file proviene da una versione più recente dell\'app. Aggiorna prima questa.</string>
     <string name="t_01ae3989" formatted="false">%1$s non è stato accettato: HTTP %2$d</string>
+    <string name="t_01c52e62" formatted="false">Accesso</string>
     <string name="t_01e4f1a8" formatted="false">Elimina tutto</string>
     <string name="t_01ec5bfb" formatted="false">Non partita per %1$s: aspetta te</string>
     <string name="t_0255636d" formatted="false">Chiave OpenRouter</string>
@@ -20,9 +21,7 @@
     <string name="t_03ba1dfb" formatted="false">Credito rimasto su Vercel: %1$s</string>
     <string name="t_03c09783" formatted="false">nessuna chiave per tradurre</string>
     <string name="t_04528f67" formatted="false">Android non ha fornito un file in cui scrivere.</string>
-    <string name="t_0454cf0f" formatted="false">Sempre quello del telefono; le risposte possono uscire via Bluetooth</string>
     <string name="t_04b3ad39" formatted="false">Ecco il testo.</string>
-    <string name="t_04e5ac74" formatted="false">Per un’auto o un altoparlante che non ti sente bene.</string>
     <string name="t_05d759ec" formatted="false">Il servizio dietro il cloud non risponde al momento.</string>
     <string name="t_05db04e6" formatted="false">Prezzo non disponibile · vedi fonte</string>
     <string name="t_05ff3c07" formatted="false">Nulla da incollare: copia prima del testo.</string>
@@ -36,8 +35,10 @@
     <string name="t_083f77f9" formatted="false">Una volta trascritta, aspetta che tocchi «Invia».</string>
     <string name="t_086f21f8" formatted="false">La password deve contenere almeno 8 caratteri.</string>
     <string name="t_0880ea32" formatted="false">Con questa chiave, MAI di Microsoft scrive mentre parli, tramite il tuo account Vercel. A dicembre 2026 costava 0,54 $ l’ora. MAI non distingue né voci né lingue: per tradurre subentrano Soniox o ElevenLabs.</string>
+    <string name="t_0892cceb" formatted="false">L\'assistente integrato usa il modello scelto qui, tramite OpenRouter. Aggiungi una chiave Anthropic in Modelli e chiavi per usare Claude con i tuoi crediti Anthropic.</string>
     <string name="t_08db7524" formatted="false">Da $%1$s / min</string>
     <string name="t_08e77a0c" formatted="false">Consenti la visualizzazione sopra altre app</string>
+    <string name="t_08ee64d1" formatted="false">È scelto %1$s, ma manca la chiave per OpenRouter. Aggiungila in Impostazioni → Modelli e chiavi.</string>
     <string name="t_090e5f62" formatted="false">Integrato</string>
     <string name="t_09222bc3" formatted="false">il servizio ha un problema in questo momento</string>
     <string name="t_092d8ce0" formatted="false">più economico</string>
@@ -52,8 +53,10 @@
     <string name="t_0b870de2" formatted="false">Dati locali eliminati</string>
     <string name="t_0bdc7183" formatted="false">Connessione non sicura: certificato del server non valido. Sei su una rete con captive portal?</string>
     <string name="t_0bf045a7" formatted="false">Rimuovere la tua chiave Anthropic?</string>
+    <string name="t_0c392094" formatted="false">Privacy</string>
     <string name="t_0c4ebb56" formatted="false">Prezzi per milione di token in ingresso / uscita, listino di Anthropic.</string>
     <string name="t_0c72b3fd" formatted="false">In attesa di una lingua diversa da %1$s · %2$s traduce</string>
+    <string name="t_0dc15c5d" formatted="false">Dati</string>
     <string name="t_0dc541d5" formatted="false">Ripristina predefiniti</string>
     <string name="t_0de44d68" formatted="false">1 messaggio</string>
     <string name="t_0de4e961" formatted="false">nessuna risposta al suo indirizzo</string>
@@ -61,10 +64,6 @@
     <string name="t_0e83b3b8" formatted="false">Dispositivo</string>
     <string name="t_0e8e2295" formatted="false">Costo %1$s</string>
     <string name="t_0f3c6ed4" formatted="false">Il cloud non offre questa funzione (%1$s).</string>
-    <string name="t_0fae3513" formatted="false">Con un’auto, un altoparlante o una cuffia via Bluetooth</string>
-    <string name="t_109837e6" formatted="false">Ogni dettatura e chat, passo per passo: quanto è durato, cosa non ha funzionato</string>
-    <string name="t_10f1f79b" formatted="false">Aggiungi prima una chiave per OpenRouter o Soniox, oppure usa il cloud (Impostazioni → Servizi e chiavi).</string>
-    <string name="t_1118b81e" formatted="false">Chi riceve la tua voce e i tuoi testi</string>
     <string name="t_111e611c" formatted="false">Si è verificato un problema con il servizio dietro il cloud.</string>
     <string name="t_11291bb3" formatted="false">l’assistente</string>
     <string name="t_115acf0a" formatted="false">Consenti prima l\'accesso al microfono</string>
@@ -72,20 +71,17 @@
     <string name="t_116a173e" formatted="false">L\'app si è chiusa durante una chiamata prima che queste parole fossero inviate.</string>
     <string name="t_119fdc4d" formatted="false">Apri questo link sull\'altro dispositivo</string>
     <string name="t_11a0816f" formatted="false">Non è stato possibile controllare i tuoi modelli, quindi non ne è stato usato nessuno. Se ne volevi uno, chiedi di nuovo.</string>
-    <string name="t_12713cd5" formatted="false">facoltativa: l’assistente integrato, pagato con il tuo credito lì</string>
     <string name="t_12a53da0" formatted="false">(dentro una risposta HTTP %1$d)</string>
     <string name="t_13af50f0" formatted="false">Dalla prossima registrazione, quello che dici andrà a MAI tramite l’account Vercel a cui appartiene questa chiave. Continua solo se è il tuo.</string>
     <string name="t_13f11ba3" formatted="false">Disattivata</string>
-    <string name="t_1430f124" formatted="false">Caricare le impostazioni da un file</string>
     <string name="t_14984566" formatted="false">Si riprova automaticamente.</string>
     <string name="t_14abf2c9" formatted="false">Dimenticare questo link?</string>
-    <string name="t_14b224ad" formatted="false">Scrivere ciò che è mancato</string>
+    <string name="t_14bcebd2" formatted="false">Chiavi</string>
     <string name="t_1515cfb6" formatted="false">Nessun risultato trovato.</string>
     <string name="t_153bdc23" formatted="false">è stata registrata %1$s</string>
     <string name="t_15c690b9" formatted="false">L\'app continuerà quindi con le tue chiavi.</string>
     <string name="t_15f8ef12" formatted="false">Aggiornata (%1$s)</string>
     <string name="t_16545ddd" formatted="false">Modello</string>
-    <string name="t_1686b29f" formatted="false">Tutto è consentito</string>
     <string name="t_16a10ff5" formatted="false">È già in invio.</string>
     <string name="t_17279ecc" formatted="false">Non è destinata a un assistente.</string>
     <string name="t_174fc48a" formatted="false">non inviato</string>
@@ -98,10 +94,7 @@
     <string name="t_18962184" formatted="false">Solo silenzio dal microfono, non inviato. Microfono disattivato nelle Impostazioni rapide o usato da un\'altra app?</string>
     <string name="t_18991a24" formatted="false">Altro</string>
     <string name="t_18e177ba" formatted="false">%1$d in attesa.</string>
-    <string name="t_1959e611" formatted="false">Open source, Licenza MIT · github.com/Philipp258/dictate-and-delegate</string>
-    <string name="t_19615e7f" formatted="false">altrimenti %1$s</string>
     <string name="t_1964b988" formatted="false">Stop</string>
-    <string name="t_1980a116" formatted="false">solo parole</string>
     <string name="t_1a0dd3f6" formatted="false">Verifica richiesta · %1$s</string>
     <string name="t_1a4505f3" formatted="false">L\'app è stata chiusa prima di finire.</string>
     <string name="t_1a703323" formatted="false">Non è un link completo: inizia con https:// e alla fine ha un # e una chiave.</string>
@@ -117,26 +110,22 @@
     <string name="t_1c9d89f5" formatted="false">Invio…</string>
     <string name="t_1ca48dd6" formatted="false">Verifica della richiesta non riuscita, mantenuto come detto</string>
     <string name="t_1d492b6a" formatted="false">%1$s è nella chat. Tocca per sceglierne un altro</string>
-    <string name="t_1d72bb85" formatted="false">Inviare ora un rapporto completo a %1$s</string>
     <string name="t_1d84730a" formatted="false">Testo dal vivo</string>
     <string name="t_1dab1890" formatted="false">Oltre 5 minuti, resta qui: %1$d</string>
     <string name="t_1dba215a" formatted="false">Download dell\'aggiornamento…</string>
     <string name="t_1e4c91af" formatted="false">Nessun cloud per quest\'app su %1$s.</string>
-    <string name="t_1e54f8a9" formatted="false">Per un altro telefono o il tuo Mac. Senza chiavi, assistenti e cronologia.</string>
     <string name="t_1f0c41b6" formatted="false">Non partita per %1$s (%2$d× provato, l\'ultimo alle %3$s): %4$s Non parte più da sola: leggila, poi Invia.</string>
     <string name="t_1f4189ef" formatted="false">Aiuta Dictate &amp; Delegate a scrivere bene i nomi e i testi secondo il loro scopo.</string>
-    <string name="t_1f572a01" formatted="false">Aggiungi quelli scritti spesso male</string>
     <string name="t_1f79c5d2" formatted="false">Non inviare</string>
     <string name="t_1fd66e58" formatted="false">Continua senza assistente</string>
     <string name="t_1fde91b3" formatted="false">I tuoi crediti Anthropic sono esauriti.</string>
     <string name="t_200afc5b" formatted="false">Modifica modello</string>
-    <string name="t_202538d9" formatted="false">Segnala un problema</string>
     <string name="t_202cf888" formatted="false">L’ultima parte non è ancora salvata. Memoria piena?</string>
     <string name="t_2041c79d" formatted="false">Inviato a %1$s</string>
-    <string name="t_20eb9d10" formatted="false">I tuoi crediti e come sono stati usati</string>
     <string name="t_21077124" formatted="false">Modifica</string>
     <string name="t_21544d1c" formatted="false">Questo è stato eliminato.</string>
     <string name="t_21b28cb8" formatted="false">la tua chiave lì non è accettata</string>
+    <string name="t_21c22a66" formatted="false">Se Android dice che un\'impostazione è limitata: Informazioni app → ⋮ → Consenti impostazioni con limitazioni.</string>
     <string name="t_2262717e" formatted="false">L\'audio non può essere conservato: %1$s</string>
     <string name="t_22747cc0" formatted="false">Messaggi</string>
     <string name="t_22a3ef54" formatted="false">Legale</string>
@@ -148,14 +137,11 @@
     <string name="t_237de5f1" formatted="false">nessuna connessione sicura</string>
     <string name="t_23d594b6" formatted="false">Credito su Vercel (MAI): %1$s usati, %2$s rimasti</string>
     <string name="t_23ee1c01" formatted="false">Android non ha permesso di trascriverlo ora: %1$s</string>
-    <string name="t_244d0dc6" formatted="false">“Usa la mia richiesta di appartamento per il bilocale in Hauptstraße 5, la visita è sabato e aggiungi che lavoro da casa.”</string>
     <string name="t_24c7367a" formatted="false">Incolla ciò che hai copiato</string>
     <string name="t_24d0b22c" formatted="false">Tocca per disconnetterlo</string>
     <string name="t_24df3bb6" formatted="false">%1$d allegati. Cambia</string>
     <string name="t_24f4e7d0" formatted="false">Ciò che non si è potuto scrivere mentre parlavi, per esempio senza internet, viene scritto dopo dalla registrazione. Lo fa questo; anche per una registrazione intera, se lo chiedi lì.</string>
-    <string name="t_252a2b20" formatted="false">serve una chiave per %1$s</string>
     <string name="t_255b09d9" formatted="false">La traduzione è attiva. Disattiva</string>
-    <string name="t_2561911e" formatted="false">Lingua dell\'app</string>
     <string name="t_256649c4" formatted="false">veloce</string>
     <string name="t_259901a3" formatted="false">Accesso in corso…</string>
     <string name="t_2652688c" formatted="false">Microfono</string>
@@ -184,12 +170,10 @@
     <string name="t_2c467e9e" formatted="false">Tocca per fermare</string>
     <string name="t_2cb4885b" formatted="false">%1$s scrive al posto di %2$s: %3$s</string>
     <string name="t_2ce33943" formatted="false">Predefinite</string>
-    <string name="t_2d8d64a8" formatted="false">• Con le tue chiavi nulla passa da un server di questa app. Per la trascrizione la registrazione va direttamente a OpenRouter con la tua chiave e da lì al fornitore del modello vocale. Se hai modelli di testo, il testo va allo stesso modo a Jev, un modello veloce che sceglie quello che hai nominato, con i nomi dei tuoi modelli. Quando lo dai all\'assistente integrato, va al modello di testo, con ciò che hai detto di te a Dictate &amp; Delegate, le tue parole, il modello nominato e gli allegati.\n• Con un assistente scelto, il testo va anche a Jev quando finisce con la tua parola d\'invio, per capire se la intendevi.\n• Mentre registri, l\'audio va al servizio dal vivo: Soniox con la tua chiave, MAI tramite Vercel con la tua chiave o Inworld, ElevenLabs o MAI nelle pause tramite OpenRouter. Se quello che hai scelto non funziona, va a quello che subentra (Modelli di trascrizione). Mentre traduci, Soniox o ElevenLabs può scrivere al posto di Inworld o MAI e, mentre l’audio del telefono è attivo, al posto di MAI nelle pause. Ciò che viene tradotto o letto passa da OpenRouter ai modelli che lo fanno.\n• Con la tua chiave Anthropic, l\'assistente integrato va direttamente ad Anthropic.</string>
     <string name="t_2d8e320f" formatted="false">Invio del rapporto…</string>
     <string name="t_2dc29d4d" formatted="false">Più tardi</string>
     <string name="t_2dd159ed" formatted="false">Nessun browser disponibile</string>
     <string name="t_2dfdd758" formatted="false">Credito su Anthropic: %1$s usati</string>
-    <string name="t_2e1d9ca4" formatted="false">Ognuna su internet: quando, verso chi, quanto è durata, che cosa non è riuscito</string>
     <string name="t_2e5c65fd" formatted="false">tramite OpenRouter: %1$s</string>
     <string name="t_2e761f1b" formatted="false">%1$s · %2$s scrive, %3$s traduce</string>
     <string name="t_2ee54e8b" formatted="false">Leggi le risposte ad alta voce</string>
@@ -200,9 +184,9 @@
     <string name="t_2fd00faf_other" formatted="false">%1$d impostazioni importate.</string>
     <string name="t_300e6242" formatted="false">Copia il testo</string>
     <string name="t_3017cfb9" formatted="false">non inoltrato: %1$s</string>
-    <string name="t_307f3342" formatted="false">I testi restano</string>
     <string name="t_30a98a26" formatted="false">Impossibile aggiornare la cronologia.</string>
     <string name="t_30aa3c3e" formatted="false">il tuo secondo assistente</string>
+    <string name="t_30c2d668" formatted="false">%1$s · aggiornata</string>
     <string name="t_30d70682" formatted="false">%1$s non accetta questo link. Forse è stato revocato: chiedine uno nuovo.</string>
     <string name="t_315f5fe4" formatted="false">Perfezionato</string>
     <string name="t_31dbec22" formatted="false">Ottieni una chiave su soniox.com</string>
@@ -211,35 +195,33 @@
     <string name="t_324be3eb" formatted="false">Impossibile eliminare il modello</string>
     <string name="t_325c16d4" formatted="false">cloud</string>
     <string name="t_327b5f6c" formatted="false">in attesa di %1$s: %2$s</string>
-    <string name="t_339c2181" formatted="false">Dictate &amp; Delegate scrive la tua candidatura con questi dettagli, pronta da incollare.</string>
     <string name="t_33b89e9d" formatted="false">Non ancora inviato: %1$s Partirà da solo appena possibile.</string>
-    <string name="t_34087440" formatted="false">Modello di testo</string>
     <string name="t_34c685f5" formatted="false">Facoltativo: un assistente tuo, sul tuo computer o su un server.</string>
     <string name="t_34f63f9b" formatted="false">Rapporto inviato</string>
+    <string name="t_358a0656" formatted="false">Il tasto sceglie %1$s</string>
     <string name="t_367266d7" formatted="false">Accedi su un altro dispositivo</string>
-    <string name="t_369e528d" formatted="false">circa %1$s $ all\'ora</string>
     <string name="t_36a1e64d" formatted="false">Prova ora</string>
     <string name="t_36ab2407" formatted="false">audio perso</string>
     <string name="t_36e67eda" formatted="false">Nessuno ha parlato per un po\'.</string>
+    <string name="t_3702158c" formatted="false">Solo telefono</string>
     <string name="t_3750a1e7" formatted="false">Inviare da solo, di continuo</string>
-    <string name="t_37ce54f4" formatted="false">distingue le lingue, traduce</string>
+    <string name="t_3822fc21" formatted="false">Salvata</string>
     <string name="t_383e423f" formatted="false">Tieni premuto il tasto per avviare, di nuovo per fermare. Una pressione breve cambia sempre il volume. Funziona con schermo acceso e sbloccato, non durante le chiamate.</string>
-    <string name="t_38c613b9" formatted="false">Ciò che trasforma la tua voce in testo. Una modifica vale dalla prossima registrazione.</string>
     <string name="t_38f75207" formatted="false">Un tasto per assistente</string>
     <string name="t_392fc8a5" formatted="false">%1$s non accetta questo link. Un link funziona una volta sola e solo per un giorno: chiedine uno nuovo.</string>
     <string name="t_394fec80" formatted="false">Audio</string>
-    <string name="t_396a73c2" formatted="false">Connessioni</string>
     <string name="t_39873da2" formatted="false">Finestra sopra le altre app</string>
     <string name="t_39a8cb63" formatted="false">Mostra il testo: %1$s</string>
     <string name="t_39d6b660" formatted="false">Io</string>
+    <string name="t_39f84b2e" formatted="false">Telefono disconnesso dal cloud. Accedi di nuovo in Impostazioni → Modelli e chiavi.</string>
     <string name="t_3a98665a" formatted="false">Ad esempio: Sviluppo un\'app chiamata Dictate &amp; Delegate. Jana è una collega. Scrivi i numeri in cifre.</string>
     <string name="t_3b3d002e" formatted="false">Così sono scritti bene nei tuoi testi.</string>
     <string name="t_3b45163d" formatted="false">Ancora niente inviato.</string>
     <string name="t_3b71f15b" formatted="false">Migliore in assoluto</string>
     <string name="t_3b8abf1f" formatted="false">La tua chiave Vercel</string>
     <string name="t_3b9938d1" formatted="false">Eliminare questo modello?</string>
-    <string name="t_3bc0efae" formatted="false">Che cosa riceve %1$s</string>
-    <string name="t_3c361088" formatted="false">Se qualcosa non funziona</string>
+    <string name="t_3c182b2b" formatted="false">Pubblico</string>
+    <string name="t_3c4a57fd" formatted="false">Consentito</string>
     <string name="t_3c58f559" formatted="false">Accesso eseguito</string>
     <string name="t_3ce1b08b" formatted="false">voce migliore</string>
     <string name="t_3cf6b98d" formatted="false">Fatto. È nella cronologia; puoi copiarlo, modificarlo o continuare a parlare.</string>
@@ -251,14 +233,13 @@
     <string name="t_3dc0bb4c" formatted="false">Credito esaurito sul servizio. Ricarica lì, poi riprendi.</string>
     <string name="t_3de28b99" formatted="false">Tocca Dictate &amp; Delegate lì e attivalo. Se Android indica che l\'impostazione è limitata, apri Info app → ⋮ → Consenti impostazioni con restrizioni, quindi riprova.</string>
     <string name="t_3de81731" formatted="false">Password attuale</string>
-    <string name="t_3debcef5" formatted="false">MAI nelle pause non ha bisogno di una connessione permanente, utile se la tua cade spesso. Mostra le tue parole ogni volta che fai una pausa, non parola per parola. Inworld e MAI non distinguono le lingue: mentre traduci, scrive Soniox o ElevenLabs al loro posto. Mentre l’audio del telefono è attivo, scrivono anche al posto di MAI nelle pause, perché non distingue le voci.</string>
     <string name="t_3e15b1f4" formatted="false">$%1$s in / $%2$s out per 1M token</string>
+    <string name="t_3e3e1ada" formatted="false">La tua chiave Anthropic non è valida. Controllala in Impostazioni → Modelli e chiavi.</string>
     <string name="t_3e5678cd" formatted="false">Più veloce</string>
     <string name="t_3f96e9c6" formatted="false">Continua</string>
     <string name="t_3fa7f659" formatted="false">Ascolta anche quello che riproduce il telefono</string>
     <string name="t_3fe74576" formatted="false">%1$s attende: %2$s</string>
     <string name="t_3ff3516d" formatted="false">Modificato da te</string>
-    <string name="t_400b4b63" formatted="false">Tu dici</string>
     <string name="t_40848737" formatted="false">Un momento…</string>
     <string name="t_4089d1d0" formatted="false">Testo e costi restano. Quelle registrazioni non si possono più trascrivere di nuovo.</string>
     <string name="t_40de4e2a" formatted="false">Copiato. Incollalo dove segnali il problema.</string>
@@ -268,8 +249,6 @@
     <string name="t_41b9441d" formatted="false">veloce ed economico</string>
     <string name="t_421f0793" formatted="false">Impossibile eliminare l\'audio salvato. Riprova dopo aver riavviato Dictate &amp; Delegate.</string>
     <string name="t_42296ede" formatted="false">%1$d s di quello che hai detto in una chiamata non sono stati salvati, lo spazio era esaurito: sono persi.</string>
-    <string name="t_424cfabd" formatted="false">Il limite cloud di oggi è stato raggiunto. Riprova domani; con le tue chiavi funziona subito (Impostazioni → Servizi e chiavi).</string>
-    <string name="t_42ce30a7" formatted="false">Le registrazioni usano il microfono del telefono, o quello di una cuffia collegata con il cavo.</string>
     <string name="t_42d9ce09" formatted="false">Dimentica</string>
     <string name="t_42fba799" formatted="false">Si ascolta anche l\'audio del telefono</string>
     <string name="t_4300bc70" formatted="false">Provato %1$d volte in %2$d s (%3$s), sempre occupato. Ultima risposta: %4$s</string>
@@ -277,13 +256,9 @@
     <string name="t_431be9d6" formatted="false">Capisce a cosa serve il tuo testo e lo migliora per quello scopo: un messaggio, un’email, un elenco. Oppure di’ cosa vuoi, mentre parli o dopo: una risposta, un riassunto, una spiegazione.</string>
     <string name="t_446b3ccc" formatted="false">%1$d h %2$d min</string>
     <string name="t_449d8bae" formatted="false">Rimuovi %1$s</string>
-    <string name="t_44a50df7" formatted="false">dalla registrazione, per esempio dopo una connessione persa</string>
-    <string name="t_44ec6f03" formatted="false">facoltativa: scrive mentre parli, distingue le voci, traduce subito</string>
     <string name="t_44ecafff" formatted="false">un testo non è stato salvato su questo telefono</string>
     <string name="t_45d08313" formatted="false">OpenRouter non ha potuto eseguire questa richiesta (HTTP %1$d).</string>
-    <string name="t_46ad7659" formatted="false">Nomi e parole particolari</string>
     <string name="t_46e4fba1" formatted="false">%1$d s</string>
-    <string name="t_470d13c6" formatted="false">Servizi e chiavi</string>
     <string name="t_477837bd" formatted="false">Eliminare l\'account?</string>
     <string name="t_47fbe122" formatted="false">Da questo aggiornamento l\'app lo raggiunge con un link. Incolla il tuo per continuare.</string>
     <string name="t_47fbfb16" formatted="false">Cambia</string>
@@ -300,15 +275,13 @@
     <string name="t_4acc3573" formatted="false">Aggiungi come secondo</string>
     <string name="t_4aea3d2d" formatted="false">Quando è occupato</string>
     <string name="t_4b2ded64" formatted="false">Email</string>
-    <string name="t_4b346cb7" formatted="false">Di’ «%1$s» e il tuo assistente riceve quello che hai detto</string>
     <string name="t_4b3b3168" formatted="false">Una parte non è trascritta</string>
     <string name="t_4b8a7ff5" formatted="false">Vercel richiede un metodo di pagamento nel tuo account prima che MAI scriva.</string>
     <string name="t_4c1cd0fc" formatted="false">Facoltativo. Con la tua chiave Anthropic l\'assistente integrato usa Claude direttamente, pagato con i tuoi crediti Anthropic. Voce e Jev restano su OpenRouter. Se Anthropic non funziona, passa da OpenRouter.</string>
     <string name="t_4c2540de" formatted="false">Anthropic non ha potuto eseguire questa richiesta (HTTP %1$d): %2$s</string>
-    <string name="t_4c4a5c27" formatted="false">La tua cronologia e i tuoi dati</string>
-    <string name="t_4c8985b5" formatted="false">Costo mensile</string>
     <string name="t_4c934f74" formatted="false">Chiave salvata. MAI scrive dalla prossima registrazione.</string>
     <string name="t_4ca91e62" formatted="false">%1$s sta rispondendo</string>
+    <string name="t_4cd1d740" formatted="false">Esporta impostazioni</string>
     <string name="t_4d228ab3" formatted="false">Audio, costi e registro</string>
     <string name="t_4d425ba7" formatted="false">%1$s ogni 1.000 caratteri</string>
     <string name="t_4e3aca8c" formatted="false">Incolla la tua chiave</string>
@@ -336,10 +309,12 @@
     <string name="t_527a9664" formatted="false">Predefinito (%1$s)</string>
     <string name="t_5292360c" formatted="false">Versione precedente · modello sconosciuto</string>
     <string name="t_52ad2d6f" formatted="false">Trascrizione delle ultime parole…</string>
+    <string name="t_5300e89a" formatted="false">Conserva l\'audio per 7 giorni</string>
     <string name="t_5331500e" formatted="false">Finora non era trascritto, quindi non è partito da solo.</string>
     <string name="t_53b19702" formatted="false">Non è stato possibile allegare: %1$s</string>
     <string name="t_53e69361" formatted="false">Bluetooth</string>
     <string name="t_54dcf9c9" formatted="false">Eliminare questa conversazione?</string>
+    <string name="t_55026b0c" formatted="false">Attività</string>
     <string name="t_551d8c4b" formatted="false">Nessuna app per selezionare i file.</string>
     <string name="t_5581e58b" formatted="false">non trascritta: %1$s L\'audio è conservato.</string>
     <string name="t_55f04687" formatted="false">Ancora niente di registrato.\n\nTocca Avvia e parla: quello che dici viene scritto. Puoi anche darlo a un assistente, che ne ricava il testo che ti serve o fa qualcosa per te.</string>
@@ -353,6 +328,7 @@
     <string name="t_5851ec64" formatted="false">Microfono e privacy</string>
     <string name="t_5853ed37" formatted="false">Puoi aggiungere Dictate &amp; Delegate anche usando il pulsante di modifica delle Impostazioni rapide.</string>
     <string name="t_5856a326" formatted="false">✓  Connesso</string>
+    <string name="t_58f70f5e" formatted="false">Debug</string>
     <string name="t_590caa03" formatted="false">Quello che hai detto prima ora è scritto. È nella cronologia.</string>
     <string name="t_592f4b0e" formatted="false">Non parte più da sola.</string>
     <string name="t_5945bfc8" formatted="false">Il microfono non supporta audio a 16 kHz.</string>
@@ -360,8 +336,6 @@
     <string name="t_59661a4a" formatted="false">OpenRouter ha accantonato il tuo credito per un momento</string>
     <string name="t_597ec35a" formatted="false">✓  Aggiunto</string>
     <string name="t_5992ec55" formatted="false">in trascrizione…</string>
-    <string name="t_59d3e48f" formatted="false">Inserisci, e il tasto del volume</string>
-    <string name="t_5a366fb0" formatted="false">Salvato su un altro telefono o sul tuo Mac</string>
     <string name="t_5afff0dd" formatted="false">Scorri verso il basso, modifica le Impostazioni rapide e aggiungi Dictate &amp; Delegate.</string>
     <string name="t_5b299103" formatted="false">Scritto da %1$s</string>
     <string name="t_5b2b135d" formatted="false">Parole di una chiamata non inviate</string>
@@ -371,7 +345,6 @@
     <string name="t_5c2ddf3e" formatted="false">Tocca per riprovare.</string>
     <string name="t_5c43660e" formatted="false">L\'ultimo tentativo non è riuscito: %1$s</string>
     <string name="t_5caf7ca0" formatted="false">• In modalità cloud, quello che registri e dai all\'assistente integrato passa dal server a cui sei stato invitato e da lì agli stessi fornitori. Il server non conserva voce né testo, solo il tuo nome, i tuoi dispositivi e quanti crediti sono stati usati, quando e per cosa.</string>
-    <string name="t_5cb0e598" formatted="false">Vale mentre si leggono le risposte di un assistente.</string>
     <string name="t_5cffefec" formatted="false">%1$s Viene recuperato di nuovo.</string>
     <string name="t_5d00536d" formatted="false">Copiato</string>
     <string name="t_5da707be" formatted="false">Mese successivo</string>
@@ -387,20 +360,23 @@
     <string name="t_5f1cb221" formatted="false">Cosa detti di solito</string>
     <string name="t_5f7326e7" formatted="false">Il successivo subentra da solo, e la registrazione lo indica. Se sono tutti disattivati, ciò che manca viene trascritto dopo lo stop. Inworld, ElevenLabs e MAI nelle pause usano tutti la tua chiave OpenRouter: quando il credito è esaurito, non funziona nessuno.</string>
     <string name="t_5f891f05" formatted="false">Con un assistente scelto, di’ questa parola alla fine di ciò che vuoi inviare. Un piccolo modello controlla che la intendessi. Invia soltanto: la registrazione continua. Separane più d’una con virgole.</string>
-    <string name="t_5fb826c9" formatted="false">Il modello che nomini viene usato quando dai il testo all\'assistente integrato.</string>
     <string name="t_5fc11a64" formatted="false">I provider gestiscono i dati secondo le rispettive informative sulla privacy.</string>
     <string name="t_5fce37b2" formatted="false">Persona %1$d</string>
     <string name="t_6018ba9d" formatted="false">nessun parlato riconosciuto, niente da inviare.</string>
     <string name="t_601a0c91" formatted="false">La pagina della riunione</string>
     <string name="t_605f53ee" formatted="false">Con le tue chiavi, quello che dici e scrivi va direttamente da questo telefono ai servizi, e paghi a loro ciò che usi. Dictate &amp; Delegate non trattiene nulla. Solo in modalità cloud passa da un server, e si paga con i crediti.</string>
+    <string name="t_60686af8" formatted="false">Scorciatoie</string>
     <string name="t_60a51220" formatted="false">Inviato.</string>
+    <string name="t_60a819f8" formatted="false">• Con le tue chiavi nulla passa da un server di questa app. Per la trascrizione la registrazione va direttamente a OpenRouter con la tua chiave e da lì al fornitore del modello vocale. Se hai modelli di testo, il testo va allo stesso modo a Jev, un modello veloce che sceglie quello che hai nominato, con i nomi dei tuoi modelli. Quando lo dai all\'assistente integrato, va al modello di testo, con ciò che hai detto di te a Dictate &amp; Delegate, le tue parole, il modello nominato e gli allegati.\n• Con un assistente scelto, il testo va anche a Jev quando finisce con la tua parola d\'invio, per capire se la intendevi.\n• Mentre registri, l\'audio va al servizio dal vivo: Soniox con la tua chiave, MAI tramite Vercel con la tua chiave o Inworld, ElevenLabs o MAI nelle pause tramite OpenRouter. Se quello che hai scelto non funziona, va a quello che subentra (Modelli e chiavi). Mentre traduci, Soniox o ElevenLabs può scrivere al posto di Inworld o MAI e, mentre l’audio del telefono è attivo, al posto di MAI nelle pause. Ciò che viene tradotto o letto passa da OpenRouter ai modelli che lo fanno.\n• Con la tua chiave Anthropic, l\'assistente integrato va direttamente ad Anthropic.</string>
     <string name="t_60d43bc1" formatted="false">%1$s non accetta rapporti.</string>
     <string name="t_610978db" formatted="false">%1$s sta rispondendo…</string>
     <string name="t_613b77d8" formatted="false">Questo è il testo dal vivo; la trascrizione più precisa non è riuscita: %1$s</string>
     <string name="t_61568d7c" formatted="false">Indirizzo del cloud mancante. Apri il link ricevuto.</string>
     <string name="t_6183a1b8" formatted="false">non è più recente di questa versione</string>
+    <string name="t_619a530c" formatted="false">Chiave mancante</string>
     <string name="t_620fcc73" formatted="false">il fornitore del modello ha riscontrato un problema (HTTP %1$d)</string>
     <string name="t_626427b9" formatted="false">Chiavi proprie</string>
+    <string name="t_629bf368" formatted="false">%1$d in ordine</string>
     <string name="t_62d423d4" formatted="false">Troppi tentativi. Attendi qualche minuto e riprova.</string>
     <string name="t_63155ad3" formatted="false">%1$s non accetta file.</string>
     <string name="t_6324a2ec" formatted="false">Android non ha lasciato avviare la registrazione: %1$s</string>
@@ -426,7 +402,6 @@
     <string name="t_67c5a895" formatted="false">Ieri</string>
     <string name="t_681c74cc" formatted="false">Il tuo secondo assistente ha bisogno di un nuovo link</string>
     <string name="t_68e294d0" formatted="false">Prova</string>
-    <string name="t_693cdfee" formatted="false">Le tue chiavi rimangono salvate su questo telefono: puoi ripristinarle in Impostazioni → Servizi e chiavi.</string>
     <string name="t_6980db38" formatted="false">Il link non si può leggere dalla memoria di questo telefono: %1$s. Incollalo di nuovo in Assistenti.</string>
     <string name="t_69b90bc7" formatted="false">Impossibile eliminare l\'audio</string>
     <string name="t_69d7ad13" formatted="false">Ho un invito</string>
@@ -438,6 +413,7 @@
     <string name="t_6bc2e735" formatted="false">Mantieni</string>
     <string name="t_6bce238d" formatted="false">Il tuo assistente ha bisogno di un nuovo link</string>
     <string name="t_6c079c73" formatted="false">Elimina registrazioni, audio, modelli, parole, Su di te, le tue chiavi, il link del tuo assistente e le impostazioni su questo telefono. Non si può annullare. I tuoi account su OpenRouter e gli altri servizi restano come sono.</string>
+    <string name="t_6c18393e" formatted="false">Telefono e Bluetooth</string>
     <string name="t_6cbc8000" formatted="false">Chiamata</string>
     <string name="t_6cf07076" formatted="false">Crediti rimasti</string>
     <string name="t_6cf58428" formatted="false">Solo durante la registrazione.</string>
@@ -445,24 +421,22 @@
     <string name="t_6da772d0" formatted="false">Lettura ad alta voce</string>
     <string name="t_6dd34cae" formatted="false">Condividi il testo</string>
     <string name="t_6dde3895" formatted="false">Anthropic è occupato al momento.</string>
-    <string name="t_6edc78ac" formatted="false">Costi</string>
     <string name="t_6f2c1806" formatted="false">Rimuovi</string>
+    <string name="t_70a1ea5f" formatted="false">Versione</string>
     <string name="t_70ac0ed2" formatted="false">Assistente integrato</string>
     <string name="t_70b3bc6e" formatted="false">Di\' qualcosa. Viene scritto qui.\n\nTocca un robot perché faccia qualcosa con quello che dici: lo riceve quando tocchi Invia o Stop.</string>
     <string name="t_70b5a349" formatted="false">Non trovato</string>
     <string name="t_71371dec" formatted="false">Impossibile salvare il parlato su questo telefono: %1$s</string>
+    <string name="t_71493b95" formatted="false">Nomi e parole</string>
     <string name="t_716005d9" formatted="false">C\'è una chiamata su questo telefono: Android non lascia che altre app registrino l\'audio di una chiamata. Viene trascritto solo ciò che sente il microfono.</string>
     <string name="t_7194a1a4" formatted="false">Ogni registrazione, passo per passo: che cosa l’ha fatto, quanto è durato e quanto è costato. I tempi comprendono la connessione. Conservato solo su questo telefono.</string>
+    <string name="t_719dfa54" formatted="false">Aggiungi prima una chiave per OpenRouter o Soniox, oppure usa il cloud (Impostazioni → Modelli e chiavi).</string>
     <string name="t_721589c1" formatted="false">Oggi</string>
     <string name="t_72ec293c" formatted="false">GitHub ha inviato qualcosa di inatteso</string>
     <string name="t_734e9995" formatted="false">Sostituisci %1$s</string>
     <string name="t_7356d478" formatted="false">Tutti e tre sono facoltativi e poi si trovano nelle impostazioni.</string>
-    <string name="t_74350de7" formatted="false">Informazioni</string>
-    <string name="t_74551d29" formatted="false">Servizi e costi</string>
-    <string name="t_749dd663" formatted="false">%1$s · Anthropic, la tua chiave</string>
     <string name="t_74ea6182" formatted="false">L’audio di questa registrazione (%1$s)</string>
     <string name="t_750222ec" formatted="false">Assistente e decisioni</string>
-    <string name="t_757ac7de" formatted="false">Modelli di trascrizione</string>
     <string name="t_75b09250" formatted="false">In arrivo</string>
     <string name="t_75c4b7f4" formatted="false">non ancora inviata</string>
     <string name="t_75cfcf01" formatted="false">Esci</string>
@@ -471,7 +445,6 @@
     <string name="t_763983fa" formatted="false">Accedi</string>
     <string name="t_763df0cb" formatted="false">1 · Avvia da ovunque</string>
     <string name="t_77083f49" formatted="false">Cosa lascia il tuo telefono</string>
-    <string name="t_7728013e" formatted="false">Mentre parli</string>
     <string name="t_773ad11d" formatted="false">Nuova risposta</string>
     <string name="t_775e9946" formatted="false">Una registrazione si è fermata da sola</string>
     <string name="t_777bc8c5" formatted="false">Il microfono riceve solo silenzio: un\'altra app lo sta usando, oppure l\'accesso al microfono di Android è disattivato. Nel frattempo non viene trascritto nulla.</string>
@@ -480,6 +453,7 @@
     <string name="t_77e1dd28" formatted="false">Sostituito con questo testo</string>
     <string name="t_783d9fbc" formatted="false">Impossibile leggere questa immagine.</string>
     <string name="t_78686f20" formatted="false">Lì non si accettano file: i messaggi partono senza.</string>
+    <string name="t_7895b0cb" formatted="false">Rapporti automatici a %1$s:</string>
     <string name="t_7a933498" formatted="false">Impossibile eliminare tutto l\'audio</string>
     <string name="t_7b647fb8" formatted="false">Sempre: il registro di rete e i passaggi delle ultime registrazioni, senza testo</string>
     <string name="t_7b65d791" formatted="false">Dictate &amp; Delegate richiama i modelli vocali e di testo tramite OpenRouter con questa chiave.</string>
@@ -488,8 +462,6 @@
     <string name="t_7c3766eb" formatted="false">Dictate &amp; Delegate è in Impostazioni rapide, alla fine. Scorri verso il basso, poi a sinistra per trovarlo.</string>
     <string name="t_7c42fa74" formatted="false">Almeno 8 caratteri</string>
     <string name="t_7c9032c3" formatted="false">Registrazioni che non è stato possibile trascrivere: %1$d</string>
-    <string name="t_7cfca66d" formatted="false">Da qualsiasi app, in due modi.</string>
-    <string name="t_7d2cdded" formatted="false">È scelto MAI, ma manca la chiave per Vercel. Aggiungila in Impostazioni → Servizi e chiavi.</string>
     <string name="t_7d587bd0" formatted="false">Quello che hai detto non è scritto</string>
     <string name="t_7d61e537" formatted="false">Trasforma quello che hai detto nel testo che ti serve, o risponde a una domanda</string>
     <string name="t_7d6b813e" formatted="false">Preparazione dell’audio…</string>
@@ -506,12 +478,9 @@
     <string name="t_7f819dcb" formatted="false">Ogni passaggio e tentativo di questa registrazione, con cosa è andato storto. Copialo per inoltrarlo.</string>
     <string name="t_7f88ff45" formatted="false">Per ora senza</string>
     <string name="t_7fb13a0d" formatted="false">Eliminare l’audio conservato?</string>
-    <string name="t_7fd53415_many" formatted="false">%1$d di modelli</string>
-    <string name="t_7fd53415_one" formatted="false">%1$d modello</string>
-    <string name="t_7fd53415_other" formatted="false">%1$d modelli</string>
     <string name="t_7ff603a4" formatted="false">%1$s Quanto detto fino ad allora è conservato.</string>
     <string name="t_80254deb" formatted="false">non trascritta: la registrazione si è interrotta senza Stop. L\'audio è conservato.</string>
-    <string name="t_803a9d47" formatted="false">Quando qualcosa è lento o non funziona</string>
+    <string name="t_80334c7b" formatted="false">Modelli e chiavi</string>
     <string name="t_808810aa" formatted="false">Nessuna connessione a %1$s in questo momento</string>
     <string name="t_808a4ee8" formatted="false">Invia rapporto a %1$s</string>
     <string name="t_80dcef07" formatted="false">L\'assistente integrato ora usa %1$s</string>
@@ -519,12 +488,11 @@
     <string name="t_8108fc2e" formatted="false">Nessuna connessione ad Anthropic.</string>
     <string name="t_811d12b9" formatted="false">Tocca Avvia, di\' una frase, tocca Stop.</string>
     <string name="t_8133d094" formatted="false">Una registrazione conta nel mese in cui è stata iniziata.</string>
+    <string name="t_813674d8" formatted="false">Le registrazioni usano il microfono del telefono o quello di una cuffia collegata con il cavo. Ciò che scegli qui vale mentre le risposte di un assistente vengono lette ad alta voce.</string>
     <string name="t_814c5ad3" formatted="false">Istruzioni</string>
     <string name="t_81e2a271" formatted="false">Trascrizione</string>
     <string name="t_82a7b056" formatted="false">Il modello di testo non ha restituito nulla. Riprova.</string>
-    <string name="t_82b71f87" formatted="false">Manca: la finestrella sopra le altre app</string>
     <string name="t_8315a33b" formatted="false">Non conservato: non c’era abbastanza spazio.</string>
-    <string name="t_835d2be8" formatted="false">Scrive ciò che è mancato in diretta, per esempio dopo una connessione persa</string>
     <string name="t_83a0a195" formatted="false">A %1$s non arriva più nulla finché non incolli di nuovo un link. La cronologia resta.</string>
     <string name="t_841186e2" formatted="false">Usala</string>
     <string name="t_84119bba" formatted="false">Impossibile salvare i dati crittografati.</string>
@@ -546,13 +514,12 @@
     <string name="t_874caa6a" formatted="false">Microfono non disponibile.</string>
     <string name="t_8754b956" formatted="false">Colore %1$d</string>
     <string name="t_87cbe654" formatted="false">Testo e audio vengono eliminati da questo telefono.</string>
-    <string name="t_88efa128" formatted="false">Ancora nessuna chiave</string>
+    <string name="t_88483147" formatted="false">Scegli</string>
     <string name="t_895d6ab0" formatted="false">Voce</string>
     <string name="t_8975e212" formatted="false">non è stato possibile inviarlo per %1$d minuti</string>
     <string name="t_898bfb27" formatted="false">Totale</string>
     <string name="t_89f5791a" formatted="false">Di’ «%1$s» o tocca Invia: va a %2$s</string>
     <string name="t_8a13f386" formatted="false">in attesa di trascrizione.</string>
-    <string name="t_8a7681ef" formatted="false">Che cosa ha fatto l’app</string>
     <string name="t_8acd801e" formatted="false">Ciò che era ancora in viaggio, in entrambe le direzioni, non era leggibile all\'avvio dell\'app. Guarda gli ultimi messaggi della tua ultima chat nella cronologia.</string>
     <string name="t_8b814d52" formatted="false">Codice sorgente</string>
     <string name="t_8ba502af" formatted="false">Apri la registrazione che vuoi riprovare e tocca Riprova lì.</string>
@@ -560,8 +527,11 @@
     <string name="t_8bec24cc" formatted="false">Verifica e salva</string>
     <string name="t_8c53d682" formatted="false">il link non è più accettato, ne serve uno nuovo</string>
     <string name="t_8c8185ec" formatted="false">Invia a %1$s</string>
+    <string name="t_8d57e4c1" formatted="false">Voce</string>
     <string name="t_8d9d215f" formatted="false">Funziona solo https://, tranne per un indirizzo su questo dispositivo.</string>
     <string name="t_8dd3b328" formatted="false">Non trascritta, non partita per %1$s</string>
+    <string name="t_8e0b17df" formatted="false">Telefono e Bluetooth: ascolti e parli tramite la cuffia o l\'auto, come in una telefonata. Solo ascolto: per un\'auto o un altoparlante che non ti sente bene.</string>
+    <string name="t_8e316221" formatted="false">Spiega questa pagina</string>
     <string name="t_8ea3a953" formatted="false">la rete è cambiata</string>
     <string name="t_8ed3beae" formatted="false">non si può leggere</string>
     <string name="t_8f258278" formatted="false">Il server trasmette ciò che dici e scrivi senza salvare nulla. Conserva solo nome, dispositivi e quanti crediti hai usato, quando e per cosa.</string>
@@ -577,14 +547,11 @@
     <string name="t_92dca809" formatted="false">Disconnesso</string>
     <string name="t_9396e48b" formatted="false">Incolla il link</string>
     <string name="t_939996ca" formatted="false">Registrazione in background</string>
-    <string name="t_93c3dae0" formatted="false">Nelle altre app</string>
     <string name="t_93e8b41b" formatted="false">Non inviare più da solo</string>
-    <string name="t_940a1733" formatted="false">Tieni premuto volume su, o tocca il riquadro in cima allo schermo</string>
     <string name="t_9462ddeb" formatted="false">Usati in 30 giorni</string>
     <string name="t_9466b840" formatted="false">L\'app non può ancora usare il microfono: consenti</string>
     <string name="t_946ab421" formatted="false">Cerca modelli</string>
     <string name="t_9486247d" formatted="false">Inserito</string>
-    <string name="t_95147ad5" formatted="false">Ascoltare e parlare da lì</string>
     <string name="t_9558d4c2" formatted="false">Accedere a %1$s?</string>
     <string name="t_955fe8e7" formatted="false">Inserito (il testo dal vivo: quello finale ha impiegato troppo)</string>
     <string name="t_956c0f09" formatted="false">La tua lingua</string>
@@ -593,32 +560,27 @@
     <string name="t_9780feab" formatted="false">Trascina per modificare l\'altezza</string>
     <string name="t_980cb9e2" formatted="false">Anthropic ha impiegato troppo tempo.</string>
     <string name="t_98b7d5b6" formatted="false">Ultimo invio: %1$s.</string>
-    <string name="t_98c7b107" formatted="false">%1$s · le altre si riconoscono da sole</string>
     <string name="t_98ca17ae" formatted="false">Quello che dici al tuo assistente va poi a questo indirizzo. Continua solo se questo link è stato fatto per te.</string>
-    <string name="t_999b970c" formatted="false">È scelto %1$s, ma manca la chiave per OpenRouter. Aggiungila in Impostazioni → Servizi e chiavi.</string>
+    <string name="t_9a05db51" formatted="false">Soniox è selezionato, ma manca la chiave. Aggiungila in Impostazioni → Modelli e chiavi.</string>
     <string name="t_9a097ab7" formatted="false">La trascrizione %1$s non si può leggere: %2$s</string>
+    <string name="t_9a0fcc85" formatted="false">Se non funziona</string>
     <string name="t_9a9143e3" formatted="false">Un altro dispositivo o un\'altra app usa ora questo link.</string>
     <string name="t_9ae2cb2b" formatted="false">Importa</string>
-    <string name="t_9ae57457" formatted="false">Cerca aggiornamenti</string>
     <string name="t_9aefa862" formatted="false">Ottieni una chiave su openrouter.ai</string>
+    <string name="t_9b1605b7" formatted="false">Anche il riquadro avvia e ferma. È nelle impostazioni rapide, che apri scorrendo verso il basso dall\'alto dello schermo.</string>
     <string name="t_9b1db13b" formatted="false">lo spazio è quasi esaurito</string>
-    <string name="t_9ba06205" formatted="false">Testi che riutilizzi, adattati con la voce</string>
     <string name="t_9bb908f9" formatted="false">Testo</string>
     <string name="t_9bef8b14" formatted="false">Idee e diario</string>
     <string name="t_9bf08f45" formatted="false">La tua chiave Vercel ha raggiunto il limite di spesa impostato su Vercel.</string>
     <string name="t_9bfbe622" formatted="false">Impossibile usare l\'audio del telefono (%1$s). Si attiva il microfono.</string>
-    <string name="t_9c15548d" formatted="false">In pubblico, su GitHub</string>
     <string name="t_9c721b62" formatted="false">USB</string>
     <string name="t_9cc96167" formatted="false">Note di lavoro</string>
-    <string name="t_9ccd1df4" formatted="false">Leggere le risposte ad alta voce</string>
     <string name="t_9cd8f163" formatted="false">Testo da %1$s</string>
-    <string name="t_9d82b626" formatted="false">Le tue chiavi</string>
+    <string name="t_9d131954" formatted="false">Rapporti automatici a %1$s</string>
     <string name="t_9e365b0a" formatted="false">Nessun modello di riserva: un modello occupato viene provato 5 volte in circa un minuto, poi la registrazione aspetta Riprova.</string>
     <string name="t_9e4d5639" formatted="false">Le informazioni su di te, le tue parole e il modello specificato vengono aggiunti automaticamente.</string>
     <string name="t_9e68cad6" formatted="false">3 · Inserisci dove scrivi</string>
     <string name="t_9ea68bf4" formatted="false">Parla. Viene scritto.</string>
-    <string name="t_9ed1059c" formatted="false">Inviare a voce</string>
-    <string name="t_9f142c2c" formatted="false">Come inizi</string>
     <string name="t_9f536a40" formatted="false">Non è raggiungibile ora. Il rapporto parte da solo appena possibile.</string>
     <string name="t_9f89304e" formatted="false">Aggiorna</string>
     <string name="t_9fa5c669" formatted="false">Un testo è pronto. Mostralo</string>
@@ -626,10 +588,8 @@
     <string name="t_9fba2d66" formatted="false">• Circa una volta al giorno l\'app controlla su GitHub se è disponibile una versione più recente.</string>
     <string name="t_9feb71c0" formatted="false">Rimuovere la chiave OpenRouter?</string>
     <string name="t_a035c0e5" formatted="false">parole %1$s  velocità %2$s</string>
-    <string name="t_a07ff1f4" formatted="false">Tieni premuto un tasto volume</string>
     <string name="t_a0af135d" formatted="false">Dati non corretti. Controlla nome e password o chiedi un nuovo link.</string>
     <string name="t_a10d1423" formatted="false">La tua chiave OpenRouter ha raggiunto il limite di spesa. Aumentalo su openrouter.ai.</string>
-    <string name="t_a16e6631" formatted="false">Telefono disconnesso dal cloud. Accedi di nuovo in Impostazioni → Servizi e chiavi.</string>
     <string name="t_a1b47f25" formatted="false">Dictate &amp; Delegate non può dettare finché non aggiungi nuovamente una chiave.</string>
     <string name="t_a23585a4" formatted="false">Leggi ad alta voce</string>
     <string name="t_a25bd8f3" formatted="false">Questo file non è un file di impostazioni di Dictate &amp; Delegate.</string>
@@ -643,21 +603,17 @@
     <string name="t_a40ac5d0" formatted="false">%1$s: pronto. Mostra</string>
     <string name="t_a42608c9" formatted="false">incompleto</string>
     <string name="t_a43d1375" formatted="false">Salva i testi che scrivi spesso, come la richiesta per un appartamento. Poi detta quale vuoi usare e cosa cambia questa volta.</string>
-    <string name="t_a4b82328" formatted="false">Scrivere mentre parli</string>
     <string name="t_a4c401e1" formatted="false">Non inviato o senza risposta</string>
     <string name="t_a52e44c6" formatted="false">L\'audio del telefono non si può registrare (%1$s). Il microfono continua.</string>
     <string name="t_a545b7e5" formatted="false">Assistenti</string>
     <string name="t_a5af6804" formatted="false">Il servizio ha rifiutato la conversazione: %1$s</string>
     <string name="t_a5b51395" formatted="false">Si è verificato un problema con Anthropic (HTTP %1$d).</string>
     <string name="t_a5c4f605" formatted="false">Dimentica questo link</string>
-    <string name="t_a5c5aaf6" formatted="false">Questo tasto per %1$s, l\'altro tasto del volume per %2$s: Stop lo consegna. Disattivato: scegli nella finestra.</string>
     <string name="t_a60a1afb" formatted="false">Tradotto appena si sente un’altra lingua</string>
     <string name="t_a68a9fbe" formatted="false">Registrazioni</string>
     <string name="t_a6a5d215" formatted="false">Apri Impostazioni Android → Accessibilità → Dictate &amp; Delegate.</string>
     <string name="t_a6ba3af2" formatted="false">Di\' qualcosa. Viene scritto qui.</string>
     <string name="t_a6dd9b86" formatted="false">la tua chiave</string>
-    <string name="t_a765eb3f" formatted="false">Il servizio non ha accettato la chiave. Controllala in Impostazioni → Servizi e chiavi.</string>
-    <string name="t_a8172604" formatted="false">Tocca il riquadro in cima allo schermo</string>
     <string name="t_a83678c3" formatted="false">Con i crediti rimanenti</string>
     <string name="t_a85cd08a" formatted="false">microfono integrato</string>
     <string name="t_a8dca956" formatted="false">Non partita per %1$s: %2$s, quindi aspetta te. Leggila, poi Invia o Non inviare.</string>
@@ -674,9 +630,9 @@
     <string name="t_ad395bc2" formatted="false">Incolla una nuova chiave per sostituirla</string>
     <string name="t_ad62d28d" formatted="false">Connesso tramite %1$s a %2$s</string>
     <string name="t_ad6a7ed6" formatted="false">✓ Salvato</string>
-    <string name="t_ad968a86" formatted="false">solo parole, a ogni pausa</string>
     <string name="t_ae0fa6f3" formatted="false">Fermato. La registrazione è conservata; riprova lì.</string>
     <string name="t_ae292a04" formatted="false">Volume su</string>
+    <string name="t_ae39bdf8" formatted="false">Dopo la registrazione</string>
     <string name="t_ae754c67" formatted="false">Su di te</string>
     <string name="t_ae8c739c" formatted="false">Connessione… sta già registrando.</string>
     <string name="t_aeedbd33" formatted="false">Trascrivi di nuovo, con più precisione</string>
@@ -687,7 +643,6 @@
     <string name="t_b0ad5840" formatted="false">Ancora nessun modello.</string>
     <string name="t_b0aeebfa" formatted="false">Ciò che non riesce viene ritentato automaticamente.</string>
     <string name="t_b0c515f3" formatted="false">✓  Attivo</string>
-    <string name="t_b0c84606" formatted="false">Se OpenRouter non ci riesce, lo fa Soniox, purché sia attivo qui sopra. Ciò che non riesce viene ritentato automaticamente.</string>
     <string name="t_b1513f45" formatted="false">Le voci passano da OpenRouter con la tua chiave; quanto costano è nei dettagli di ogni registrazione e in Costi. La voce di Android va senza internet e subentra quando OpenRouter non riesce. Se una voce non riesce, la finestra dice perché.</string>
     <string name="t_b214280c" formatted="false">Elimina modello</string>
     <string name="t_b23526a1" formatted="false">%1$s non è raggiungibile. Controlla la connessione a internet e riprova.</string>
@@ -697,8 +652,9 @@
     <string name="t_b34f8181" formatted="false">la tua chiave Vercel</string>
     <string name="t_b35cde91" formatted="false">Cerca</string>
     <string name="t_b3772c36" formatted="false">Letto in parte</string>
-    <string name="t_b3c96125" formatted="false">Che cosa si usa per cosa</string>
     <string name="t_b4211199" formatted="false">Unità di prezzo non verificata · vedi fonte</string>
+    <string name="t_b497a17c" formatted="false">Le tue chiavi rimangono salvate su questo telefono: puoi ripristinarle in Impostazioni → Modelli e chiavi.</string>
+    <string name="t_b55bf6f3" formatted="false">Elimina l\'audio conservato</string>
     <string name="t_b5d2aec3" formatted="false">Fermato. È nella cronologia.</string>
     <string name="t_b67d60c1" formatted="false">Impossibile salvare il modello</string>
     <string name="t_b6cac25b_many" formatted="false">%1$d di file</string>
@@ -706,6 +662,7 @@
     <string name="t_b6cac25b_other" formatted="false">%1$d file</string>
     <string name="t_b6f405fd" formatted="false">La trascrizione è ancora in corso.</string>
     <string name="t_b70ef253" formatted="false">Il fornitore del modello ha riscontrato un problema (HTTP %1$d). La registrazione è conservata; riprova.</string>
+    <string name="t_b723e5b4" formatted="false">serve una chiave</string>
     <string name="t_b7722e25" formatted="false">Registro</string>
     <string name="t_b7cbeaf0" formatted="false">non si sa se è arrivato</string>
     <string name="t_b7db5df4" formatted="false">Verifica connessione</string>
@@ -716,30 +673,28 @@
     <string name="t_b86773b2" formatted="false">Non ancora trascritto.</string>
     <string name="t_b8715400" formatted="false">Su questo telefono. La cronologia resta.</string>
     <string name="t_b8fe1634" formatted="false">%1$d s non si possono leggere dalla memoria e mancano.</string>
-    <string name="t_b9110580" formatted="false">L’assistente integrato</string>
     <string name="t_b92fed8d" formatted="false">Scorri verso il basso dalla parte superiore dello schermo e tocca Dictate &amp; Delegate per avviare, toccalo di nuovo per fermare. Android aggiunge i nuovi riquadri alla fine: scorri verso sinistra fino all\'ultima pagina o tocca la matita e trascina Dictate &amp; Delegate all\'inizio.</string>
     <string name="t_b93cda2e" formatted="false">OpenRouter · %1$s</string>
-    <string name="t_b95f3f58" formatted="false">Quello del telefono, o di una cuffia Bluetooth mentre si leggono le risposte</string>
+    <string name="t_b93d7431" formatted="false">Bluetooth solo per ascoltare</string>
     <string name="t_b99de9e8" formatted="false">Nessuna chiave Anthropic impostata.</string>
-    <string name="t_b9ab862c" formatted="false">Come in una telefonata. Per le cuffie.</string>
     <string name="t_b9bde03c" formatted="false">In ascolto</string>
     <string name="t_ba9e20d4" formatted="false">L\'audio non c\'è più. Il testo fino a quel punto è nella cronologia.</string>
     <string name="t_bb72c083" formatted="false">Connetti</string>
     <string name="t_bbb4c248" formatted="false">C\'è altro che Dictate &amp; Delegate dovrebbe sapere?</string>
     <string name="t_bbed6caa" formatted="false">%1$s del tuo credito su Vercel</string>
     <string name="t_bc15ad0d" formatted="false">Sostituisce il testo.</string>
+    <string name="t_bc1b12de" formatted="false">Il servizio non ha accettato la chiave. Controllala in Impostazioni → Modelli e chiavi.</string>
     <string name="t_bc920590" formatted="false">il suo indirizzo non è stato trovato</string>
-    <string name="t_bd15bda1" formatted="false">Manca: il microfono</string>
+    <string name="t_bc995022" formatted="false">Segnala su GitHub</string>
     <string name="t_bd53582f" formatted="false">L\'assistente integrato passa di nuovo da OpenRouter.</string>
-    <string name="t_bd95512c" formatted="false">L\'assistente integrato usa il modello scelto qui, tramite OpenRouter. Aggiungi una chiave Anthropic in Account e costi per usare Claude con i tuoi crediti Anthropic.</string>
     <string name="t_bd9b3216" formatted="false">Dettagli</string>
     <string name="t_bda8b07a" formatted="false">Scegline uno per accedere</string>
-    <string name="t_bdac8893" formatted="false">Salvata su questo telefono, cifrata</string>
     <string name="t_bdea9e82" formatted="false">Tocca Invia e va a %1$s</string>
     <string name="t_be627fe1" formatted="false">Nuova password, almeno 8 caratteri</string>
+    <string name="t_bee6991f" formatted="false">Accessibilità</string>
     <string name="t_c0253833" formatted="false">%1$s non lo accetta; si riprova una volta al giorno.</string>
     <string name="t_c0e43103" formatted="false">la registrazione si è interrotta senza Stop</string>
-    <string name="t_c1573903" formatted="false">Dopo, dalla registrazione</string>
+    <string name="t_c1204ba8" formatted="false">Mancano: %1$d</string>
     <string name="t_c1829c8e_many" formatted="false">%1$d parole</string>
     <string name="t_c1829c8e_one" formatted="false">%1$d parola</string>
     <string name="t_c1829c8e_other" formatted="false">%1$d parole</string>
@@ -747,16 +702,13 @@
     <string name="t_c2609bc3" formatted="false">Inserisci</string>
     <string name="t_c2997cd1" formatted="false">assistente</string>
     <string name="t_c2ac4ac4" formatted="false">✓  Chiave salvata sul telefono, crittografata.</string>
-    <string name="t_c2af5657" formatted="false">facoltativa: MAI scrive mentre parli</string>
     <string name="t_c2b7aeb3" formatted="false">Microfono: %1$s</string>
     <string name="t_c2f3561d" formatted="false">Indirizzo</string>
     <string name="t_c34fa500" formatted="false">Assegna un nome e un testo al modello</string>
     <string name="t_c37118a8" formatted="false">Dictate &amp; Delegate non è riuscito a leggere o scrivere i suoi file. Controlla lo spazio disponibile e riprova.</string>
     <string name="t_c37292d9" formatted="false">circa %1$s</string>
-    <string name="t_c3b788d6" formatted="false">distingue voci e lingue, traduce</string>
     <string name="t_c3cd3265" formatted="false">(crediti Anthropic)</string>
     <string name="t_c3d36dc4" formatted="false">%1$s non è raggiungibile: %2$s</string>
-    <string name="t_c415c08f" formatted="false">Tempi ed errori. Mai quello che hai detto.</string>
     <string name="t_c54a3a55" formatted="false">%1$d di %2$d</string>
     <string name="t_c5573507" formatted="false">Aggiungi</string>
     <string name="t_c578ee5c" formatted="false">La versione precedente</string>
@@ -770,6 +722,7 @@
     <string name="t_c705b630" formatted="false">Chiave non valida. Assicurati di averla copiata tutta.</string>
     <string name="t_c7264dd3" formatted="false">L\'audio è conservato: aprila per riprovare.</string>
     <string name="t_c7323581" formatted="false">• Se colleghi un assistente, quello che gli dici va all\'indirizzo del suo link: ciò che gli dai, con gli allegati, e le segnalazioni di errore.</string>
+    <string name="t_c79ce18e" formatted="false">%1$s · aggiorna a %2$s</string>
     <string name="t_c7ad7feb" formatted="false">Nessuna connessione a OpenRouter. Controlla la connessione internet e riprova.</string>
     <string name="t_c7d16570" formatted="false">Si ascolta anche l\'audio del telefono. Disattiva</string>
     <string name="t_c81933be" formatted="false">In arrivo a %1$s…</string>
@@ -786,16 +739,15 @@
     <string name="t_cba5c7dd" formatted="false">Volume giù</string>
     <string name="t_cbf43077" formatted="false">impossibile leggere l\'elenco degli aggiornamenti</string>
     <string name="t_cc47b015" formatted="false">Mentre registri, tocca un assistente: riceve quello che dici quando tocchi Invia o Stop. Senza, viene solo scritto.</string>
+    <string name="t_cc750db6" formatted="false">Se OpenRouter non ci riesce affatto, lo fa Soniox, purché sia attivo in «Se non funziona». Ciò che non riesce viene ritentato da solo.</string>
     <string name="t_cc9b594b" formatted="false">Impossibile salvare le modifiche</string>
     <string name="t_ccb42483" formatted="false">Password</string>
     <string name="t_ccb64293" formatted="false">Condividi l’audio</string>
     <string name="t_ccd1bf1c" formatted="false">il download è danneggiato (checksum)</string>
-    <string name="t_cd04c276" formatted="false">Eliminare tutto su questo telefono</string>
     <string name="t_cd6b4cd0" formatted="false">il tuo assistente</string>
     <string name="t_cd782109" formatted="false">Prima incolla la chiave</string>
     <string name="t_cd93f1a0" formatted="false">L’audio è troppo grande: %1$d MB, al massimo %2$d MB.</string>
     <string name="t_cdbb0928" formatted="false">circa %1$d min di traduzione</string>
-    <string name="t_cdd2242c" formatted="false">La tua chiave Anthropic non è valida. Controllala in Impostazioni → Servizi e chiavi.</string>
     <string name="t_cdfc6e09" formatted="false">Indietro</string>
     <string name="t_cea295c0" formatted="false">Il tuo account sta già ascoltando altrove. Termina quella conversazione e riprova.</string>
     <string name="t_cedd9d0a" formatted="false">Per ogni richiesta: quando, quanto è durata, quanto è stato inviato, il tipo di rete, il modello e l\'errore se non è riuscita. Per ogni registrazione: quanto era lunga, quanto ci è voluto e se ha funzionato.\n\nMai quello che hai detto, registrazioni, nomi, chiavi o indirizzi. Va solo all\'indirizzo del tuo link e aspetta qui finché non c\'è rete.</string>
@@ -804,19 +756,16 @@
     <string name="t_cf59183f" formatted="false">Usare questa chiave Vercel per MAI?</string>
     <string name="t_cf684db1" formatted="false">OpenRouter non ha potuto eseguire questa richiesta (HTTP %1$d): %2$s</string>
     <string name="t_cf8ea063" formatted="false">Era in corso di invio, quindi può ancora arrivare.</string>
-    <string name="t_cfda8ee5" formatted="false">Manca: Inserisci, che mette il testo dove scrivi</string>
-    <string name="t_d004f557" formatted="false">Usare solo il telefono</string>
     <string name="t_d012b390" formatted="false">credito su Vercel</string>
     <string name="t_d097b346" formatted="false">Trascrizione di %1$s in corso…</string>
     <string name="t_d0fac387" formatted="false">Partita per %1$s · %2$s</string>
     <string name="t_d1e4a3ee" formatted="false">Home</string>
     <string name="t_d2be91b6" formatted="false">Trascrizione, poi va a %1$s</string>
     <string name="t_d2c0aec0" formatted="false">Chiudi</string>
-    <string name="t_d320ee21" formatted="false">Quando parli</string>
+    <string name="t_d2dacdb7" formatted="false">La chiave di OpenRouter basta per tutto. Le altre sono facoltative: Soniox scrive mentre parli, distingue le voci e traduce subito; Vercel serve per MAI; con Anthropic, Claude si paga con il tuo credito lì.</string>
     <string name="t_d3562da9" formatted="false">Mostra il testo</string>
     <string name="t_d3753cb2" formatted="false">Apri l’AI Gateway di Vercel</string>
     <string name="t_d427e0ec" formatted="false">%1$d min</string>
-    <string name="t_d45dc655" formatted="false">Eliminare l’audio conservato</string>
     <string name="t_d48a6961" formatted="false">Una vecchia trascrizione non si è potuta riprendere</string>
     <string name="t_d4b03270" formatted="false">Di\' altro</string>
     <string name="t_d4b2bfd0" formatted="false">Connettersi a %1$s?</string>
@@ -824,9 +773,9 @@
     <string name="t_d57e4374" formatted="false">Allega qualcosa</string>
     <string name="t_d5bccd3f" formatted="false">Non ancora trascritto</string>
     <string name="t_d5e48512" formatted="false">Elimina l\'audio</string>
+    <string name="t_d6178e12" formatted="false">Registro di rete</string>
     <string name="t_d66f2735" formatted="false">In qualsiasi app: avvia, parla, ferma e metti il testo dove scrivi.\n\nOppure parla con un assistente: quello che dici va a lui e la sua risposta appare nella chat. Attiva una lingua e ciò che dicono gli altri viene tradotto.</string>
-    <string name="t_d66ff36f" formatted="false">Quello del telefono, e niente via Bluetooth</string>
-    <string name="t_d69287e4" formatted="false">Tieni premuto volume giù, o tocca il riquadro in cima allo schermo</string>
+    <string name="t_d697538e" formatted="false">Scrivere, rispondere e leggere ad alta voce lo fanno servizi su internet. Con le tue chiavi li paghi direttamente; con un invito passa tutto da un cloud e dai suoi crediti.</string>
     <string name="t_d6d7613f" formatted="false">Il tuo modello</string>
     <string name="t_d736d92d" formatted="false">OK</string>
     <string name="t_d839c2bd" formatted="false">Android ha chiuso l\'app verso le %1$s. Quanto detto fino ad allora è conservato.</string>
@@ -837,13 +786,11 @@
     <string name="t_d90fc528" formatted="false">Cambia lingua in Impostazioni Android → App → Dictate &amp; Delegate.</string>
     <string name="t_d96579b7" formatted="false">Allega</string>
     <string name="t_d9d8ab1a" formatted="false">Non salvato</string>
-    <string name="t_da14a521" formatted="false">Avvisare %1$s quando l’app è lenta o non riesce</string>
     <string name="t_da68fd5c" formatted="false">Testo dal vivo · %1$s</string>
     <string name="t_dacfaa5a" formatted="false">%1$s · %2$s traduce</string>
-    <string name="t_daecf35d" formatted="false">Per condividerlo o farlo riscrivere</string>
     <string name="t_db812427" formatted="false">Inviato: %1$s.</string>
     <string name="t_dce2bc81" formatted="false">Quello che si stava registrando quando l’app è stata chiusa non è ancora salvato.</string>
-    <string name="t_dcf37f2a" formatted="false">Scrivere, rispondere e leggere ad alta voce lo fanno servizi su internet. Qui c’è come l’app li raggiunge e quali usa.</string>
+    <string name="t_dd15a348" formatted="false">Tasto del volume</string>
     <string name="t_dd280f83" formatted="false">Non letto ad alta voce</string>
     <string name="t_ddcf127b" formatted="false">Eliminare tutto su questo telefono?</string>
     <string name="t_ddef1d65" formatted="false">%1$s traduce · Tocca Invia</string>
@@ -852,7 +799,7 @@
     <string name="t_de6d63d9" formatted="false">circa %1$s $ per milione di caratteri</string>
     <string name="t_deb057ab" formatted="false">%1$s l\'ha ricevuta, ma non arriva risposta: %2$s. Invia la manda di nuovo.</string>
     <string name="t_def9cb9f" formatted="false">Inizia</string>
-    <string name="t_df0bf2ce" formatted="false">Tenerlo premuto sceglie anche %1$s</string>
+    <string name="t_defee3bf" formatted="false">Trascrizione dal vivo</string>
     <string name="t_df11ad98" formatted="false">Non ancora inviato a %1$s: %2$s. Partirà da solo appena torna la connessione.</string>
     <string name="t_df3cd240" formatted="false">Incolla il link che hai ricevuto per questo dispositivo. Quello che gli dai, con i file, le sue risposte e le segnalazioni di errore passano poi da un\'unica connessione a quell\'indirizzo.</string>
     <string name="t_df8d98f2" formatted="false">Copiato, incollalo con una pressione lunga. Inserire richiede un permesso: Impostazioni → Permessi.</string>
@@ -868,19 +815,18 @@
     <string name="t_e2a700c2" formatted="false">meno di 1</string>
     <string name="t_e3337d96" formatted="false">%1$s è nella chat in corso. Fermala prima.</string>
     <string name="t_e35e00df" formatted="false">predefinito</string>
+    <string name="t_e37a353f" formatted="false">Modelli</string>
     <string name="t_e3c86f23" formatted="false">Alcune richieste non hanno indicato un costo, quindi il totale reale è un po\' più alto.</string>
     <string name="t_e3e3bdf6" formatted="false">Nessun testo presente</string>
     <string name="t_e3ee070f" formatted="false">Impossibile leggere questo file.</string>
     <string name="t_e48c652a" formatted="false">Con invito. Nessuna chiave da configurare: tutto passa dal server a cui hai ricevuto l\'invito e scala crediti.</string>
     <string name="t_e4b44b7c" formatted="false">Gli altri dispositivi sono stati disconnessi.</string>
-    <string name="t_e4e14c45" formatted="false">Permesso per il tasto del volume e Inserisci</string>
     <string name="t_e4e46133" formatted="false">Niente testo dal vivo: %1$s Continua a registrare.</string>
     <string name="t_e51efa51" formatted="false">%1$s ha risposto con un errore (HTTP %2$d). Riprova tra un momento.</string>
     <string name="t_e5251fab" formatted="false">Completa la configurazione per iniziare a dettare</string>
     <string name="t_e5322398" formatted="false">Una registrazione non trascritta, o un messaggio che non ha raggiunto il tuo assistente.</string>
     <string name="t_e534f035" formatted="false">Codice e tech</string>
     <string name="t_e53d6024" formatted="false">invio</string>
-    <string name="t_e607d124" formatted="false">Crediti, dispositivi, password</string>
     <string name="t_e613edc6" formatted="false">Codice d\'invito già usato. Accedi con nome e password o chiedi un nuovo codice.</string>
     <string name="t_e644f214" formatted="false">Chat con %1$s</string>
     <string name="t_e6483b67" formatted="false">l\'hai fermata</string>
@@ -891,6 +837,7 @@
     <string name="t_e73c424c" formatted="false">Un’altra app…</string>
     <string name="t_e74d1bb4" formatted="false">Non ancora salvato. L’audio viene conservato e si riprova a salvare. (%1$s)</string>
     <string name="t_e75c6468" formatted="false">Aggiungi la chiave OpenRouter per iniziare a dettare</string>
+    <string name="t_e7817b59" formatted="false">L\'accessibilità mette il testo al cursore quando tocchi Inserisci e si accorge quando tieni premuto il tasto del volume scelto. Non legge nulla sullo schermo; cerca il campo in cui scrivi solo quando tocchi Inserisci.</string>
     <string name="t_e7fc8e27" formatted="false">Qui nessuna app apre pagine web.</string>
     <string name="t_e80749d7" formatted="false">Cronologia</string>
     <string name="t_e8576304" formatted="false">il link è stato cambiato prima dell\'invio</string>
@@ -905,10 +852,12 @@
     <string name="t_ea8fdc6b" formatted="false">Usa come testo</string>
     <string name="t_ea954889" formatted="false">Continua</string>
     <string name="t_eb150f22" formatted="false">Impossibile completare l\'azione. Controlla il permesso del microfono, lo spazio disponibile e la chiave salvata, poi riprova.</string>
+    <string name="t_eb352ca5" formatted="false">Importa impostazioni</string>
+    <string name="t_eb70c6e4" formatted="false">Lingua dell\'app</string>
     <string name="t_eb89173a" formatted="false">Apri impostazioni Accessibilità</string>
+    <string name="t_ebd0e1a7" formatted="false">È scelto MAI, ma manca la chiave per Vercel. Aggiungila in Impostazioni → Modelli e chiavi.</string>
     <string name="t_ec384be0" formatted="false">Registrato solo silenzio, non inviato a %1$s</string>
-    <string name="t_ec6edbaa" formatted="false">Salvare le impostazioni in un file</string>
-    <string name="t_ec8ed595" formatted="false">Stop allora lo consegna. Disattivato: scegli nella finestra.</string>
+    <string name="t_eccf343e" formatted="false">Non hai abbastanza crediti per questo. Chiedine altri a chi ti ha invitato o usa le tue chiavi (Impostazioni → Modelli e chiavi).</string>
     <string name="t_ed0307bd" formatted="false">Gentile signor Weber, ehm, il rubinetto in cucina, no, quello del bagno, gocciola da lunedì. Fanne un\'email cortese.</string>
     <string name="t_ed03477c" formatted="false">Due tentativi, poi %1$s, poi entrambi ancora una volta, in circa un minuto. I dettagli della registrazione dicono quale modello l\'ha trascritta.</string>
     <string name="t_ed2f5a7a" formatted="false">La registrazione è in corso. Fermala prima.</string>
@@ -918,11 +867,8 @@
     <string name="t_ed8814bc" formatted="false">Copia</string>
     <string name="t_edd0c3d2" formatted="false">(in base64)</string>
     <string name="t_edd9ff2d" formatted="false">Modelli</string>
-    <string name="t_eddbe80e" formatted="false">Richiede il permesso qui sotto.</string>
-    <string name="t_ee707554" formatted="false">Le tue chiavi: %1$s</string>
     <string name="t_ee8ff9ee" formatted="false">Nessun indirizzo email richiesto. Le password perse non si recuperano: chiedi a chi ti ha invitato un nuovo link.</string>
     <string name="t_eead0b91" formatted="false">✓  Connesso a %1$s.</string>
-    <string name="t_eeaf9f69" formatted="false">Conservare l’audio per 7 giorni</string>
     <string name="t_ef2aaaf9" formatted="false">Appare ovunque qualcosa vada a lui.</string>
     <string name="t_ef5f854e" formatted="false">Chiave salvata. Varrà quando userai le tue chiavi invece del cloud.</string>
     <string name="t_efb9f133" formatted="false">Registrato solo silenzio</string>
@@ -950,7 +896,6 @@
     <string name="t_f2b58923" formatted="false">Neanche Soniox ci è riuscito: %1$s</string>
     <string name="t_f31297cb" formatted="false">La tua chiave Soniox</string>
     <string name="t_f31daf2d" formatted="false">Costo finora %1$s</string>
-    <string name="t_f33f0653" formatted="false">Non hai abbastanza crediti per questo. Chiedine altri a chi ti ha invitato o usa le tue chiavi (Impostazioni → Servizi e chiavi).</string>
     <string name="t_f3421c6f" formatted="false">La registrazione continua.</string>
     <string name="t_f39d39d0" formatted="false">Cloud</string>
     <string name="t_f3a02ffa" formatted="false">Una parte non si può leggere dalla memoria.</string>
@@ -959,18 +904,21 @@
     <string name="t_f43c716e" formatted="false">l\'audio non può essere letto dalla memoria</string>
     <string name="t_f49e6d7a" formatted="false">Solo silenzio (%1$s), non inviato. Microfono disattivato nelle Impostazioni rapide o usato da un\'altra app?</string>
     <string name="t_f5053ffa" formatted="false">Questa registrazione ha già usato il modello più preciso.</string>
+    <string name="t_f53115c4" formatted="false">Soniox distingue voci e lingue, ElevenLabs Scribe le lingue, ed entrambi traducono. Inworld e MAI scrivono soltanto: mentre traduci, al loro posto scrive Soniox o ElevenLabs. MAI nelle pause non ha bisogno di una connessione continua, utile dove la tua cade spesso. Mostra le tue parole a ogni pausa, non una per una. Mentre l\'audio del telefono è attivo, anche al suo posto scrive Soniox o ElevenLabs, perché non distingue le voci.</string>
     <string name="t_f55495e0" formatted="false">Salva</string>
     <string name="t_f5e73ad1" formatted="false">Connessione a OpenRouter persa. Controlla la connessione internet e riprova.</string>
+    <string name="t_f5f79d68" formatted="false">Non consentito</string>
     <string name="t_f73016bd" formatted="false">Con la tua chiave Anthropic, l\'assistente integrato usa il modello Claude scelto qui. Se Anthropic non funziona, passa da OpenRouter, al modello OpenRouter.</string>
     <string name="t_f747e8fc" formatted="false">Trascritta.</string>
     <string name="t_f7e960db" formatted="false">Non inviato a %1$s</string>
     <string name="t_f8a28f83" formatted="false">Riquadro Impostazioni rapide</string>
+    <string name="t_f90f4637" formatted="false">Scrive mentre parli. Una modifica vale dalla prossima registrazione. I prezzi sono all\'incirca il costo di un\'ora di parlato.</string>
     <string name="t_f9250f25" formatted="false">Registrazioni eliminate</string>
     <string name="t_f927dded" formatted="false">%1$s registrati</string>
     <string name="t_f9538cf1" formatted="false">Una parte di quello che hai detto in una chiamata non è stata trascritta.</string>
     <string name="t_f96ac9bf" formatted="false">%1$s (lì non si accettano file)</string>
-    <string name="t_f9c633b1" formatted="false">Soniox è selezionato, ma manca la chiave. Aggiungila in Impostazioni → Servizi e chiavi.</string>
     <string name="t_f9db5ec8" formatted="false">non è questa app</string>
+    <string name="t_faa88749" formatted="false">Il microfono si usa solo mentre registri. Nella finestra sopra le altre app fermi e inserisci.</string>
     <string name="t_fabe887f" formatted="false">Disconnesso su questo telefono, ma non comunicato al server: %1$s</string>
     <string name="t_fac75a8c" formatted="false">Crediti e utilizzo su openrouter.ai</string>
     <string name="t_fb3fb5f1" formatted="false">Contato su questo telefono, da ciò che OpenRouter indica per ogni richiesta. I servizi dal vivo non lo indicano: quella parte (≈) è calcolata dai loro prezzi di listino di dicembre 2026 e dal tempo.</string>
@@ -979,7 +927,6 @@
     <string name="t_fb836031" formatted="false">Qualcosa per %1$s potrebbe essere andato perso</string>
     <string name="t_fbcef1b4" formatted="false">Collega un assistente</string>
     <string name="t_fbd450ad" formatted="false">Aspetto</string>
-    <string name="t_fbe762b5" formatted="false">Cronologia, modelli, chiavi, link dei tuoi assistenti e impostazioni</string>
     <string name="t_fc31df0c" formatted="false">%1$d messaggi</string>
     <string name="t_fc4b6317" formatted="false">✓  Consentito</string>
     <string name="t_fd25c726" formatted="false">Modello salvato</string>
@@ -987,9 +934,7 @@
     <string name="t_fd64c210" formatted="false">Per cosa</string>
     <string name="t_fd8eab38" formatted="false">pagati</string>
     <string name="t_fe11d138" formatted="false">Nome</string>
-    <string name="t_fe5fde56" formatted="false">Ascoltare da lì, parlare al telefono</string>
-    <string name="t_fe626dae" formatted="false">l’unica chiave che basta per tutto</string>
     <string name="t_fec26ec0" formatted="false">L’audio conservato è eliminato</string>
-    <string name="t_fedf8085" formatted="false">Se quello non funziona, in quest’ordine</string>
+    <string name="t_feccad76" formatted="false">Il limite cloud di oggi è stato raggiunto. Riprova domani; con le tue chiavi funziona subito (Impostazioni → Modelli e chiavi).</string>
     <string name="t_ffaa5e79" formatted="false">Connesso a %1$s</string>
 </resources>

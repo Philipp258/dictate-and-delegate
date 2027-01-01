@@ -263,6 +263,21 @@ final class Ui {
     return r;
   }
 
+  /** A setting: its name, and at the right how it is set. warn: something is missing there. */
+  LinearLayout setting(String title, String value, boolean warn, View trailing, View.OnClickListener click) {
+    LinearLayout r = row(title, null, trailing, click);
+    if (value == null || value.isEmpty()) return r;
+    TextView v = text(value, 14, warn ? WARN : MUTED);
+    v.setGravity(Gravity.END);
+    v.setMaxWidth(dp(180));
+    v.setMaxLines(2);
+    v.setEllipsize(android.text.TextUtils.TruncateAt.END);
+    LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-2, -2);
+    l.leftMargin = dp(12);
+    r.addView(v, 1, l);
+    return r;
+  }
+
   View divider() {
     View v = new View(c);
     v.setBackgroundColor(DIVIDER);

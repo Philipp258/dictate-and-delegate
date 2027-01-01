@@ -243,26 +243,17 @@ function createMethods(ctx, shell) {
   function services() {
     const cloud = ctx.cloud.on(), chosen = talkAccess.which(ctx, false), order = talkAccess.order(prefs);
     return talkAccess.ALL.filter((s) => !cloud || talkAccess.SERVICES[s].cloud).map((s) => {
-      const { key, hour, tells } = talkAccess.SERVICES[s], [page, whose] = KEYS[key], has = cloud || talkAccess.hasKey(ctx, s);
-      const can = s === talkAccess.SONIOX ? tr('tells voices and languages apart, translates') : tells ? tr('tells languages apart, translates') : s === talkAccess.PIECES ? tr('only words, at each pause') : tr('only words');
-      const cost = cloud ? '' : tr('about $%1$s an hour', hour), missing = has ? '' : tr('needs a key for %1$s', whose);
+      const { key, hour } = talkAccess.SERVICES[s], [page] = KEYS[key], has = cloud || talkAccess.hasKey(ctx, s);
       return {
         id: s,
         title: talkAccess.title(s),
         on: chosen === s,
         backup: order.find((x) => x.id === s).on,
         place: order.findIndex((x) => x.id === s),
-        line: [missing, cost, can].filter(Boolean).join(' · '),
-        short: missing || cost,
+        cost: cloud ? '' : '$' + hour + '/h',
         needs: has ? '' : page,
       };
     });
-  }
-
-  function servicesLabel() {
-    if (ctx.cloud.on()) return tr('The cloud · %1$s', talkAccess.title(talkAccess.which(ctx, false)));
-    const keys = [openrouter.savedKey(vault) && 'OpenRouter', talkAccess.sonioxKey(ctx) && 'Soniox', talkAccess.vercelKey(ctx) && 'Vercel', hasKey(anthropic.KEY) && 'Anthropic'].filter(Boolean);
-    return keys.length ? tr('Your keys: %1$s', keys.join(', ')) + ' · ' + tr('live text by %1$s', talkAccess.title(talkAccess.which(ctx, false))) : tr('Not set up yet');
   }
 
   function assistant(a) {
@@ -289,7 +280,7 @@ function createMethods(ctx, shell) {
   function blocked() {
     const why = hub.blocked();
     if (why) return { page: 'access', text: why };
-    if (platform.permissions().microphone === 'denied') return { page: 'allowed', text: tr("The microphone isn't allowed: nothing can be recorded.") };
+    if (platform.permissions().microphone === 'denied') return { page: 'permissions', text: tr("The microphone isn't allowed: nothing can be recorded.") };
     if (!ctx.cloud.on() && !openrouter.savedKey(vault)) return { page: 'key', text: tr("Without an OpenRouter key, what the live text misses isn't written down, and the built-in assistant, translating and reading aloud are off.") };
     return null;
   }
@@ -342,15 +333,16 @@ function createMethods(ctx, shell) {
         permissions: platform.permissions(),
         shortcuts: shell.shortcuts(),
         labels: {
-          speech: modelName(profile.fixedModel()) + (perMinute(profile.fixedModel()) ? ' · ' + perMinute(profile.fixedModel()) : ''),
-          live: talkAccess.names(ctx),
-          voice: currentVoice().name + ' · ' + voiceNote(currentVoice()),
-          refineModel: textModel.direct(vault) ? tr('%1$s · Anthropic, your key', textModel.claude(prefs).name) : textModel.modelName(prefs) + (openrouter.inCloud() ? ' · Cloud' : ' · OpenRouter'),
+          live: talkAccess.title(talkAccess.which(ctx, false)),
+          liveMissing: !cloud.on() && !talkAccess.hasKey(ctx, talkAccess.which(ctx, false)),
+          backups: cloud.on() ? 0 : talkAccess.backups(ctx, false).length,
+          speech: modelName(profile.fixedModel()),
+          voice: currentVoice().name,
+          refineModel: textModel.direct(vault) ? textModel.claude(prefs).name : textModel.modelName(prefs),
           refinePrompt: profile.refinePrompt() === textModel.DEFAULT_PROMPT ? tr('Default') : tr('Your own'),
-          templates: t === 0 ? tr('Texts you reuse, adapted by voice') : t === 1 ? tr('1 template') : tr('%1$d templates', t),
-          words: words.length === 1 ? tr('1 word') : tr('%1$d words', words.length),
-          about: topics.length === 0 ? tr('Not set') : topics.join(', '),
-          services: servicesLabel(),
+          templates: t ? String(t) : '',
+          words: words.length ? String(words.length) : '',
+          about: topics.join(', '),
         },
         assistants: all,
         first: ready ? ready.name : '',

@@ -169,6 +169,10 @@ body.setup .content > .page { max-width: 560px; min-height: calc(100vh - 86px); 
 /* ---- type */
 h1.title { font-size: 26px; font-weight: 700; letter-spacing: -0.01em; margin: 2px 0 6px; }
 h1.title.big { font-size: 32px; }
+.title-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.i { flex: none; width: 24px; height: 24px; border: 1px solid var(--line); border-radius: 50%; background: transparent; color: var(--muted); font: italic 600 14px Georgia, serif; cursor: default; padding: 0; }
+.i:hover, .i.on { border-color: var(--teal); color: var(--teal-text); }
+.explain { margin: 8px 0 0; }
 .subtitle { color: var(--muted); font-size: 14px; line-height: 1.5; margin: 0 0 6px; }
 p, .text { line-height: 1.5; margin: 0; }
 .muted { color: var(--muted); }
@@ -211,6 +215,10 @@ button.row:hover { background: rgba(127, 127, 127, 0.07); }
 .row-title { font-size: 13.5px; color: var(--ink); }
 .row-sub { font-size: 12px; color: var(--muted); margin-top: 2px; line-height: 1.4; overflow-wrap: anywhere; }
 .row-title.warn { color: var(--warn); }
+.row-value { font-size: 13px; color: var(--muted); max-width: 60%; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row-value.warn { color: var(--warn); }
+.row.keys > div:last-child { display: flex; flex-direction: column; align-items: flex-end; max-width: 62%; text-align: right; }
+.row.keys .btns { flex-direction: row-reverse; justify-content: flex-start; }
 .chev { color: var(--muted); font-size: 15px; flex: none; }
 .card .row { padding-left: 16px; }
 

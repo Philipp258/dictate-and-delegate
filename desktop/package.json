@@ -1,7 +1,7 @@
 {
   "name": "dictate-and-delegate",
   "productName": "Dictate & Delegate",
-  "version": "2.4.2",
+  "version": "2.5.0",
   "description": "Talk in any app: your words as text, a finished text made from them, or handed to an assistant of your own.",
   "main": "src/main/main.js",
   "license": "MIT",

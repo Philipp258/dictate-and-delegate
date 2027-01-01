@@ -10,7 +10,7 @@ const modalEl = document.getElementById('modal');
 /** The app's state from main (api.state()), read again with each page. */
 let S = null;
 
-const ui = { page: '', params: {}, stack: [], renderToken: 0, usageMonth: 0, modelsSort: 'recommended', modelsQuery: '', refineOpenRouterTab: false, refineQuery: '', refineData: null, notice: null, beforeLeave: null, timers: [] };
+const ui = { page: '', params: {}, stack: [], renderToken: 0, usageMonth: 0, modelsSort: 'recommended', modelsQuery: '', refineOpenRouterTab: false, refineQuery: '', refineData: null, notice: null, explain: false, beforeLeave: null, timers: [] };
 
 async function api(method, ...args) {
   const r = await dd.invoke('api', method, ...args);
@@ -169,10 +169,24 @@ function heading(root, title, subtitle) {
   add(root, [back(), h('h1', { class: 'title' }, title), subtitle ? h('p', { class: 'subtitle' }, subtitle) : null]);
 }
 
-function row({ title, sub, onclick, control, warn, id }) {
+/** A page's title, and what it does behind an "i". info: a text, or several. */
+function explained(root, title, info) {
+  const text = h('div', { class: 'explain card panel' + (ui.explain ? '' : ' hidden'), id: 'explain' }, [].concat(info).filter(Boolean).map((t, i) => p(t, 'body small' + (i ? ' gap-8' : ''))));
+  const i = h('button', { type: 'button', class: 'i' + (ui.explain ? ' on' : ''), 'aria-label': 'Explain this page', 'aria-expanded': String(ui.explain), 'aria-controls': 'explain', onclick: () => {
+    ui.explain = !ui.explain;
+    text.classList.toggle('hidden', !ui.explain);
+    i.classList.toggle('on', ui.explain);
+    i.setAttribute('aria-expanded', String(ui.explain));
+  } }, 'i');
+  add(root, [back(), h('div', { class: 'title-row' }, h('h1', { class: 'title' }, title), i), text]);
+}
+
+/** A line of a list: value at the right, bad when something is wrong with it; sub only for what can't be said in a word; picks: a click chooses it, nothing opens. */
+function row({ title, sub, value, bad, onclick, control, warn, id, picks }) {
   const text = h('div', { class: 'row-text' }, h('div', { class: 'row-title' + (warn ? ' warn' : '') }, title), sub ? h('div', { class: 'row-sub' }, sub) : null);
-  if (onclick && !control) return h('button', { class: 'row', onclick, id }, text, h('span', { class: 'chev', 'aria-hidden': 'true' }, '›'));
-  return h('div', { class: 'row', id }, text, control || null);
+  const at = value ? h('span', { class: 'row-value' + (bad ? ' warn' : '') }, value) : null;
+  if (onclick && !control) return h('button', { type: 'button', class: 'row', onclick, id }, text, at, picks ? null : h('span', { class: 'chev', 'aria-hidden': 'true' }, '›'));
+  return h('div', { class: 'row', id }, text, at, control || null);
 }
 
 function switchEl(checked, onchange, name) {

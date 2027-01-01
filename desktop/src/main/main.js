@@ -187,7 +187,7 @@ function start() {
     process.on('uncaughtException', (e) => {
       telemetry.crash(e);
       ctx.log('app: error: ' + ((e && e.stack) || e));
-      problems.tell({ title: tr('Something went wrong in %1$s', flavor.name), text: String((e && e.message) || e) + ' ' + tr('(details in Settings, under If something doesn’t work)'), page: 'settings' });
+      problems.tell({ title: tr('Something went wrong in %1$s', flavor.name), text: String((e && e.message) || e) + ' ' + tr('(details in Settings → Debugging)'), page: 'debug' });
     });
     process.on('unhandledRejection', (e) => {
       if (netLog.classify(e) !== 'cancelled') telemetry.crash(e);
@@ -212,7 +212,7 @@ function start() {
     const { vault } = ctx, how = vault.how ? vault.how() : {}, said = [];
     const names = { openrouterKey: tr('your OpenRouter key'), anthropicKey: tr('your Anthropic key'), sonioxKey: tr('your Soniox key'), vercelKey: tr('your Vercel key'), linkKey: tr("your assistant's link"), 'a2.linkKey': tr("your second assistant's link"), cloudToken: tr('your sign-in to the cloud') };
     const lost = [...new Set((vault.unmoved || []).map((n) => names[n]).filter(Boolean))];
-    if (vault.broken) said.push(tr("The file with your keys couldn't be read (%1$s); it's kept aside in the app's data folder. Enter them again in Settings → Services and keys.", vault.broken));
+    if (vault.broken) said.push(tr("The file with your keys couldn't be read (%1$s); it's kept aside in the app's data folder. Enter them again in Settings → Models and keys.", vault.broken));
     if (vault.moveFailed) said.push(tr("The keys moved out of the Keychain couldn't be saved (%1$s). They work until you quit; the next start tries again.", vault.moveFailed));
     if (lost.length) said.push(tr("macOS didn't let the app read these from the Keychain: %1$s. Enter them again in Settings.", lost.join(', ')));
     if (how.locked && how.locked.length) said.push(tr("These can't be opened right now: %1$s (%2$s).", how.locked.map((l) => names[l.name] || l.name).join(', '), how.locked[0].why));

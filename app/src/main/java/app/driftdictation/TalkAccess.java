@@ -163,21 +163,14 @@ final class TalkAccess {
     return title(s) + " · " + (Cloud.on() ? tr("cloud") : s.equals(MAI) ? tr("your Vercel key") : tr("your key"));
   }
 
-  /** The same, and the one that takes over. */
-  static String names(Context c) {
-    String b = String.join(", ", backups(c, false).stream().map(TalkAccess::title).toList());
-    String s = which(c, false);
-    return (Cloud.on() || hasKey(c, s) ? name(c, s) : title(s) + " · " + tr("needs a key for %1$s", whose(s))) + (b.isEmpty() ? "" : " · " + tr("otherwise %1$s", b));
-  }
-
   /** Why nothing can listen, "" when something can. */
   static String missing(Context c) {
     if (Cloud.on()) return Cloud.signedIn() ? "" : Cloud.words("signed_out", "");
     String s = which(c, false);
-    if (s.equals(MAI)) return vercelKey(c).isEmpty() ? tr("MAI is chosen, but there is no key for Vercel. Add it in Settings → Services and keys.") : "";
-    if (s.equals(SONIOX)) return sonioxKey(c).isEmpty() ? tr("Soniox is chosen, but there is no key for it. Add it in Settings → Services and keys.") : "";
+    if (s.equals(MAI)) return vercelKey(c).isEmpty() ? tr("MAI is chosen, but there is no key for Vercel. Add it in Settings → Models and keys.") : "";
+    if (s.equals(SONIOX)) return sonioxKey(c).isEmpty() ? tr("Soniox is chosen, but there is no key for it. Add it in Settings → Models and keys.") : "";
     if (OpenRouter.hasKey(c)) return "";
-    return !sonioxKey(c).isEmpty() ? tr("%1$s is chosen, but there is no key for OpenRouter. Add it in Settings → Services and keys.", title(s)) : tr("Add a key for OpenRouter or Soniox first, or use the cloud (Settings → Services and keys).");
+    return !sonioxKey(c).isEmpty() ? tr("%1$s is chosen, but there is no key for OpenRouter. Add it in Settings → Models and keys.", title(s)) : tr("Add a key for OpenRouter or Soniox first, or use the cloud (Settings → Models and keys).");
   }
 
   /** Text models are there: translating, the built-in assistant, reading aloud. */

@@ -215,7 +215,7 @@ function create({ log, flavor }) {
   async function throughPortal(text, say) {
     const plain = (why, more = '') => copied(text, why, `Copied${more}. Paste with Ctrl+V.`, say);
     if (!can.typing) return plain('wayland', ": this desktop (Wayland) doesn't let the app type into other programs");
-    if (!consent()) return plain('not-allowed', '. To have it inserted by itself, allow it once in Settings → What works here');
+    if (!consent()) return plain('not-allowed', '. To have it inserted by itself, allow it once in Settings → Permissions');
     let t;
     try {
       t = await portal.typing(consent());

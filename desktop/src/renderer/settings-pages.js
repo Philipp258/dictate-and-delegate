@@ -1,6 +1,7 @@
 'use strict';
-// Assistants, services and keys, costs, what the app wrote down about itself, and Settings: Android's
-// order and words (MainActivity, HomePages, CloudPages), on the right side of the window.
+// Assistants, costs, and Settings: a short menu, then one page each for general things, speech, shortcuts,
+// models and keys, permissions, data and debugging, as on Android (MainActivity, HomePages, CloudPages).
+// A row has its value at the right; what needs explaining is behind the page's "i".
 
 // ------------------------------------------------------------------ with nothing chosen
 
@@ -68,10 +69,10 @@ function pageBuiltIn(root) {
   heading(root, 'Built-in assistant', 'Works out what your text is for and improves it towards that: a message, an email, a list. Or say what you want, while you talk or afterwards: a reply, a summary, an answer.');
   if (!a.ready) add(root, card('warncard gap-12', p(a.line, 'warn')));
   add(root, [robotPicker(a), card('list gap-24',
-    row({ title: 'Model', sub: L.refineModel, onclick: () => open('refineModel') }),
-    row({ title: 'Instructions', sub: L.refinePrompt, onclick: () => open('refine') }),
-    row({ title: 'Templates', sub: L.templates, onclick: () => open('templates') }),
-    row({ title: 'About you', sub: L.about, onclick: () => open('about') }))]);
+    row({ title: 'Model', value: L.refineModel, onclick: () => open('refineModel') }),
+    row({ title: 'Instructions', value: L.refinePrompt, onclick: () => open('refine') }),
+    row({ title: 'Templates', value: L.templates, onclick: () => open('templates') }),
+    row({ title: 'About you', value: L.about, onclick: () => open('about') }))]);
 }
 
 function pageConnect(root) {
@@ -108,53 +109,44 @@ const language = () => S.languages.find((l) => l.code === S.settings.mine) || { 
 
 function pageSettings(root) {
   heading(root, 'Settings');
-  const L = S.labels, sys = S.computer;
-  add(root, [
-    label('When you talk'),
-    card('list',
-      row({ title: 'Your language', sub: fmt('%1$s · others are recognized by themselves', language().name), onclick: () => open('language') }),
-      row({ title: 'Speech models', sub: L.live, onclick: () => open('service') }),
-      row({ title: 'Names and special words', sub: L.words, onclick: () => open('words') }),
-      row({ title: 'Microphone', sub: S.settings.micLabel || 'The one the system uses', onclick: () => open('mic') }),
-      row({ title: 'Send by voice', sub: fmt('Say “%1$s” and your assistant gets what you said', S.sendWord), onclick: () => open('send') })),
-    label('In other apps'),
-    card('list',
-      row({ title: 'How you start', sub: startLabel(), onclick: () => open('start') }),
-      row({ title: 'Insert', sub: insertLabel(), onclick: () => open('insert'), warn: false }),
-      row({ title: 'What works here', sub: capsLabel(), onclick: () => open('allowed') })),
-    label('Services and costs'),
-    card('list',
-      row({ title: 'Services and keys', sub: L.services, onclick: () => open('access') }),
-      row({ title: 'Costs', sub: S.cloud.on ? 'Your credits, and what used them' : 'What each month cost', onclick: () => open(S.cloud.on ? 'cloud' : 'usage') })),
-    label('If something doesn’t work'),
-    problemsCard(),
-    label('Your history and data'),
-    card('list',
-      prefRow('Keep the sound for 7 days', 'To write something down again, save it as a file, or give it to an assistant', 'retainAudio', S.settings.retainAudio),
-      row({ title: 'Delete the kept sound', sub: 'The texts stay', onclick: deleteAudio }),
-      row({ title: 'Save settings to a file', sub: 'For another computer or your phone. Without keys, assistants and history.', onclick: exportSettings }),
-      row({ title: 'Load settings from a file', sub: 'One saved on another computer or your phone', onclick: importSettings }),
-      row({ title: fmt('What leaves %1$s', sys), sub: 'Who gets your voice and your texts', onclick: () => open('data') }),
-      row({ title: fmt('Delete everything on %1$s', sys), sub: 'History, templates, keys, your assistants’ links and settings', onclick: deleteLocalData, warn: true })),
-    label('About'),
-    updateBanner(),
-    card(S.update && S.update.available ? 'list gap-12' : 'list',
-      S.caps.autostart.ok ? row({ title: 'Start with the computer', sub: 'Without a window, so the shortcut is there', control: switchEl(S.settings.autostart, (on, el) => act(() => api('setAutostart', on), (r) => { if (r === undefined) el.checked = !on; }), 'Start with the computer') }) : null,
-      row({ title: 'Check for updates', sub: updateLine(), id: 'check-updates', onclick: () => act(() => api('checkUpdates')) }),
-      S.previous ? row({ title: fmt('Back to version %1$s', S.previous), sub: 'The version before this one is still here', onclick: goBackTo }) : null,
-      row({ title: 'Source code', sub: 'Open source, MIT License · github.com/Philipp258/dictate-and-delegate', onclick: () => openUrl(S.sourceUrl) })),
-    p(`${S.appName} ${S.version} · ${S.system}`, 'muted small center gap-16'),
-  ]);
+  const u = S.update && S.update.available, b = S.blocked, key = b && ['access', 'key'].includes(b.page);
+  const missing = permissionRows().filter((x) => x.missing).length;
+  const to = (title, page, value, bad) => row({ title, value, bad, onclick: () => open(page) });
+  add(root, card('list gap-16',
+    to('General', 'general', u ? fmt('Update to %1$s', u.version) : ''),
+    to('Speech', 'speech'),
+    to('Shortcuts', 'start', S.shortcuts.dictate.problem ? 'Not working' : '', true),
+    to('Assistants', 'assistants'),
+    to('Models and keys', 'access', !key ? '' : S.cloud.on && !S.cloud.signedIn ? 'Not signed in' : 'Key missing', key && b.page === 'access'),
+    to('Permissions', 'permissions', missing ? fmt('%1$d missing', missing) : '', micOff()),
+    to('Data', 'data'),
+    to('Debugging', 'debug')));
 }
 
-const startLabel = () => {
-  const k = S.shortcuts.dictate;
-  return k.problem ? k.problem : k.accel ? fmt('%1$s in any app', k.label) : 'With a click on Start';
-};
-const insertLabel = () => (S.caps.insert.ok ? (S.settings.autoInsert ? 'By itself when you stop' : 'With a click on Insert') : S.caps.insert.why);
-function capsLabel() {
-  const not = Object.values(S.caps).filter((c) => !c.ok).length;
-  return S.permissions.microphone === 'denied' ? 'The microphone isn’t allowed' : not ? fmt(not === 1 ? '%1$d thing works differently on this system' : '%1$d things work differently on this system', not) : 'Everything';
+/** What the last check for updates found. */
+function updateLine() {
+  const u = S.update, name = (S.beta ? S.appName + ' ' : '') + S.version;
+  if (!u) return name;
+  if (u.checking) return 'Checking…';
+  if (u.available) return fmt('%1$s · update to %2$s', name, u.available.version);
+  return u.upToDate && !u.error ? fmt('%1$s · up to date', name) : name;
+}
+
+function pageGeneral(root) {
+  heading(root, 'General');
+  const u = S.update || {}, start = S.caps.autostart;
+  add(root, [
+    updateBanner(),
+    card('list gap-16',
+      row({ title: 'Version', value: updateLine(), id: 'check-updates', onclick: () => act(() => api('checkUpdates')) }),
+      S.previous ? row({ title: fmt('Back to %1$s', S.previous), onclick: goBackTo }) : null,
+      start.ok ? row({ title: 'Start with the computer', control: switchEl(S.settings.autostart, (on, el) => act(() => api('setAutostart', on), (r) => { if (r === undefined) el.checked = !on; }), 'Start with the computer') }) : null,
+      row({ title: 'Source code', value: 'GitHub', onclick: () => openUrl(S.sourceUrl) })),
+    u.error && !u.available ? p(u.error, 'warn small gap-8') : null,
+    S.caps.update.ok ? null : p(S.caps.update.why, 'muted small gap-8'),
+    start.ok ? null : p(start.why, 'muted small gap-8'),
+    p(S.system, 'muted small gap-12'),
+  ]);
 }
 
 async function goBackTo() {
@@ -162,42 +154,70 @@ async function goBackTo() {
   act(() => api('goBack'), (r) => r && toast(r));
 }
 
+// ------------------------------------------------------------------ speech
+
+function pageSpeech(root) {
+  heading(root, 'Speech');
+  add(root, card('list gap-16',
+    row({ title: 'Your language', value: language().name, onclick: () => open('language') }),
+    row({ title: 'Names and words', value: S.labels.words, onclick: () => open('words') }),
+    row({ title: 'Microphone', value: S.settings.micLabel || 'System default', onclick: () => open('mic') }),
+    row({ title: 'Send word', value: S.sendWord || '–', onclick: () => open('send') })));
+}
+
 function pageLanguage(root) {
-  heading(root, 'Your language', 'What others say in another language is translated into this one, and what you say into theirs.');
-  add(root, card('list gap-16', S.languages.map((l) => row({ title: (l.code === S.settings.mine ? '✓  ' : '') + l.name, sub: l.english === l.name ? '' : l.english, onclick: () => act(() => api('setPref', 'talkMine', l.code), goBack) }))));
+  explained(root, 'Your language', 'What others say in another language is translated into this one, and what you say into theirs. Other languages are recognized by themselves.');
+  add(root, card('list gap-16', S.languages.map((l) => row({ title: (l.code === S.settings.mine ? '✓  ' : '') + l.name, value: l.english === l.name ? '' : l.english, onclick: () => act(() => api('setPref', 'talkMine', l.code), goBack), picks: true }))));
 }
 
 async function pageMic(root) {
-  heading(root, 'Microphone');
+  const sound = S.caps.systemSound;
+  explained(root, 'Microphone', ['Only used while you record. “System default” changes with what you plug in.', sound.ok ? 'What the computer plays, a video or a call, can be written down too: click the speaker beside the microphone while you record.' + (sound.why ? ' ' + sound.why : '') : '']);
   const devices = await api('micDevices').catch(() => []);
   const pickMic = (d) => act(() => api('setMic', d ? d.id : '', d ? d.label : ''));
   const now = S.settings.micDevice;
   add(root, [
-    microphoneCard(),
-    card('list gap-12',
-      row({ title: (now ? '' : '✓  ') + 'The one the system uses', sub: 'Changes with what you plug in', onclick: () => pickMic(null) }),
-      devices.filter((d) => d.id && d.id !== 'default').map((d) => row({ title: (d.id === now ? '✓  ' : '') + (d.label || 'Microphone'), onclick: () => pickMic(d) }))),
-    now && !devices.some((d) => d.id === now) ? p(fmt('“%1$s” isn’t there now: the one the system uses is taken instead.', S.settings.micLabel), 'warn small gap-8') : null,
-    label('What the computer plays'),
-    card('', strong(S.caps.systemSound.ok ? 'It can be written down too' : 'It can’t be heard on this system'), p(S.caps.systemSound.ok ? 'A video, a call: click the speaker beside the microphone while you record.' + (S.caps.systemSound.why ? ' ' + S.caps.systemSound.why : '') : S.caps.systemSound.why, 'muted gap-4'), fixButton('systemSound')),
+    micOff() ? card('list gap-16', row({ title: 'The microphone isn’t allowed', warn: true, onclick: () => open('permissions') })) : null,
+    card('list gap-16',
+      row({ title: (now ? '' : '✓  ') + 'System default', onclick: () => pickMic(null), picks: true }),
+      devices.filter((d) => d.id && d.id !== 'default').map((d) => row({ title: (d.id === now ? '✓  ' : '') + (d.label || 'Microphone'), onclick: () => pickMic(d), picks: true }))),
+    now && !devices.some((d) => d.id === now) ? p(fmt('“%1$s” isn’t there now: the system default is taken instead.', S.settings.micLabel), 'warn small gap-8') : null,
+    sound.ok ? null : card('panel gap-16', strong('The computer’s sound can’t be heard here'), p(sound.why, 'muted gap-4'), fixButton('systemSound')),
   ]);
 }
 
 function pageSend(root) {
-  heading(root, 'Send by voice', 'With an assistant chosen, say this word at the end of what you want to send. A small model checks that you meant it. It only sends: the recording goes on. Separate several with commas.');
-  add(root, [strong('Send word', 'gap-16'), h('div', { class: 'gap-8' }, autosave(input({ value: S.settings.sendWords, placeholder: S.settings.defaultSend }), (v) => api('setPref', 'hfSendWords', v)))]);
+  explained(root, 'Send word', 'With an assistant chosen, say this word at the end of what you want to send. A small model checks that you meant it. It only sends: the recording goes on. Separate several with commas.');
+  add(root, h('div', { class: 'gap-16' }, autosave(input({ value: S.settings.sendWords, placeholder: S.settings.defaultSend }), (v) => api('setPref', 'hfSendWords', v))));
 }
 
+// ------------------------------------------------------------------ shortcuts
+
 function pageStart(root) {
-  heading(root, 'How you start', 'From any app, with a shortcut. Or with Start in this window.');
-  const why = S.caps.shortcut;
-  if (!why.ok || why.why) add(root, card((why.ok ? 'panel' : 'warncard') + ' gap-12', p(why.why, why.ok ? 'muted' : 'warn'), fixButton('shortcut'), commandLines()));
-  add(root, [
-    card('gap-12', strong('Start and stop'), p('Press it in any app to start, press it again to stop. Nothing stops on silence.', 'muted small gap-4'), h('div', { class: 'gap-12' }, recorder('dictate'))),
-    card('gap-12', strong('Talk with your assistant'), p(fmt('Starts a recording for %1$s with answers read aloud. While that goes on, the first shortcut sends what you said, and this one ends it.', S.first || 'your assistant'), 'muted small gap-4'), h('div', { class: 'gap-12' }, recorder('call'))),
-    card('gap-12', strong('Insert'), p('The same as a click on Insert in the small window. Off unless you set one.', 'muted small gap-4'), h('div', { class: 'gap-12' }, recorder('insert'))),
-    S.tray ? null : p('There is no icon beside the clock on this desktop: the shortcut and this window are the ways in.', 'muted small gap-12'),
+  const who = S.first || 'your assistant', { shortcut, insert } = S.caps;
+  const keys = (title, kind) => h('div', { class: 'row keys' }, h('div', { class: 'row-text' }, h('div', { class: 'row-title' }, title)), recorder(kind));
+  explained(root, 'Shortcuts', [
+    'They work in any app. Start and stop: press it to start, again to stop. Nothing stops on silence.' + (shortcut.ok && shortcut.why ? ' ' + shortcut.why : ''),
+    fmt('Talk with %1$s: starts a recording for it with answers read aloud. While that goes on, the first shortcut sends what you said, and this one ends it.', who),
+    'Insert: the same as a click on Insert in the small window. The text goes to the cursor in the app you’re in' + (insert.ok ? ': ' + sentences(insert.how, insert.why) : '.'),
+    'Insert automatically: what you only dictated is inserted as soon as it’s written down. What an assistant writes waits for your click.',
   ]);
+  add(root, [
+    shortcut.ok ? null : card('warncard gap-16', p(shortcut.why, 'warn'), fixButton('shortcut'), commandLines()),
+    card('list gap-16', keys('Start and stop', 'dictate'), keys(fmt('Talk with %1$s', who), 'call'), keys('Insert', 'insert')),
+    label('Insert'),
+    insert.ok ? null : card('warncard', strong('Insert only copies'), p(insert.why, 'body gap-4'), fixButton('insert')),
+    card('list' + (insert.ok ? '' : ' gap-8'),
+      prefRow('Insert automatically', '', 'autoInsert', S.settings.autoInsert),
+      S.mac ? row({ title: 'Method', value: S.settings.insertMethod === 'direct' ? 'Type directly' : 'Paste', onclick: () => open('method') }) : null),
+  ]);
+}
+
+/** Mac: how Insert puts the text in. */
+function pageMethod(root) {
+  explained(root, 'Method', ['Paste puts the text on the clipboard, presses ⌘V, then puts back what you had copied. Works in every app that takes ⌘V.', 'Type directly sets the text in the field without the clipboard. Works in the Mac’s own text fields; where it doesn’t land, it pastes instead.']);
+  const now = S.settings.insertMethod === 'direct' ? 'direct' : 'paste';
+  add(root, card('list gap-16', [['paste', 'Paste'], ['direct', 'Type directly']].map(([v, t]) => row({ title: (v === now ? '✓  ' : '') + t, onclick: () => act(() => api('setPref', 'insertMethod', v), goBack), picks: true }))));
 }
 
 /** For desktops where an app can't have a shortcut of its own: what to put into the desktop's settings. */
@@ -211,26 +231,7 @@ function fixButton(what) {
   return c && c.fix ? h('div', { class: 'btns gap-12' }, btn(c.fix, 'primary', () => act(() => api('fix', what))), btn('Check again', 'quiet', () => render())) : null;
 }
 
-function pageInsert(root) {
-  heading(root, 'Insert', 'Puts the text where the cursor is, in the app you’re in. The small window never takes the cursor away.');
-  const c = S.caps.insert, { insertMethod } = S.settings;
-  add(root, insertCard());
-  if (S.mac) {
-    const pick = (v) => () => act(() => api('setPref', 'insertMethod', v));
-    add(root, [label('How'), card('list',
-      row({ title: (insertMethod === 'paste' ? '✓  ' : '') + 'Paste', sub: 'Puts the text on the clipboard, presses ⌘V, then puts back what you had copied. Works in every app that takes ⌘V.', onclick: pick('paste') }),
-      row({ title: (insertMethod === 'direct' ? '✓  ' : '') + 'Type directly', sub: 'Sets the text in the field without the clipboard. Works in the Mac’s own text fields; where it doesn’t land, it pastes instead.', onclick: pick('direct') }))]);
-  }
-  add(root, [
-    label('When you stop'),
-    card('list', prefRow('Insert by itself', 'What you only dictated goes to the cursor as soon as it’s written down. What an assistant writes waits for your click.', 'autoInsert', S.settings.autoInsert)),
-    c.ok ? h('div', { class: 'btns gap-12' }, btn('Try it in the app behind', 'quiet', async () => {
-      const r = await attempt(null, () => api('testInsert', S.appName + ' inserted this.'));
-      if (r) toast(r.how === 'copied' ? r.say || 'Copied instead' : '✓ Inserted');
-    })) : null,
-  ]);
-}
-
+/** In the setup: whether Insert works, and the way to allow it. */
 function insertCard() {
   const c = S.caps.insert;
   return card((c.ok ? 'tint' : 'warncard') + ' gap-12', strong(c.ok ? '✓  It works' : 'Insert only copies'), p(sentences(c.how, c.why), 'body gap-4'), S.mac && !c.ok ? p(S.appName + ' uses macOS’s Accessibility permission for one thing only: to press ⌘V for you when you click Insert. It reads nothing on your screen. If it’s listed there but Insert still copies, remove it with − and add it again.', 'body gap-8') : null, fixButton('insert'));
@@ -248,47 +249,91 @@ function microphoneCard() {
   return c;
 }
 
-/** Every difference between the systems, in plain words. */
-function pageAllowed(root) {
-  heading(root, 'What works here', S.system);
-  const names = { shortcut: 'Shortcuts in any app', insert: 'Insert where you type', replace: 'Insert again replaces the text', systemSound: 'Hearing what the computer plays', floatingWindow: 'The small window over other apps', tray: 'The icon beside the clock', keys: 'How your keys are kept', autostart: 'Starting with the computer', update: 'Updating from within the app' };
-  add(root, microphoneCard());
-  for (const [k, name] of Object.entries(names)) {
-    const c = S.caps[k];
-    if (c) add(root, card('gap-8', h('div', { class: 'head-row' }, strong(name), h('span', { class: c.ok ? 'ok small' : 'warn small' }, c.ok ? 'works' : 'not here')), c.how || c.why ? p(sentences(c.how, c.why), 'muted small gap-4') : null, fixButton(k)));
-  }
+// ------------------------------------------------------------------ permissions
+
+const micOff = () => ['denied', 'restricted'].includes(S.permissions.microphone);
+
+/** What the system has to allow here, and how it stands. */
+function permissionRows() {
+  const mic = S.permissions.microphone, { insert } = S.caps, settings = (kind) => () => act(() => api('openPrivacySettings', kind));
+  const rows = [{
+    title: 'Microphone',
+    value: mic === 'granted' ? 'Allowed' : micOff() ? 'Not allowed' : mic === 'not-determined' ? 'Allow' : 'Seen when you record',
+    missing: micOff() || mic === 'not-determined',
+    bad: micOff(),
+    onclick: mic === 'not-determined' ? () => act(() => api('requestMicrophone')) : settings('microphone'),
+  }];
+  // Wayland: the desktop asks before the app may type.
+  const asks = !S.mac && insert.ok && S.permissions.accessibility === 'denied';
+  if (S.mac || insert.fix || asks) rows.push({ title: S.mac ? 'Accessibility' : 'Typing into other apps', value: insert.ok ? 'Allowed' : 'Not allowed', missing: !insert.ok, bad: !insert.ok, onclick: !insert.ok ? () => act(() => api('fix', 'insert')) : asks ? null : settings('accessibility') });
+  return rows;
 }
 
-// ------------------------------------------------------------------ if something doesn't work
+function pagePermissions(root) {
+  const rows = permissionRows(), { insert } = S.caps;
+  explained(root, 'Permissions', [
+    'The microphone is only used while you record.',
+    S.mac ? 'Accessibility is used for one thing only: to press ⌘V for you when you insert. It reads nothing on your screen. If it’s allowed there but Insert still copies, remove the app from that list with − and add it again.' : rows[1] ? (insert.ok ? 'Typing into other apps is how Insert puts the text at the cursor.' : insert.why) : '',
+  ]);
+  add(root, card('list gap-16', rows.map((x) => row(x))));
+}
 
-function problemsCard() {
-  const a = S.assistants.find((x) => x.a === 0), who = a.name, all = S.everything, waits = all && all.waiting;
-  return card('list',
-    row({ title: 'What the app did', sub: 'Each recording, step by step: how long it took, what failed', onclick: () => open('activity') }),
-    row({ title: 'Connections', sub: 'Each one over the internet: when, to whom, how long, what failed', onclick: () => open('netlog') }),
-    row({ title: 'Copy the app’s log', sub: 'What it noted about itself, for a report', onclick: () => act(() => api('copyAppLog'), toast) }),
-    prefRow('Note what opens windows', 'And what takes the cursor away, for a report', 'windowLog', S.settings.windowLog),
-    S.settings.windowLog ? row({ title: 'Copy that log', onclick: () => act(() => api('copyWindowLog'), toast) }) : null,
-    row({ title: 'Report a problem', sub: 'In public, on GitHub', onclick: () => openUrl(S.sourceUrl + '/issues') }),
-    !a.ready ? null : [
-      row({ title: fmt('Tell %1$s when the app is slow or fails', who), sub: S.telemetry.line, control: switchEl(S.telemetry.on, (on, el) => api('setTelemetry', on).then(() => render(), (e) => {
+// ------------------------------------------------------------------ debugging
+
+function pageDebug(root) {
+  const a = S.assistants.find((x) => x.a === 0), all = S.everything, waits = all && all.waiting;
+  explained(root, 'Debugging', [
+    'App log: what the app noted about itself, for a report. Window log: what opens windows and takes the cursor away.',
+    a.ready ? fmt('Automatic reports to %1$s:', a.name) + ' for each request, when, how long it took, how much was sent, the kind of network, the model, and the error if it failed. For each recording, how long it was, how long it took and whether it worked. Never what you said, recordings, names, keys or addresses. They go only to the address of your link, and wait here while there’s no network.' : '',
+  ]);
+  add(root, [
+    card('list gap-16',
+      row({ title: 'Activity', onclick: () => open('activity') }),
+      row({ title: 'Network log', onclick: () => open('netlog') }),
+      row({ title: 'App log', value: 'Copy', onclick: () => act(() => api('copyAppLog'), toast) }),
+      row({ title: 'Window log', control: switchEl(S.settings.windowLog, (on, el) => act(() => api('setPref', 'windowLog', on), (r) => (r === undefined ? (el.checked = !on) : render())), 'Window log') }),
+      S.settings.windowLog ? row({ title: 'Copy window log', onclick: () => act(() => api('copyWindowLog'), toast) }) : null,
+      S.caps.insert.ok ? row({ title: 'Test Insert', value: 'In the app behind', onclick: testInsert }) : null),
+    card('list gap-12',
+      a.ready ? row({ title: fmt('Automatic reports to %1$s', a.name), sub: S.telemetry.line, control: switchEl(S.telemetry.on, (on, el) => api('setTelemetry', on).then(() => render(), (e) => {
         el.checked = !on;
         toast(e.message);
-      }), 'Tell it when the app is slow or fails') }),
-      row({ title: fmt('What %1$s is told', who), sub: 'Times and errors. Never what you said.', onclick: () => confirmDialog({ title: fmt('What %1$s is told', who), message: 'For each request: when, how long it took, how much was sent, the kind of network, the model, and the error if it failed. For each recording: how long it was, how long it took and whether it worked.\n\nNever what you said, recordings, names, keys or addresses. It goes only to the address of your link, and waits here while there’s no network.', cancel: '' }) }),
-    ],
-    S.assistants.filter((x) => x.a >= 0 && (x.ready || (waits && all.to === x.a))).map((x) => {
-      const mine = all && all.to === x.a;
-      const tap = () => (!waits ? sendEverything(x) : mine ? retryEverything() : toast(S.assistants.find((o) => o.a === all.to).name + ': One is still on its way.'));
-      return [
-        row({ title: fmt('Send %1$s a full report now', x.name), sub: (mine && all.line) || 'When something is slow or doesn’t work', onclick: tap, id: 'send-everything-' + x.a }),
-        waits && mine ? row({ title: 'Don’t send it', onclick: dropEverything, warn: true, id: 'drop-everything' }) : null,
-      ];
-    }));
+      }), fmt('Automatic reports to %1$s', a.name)) }) : null,
+      S.assistants.filter((x) => x.a >= 0 && (x.ready || (waits && all.to === x.a))).map((x) => {
+        const mine = all && all.to === x.a;
+        const tap = () => (!waits ? sendEverything(x) : mine ? retryEverything() : toast(S.assistants.find((o) => o.a === all.to).name + ': One is still on its way.'));
+        return [
+          row({ title: fmt('Send report to %1$s', x.name), sub: (mine && all.line) || '', onclick: tap, id: 'send-everything-' + x.a }),
+          waits && mine ? row({ title: 'Don’t send it', onclick: dropEverything, warn: true, id: 'drop-everything' }) : null,
+        ];
+      }),
+      row({ title: 'Report on GitHub', value: 'Public', onclick: () => openUrl(S.sourceUrl + '/issues') })),
+  ]);
+}
+
+async function testInsert() {
+  const r = await attempt(null, () => api('testInsert', S.appName + ' inserted this.'));
+  if (r) toast(r.how === 'copied' ? r.say || 'Copied instead' : '✓ Inserted');
+}
+
+// ------------------------------------------------------------------ data
+
+function pageData(root) {
+  explained(root, 'Data', ['Kept audio can be written down again, saved as a file or given to an assistant. Deleting it leaves the texts.', 'An export holds your settings, templates and words, for another computer or your phone. It has no keys, assistants or history.']);
+  add(root, [
+    card('list gap-16',
+      prefRow('Keep audio for 7 days', '', 'retainAudio', S.settings.retainAudio),
+      row({ title: 'Delete kept audio', onclick: deleteAudio })),
+    card('list gap-12',
+      row({ title: 'Export settings', onclick: exportSettings }),
+      row({ title: 'Import settings', onclick: importSettings }),
+      row({ title: 'Privacy', onclick: () => open('privacy') })),
+    card('list gap-12', row({ title: 'Delete everything', onclick: deleteLocalData, warn: true })),
+  ]);
 }
 
 async function deleteAudio() {
-  if (!(await confirmDialog({ title: 'Delete all kept sound?', message: 'The texts and costs stay. What isn’t written down yet stays too.', ok: 'Delete', cancel: 'Keep', danger: true }))) return;
+  if (!(await confirmDialog({ title: 'Delete all kept audio?', message: 'The texts and costs stay. What isn’t written down yet stays too.', ok: 'Delete', cancel: 'Keep', danger: true }))) return;
   const r = await attempt(null, () => api('deleteSavedAudio'));
   if (r) toast(r);
 }
@@ -303,13 +348,13 @@ async function deleteLocalData() {
 }
 
 /** What leaves the computer, and where it goes. */
-function pageData(root) {
+function pagePrivacy(root) {
   heading(root, fmt('What leaves %1$s', S.computer));
   add(root, S.facts.map((t) => p(t, 'body gap-12')));
 }
 
 async function pageActivity(root) {
-  heading(root, 'What the app did', 'Each recording’s steps: which model did what, how long it took, what failed.');
+  explained(root, 'Activity', 'Each recording’s steps: which model did what, how long it took, what failed.');
   const entries = await api('activity');
   if (!entries.length) add(root, p('Nothing yet.', 'muted gap-16'));
   for (const e of entries)
@@ -363,7 +408,7 @@ async function pageUsage(root) {
   return undefined;
 }
 
-// ------------------------------------------------------------------ services and keys
+// ------------------------------------------------------------------ models and keys
 
 /** How something works and what about it isn't so, as sentences. */
 const sentences = (...parts) => parts.filter(Boolean).map((t) => t[0].toUpperCase() + t.slice(1) + (/[.!?]$/.test(t) ? '' : '.')).join(' ');
@@ -373,59 +418,69 @@ function choiceCard(title, text, on, onclick) {
   return h('button', { type: 'button', class: 'card clickable gap-12' + (on ? ' selected' : ' panel'), onclick }, strong(title + (on ? '  ✓' : '')), p(text, 'muted small gap-4'));
 }
 
-function pageAccess(root) {
-  const setup = ui.page === 'access1', { cloud, keys } = S;
-  if (setup) steps(root, false);
-  heading(root, setup ? 'How do you want to use it?' : 'Services and keys', setup ? 'You can change this later in Settings.' : 'Writing down, answering and reading aloud is done by services on the internet. This is how the app reaches them, and which ones it uses.');
-  const keysNext = () => (setup ? (S.cloud.on = false, nextSetupPage()) : S.keys.own ? render() : open('key'));
-  add(root, [
+/** Your own keys, or a cloud. then(): where it goes on. */
+function accessCards(setup) {
+  const { cloud } = S;
+  const keysNext = () => (setup ? (S.cloud.on = false, nextSetupPage()) : S.keys.own || S.keys.soniox ? goBack() : open('key'));
+  return [
     choiceCard('Your own keys', 'With your accounts at OpenRouter and, for the best translation, Soniox. The app talks to them directly, and you pay them.', !cloud.on && (!setup || S.onboarded), () => act(() => api('useKeys'), keysNext)),
     choiceCard('Cloud', 'With an invite. No keys to set up: everything runs through the server you were invited to, and counts against your credits.', cloud.on, () => {
       if (!cloud.signedIn) return open(setup ? 'cloud1' : 'cloud');
-      return act(() => api('useCloud'), setup ? nextSetupPage : undefined);
+      return act(() => api('useCloud'), setup ? nextSetupPage : goBack);
     }),
-  ]);
-  if (setup) return;
-  if (cloud.on || cloud.signedIn) add(root, [label('Cloud account'), card('list', row({ title: cloud.signedIn ? cloud.name : 'Not signed in', sub: cloud.signedIn ? 'Credits, devices, password' : 'Sign in', onclick: () => open('cloud') }))]);
-  const key = (k) => (k ? 'Saved' : 'Not set');
-  if (!cloud.on)
-    add(root, [label('Your keys'), card('list',
-      row({ title: 'OpenRouter', sub: key(keys.own) + ' · the one key that is enough for everything', onclick: () => open('key') }),
-      row({ title: 'Soniox', sub: key(keys.soniox) + ' · optional: writes down while you talk, tells voices apart, translates at once', onclick: () => open('soniox') }),
-      row({ title: 'Vercel', sub: key(keys.vercel) + ' · optional: MAI writes down while you talk', onclick: () => open('vercel') }),
-      row({ title: 'Anthropic', sub: key(keys.anthropic) + ' · optional: the built-in assistant, paid from your credits there', onclick: () => open('anthropic') })),
-    p(savedLine(), 'muted small gap-8')]);
-  add(root, [label('What is used for what'), card('list',
-    row({ title: 'Writing down while you talk', sub: S.labels.live, onclick: () => open('service') }),
-    row({ title: 'Writing down what was missed', sub: S.labels.speech + ' · from the recording, for example after a lost connection', onclick: () => open('models') }),
-    row({ title: 'The built-in assistant', sub: S.labels.refineModel, onclick: () => open('refineModel') }),
-    row({ title: 'Reading answers aloud', sub: S.labels.voice, onclick: () => open('voices') }))]);
+  ];
 }
 
-/** What turns speech into text: while you talk, when that one doesn't work, and afterwards. */
+/** The first start asks it; later it is under Models and keys. */
+function pageMode(root) {
+  const setup = ui.page === 'access1';
+  if (setup) steps(root, false);
+  heading(root, setup ? 'How do you want to use it?' : 'Access', setup ? 'You can change this later in Settings.' : '');
+  add(root, accessCards(setup));
+}
+
+function pageAccess(root) {
+  const { cloud, keys, labels: L } = S;
+  explained(root, 'Models and keys', ['Writing down, answering and reading aloud is done by services on the internet. With your own keys you pay them directly; with an invite it runs through a cloud and its credits.', 'The OpenRouter key is enough for everything. The others are optional: Soniox writes down while you talk, tells voices apart and translates at once; Vercel is for MAI; with Anthropic, Claude is paid from your credits there.', cloud.on ? '' : 'How your keys are kept: ' + savedLine() + '.']);
+  add(root, [
+    card('list gap-16',
+      row({ title: 'Access', value: cloud.on ? 'Cloud' : 'Your own keys', onclick: () => open('mode') }),
+      cloud.on || cloud.signedIn ? row({ title: 'Cloud account', value: cloud.signedIn ? cloud.name : 'Not signed in', bad: cloud.on && !cloud.signedIn, onclick: () => open('cloud') }) : null),
+    label('Models'),
+    card('list',
+      row({ title: 'Live transcription', value: L.live + (L.liveMissing ? ' · needs a key' : ''), bad: L.liveMissing, onclick: () => open('service') }),
+      cloud.on ? null : row({ title: 'If it fails', value: L.backups ? fmt('%1$d in order', L.backups) : 'Off', onclick: () => open('order') }),
+      row({ title: 'After recording', value: L.speech, onclick: () => open('models') }),
+      row({ title: 'Built-in assistant', value: L.refineModel, onclick: () => open('refineModel') }),
+      row({ title: 'Reading aloud', value: L.voice, onclick: () => open('voices') })),
+  ]);
+  if (cloud.on) return;
+  const key = (title, has, page) => row({ title, value: has ? 'Saved' : 'Not set', onclick: () => open(page) });
+  add(root, [
+    label('Keys'),
+    card('list', key('OpenRouter', keys.own, 'key'), key('Soniox', keys.soniox, 'soniox'), key('Vercel', keys.vercel, 'vercel'), key('Anthropic', keys.anthropic, 'anthropic')),
+    S.caps.keys.why ? p(S.caps.keys.why, 'muted small gap-8') : null,
+  ]);
+}
+
+/** What turns speech into text while you talk. */
 function pageService(root) {
-  heading(root, 'Speech models', 'What turns your speech into text. A change counts from the next recording on.');
-  const pick = (chosen, method, line) => (s) => row({ title: (chosen(s) ? '✓  ' : '') + s.title, sub: s[line], onclick: () => (s.needs ? open(s.needs, { picked: { method, id: s.id } }) : act(() => api(method, s.id))) });
-  add(root, [label('While you talk'), card('list', S.services.map(pick((s) => s.on, 'setLiveService', 'line')))]);
-  if (!S.cloud.on) add(root, p('MAI at pauses needs no lasting connection, which helps where yours often drops. It shows your words whenever you pause, not word by word. Inworld and MAI don’t tell languages apart: while you translate, Soniox or ElevenLabs writes instead. While the computer’s sound is on, they write in place of MAI at pauses too, as it can’t tell voices apart.', 'muted small gap-8'));
-  if (!S.cloud.on) {
-    const others = S.services.filter((s) => !s.on).sort((a, b) => a.place - b.place), can = others.filter((s) => !s.needs);
-    add(root, [
-      label('If that one doesn’t work, in this order'),
-      card('list',
-        can.map((s, i) => row({
-          title: i + 1 + '. ' + s.title,
-          sub: s.short,
-          control: h('div', { class: 'chain' },
-            i ? h('button', { class: 'up', title: 'Earlier', 'aria-label': 'Move ' + s.title + ' up', onclick: () => act(() => api('liveBackupUp', s.id)) }, '↑') : null,
-            switchEl(s.backup, (on) => act(() => api('setLiveBackup', s.id, on)), s.title)),
-        })),
-        others.filter((s) => s.needs).map((s) => row({ title: s.title, sub: s.short, onclick: () => open(s.needs, { picked: { method: 'setLiveBackup', id: s.id } }) }))),
-      p('The next one takes over by itself, and the recording says so. If all are off, what was missed is written down after you stop. Inworld, ElevenLabs and MAI at pauses all run on your OpenRouter key: when its credit is used up, none of them works.', 'muted small gap-8'),
-    ]);
-  }
-  add(root, [label('Afterwards, from the recording'), card('list', row({ title: S.labels.speech, sub: 'Writes down what was missed live, for example after a lost connection', onclick: () => open('models') })),
-    p((S.sonioxAfter ? 'If OpenRouter can’t do it at all, Soniox does, as long as it’s on above. ' : '') + 'What fails is tried again by itself.', 'muted small gap-8')]);
+  explained(root, 'Live transcription', ['Writes while you talk. A change counts from the next recording on. Prices are about what an hour of speech costs.', S.cloud.on ? '' : 'Soniox tells voices and languages apart, ElevenLabs Scribe languages, and both translate. Inworld and MAI only write: while you translate, Soniox or ElevenLabs writes instead. MAI at pauses needs no lasting connection, which helps where yours often drops. It shows your words whenever you pause, not word by word. While the computer’s sound is on, Soniox or ElevenLabs writes in its place too, as it can’t tell voices apart.']);
+  add(root, card('list gap-16', S.services.map((s) => row({ title: (s.on ? '✓  ' : '') + s.title, value: [s.cost, s.needs && 'needs a key'].filter(Boolean).join(' · '), onclick: () => (s.needs ? open(s.needs, { picked: { method: 'setLiveService', id: s.id } }) : act(() => api('setLiveService', s.id))), picks: !s.needs }))));
+}
+
+/** Who takes over when that one doesn't work, in order. */
+function pageOrder(root) {
+  explained(root, 'If it fails', 'The next one takes over by itself, and the recording says so. If all are off, what was missed is written down after you stop. Inworld, ElevenLabs and MAI at pauses all run on your OpenRouter key: when its credit is used up, none of them works.');
+  const others = S.services.filter((s) => !s.on).sort((a, b) => a.place - b.place), can = others.filter((s) => !s.needs);
+  add(root, card('list gap-16',
+    can.map((s, i) => row({
+      title: i + 1 + '. ' + s.title,
+      control: h('div', { class: 'chain' },
+        i ? h('button', { class: 'up', title: 'Earlier', 'aria-label': 'Move ' + s.title + ' up', onclick: () => act(() => api('liveBackupUp', s.id)) }, '↑') : null,
+        switchEl(s.backup, (on) => act(() => api('setLiveBackup', s.id, on)), s.title)),
+    })),
+    others.filter((s) => s.needs).map((s) => row({ title: s.title, value: 'needs a key', onclick: () => open(s.needs, { picked: { method: 'setLiveBackup', id: s.id } }) }))));
 }
 
 const KEY_PAGES = {
@@ -521,7 +576,7 @@ async function pageCloud(root) {
       showResult(result, { ok: false, message: e.message });
     }
   }, { block: true });
-  if (from.host || from.code) add(root, card('tint gap-12', p('What you say and write in this app then goes through ' + from.host + '. Go on only if this link was made for you.' + (S.keys.own ? ' Your own keys stay saved: you can go back to them in Settings → Services and keys.' : '') + (c.signedIn ? ' You are signed in as ' + c.name + ' now.' : ''), 'body')));
+  if (from.host || from.code) add(root, card('tint gap-12', p('What you say and write in this app then goes through ' + from.host + '. Go on only if this link was made for you.' + (S.keys.own ? ' Your own keys stay saved: you can go back to them in Settings → Models and keys.' : '') + (c.signedIn ? ' You are signed in as ' + c.name + ' now.' : ''), 'body')));
   if (!from.code)
     add(root, [
       h('div', { class: 'gap-16' }, chips([['signup', 'I have an invite'], ['login', 'I have an account']], ask, (v) => {
@@ -555,17 +610,6 @@ function pageRefine(root) {
   const prompt = h('textarea', { rows: 14, maxlength: 4000, id: 'refine-prompt' });
   api('refinePrompt').then((r) => (prompt.value = r.prompt), (e) => toast(e.message));
   add(root, [h('div', { class: 'gap-16' }, autosave(prompt, (v) => api('setRefinePrompt', v))), h('div', { class: 'btns gap-8' }, btn('Reset to default', 'quiet', () => act(() => api('resetRefinePrompt'))))]);
-}
-
-/** Settings → About: this version, and what the last check found. */
-function updateLine() {
-  const u = S.update;
-  if (!u) return fmt('Version %1$s', S.version);
-  if (u.checking) return 'Checking…';
-  if (u.error) return u.error;
-  if (u.available) return fmt('Version %1$s is there', u.available.version);
-  if (u.upToDate) return fmt('Up to date (%1$s)', S.version);
-  return fmt('Version %1$s', S.version);
 }
 
 async function cloudAccount(root) {
@@ -633,7 +677,7 @@ function invitation(text) {
 }
 
 async function pageModels(root) {
-  heading(root, 'Writing down what was missed', 'What you see while you talk comes from the live service. When it missed something, for example after a lost connection, this model writes it down from the recording.');
+  explained(root, 'After recording', ['What couldn’t be written down while you talked, for example without internet, is written down from the recording afterwards. This is what does it; also for a whole recording, when you ask for it there.', (S.sonioxAfter ? 'If OpenRouter can’t do it at all, Soniox does, as long as it’s on under “If it fails”. ' : '') + 'What fails is tried again by itself.']);
   const list = h('div', { class: 'gap-8' });
   const foot = p('', 'muted small gap-16');
   const draw = async () => {
@@ -674,11 +718,12 @@ async function pageModels(root) {
 }
 
 async function pageVoices(root) {
-  heading(root, 'Reading answers aloud', "With Read aloud on, this voice reads what an assistant answers. Made for English; German works too, other languages aren't tried.");
+  explained(root, 'Reading aloud', ["With Read aloud on, this voice reads what an assistant answers. Made for English; German works too, other languages aren't tried.", 'The voice models run through OpenRouter' + (S.cloud && S.cloud.on ? '' : ' with your key') + '; what they cost shows on each recording and in Costs. ' + S.systemVoice + ' works offline and takes over when OpenRouter fails; the app then says so.']);
   const v = await api('voices');
   add(root, card('list gap-12', v.choices.map((c) => row({
     title: (c.id === v.current ? '✓  ' : '') + c.name,
     sub: c.note,
+    picks: true,
     onclick: async () => {
       await attempt(null, () => api('setPref', 'hfVoice', c.id));
       render();
@@ -692,15 +737,14 @@ async function pageVoices(root) {
     select.addEventListener('change', () => api('setPref', 'macVoice', select.value).then(() => toast('✓ Saved'), (e) => toast(e.message)));
     add(root, [strong(S.systemVoice, 'gap-16'), h('div', { class: 'gap-8' }, select)]);
   }
-  add(root, p('The voice models run through OpenRouter' + (S.cloud && S.cloud.on ? '' : ' with your key') + '; what they cost shows on each recording and in Costs. ' + S.systemVoice + ' works offline and takes over when OpenRouter fails; the app then says so.', 'muted small gap-12'));
 }
 
 function pageRefineModel(root) {
   const direct = S.keys.anthropic;
   const openRouterTab = !direct || ui.refineOpenRouterTab;
-  heading(root, 'Model of the built-in assistant', direct
+  explained(root, 'Built-in assistant', direct
     ? 'With your Anthropic key, it is the Claude model you pick here. If Anthropic fails, it goes through OpenRouter, to the OpenRouter model.'
-    : 'It goes through OpenRouter to the model you pick here. Add an Anthropic key under Services and keys to use Claude on your Anthropic credits.');
+    : 'It goes through OpenRouter to the model you pick here. Add an Anthropic key under Models and keys to use Claude on your Anthropic credits.');
   if (direct)
     add(root, h('div', { class: 'gap-12' }, chips([['anthropic', 'Anthropic · ' + (ui.refineData ? ui.refineData.claudeName : 'Claude')], ['openrouter', 'OpenRouter · ' + (ui.refineData ? ui.refineData.openRouterName : '…')]], openRouterTab ? 'openrouter' : 'anthropic', (v) => {
       ui.refineOpenRouterTab = v === 'openrouter';
@@ -750,15 +794,11 @@ function pageRefineModel(root) {
 }
 
 async function pageTemplates(root) {
-  heading(root, 'Templates', "Keep texts you write again and again, like an application for an apartment. Then dictate which one you want and what's different this time.");
-  add(root, card('panel gap-16', label('You say'), p('“Use my apartment application for the two-room flat on Hauptstraße 5, the viewing is on Saturday, and mention that I work from home.”', 'body gap-4'), p('Click the built-in assistant, and it writes your application with these details.' + '', 'muted gap-4')));
+  explained(root, 'Templates', ["Keep texts you write again and again, like an application for an apartment. Then dictate which one you want and what's different this time.", 'Your templates stay on ' + S.computer + '. Only the one you ask for is sent to the AI, together with your dictation.']);
   const all = await api('templates');
   if (!all.length) add(root, p('No templates yet.', 'muted gap-16'));
   else add(root, card('list gap-16', all.map((t) => row({ title: t.name.trim() ? t.name : 'Untitled', sub: t.preview, onclick: () => open('template', { id: t.id }) }))));
-  add(root, [
-    h('div', { class: 'btns gap-16' }, btn('New template', 'primary', () => open('template', { id: '' }))),
-    p('Your templates stay on ' + S.computer + '. Only the one you ask for is sent to the AI, together with your dictation.', 'muted small gap-12'),
-  ]);
+  add(root, h('div', { class: 'btns gap-16' }, btn('New template', 'primary', () => open('template', { id: '' }))));
 }
 
 async function pageTemplate(root) {
@@ -792,7 +832,7 @@ async function pageTemplate(root) {
 }
 
 async function pageWords(root) {
-  heading(root, 'Names and special words', 'Used to spell them right, while you talk and in what the built-in assistant writes.');
+  explained(root, 'Names and words', 'Used to spell them right, while you talk and in what the built-in assistant writes.');
   const field = input({ placeholder: 'Add a word or name', id: 'word-input' });
   const box = h('div');
   const draw = (words) => {
@@ -830,7 +870,7 @@ async function pageAboutYou(root) {
   add(root, [strong('What you usually dictate', 'gap-16'), topics, strong('Anything else ' + S.appName + ' should know?', 'gap-24'), h('div', { class: 'gap-8' }, autosave(about, (v) => api('setAbout', v)))]);
 }
 
-const NO_SHORTCUT = 'None · click to choose';
+const NO_SHORTCUT = 'None';
 
 /** The global shortcut: shown, and a field that records the next key combination. */
 function recorder(kind) {
@@ -907,7 +947,7 @@ async function sendEverything(to) {
   if (!offer) return;
   if (offer.waiting) return render();
   const picked = await confirmDialog({
-    title: fmt('Send %1$s a full report?', to.name),
+    title: fmt('Send report to %1$s?', to.name),
     message: "Always goes along: the network log, and each recent recording's steps without its text. It goes to the address your link names; without a network it waits here and goes by itself." + (offer.stays ? '\n\n' + offer.stays : ''),
     ok: 'Send',
     cancel: 'Cancel',
@@ -955,13 +995,13 @@ async function importSettings() {
 /** The whole network log, newest first on screen (at most 400 lines; Copy copies all). */
 async function pageNetLog(root) {
   const log = await api('networkLog');
-  heading(root, 'Network log', 'Every request of the last days: when, what, the result, how long, sizes, and the body of error answers. No keys or what you said.');
+  explained(root, 'Network log', 'Every request of the last days: when, what, the result, how long, sizes, and the body of error answers. No keys or what you said.');
   add(root, h('div', { class: 'btns gap-8' }, btn('Copy', 'primary', () => act(() => api('copyNetworkLog'), toast))));
   const lines = log.split('\n');
   add(root, h('div', { class: 'mono pre gap-12', style: 'font-size:10px;color:var(--ink);user-select:text;white-space:pre-wrap' }, lines.slice(Math.max(0, lines.length - 400)).reverse().join('\n')));
 }
 
-/** The banner on Home and in Settings when a newer version is out: what's new, and Update (download, check, restart). */
+/** The banner on Home and under General when a newer version is out: what's new, and Update (download, check, restart). */
 function updateBanner() {
   const u = S.update;
   if (!u || !u.available) return null;

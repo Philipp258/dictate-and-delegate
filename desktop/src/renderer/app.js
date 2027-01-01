@@ -3,11 +3,12 @@
 // the settings. This file moves between them; the pages are in the files beside it.
 
 const PAGES = {
-  welcome: pageWelcome, access1: pageAccess, cloud1: pageCloud, key1: pageKey, soniox1: pageKey, allow1: pageAllow, try1: pageTry, over1: pageOver, connect1: pageConnect,
+  welcome: pageWelcome, access1: pageMode, cloud1: pageCloud, key1: pageKey, soniox1: pageKey, allow1: pageAllow, try1: pageTry, over1: pageOver, connect1: pageConnect,
   home: pageHome, details: pageDetails,
   assistants: pageAssistants, builtin: pageBuiltIn, connect: pageConnect,
-  settings: pageSettings, language: pageLanguage, words: pageWords, mic: pageMic, send: pageSend, start: pageStart, insert: pageInsert, allowed: pageAllowed, data: pageData,
-  access: pageAccess, cloud: pageCloud, key: pageKey, soniox: pageKey, vercel: pageKey, anthropic: pageKey, service: pageService, models: pageModels, voices: pageVoices,
+  settings: pageSettings, general: pageGeneral, speech: pageSpeech, language: pageLanguage, words: pageWords, mic: pageMic, send: pageSend, start: pageStart, method: pageMethod,
+  permissions: pagePermissions, data: pageData, privacy: pagePrivacy, debug: pageDebug,
+  access: pageAccess, mode: pageMode, cloud: pageCloud, key: pageKey, soniox: pageKey, vercel: pageKey, anthropic: pageKey, service: pageService, order: pageOrder, models: pageModels, voices: pageVoices,
   refineModel: pageRefineModel, refine: pageRefine, templates: pageTemplates, template: pageTemplate, about: pageAboutYou,
   usage: pageUsage, activity: pageActivity, netlog: pageNetLog,
 };
@@ -16,6 +17,7 @@ const PAGES = {
 
 function leave() {
   ui.notice = null;
+  ui.explain = false;
   closeMenu();
   for (const t of ui.timers) clearInterval(t);
   ui.timers = [];
@@ -57,7 +59,7 @@ function drawFrame() {
   chatEl.classList.toggle('hidden', !isChat);
   document.getElementById('content').classList.toggle('hidden', isChat);
   document.body.classList.toggle('setup', inSetup(ui.page) && ui.page !== 'try1' && !(S && S.onboarded));
-  const section = ui.page === 'assistants' || (ui.stack[0] && ui.stack[0].page === 'assistants') ? 'assistants' : isChat || inSetup(ui.page) ? '' : ui.page === 'home' ? 'home' : 'settings';
+  const section = (ui.stack[0] || ui).page === 'assistants' ? 'assistants' : isChat || inSetup(ui.page) ? '' : ui.page === 'home' ? 'home' : 'settings';
   for (const b of document.querySelectorAll('#nav .nav')) b.classList.toggle('on', b.dataset.page === section);
   for (const r of historyEl.querySelectorAll('.note[data-id]')) {
     const on = isChat && r.dataset.id === ui.params.id;
@@ -136,6 +138,9 @@ dd.on('event', (name, payload) => {
     else refreshSoon();
   } else if (name === 'toast') toast(payload);
 });
+
+// Something may have been allowed in the system's settings meanwhile.
+window.addEventListener('focus', () => S && ['settings', 'mic', 'start', 'permissions'].includes(ui.page) && refreshSoon());
 
 for (const b of document.querySelectorAll('#nav .nav')) {
   b.prepend(pic({ home: 'home', assistants: 'aloud', settings: 'gear' }[b.dataset.page], 17));

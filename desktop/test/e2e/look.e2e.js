@@ -53,8 +53,9 @@ module.exports = async function look(dd) {
     }
   }
   await page('details', `showChat(${JSON.stringify(IDS.mail)}); open('details', { id: ${JSON.stringify(IDS.mail)} })`, 400);
-  for (const p of ['assistants', 'builtin', 'connect', 'settings', 'language', 'words', 'mic', 'send', 'start', 'insert', 'allowed', 'data', 'access', 'cloud', 'key', 'soniox', 'vercel', 'anthropic', 'service', 'models', 'voices', 'refineModel', 'refine', 'templates', 'about', 'usage', 'activity', 'netlog'])
+  for (const p of ['assistants', 'builtin', 'connect', 'settings', 'general', 'speech', 'language', 'words', 'mic', 'send', 'start', 'method', 'permissions', 'data', 'privacy', 'debug', 'access', 'mode', 'cloud', 'key', 'soniox', 'vercel', 'anthropic', 'service', 'order', 'models', 'voices', 'refineModel', 'refine', 'templates', 'about', 'usage', 'activity', 'netlog'])
     await page(p, `go(${JSON.stringify(p)})`, 300);
+  await page('explained', "go('access'); setTimeout(() => document.querySelector('.i').click(), 200)", 500);
   for (const p of ['welcome', 'access1', 'key1', 'soniox1', 'allow1', 'try1', 'over1', 'connect1']) await page('setup-' + p, `S.onboarded = false; go(${JSON.stringify(p)})`, 300);
 
   // ------------------------------------------------ recording, in the small window and in the app's

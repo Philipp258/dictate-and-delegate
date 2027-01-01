@@ -201,7 +201,7 @@ async function send(fetchImpl, method, url, payload, key, timeoutMs, retry = 0) 
 function failure(status, message) {
   const detail = message.length > 300 ? message.substring(0, 300) + '…' : message;
   if (status === 401 || status === 403)
-    return new Failure(Problem.KEY, tr("Your Anthropic key isn't valid. Check it in Settings → Models & providers → Anthropic key."));
+    return new Failure(Problem.KEY, tr("Your Anthropic key isn't valid. Check it in Settings → Models and keys."));
   if (status === 400 && message.toLowerCase().includes('credit balance'))
     return new Failure(Problem.CREDITS, tr('Your Anthropic credits are used up.'));
   if (status === 429 || status === 529) return new Failure(Problem.BUSY, tr('Anthropic is busy right now.'));

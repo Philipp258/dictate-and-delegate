@@ -96,7 +96,7 @@ public final class TalkAccessibility extends AccessibilityService {
 
   /**
    * The other volume key, which starts a dictation for the second assistant: when a key is chosen
-   * for the first, a second assistant has a link, and it isn't switched off (Settings → Start).
+   * for the first, a second assistant has a link, and it isn't switched off (Settings → Shortcuts).
    * 0 otherwise.
    */
   static int secondKey(SharedPreferences prefs) {

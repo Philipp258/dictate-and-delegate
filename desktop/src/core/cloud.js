@@ -29,13 +29,13 @@ function words(code, said = '') {
     case 'too_many_tries':
       return tr('Too many tries. Wait a few minutes, then try again.');
     case 'signed_out':
-      return tr('This computer is signed out of the cloud. Sign in again in Settings → Services and keys.');
+      return tr('This computer is signed out of the cloud. Sign in again in Settings → Models and keys.');
     case 'blocked':
       return tr('This account is blocked. Ask whoever invited you.');
     case 'no_credit':
-      return tr("You don't have enough credits left for this. Ask whoever invited you for more, or use your own keys (Settings → Services and keys).");
+      return tr("You don't have enough credits left for this. Ask whoever invited you for more, or use your own keys (Settings → Models and keys).");
     case 'cloud_limit':
-      return tr("The cloud's limit for today is reached. Try again tomorrow; with your own keys it works now (Settings → Services and keys).");
+      return tr("The cloud's limit for today is reached. Try again tomorrow; with your own keys it works now (Settings → Models and keys).");
     case 'too_many_live':
       return tr('Your account is already listening somewhere else. End that conversation, then try again.');
     case 'not_allowed':

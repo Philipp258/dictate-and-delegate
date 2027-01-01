@@ -157,6 +157,7 @@ public final class MainActivity extends Activity {
       if (vercel != null) {
         stack.clear();
         stack.push("home");
+        stack.push("settings");
         stack.push("access");
         cloudPages.offerVercel(vercel);
         show("vercel");
@@ -212,7 +213,7 @@ public final class MainActivity extends Activity {
     show(next);
   }
 
-  private void goBack() {
+  void goBack() {
     if (stack.isEmpty()) finish();
     else show(stack.pop());
   }
@@ -227,7 +228,7 @@ public final class MainActivity extends Activity {
     updateLine = null;
     wordsBox = modelList = refineList = null;
     LinearLayout root = ui.vertical();
-    root.setBackgroundColor(next.equals("settings") ? Ui.SOFT_BG : Ui.BG);
+    root.setBackgroundColor(MENUS.contains(next) ? Ui.SOFT_BG : Ui.BG);
     root.setOnApplyWindowInsetsListener(
         (v, insets) -> {
           var i = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime());
@@ -258,6 +259,13 @@ public final class MainActivity extends Activity {
       case "builtin" -> home.builtIn(content);
       case "connect" -> connectPage(false);
       case "settings" -> settingsPage();
+      case "general" -> generalPage();
+      case "speech" -> speechPage();
+      case "helpers" -> helpersPage();
+      case "data" -> dataPage();
+      case "debug" -> debugPage();
+      case "mode" -> cloudPages.mode();
+      case "order" -> orderPage();
       case "access" -> cloudPages.access(false);
       case "cloud" -> cloudPages.cloud(false);
       case "soniox" -> cloudPages.soniox(false);
@@ -300,6 +308,24 @@ public final class MainActivity extends Activity {
     if (back != null) content.addView(ui.back(back, v -> goBack()));
     ui.add(content, ui.title(title, 30), back == null ? 8 : 4);
     if (subtitle != null) ui.add(content, ui.text(subtitle, 15, Ui.MUTED), 8);
+  }
+
+  /** The same, with the explanation behind an i: it is read once, and then only takes room. */
+  void explained(String back, String title, String info) {
+    content.addView(ui.back(back, v -> goBack()));
+    LinearLayout line = ui.horizontal();
+    line.setGravity(Gravity.CENTER_VERTICAL);
+    line.addView(ui.title(title, 30), new LinearLayout.LayoutParams(0, -2, 1));
+    TextView i = ui.text("i", 16, Ui.MUTED), text = ui.text(info, 15, Ui.MUTED);
+    i.setTypeface(android.graphics.Typeface.create(android.graphics.Typeface.SERIF, android.graphics.Typeface.BOLD_ITALIC));
+    i.setGravity(Gravity.CENTER);
+    i.setBackground(new android.graphics.drawable.InsetDrawable(ui.shape(0, Ui.MUTED, 999), ui.dp(9)));
+    i.setContentDescription(tr("Explain this page"));
+    text.setVisibility(View.GONE);
+    i.setOnClickListener(v -> text.setVisibility(text.getVisibility() == View.GONE ? View.VISIBLE : View.GONE));
+    line.addView(i, new LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)));
+    ui.add(content, line, 4);
+    ui.add(content, text, 4);
   }
 
   /** The first start's pages, after the welcome; the last one (an assistant) is optional. */
@@ -550,7 +576,7 @@ public final class MainActivity extends Activity {
 
   private void aboutPage() {
     heading(
-        tr("Settings"),
+        tr("Back"),
         tr("About you"),
         tr("Helps Dictate & Delegate spell names right and write texts for their purpose."));
     ui.add(content, ui.strong(tr("What you usually dictate"), 15), 20);
@@ -579,10 +605,7 @@ public final class MainActivity extends Activity {
   }
 
   private void wordsPage() {
-    heading(
-        tr("Settings"),
-        tr("Names and special words"),
-        tr("So that they are spelled right in your texts."));
+    explained(tr("Speech"), tr("Names and words"), tr("So that they are spelled right in your texts."));
     LinearLayout addRow = ui.horizontal();
     EditText input = ui.input("", tr("Add a word or name"), false);
     addRow.addView(input, new LinearLayout.LayoutParams(0, -2, 1));
@@ -632,21 +655,43 @@ public final class MainActivity extends Activity {
     }
   }
 
-  /** Settings → Start and insert. */
+  /** Starting from any app: the volume key and the tile. */
   private void startSettingsPage() {
-    heading(tr("Settings"), tr("How you start"), tr("From any app, in one of two ways."));
-    tileCard(tr("Quick Settings tile"));
-    volumeCard(tr("Hold a volume key"));
-    if (!TalkAccessibility.enabled(this)) accessCard(tr("Permission for the volume key and Insert"));
+    explained(tr("Settings"), tr("Shortcuts"), tr("Hold the key to start, hold it again to stop. A short press still changes the volume. Works while the screen is on and unlocked, not during calls.") + "\n\n" + tr("The tile starts and stops too. It is in Quick Settings, which you open by swiping down from the top of the screen."));
+    String key = prefs.getString(TalkAccessibility.VOLUME_KEY, TalkAccessibility.OFF);
+    LinearLayout keys = group(null);
+    List<String> which = List.of(TalkAccessibility.OFF, TalkAccessibility.DOWN, TalkAccessibility.UP);
+    String[] names = {tr("Off"), tr("Volume down"), tr("Volume up")};
+    int now = Math.max(0, which.indexOf(key));
+    entry(keys, tr("Volume key"), names[now], () -> choose(tr("Volume key"), names, now, i -> prefs.edit().putString(TalkAccessibility.VOLUME_KEY, which.get(i)).apply()));
+    if (!key.equals(TalkAccessibility.OFF)) {
+      int[] times = {300, 500, 800, 1000};
+      String[] shown = new String[times.length];
+      int hold = TalkAccessibility.holdMs(prefs), at = -1;
+      for (int i = 0; i < times.length; i++) {
+        shown[i] = seconds(times[i]);
+        if (times[i] == hold) at = i;
+      }
+      int chosen = at;
+      entry(keys, tr("Hold for"), seconds(hold), () -> choose(tr("Hold for"), shown, chosen, i -> prefs.edit().putInt(TalkAccessibility.HOLD_MS, times[i]).apply()));
+      List<Integer> offered = Assistants.offered(this);
+      if (!offered.isEmpty()) {
+        // With two: this key for the first, the other volume key for the second.
+        boolean two = offered.contains(1);
+        toggle(keys, two ? tr("One key per assistant") : tr("Key chooses %1$s", Assistants.name(this, offered.get(0))), prefs.getBoolean(TalkAccessibility.KEY_CHOOSES, false), on -> prefs.edit().putBoolean(TalkAccessibility.KEY_CHOOSES, on).apply());
+      }
+      if (!TalkAccessibility.enabled(this)) {
+        keys.addView(ui.divider());
+        keys.addView(ui.setting(tr("Accessibility"), tr("Not allowed"), true, null, v -> open("setup")));
+      }
+    }
+    LinearLayout tile = group(null);
+    boolean added = prefs.getBoolean("tileAdded", false);
+    entry(tile, tr("Quick Settings tile"), added ? tr("Added") : tr("Add"), added ? null : this::addTile);
   }
 
-  private String startLabel() {
-    String key = prefs.getString(TalkAccessibility.VOLUME_KEY, TalkAccessibility.OFF);
-    return switch (key) {
-      case TalkAccessibility.DOWN -> tr("Hold volume down, or tap the tile at the top of the screen");
-      case TalkAccessibility.UP -> tr("Hold volume up, or tap the tile at the top of the screen");
-      default -> tr("Tap the tile at the top of the screen");
-    };
+  private static String seconds(int ms) {
+    return String.format(Locale.getDefault(), "%.1f s", ms / 1000.0);
   }
 
   void tileCard(String title) {
@@ -663,65 +708,6 @@ public final class MainActivity extends Activity {
       ui.add(tile, ui.text(tr("✓  Added"), 14, Ui.TEAL), 8);
     else
       ui.add(tile, ui.button(tr("Add Dictate & Delegate to Quick Settings"), Ui.Kind.PRIMARY, v -> addTile()), 10);
-  }
-
-  /** Off, volume down or volume up, and how long to hold it. */
-  private void volumeCard(String title) {
-    LinearLayout card = ui.add(content, ui.card(Ui.BG, Ui.LINE), 12);
-    card.addView(ui.strong(title, 16));
-    ui.add(
-        card,
-        ui.text(
-            tr("Hold the key to start, hold it again to stop. A short press still changes the volume. Works while the screen is on and unlocked, not during calls."),
-            14,
-            Ui.MUTED),
-        4);
-    String key = prefs.getString(TalkAccessibility.VOLUME_KEY, TalkAccessibility.OFF);
-    Ui.Flow keys = ui.add(card, ui.flow(), 10);
-    String[][] options = {
-      {TalkAccessibility.OFF, tr("Off")},
-      {TalkAccessibility.DOWN, tr("Volume down")},
-      {TalkAccessibility.UP, tr("Volume up")}
-    };
-    for (String[] o : options)
-      keys.addView(
-          ui.chip(
-              o[1],
-              key.equals(o[0]),
-              v -> {
-                prefs.edit().putString(TalkAccessibility.VOLUME_KEY, o[0]).apply();
-                show(page);
-              }));
-    if (key.equals(TalkAccessibility.OFF)) return;
-    List<Integer> offered = Assistants.offered(this);
-    if (!offered.isEmpty()) {
-      Switch chooses = ui.toggle(prefs.getBoolean(TalkAccessibility.KEY_CHOOSES, false));
-      chooses.setOnCheckedChangeListener((b, c) -> prefs.edit().putBoolean(TalkAccessibility.KEY_CHOOSES, c).apply());
-      boolean two = offered.contains(1);
-      String first = Assistants.name(this, two ? 0 : offered.get(0));
-      LinearLayout row =
-          ui.row(
-              two ? tr("One key per assistant") : tr("Holding it also chooses %1$s", first),
-              two ? tr("This key for %1$s, the other volume key for %2$s: Stop hands it over. Off: you choose in the window.", first, Assistants.name(this, 1)) : tr("Stop then hands it over. Off: you choose in the window."),
-              chooses,
-              null);
-      row.setPadding(0, row.getPaddingTop(), 0, row.getPaddingBottom());
-      ui.add(card, row, 10);
-    }
-    ui.add(card, ui.text(tr("Hold for"), 13, Ui.MUTED), 12);
-    int hold = TalkAccessibility.holdMs(prefs);
-    Ui.Flow holds = ui.add(card, ui.flow(), 6);
-    for (int ms : new int[] {300, 500, 800, 1000})
-      holds.addView(
-          ui.chip(
-              String.format(Locale.getDefault(), "%.1f s", ms / 1000.0),
-              hold == ms,
-              v -> {
-                prefs.edit().putInt(TalkAccessibility.HOLD_MS, ms).apply();
-                show(page);
-              }));
-    if (!TalkAccessibility.enabled(this))
-      ui.add(card, ui.text(tr("Needs the permission below."), 13, Ui.WARN), 10);
   }
 
   /** The Accessibility permission: what it's for, what it doesn't do, and where to turn it on. */
@@ -786,11 +772,7 @@ public final class MainActivity extends Activity {
         ui.button(
             tr("Allow display over other apps"),
             Ui.Kind.OUTLINE,
-            v ->
-                startActivity(
-                    new Intent(
-                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                        Uri.parse("package:" + getPackageName())))),
+            v -> openOverlay()),
         10);
     ui.add(
         overlay,
@@ -801,12 +783,24 @@ public final class MainActivity extends Activity {
         8);
   }
 
-  /** Settings → Permissions: the same cards as in setup. */
+  /** What Android has to allow: how each stands, and the way to change it. */
   private void setupPage() {
-    heading(tr("Settings"), tr("Permissions"), null);
-    microphoneCard();
-    overlayCard(tr("Window over other apps"));
-    accessCard(tr("Insert, and the volume key"));
+    boolean mic = microphone(), window = Settings.canDrawOverlays(this), insert = TalkAccessibility.enabled(this);
+    explained(tr("Settings"), tr("Permissions"), tr("The microphone is only used while you record. The window over other apps is where you stop and insert.") + "\n\n" + tr("Accessibility puts your text at the cursor when you tap Insert, and notices when you hold the volume key you chose. It reads nothing on your screen; it looks up the text field you're typing in only when you tap Insert."));
+    LinearLayout box = group(null);
+    permission(box, tr("Microphone"), mic, mic ? this::appInfo : this::askMicrophone);
+    permission(box, tr("Window over other apps"), window, this::openOverlay);
+    permission(box, tr("Accessibility"), insert, this::openAccessibility);
+    if (!window || !insert) ui.add(content, ui.text(tr("If Android calls a setting restricted: App info → ⋮ → Allow restricted settings."), 13, Ui.MUTED), 10);
+  }
+
+  private void permission(LinearLayout box, String title, boolean allowed, Runnable tap) {
+    if (box.getChildCount() > 0) box.addView(ui.divider());
+    box.addView(ui.setting(title, allowed ? tr("Allowed") : tr("Not allowed"), !allowed, null, v -> tap.run()));
+  }
+
+  private void openOverlay() {
+    startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
   }
 
   private void askMicrophone() {
@@ -1181,7 +1175,7 @@ public final class MainActivity extends Activity {
   /** The whole network log of the last days, newest last: selectable, with Copy. */
   private void netLogPage() {
     String log = NetLog.report(appName(), NetLog.read()).trim();
-    heading(tr("Settings"), tr("Connections"), tr("Every request of the last days: when, what, the result, how long, sizes, and the body of error answers. No keys or what you said."));
+    explained(tr("Debugging"), tr("Network log"), tr("Every request of the last days: when, what, the result, how long, sizes, and the body of error answers. No keys or what you said."));
     ui.add(
         content,
         ui.button(
@@ -1203,9 +1197,9 @@ public final class MainActivity extends Activity {
 
   /** Every note's steps, newest first, from what the notes on this device kept. */
   private void activityPage() {
-    heading(
-        tr("Settings"),
-        tr("What the app did"),
+    explained(
+        tr("Debugging"),
+        tr("Activity"),
         tr("Each recording, step by step: what did it, how long it took and what it cost. Times include the connection. Kept only on this phone."));
     List<HistoryEntry> entries;
     try (HistoryStore h = new HistoryStore(this)) {
@@ -1504,32 +1498,34 @@ public final class MainActivity extends Activity {
   /** One for each assistant, null without a row. */
   private final TextView[] everythingLines = new TextView[Assistants.COUNT];
 
-  /** Settings → When something goes wrong: what goes to the assistant's address by itself, and everything on a tap. */
-  private void problemsCard() {
-    LinearLayout card = group(tr("If something doesn't work"));
-    entry(card, tr("What the app did"), tr("Each dictation and chat, step by step: how long it took, what failed"), () -> open("activity"));
-    entry(card, tr("Connections"), tr("Each one over the internet: when, to whom, how long, what failed"), () -> open("netlog"));
-    entry(card, tr("Report a problem"), tr("In public, on GitHub"), () -> openUrl(SOURCE_URL + "/issues"));
+  /** What the app did, what goes to the assistant's address by itself, and everything on a tap. */
+  private void debugPage() {
+    if (!Link.ready(this, 0)) heading(tr("Settings"), tr("Debugging"), null);
+    else explained(tr("Settings"), tr("Debugging"), tr("Automatic reports to %1$s:", Assistants.name(this, 0)) + "\n\n" + tr("For each request: when, how long it took, how much was sent, the kind of network, the model, and the error if it failed. For each recording: how long it was, how long it took and whether it worked.\n\nNever what you said, recordings, names, keys or addresses. It goes only to the address of your link, and waits here while there's no network."));
+    LinearLayout logs = group(null);
+    entry(logs, tr("Activity"), null, () -> open("activity"));
+    entry(logs, tr("Network log"), null, () -> open("netlog"));
+    LinearLayout card = group(null);
     if (Link.ready(this, 0)) telemetryRows(card);
     java.util.Arrays.fill(everythingLines, null);
     for (int a = 0; a < Assistants.COUNT; a++) {
       if (!Link.ready(this, a) && !(Everything.waiting(this) && Everything.to(this) == a)) continue;
       int to = a;
-      card.addView(ui.divider());
-      LinearLayout all = ui.row(tr("Send %1$s a full report now", Assistants.name(this, a)), " ", null, v -> sendEverything(to));
+      if (card.getChildCount() > 0) card.addView(ui.divider());
+      LinearLayout all = ui.row(tr("Send report to %1$s", Assistants.name(this, a)), " ", null, v -> sendEverything(to));
       everythingLines[a] = (TextView) ((LinearLayout) all.getChildAt(0)).getChildAt(1);
       everythingLines[a].setMaxLines(8);
       card.addView(all);
     }
+    entry(card, tr("Report on GitHub"), tr("Public"), () -> openUrl(SOURCE_URL + "/issues"));
     renderEverything();
   }
 
   /** What the first assistant is told by itself. */
   private void telemetryRows(LinearLayout card) {
     String who = Assistants.name(this, 0);
-    card.addView(ui.divider());
     Switch on = ui.toggle(Telemetry.on(this));
-    LinearLayout auto = ui.row(tr("Tell %1$s when the app is slow or fails", who), Telemetry.line(this), on, null);
+    LinearLayout auto = ui.row(tr("Automatic reports to %1$s", who), Telemetry.line(this), on, null);
     TextView line = (TextView) ((LinearLayout) auto.getChildAt(0)).getChildAt(1);
     line.setMaxLines(8); // An error is shown whole.
     on.setOnCheckedChangeListener(
@@ -1538,25 +1534,16 @@ public final class MainActivity extends Activity {
           line.setText(Telemetry.line(this));
         });
     card.addView(auto);
-    card.addView(ui.divider());
-    card.addView(
-        ui.row(
-            tr("What %1$s is told", who),
-            tr("Times and errors. Never what you said."),
-            null,
-            v ->
-                new AlertDialog.Builder(this)
-                    .setTitle(tr("What %1$s is told", who))
-                    .setMessage(
-                        tr("For each request: when, how long it took, how much was sent, the kind of network, the model, and the error if it failed. For each recording: how long it was, how long it took and whether it worked.\n\nNever what you said, recordings, names, keys or addresses. It goes only to the address of your link, and waits here while there's no network."))
-                    .setPositiveButton(tr("OK"), null)
-                    .show()));
   }
 
   private void renderEverything() {
     String state = Everything.line(this);
     for (int a = 0; a < everythingLines.length; a++)
-      if (everythingLines[a] != null) everythingLines[a].setText(state.isEmpty() || Everything.to(this) != a ? tr("When something is slow or doesn't work") : state);
+      if (everythingLines[a] != null) {
+        boolean says = !state.isEmpty() && Everything.to(this) == a;
+        everythingLines[a].setText(says ? state : "");
+        everythingLines[a].setVisibility(says ? View.VISIBLE : View.GONE);
+      }
   }
 
   /** What goes along is chosen here; recordings only with their box ticked. */
@@ -1740,8 +1727,7 @@ public final class MainActivity extends Activity {
             /* Pruning runs again on next launch. */
           }
         });
-    return ui.row(
-        tr("Keep the sound for 7 days"), tr("To share it or have it written down again"), keep, null);
+    return ui.setting(tr("Keep audio for 7 days"), null, false, keep, null);
   }
 
   private void deleteAudio() {
@@ -1767,7 +1753,7 @@ public final class MainActivity extends Activity {
   }
 
   private void modelsPage() {
-    heading(tr("Back"), tr("Writing down what was missed"), tr("What couldn't be written down while you talked, for example without internet, is written down from the recording afterwards. This is what does it; also for a whole recording, when you ask for it there."));
+    explained(tr("Back"), tr("After recording"), tr("What couldn't be written down while you talked, for example without internet, is written down from the recording afterwards. This is what does it; also for a whole recording, when you ask for it there.") + " " + (SonioxFile.ready(this) ? tr("If OpenRouter can't do it at all, Soniox does, as long as it's on under “If it fails”. What fails is tried again by itself.") : tr("What fails is tried again by itself.")));
     Ui.Flow sorts = ui.add(content, ui.flow(), 14);
     String[][] options = {
       {"recommended", tr("Best overall")},
@@ -1878,33 +1864,26 @@ public final class MainActivity extends Activity {
 
   /** What a call uses a Bluetooth device for: one of three, the chosen one ticked. */
   private void bluetoothSetting() {
-    ui.add(content, ui.strong(tr("With a car, speaker or headset over Bluetooth"), 15), 24);
-    ui.add(content, ui.text(tr("This counts while an assistant's answers are read aloud."), 13, Ui.MUTED), 4);
-    LinearLayout card = ui.add(content, ui.card(Ui.BG, 0), 8);
-    card.setPadding(0, 0, 0, 0);
+    LinearLayout card = group(null);
     String current = CallAudio.bluetooth(prefs);
     String[][] choices = {
-      {CallAudio.BOTH, tr("Listen and speak through it"), tr("As in a phone call. For headsets.")},
-      {CallAudio.SOUND, tr("Listen through it, speak into the phone"), tr("For a car or a speaker that doesn't hear you well.")},
-      {CallAudio.NONE, tr("Use only the phone"), tr("Or a headset that is plugged in.")}
+      {CallAudio.BOTH, tr("Phone and Bluetooth")},
+      {CallAudio.SOUND, tr("Bluetooth for listening only")},
+      {CallAudio.NONE, tr("Phone only")}
     };
     for (String[] c : choices) {
       if (card.getChildCount() > 0) card.addView(ui.divider());
       card.addView(
-          ui.row(
+          ui.setting(
               (c[0].equals(current) ? "✓  " : "") + c[1],
-              c[2],
+              null,
+              false,
               noArrow(),
               v -> {
                 prefs.edit().putString(CallAudio.BLUETOOTH, c[0]).apply();
                 show(page);
               }));
     }
-  }
-
-  private String voiceLabel() {
-    Voice.Choice c = Voice.choice(prefs.getString(SendWord.VOICE, Voice.DEFAULT.id()));
-    return c.name() + " · " + voiceNote(c);
   }
 
   private static String voiceName(String model) {
@@ -1932,7 +1911,7 @@ public final class MainActivity extends Activity {
 
   /** Settings → Models & providers → Text-to-speech: the voice that reads the replies. */
   private void voicesPage() {
-    heading(tr("Back"), tr("Reading answers aloud"), tr("This voice reads answers aloud when you switch that on in a chat. Made for English; German works too, other languages aren't tried. Android's own voice expects English."));
+    explained(tr("Back"), tr("Reading aloud"), tr("This voice reads answers aloud when you switch that on in a chat. Made for English; German works too, other languages aren't tried. Android's own voice expects English.") + "\n\n" + tr("The voice models run through OpenRouter with your key; what they cost shows in each recording's details and under Costs. Android's voice works offline, and takes over when OpenRouter fails. When a voice model fails, the window says why."));
     String current = Voice.choice(prefs.getString(SendWord.VOICE, Voice.DEFAULT.id())).id();
     LinearLayout card = ui.add(content, ui.card(Ui.BG, 0), 12);
     card.setPadding(0, 0, 0, 0);
@@ -1948,16 +1927,12 @@ public final class MainActivity extends Activity {
                 show(page);
               }));
     }
-    ui.add(
-        content,
-        ui.text(tr("The voice models run through OpenRouter with your key; what they cost shows in each recording's details and under Costs. Android's voice works offline, and takes over when OpenRouter fails. When a voice model fails, the window says why."), 13, Ui.MUTED),
-        8);
   }
 
   private void wordsField(String label, String key, String fallback) {
-    ui.add(content, ui.strong(label, 15), 18);
     EditText field = ui.input(prefs.getString(key, fallback), fallback, false);
-    ui.add(content, field, 6);
+    field.setContentDescription(label);
+    ui.add(content, field, 18);
     autosave(field, t -> prefs.edit().putString(key, t).apply());
   }
 
@@ -2046,12 +2021,6 @@ public final class MainActivity extends Activity {
         4);
   }
 
-  private String refineModelLabel() {
-    return Anthropic.hasKey(this)
-        ? tr("%1$s · Anthropic, your key", TextModel.claude(this).name())
-        : TextModel.modelName(this) + (Cloud.on() ? "" : " · OpenRouter");
-  }
-
   /** Which tab the Text model page shows, and OpenRouter's catalog once loaded. */
   private boolean refineOpenRouterTab;
   private List<JSONObject> refineCatalog;
@@ -2065,12 +2034,12 @@ public final class MainActivity extends Activity {
   private void refineModelPage() {
     boolean direct = Anthropic.hasKey(this);
     boolean openRouterTab = !direct || refineOpenRouterTab;
-    heading(
+    explained(
         tr("Back"),
-        tr("Text model"),
+        tr("Built-in assistant"),
         direct
             ? tr("With your Anthropic key, the built-in assistant uses the Claude model you pick here. If Anthropic fails, it goes through OpenRouter, to the OpenRouter model.")
-            : Cloud.on() ? tr("The built-in assistant uses the model you pick here, through the cloud.") : tr("The built-in assistant uses the model you pick here, through OpenRouter. Add an Anthropic key under Account and costs to use Claude on your Anthropic credits."));
+            : Cloud.on() ? tr("The built-in assistant uses the model you pick here, through the cloud.") : tr("The built-in assistant uses the model you pick here, through OpenRouter. Add an Anthropic key under Models and keys to use Claude on your Anthropic credits."));
     if (direct) {
       Ui.Flow tabs = ui.add(content, ui.flow(), 14);
       tabs.addView(
@@ -2191,25 +2160,7 @@ public final class MainActivity extends Activity {
 
   /** Templates: texts you reuse, which a dictation can ask for and adapt. */
   private void templatesPage() {
-    heading(
-        tr("Settings"),
-        tr("Templates"),
-        tr("Keep texts you write again and again, like an application for an apartment. Then dictate which one you want and what's different this time."));
-    LinearLayout example = ui.add(content, ui.card(Ui.PANEL, 0), 16);
-    example.addView(ui.label(tr("You say")));
-    ui.add(
-        example,
-        ui.text(
-            tr("“Use my apartment application for the two-room flat on Hauptstraße 5, the viewing is on Saturday, and mention that I work from home.”"),
-            14,
-            Ui.BODY),
-        6);
-    ui.add(
-        example,
-        ui.text(
-            tr("Dictate & Delegate writes your application with these details, ready to paste."), 14, Ui.MUTED),
-        6);
-    ui.add(content, ui.text(tr("The template you name is used when you give the text to the built-in assistant."), 14, Ui.MUTED), 14);
+    explained(tr("Back"), tr("Templates"), tr("Keep texts you write again and again, like an application for an apartment. Then dictate which one you want and what's different this time.") + "\n\n" + tr("Your templates stay on this device. Only the one you ask for is sent to the AI, together with what you said."));
     List<Templates.Template> all = new Templates(this).all();
     if (all.isEmpty())
       ui.add(content, ui.text(tr("No templates yet."), 15, Ui.MUTED), 18);
@@ -2241,13 +2192,6 @@ public final class MainActivity extends Activity {
               open("template");
             }),
         14);
-    ui.add(
-        content,
-        ui.text(
-            tr("Your templates stay on this device. Only the one you ask for is sent to the AI, together with what you said."),
-            13,
-            Ui.MUTED),
-        12);
   }
 
   private void templatePage() {
@@ -2422,7 +2366,7 @@ public final class MainActivity extends Activity {
                   () -> {
                     toast(shown);
                     if (open) open("home");
-                    else if (page.equals("settings")) show("settings");
+                    else if (page.equals("general")) show("general");
                   });
             },
             "update-check")
@@ -2442,7 +2386,7 @@ public final class MainActivity extends Activity {
     Link.look(this);
     ChatHub.get(this).opened();
     // What was allowed or connected meanwhile shows.
-    if (List.of("setup", "settings", "allow1", "over1", "start").contains(page)) show(page);
+    if (List.of("setup", "settings", "general", "helpers", "debug", "allow1", "over1", "start").contains(page)) show(page);
     else if (HomePages.has(page) || page.equals("try1")) show(page);
     else renderStatus();
     if (Cloud.on() && Cloud.signedIn()) refreshCredits();
@@ -2841,48 +2785,68 @@ public final class MainActivity extends Activity {
 
   // ---------------------------------------------------------------- settings
 
-  private LinearLayout group(String title) {
+  LinearLayout group(String title) {
     if (title != null) ui.add(content, ui.label(title), 24);
     LinearLayout box = ui.add(content, ui.card(Ui.BG, 0), 8);
     box.setPadding(0, 0, 0, 0);
     return box;
   }
 
-  private void entry(LinearLayout box, String title, String now, Runnable tap) {
+  /** The pages made of groups. */
+  private static final List<String> MENUS = List.of("settings", "general", "speech", "start", "helpers", "access", "setup", "data", "debug", "service", "order", "sound");
+
+  void entry(LinearLayout box, String title, String now, Runnable tap) {
     if (box.getChildCount() > 0) box.addView(ui.divider());
-    box.addView(ui.row(title, now, null, tap == null ? null : v -> tap.run()));
+    box.addView(ui.setting(title, now, false, null, tap == null ? null : v -> tap.run()));
   }
 
+  private void toggle(LinearLayout box, String title, boolean on, java.util.function.Consumer<Boolean> set) {
+    Switch s = ui.toggle(on);
+    s.setContentDescription(title);
+    s.setOnCheckedChangeListener((v, yes) -> set.accept(yes));
+    if (box.getChildCount() > 0) box.addView(ui.divider());
+    box.addView(ui.setting(title, null, false, s, null));
+  }
+
+  /** One of a few, in a dialog; now: -1 when none of them is set. */
+  private void choose(String title, String[] names, int now, java.util.function.IntConsumer set) {
+    new AlertDialog.Builder(this)
+        .setTitle(title)
+        .setSingleChoiceItems(names, now, (d, which) -> {
+          set.accept(which);
+          d.dismiss();
+          show(page);
+        })
+        .setNegativeButton(tr("Cancel"), null)
+        .show();
+  }
+
+  /** One line for each kind of setting. Only what needs you says something here. */
   private void settingsPage() {
     heading(tr("Home"), tr("Settings"), null);
-    // Each line is understood without knowing how the app works inside: what it is for you, then how it's set.
-    LinearLayout text = group(tr("When you talk"));
-    Languages.Language mine = Languages.of(ChatHub.mine(prefs));
-    entry(text, tr("Your language"), tr("%1$s · others are recognized by themselves", mine.name()), this::chooseLanguage);
-    entry(text, tr("Speech models"), TalkAccess.names(this), () -> open("service"));
-    int words = profile.words().size();
-    entry(text, tr("Names and special words"), words == 0 ? tr("Add those that are often misspelled") : I18n.plural(words, "%1$d word", "%1$d words"), () -> open("words"));
-    entry(text, tr("Microphone"), microphoneLabel(), () -> open("sound"));
-    entry(text, tr("Send by voice"), tr("Say “%1$s” and your assistant gets what you said", SendWord.words(prefs, SendWord.SEND_WORDS, SendWord.DEFAULT_SEND).stream().findFirst().orElse("–")), () -> open("send"));
-    LinearLayout using = group(tr("In other apps"));
-    entry(using, tr("How you start"), startLabel(), () -> open("start"));
-    boolean mic = microphone(), window = Settings.canDrawOverlays(this), insert = TalkAccessibility.enabled(this);
-    entry(using, tr("Permissions"), !mic ? tr("Missing: the microphone") : !window ? tr("Missing: the small window over other apps") : !insert ? tr("Missing: Insert, which puts the text where you type") : tr("Everything is allowed"), () -> open("setup"));
-    LinearLayout account = group(tr("Services and costs"));
-    entry(account, tr("Services and keys"), servicesLabel(), () -> open("access"));
-    entry(account, tr("Costs"), Cloud.on() ? tr("Your credits, and what used them") : tr("What each month cost"), () -> open(Cloud.on() ? "cloud" : "usage"));
-    problemsCard();
-    LinearLayout data = group(tr("Your history and data"));
-    data.addView(keepAudioRow());
-    entry(data, tr("Delete the kept sound"), tr("The texts stay"), this::deleteAudio);
-    entry(data, tr("Save settings to a file"), tr("For another phone or your Mac. Without keys, assistants and history."), () -> settingsFile(true));
-    entry(data, tr("Load settings from a file"), tr("One saved on another phone or your Mac"), () -> settingsFile(false));
-    entry(data, tr("What leaves your phone"), tr("Who gets your voice and your texts"), () -> new AlertDialog.Builder(this).setTitle(tr("What leaves your phone")).setMessage(CloudPages.facts()).setPositiveButton(tr("OK"), null).show());
-    entry(data, tr("Delete everything on this phone"), tr("History, templates, keys, your assistants' links and settings"), this::deleteLocalData);
-    // The title in warning colour: this one can't be undone.
-    ((TextView) ((LinearLayout) ((LinearLayout) data.getChildAt(data.getChildCount() - 1)).getChildAt(0)).getChildAt(0)).setTextColor(Ui.WARN);
-    LinearLayout about = group(tr("About"));
-    entry(about, tr("Language of the app"), getResources().getConfiguration().getLocales().get(0).getDisplayLanguage(), () -> {
+    LinearLayout menu = group(null);
+    Updates.Release r = Updates.available(this);
+    entry(menu, tr("General"), r == null ? null : tr("Update to %1$s", r.version()), () -> open("general"));
+    entry(menu, tr("Speech"), null, () -> open("speech"));
+    entry(menu, tr("Shortcuts"), null, () -> open("start"));
+    entry(menu, tr("Assistants"), null, () -> open("helpers"));
+    menu.addView(ui.divider());
+    String blocked = ChatHub.get(this).blocked();
+    menu.addView(ui.setting(tr("Models and keys"), blocked.isEmpty() ? null : Cloud.on() ? tr("Not signed in") : tr("Key missing"), true, null, v -> open("access")));
+    menu.addView(ui.divider());
+    int missing = (microphone() ? 0 : 1) + (Settings.canDrawOverlays(this) ? 0 : 1) + (TalkAccessibility.enabled(this) ? 0 : 1);
+    menu.addView(ui.setting(tr("Permissions"), missing == 0 ? null : tr("%1$d missing", missing), !microphone(), null, v -> open("setup")));
+    entry(menu, tr("Data"), null, () -> open("data"));
+    entry(menu, tr("Debugging"), null, () -> open("debug"));
+  }
+
+  private void generalPage() {
+    heading(tr("Settings"), tr("General"), null);
+    LinearLayout box = group(null);
+    Updates.Release r = Updates.available(this);
+    String name = BuildConfig.BETA ? getString(R.string.app_name) + " " : "";
+    entry(box, tr("Version"), name + (r == null ? tr("%1$s · up to date", BuildConfig.VERSION_NAME) : tr("%1$s · update to %2$s", BuildConfig.VERSION_NAME, r.version())), this::checkUpdates);
+    entry(box, tr("App language"), getResources().getConfiguration().getLocales().get(0).getDisplayLanguage(), () -> {
       // Android keeps the per-app language; this opens its picker for Dictate & Delegate.
       try {
         startActivity(new Intent(Settings.ACTION_APP_LOCALE_SETTINGS).setData(Uri.fromParts("package", getPackageName(), null)));
@@ -2890,11 +2854,51 @@ public final class MainActivity extends Activity {
         toast(tr("Change the language in Android settings → Apps → Dictate & Delegate."));
       }
     });
-    entry(about, tr("Check for updates"), updateState(), this::checkUpdates);
-    entry(about, tr("Source code"), tr("Open source, MIT License · github.com/Philipp258/dictate-and-delegate"), () -> openUrl(SOURCE_URL));
-    TextView version = ui.text((BuildConfig.BETA ? getString(R.string.app_name) : "Dictate & Delegate") + " " + BuildConfig.VERSION_NAME, 12, Ui.MUTED);
-    version.setGravity(Gravity.CENTER);
-    ui.add(content, version, 18);
+    entry(box, tr("Source code"), "GitHub", () -> openUrl(SOURCE_URL));
+  }
+
+  private void speechPage() {
+    heading(tr("Settings"), tr("Speech"), null);
+    LinearLayout box = group(null);
+    entry(box, tr("Your language"), Languages.of(ChatHub.mine(prefs)).name(), this::chooseLanguage);
+    int words = profile.words().size();
+    entry(box, tr("Names and words"), words == 0 ? null : "" + words, () -> open("words"));
+    entry(box, tr("Microphone"), microphoneLabel(), () -> open("sound"));
+    entry(box, tr("Send word"), SendWord.words(prefs, SendWord.SEND_WORDS, SendWord.DEFAULT_SEND).stream().findFirst().orElse("–"), () -> open("send"));
+  }
+
+  /** The same assistants as in their tab. */
+  private void helpersPage() {
+    heading(tr("Settings"), tr("Assistants"), null);
+    LinearLayout box = group(null);
+    entry(box, ChatHub.get(this).name(Chat.BUILT_IN), null, () -> open("builtin"));
+    int free = -1;
+    for (int a = Assistants.COUNT - 1; a >= 0; a--) if (!Link.ready(this, a) && !Assistants.needsLink(this, a)) free = a;
+    for (int a = 0; a < Assistants.COUNT; a++) {
+      int as = a;
+      boolean needs = !Link.ready(this, a) && Assistants.needsLink(this, a);
+      if (!Link.ready(this, a) && !needs) continue;
+      box.addView(ui.divider());
+      box.addView(ui.setting(Assistants.name(this, a), needs ? tr("Needs a new link") : null, needs, null, v -> openConnection(as)));
+    }
+    if (free < 0) return;
+    int next = free;
+    ui.add(content, ui.button("+  " + tr("Connect an assistant"), Ui.Kind.OUTLINE, v -> openConnection(next)), 16);
+  }
+
+  private void dataPage() {
+    heading(tr("Settings"), tr("Data"), null);
+    LinearLayout sound = group(null);
+    sound.addView(keepAudioRow());
+    entry(sound, tr("Delete kept audio"), null, this::deleteAudio);
+    LinearLayout file = group(null);
+    entry(file, tr("Export settings"), null, () -> settingsFile(true));
+    entry(file, tr("Import settings"), null, () -> settingsFile(false));
+    entry(file, tr("Privacy"), null, () -> new AlertDialog.Builder(this).setTitle(tr("What leaves your phone")).setMessage(CloudPages.facts()).setPositiveButton(tr("OK"), null).show());
+    LinearLayout gone = group(null);
+    entry(gone, tr("Delete everything"), null, this::deleteLocalData);
+    // In warning colour: this one can't be undone.
+    ((TextView) ((LinearLayout) ((LinearLayout) gone.getChildAt(0)).getChildAt(0)).getChildAt(0)).setTextColor(Ui.WARN);
   }
 
   private void chooseLanguage() {
@@ -2915,23 +2919,18 @@ public final class MainActivity extends Activity {
         .show();
   }
 
-  /** Who works for you, in the settings' one line. */
-  private String servicesLabel() {
-    if (Cloud.on()) return tr("Cloud") + " · " + CloudPages.line();
-    List<String> keys = new ArrayList<>();
-    if (OpenRouter.hasKey(this)) keys.add("OpenRouter");
-    if (!TalkAccess.sonioxKey(this).isEmpty()) keys.add("Soniox");
-    if (!TalkAccess.vercelKey(this).isEmpty()) keys.add("Vercel");
-    if (Anthropic.hasKey(this)) keys.add("Anthropic");
-    return keys.isEmpty() ? tr("No key yet") : tr("Your own keys: %1$s", String.join(", ", keys));
-  }
-
-  /** What each service does for you, and which one it is: all in one place, below the keys. */
-  void whoDoesWhat(LinearLayout box) {
-    entry(box, tr("Writing down while you talk"), TalkAccess.names(this), () -> open("service"));
-    entry(box, tr("Writing down what was missed"), modelName(profile.fixedModel()) + " · " + tr("from the recording, for example after a lost connection"), () -> open("models"));
-    entry(box, tr("The built-in assistant"), refineModelLabel(), () -> open("refineModel"));
-    entry(box, tr("Reading answers aloud"), voiceLabel(), () -> open("voices"));
+  /** What each kind of work is done with. */
+  void models(LinearLayout box) {
+    String live = TalkAccess.which(this, false);
+    boolean key = Cloud.on() || TalkAccess.hasKey(this, live);
+    box.addView(ui.setting(tr("Live transcription"), key ? TalkAccess.title(live) : TalkAccess.title(live) + " · " + tr("needs a key"), !key, null, v -> open("service")));
+    if (!Cloud.on()) {
+      long on = TalkAccess.shown(this).stream().filter(TalkAccess.Step::on).count();
+      entry(box, tr("If it fails"), on == 0 ? tr("Off") : tr("%1$d in order", (int) on), () -> open("order"));
+    }
+    entry(box, tr("After recording"), modelName(profile.fixedModel()), () -> open("models"));
+    entry(box, tr("Built-in assistant"), Anthropic.hasKey(this) ? TextModel.claude(this).name() : TextModel.modelName(this), () -> open("refineModel"));
+    entry(box, tr("Reading aloud"), Voice.choice(prefs.getString(SendWord.VOICE, Voice.DEFAULT.id())).name(), () -> open("voices"));
   }
 
   /** For a row that is chosen on the spot and leads nowhere. */
@@ -2943,29 +2942,29 @@ public final class MainActivity extends Activity {
 
   private String microphoneLabel() {
     return switch (CallAudio.bluetooth(prefs)) {
-      case CallAudio.SOUND -> tr("Always the phone's; answers can play over Bluetooth");
-      case CallAudio.NONE -> tr("The phone's, and nothing over Bluetooth");
-      default -> tr("The phone's, or a Bluetooth headset's while answers are read aloud");
+      case CallAudio.SOUND -> tr("Bluetooth for listening only");
+      case CallAudio.NONE -> tr("Phone only");
+      default -> tr("Phone and Bluetooth");
     };
   }
 
-  /** What turns speech into text: while you talk, when that one doesn't work, and afterwards. */
+  /** What writes while you talk. */
   private void servicePage() {
-    heading(tr("Back"), tr("Speech models"), tr("What turns your speech into text. A change counts from the next recording on."));
+    explained(tr("Back"), tr("Live transcription"), tr("Writes while you talk. A change counts from the next recording on. Prices are about what an hour of speech costs.")
+        + (Cloud.on() ? "" : "\n\n" + tr("Soniox tells voices and languages apart, ElevenLabs Scribe languages, and both translate. Inworld and MAI only write: while you translate, Soniox or ElevenLabs writes instead. MAI at pauses needs no lasting connection, which helps where yours often drops. It shows your words whenever you pause, not word by word. While the phone's sound is on, Soniox or ElevenLabs writes in its place too, as it can't tell voices apart.")));
     String chosen = TalkAccess.which(this, false);
-    LinearLayout box = group(tr("While you talk"));
+    LinearLayout box = group(null);
     for (String s : TalkAccess.SERVICES.keySet()) if (!Cloud.on() || TalkAccess.SERVICES.get(s).cloud()) live(box, s, s.equals(chosen));
-    if (!Cloud.on()) {
-      ui.add(content, ui.text(tr("MAI at pauses needs no lasting connection, which helps where yours often drops. It shows your words whenever you pause, not word by word. Inworld and MAI don't tell languages apart: while you translate, Soniox or ElevenLabs writes instead. While the phone's sound is on, they write in place of MAI at pauses too, as it can't tell voices apart."), 13, Ui.MUTED), 8);
-      LinearLayout other = group(tr("If that one doesn't work, in this order"));
-      List<TalkAccess.Step> can = TalkAccess.shown(this);
-      for (int i = 0; i < can.size(); i++) step(other, can.get(i), i);
-      for (String s : TalkAccess.SERVICES.keySet()) if (!s.equals(chosen) && !TalkAccess.hasKey(this, s)) entry(other, TalkAccess.title(s), tr("needs a key for %1$s", TalkAccess.whose(s)), () -> keyFor(TalkAccess.BACKUP, s));
-      ui.add(content, ui.text(tr("The next one takes over by itself, and the recording says so. If all are off, what was missed is written down after you stop. Inworld, ElevenLabs and MAI at pauses all run on your OpenRouter key: when its credit is used up, none of them works."), 13, Ui.MUTED), 8);
-    }
-    LinearLayout after = group(tr("Afterwards, from the recording"));
-    entry(after, modelName(profile.fixedModel()), tr("Writes down what was missed live, for example after a lost connection"), () -> open("models"));
-    ui.add(content, ui.text(SonioxFile.ready(this) ? tr("If OpenRouter can't do it at all, Soniox does, as long as it's on above. What fails is tried again by itself.") : tr("What fails is tried again by itself."), 13, Ui.MUTED), 8);
+  }
+
+  /** What takes over when that one fails, and in which order. */
+  private void orderPage() {
+    explained(tr("Back"), tr("If it fails"), tr("The next one takes over by itself, and the recording says so. If all are off, what was missed is written down after you stop. Inworld, ElevenLabs and MAI at pauses all run on your OpenRouter key: when its credit is used up, none of them works."));
+    LinearLayout box = group(null);
+    String chosen = TalkAccess.which(this, false);
+    List<TalkAccess.Step> can = TalkAccess.shown(this);
+    for (int i = 0; i < can.size(); i++) step(box, can.get(i), i);
+    for (String s : TalkAccess.SERVICES.keySet()) if (!s.equals(chosen) && !TalkAccess.hasKey(this, s)) entry(box, TalkAccess.title(s), tr("needs a key"), () -> keyFor(TalkAccess.BACKUP, s));
   }
 
   /** One that takes over: its place, a tap to be tried earlier, and whether it is on. */
@@ -2986,16 +2985,14 @@ public final class MainActivity extends Activity {
     on.setOnCheckedChangeListener((v, yes) -> TalkAccess.turn(this, s.service(), yes));
     controls.addView(on);
     if (box.getChildCount() > 0) box.addView(ui.divider());
-    box.addView(ui.row((at + 1) + ". " + TalkAccess.title(s.service()), tr("about $%1$s an hour", TalkAccess.SERVICES.get(s.service()).hour()), controls, null));
+    box.addView(ui.setting((at + 1) + ". " + TalkAccess.title(s.service()), null, false, controls, null));
   }
 
   /** A live service to choose; without its key, the page for that. */
   private void live(LinearLayout box, String service, boolean on) {
     TalkAccess.Live s = TalkAccess.SERVICES.get(service);
     boolean key = Cloud.on() || TalkAccess.hasKey(this, service);
-    String can = service.equals(TalkAccess.SONIOX) ? tr("tells voices and languages apart, translates") : s.tells() ? tr("tells languages apart, translates") : service.equals(TalkAccess.PIECES) ? tr("only words, at each pause") : tr("only words");
-    String cost = tr("about $%1$s an hour", s.hour()), missing = tr("needs a key for %1$s", TalkAccess.whose(service));
-    String line = Cloud.on() ? can : (key ? "" : missing + " · ") + cost + " · " + can;
+    String line = Cloud.on() ? null : "$" + s.hour() + "/h" + (key ? "" : " · " + tr("needs a key"));
     entry(box, (on ? "✓  " : "") + TalkAccess.title(service), line, () -> {
       if (key) {
         prefs.edit().putString(TalkAccess.SERVICE, service).apply();
@@ -3026,21 +3023,21 @@ public final class MainActivity extends Activity {
   }
 
   private void sendWordPage() {
-    heading(tr("Back"), tr("Send by voice"), tr("With an assistant chosen, say this word at the end of what you want to send. A small model checks that you meant it. It only sends: the recording goes on. Separate several with commas."));
+    explained(tr("Speech"), tr("Send word"), tr("With an assistant chosen, say this word at the end of what you want to send. A small model checks that you meant it. It only sends: the recording goes on. Separate several with commas."));
     wordsField(tr("Send word"), SendWord.SEND_WORDS, SendWord.DEFAULT_SEND);
   }
 
   private void soundPage() {
-    heading(tr("Settings"), tr("Microphone"), tr("Recordings use the phone's microphone, or that of a headset that is plugged in."));
+    explained(tr("Speech"), tr("Microphone"), tr("Recordings use the phone's microphone, or that of a headset that is plugged in. What you choose here counts while an assistant's answers are read aloud.") + "\n\n" + tr("Phone and Bluetooth: you listen and speak through the headset or car, as in a phone call. Listening only: for a car or a speaker that doesn't hear you well."));
     bluetoothSetting();
   }
 
   /** What the built-in assistant is and knows (HomePages). */
   void builtInRows(LinearLayout box) {
-    entry(box, tr("Model"), refineModelLabel(), () -> open("refineModel"));
+    entry(box, tr("Model"), Anthropic.hasKey(this) ? TextModel.claude(this).name() : TextModel.modelName(this), () -> open("refineModel"));
     entry(box, tr("Instructions"), profile.refinePrompt().equals(TextModel.DEFAULT_PROMPT) ? tr("Default") : tr("Your own"), () -> open("refine"));
     int templates = new Templates(this).all().size();
-    entry(box, tr("Templates"), templates == 0 ? tr("Texts you reuse, adapted by voice") : I18n.plural(templates, "%1$d template", "%1$d templates"), () -> open("templates"));
+    entry(box, tr("Templates"), templates == 0 ? null : "" + templates, () -> open("templates"));
     List<String> topics = profile.topics();
     entry(box, tr("About you"), topics.isEmpty() ? tr("Not set") : String.join(", ", topics.stream().map(I18n::tr).toList()), () -> open("about"));
   }

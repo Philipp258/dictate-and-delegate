@@ -56,11 +56,11 @@ a click on the line in it brings the text back (on Wayland that line moves the w
 opened on the right: its text, the chat, its sound. Change a text and it's a version of its own. Home, Assistants and
 Settings are at the bottom left. Closing the window doesn't quit the app; its icon is in the menu bar or beside the clock.
 
-**Settings → How you start** changes the shortcuts, and has a third one for Insert.
+**Settings → Shortcuts** changes the shortcuts, and has a third one for Insert.
 
 ## What works where
 
-The app shows this for your computer under Settings → **What works here**, and offers the next best way.
+Where something doesn't work on your computer, the app says so at that setting and offers the next best way.
 
 | | Mac | Windows | Linux, X11 | Linux, Wayland |
 | --- | --- | --- | --- | --- |
@@ -71,6 +71,13 @@ The app shows this for your computer under Settings → **What works here**, and
 | Where your keys are kept | A file only your user can read | Encrypted by Windows for your user | Encrypted by the desktop's keyring; without one, a file only your user can read | as with X11 |
 | Update inside the app | ✓ | ✓ | ✓; for a deb or rpm Linux asks for your password | as with X11 |
 
+**Linux, good to know:**
+- With Wayland and no XWayland, the small window can't stay on top or remember where it was.
+- GNOME shows the app's icon in its top bar only with the extension AppIndicator (Ubuntu has it).
+- Programs don't say what is in their text field. So when a text was inserted and you insert a refined one, it goes to the cursor instead of replacing the first.
+
+**Windows:** the icon may be behind the arrow beside the clock; drag it out to keep it in view. Programs in exclusive full screen (some games) cover the small window.
+
 ## Updates
 
 The app asks GitHub for a new version about once a day, says so once, and installs it only when you click
@@ -78,17 +85,17 @@ The app asks GitHub for a new version about once a day, says so once, and instal
 signature of the list). Settings, keys, recordings and links stay.
 
 **From an earlier Mac app:** everything comes along, also transcripts and what wasn't written down yet. The old
-files stay for 30 days (sound you kept of conversations stays until you delete it), and **Settings → Back to version …** names the one you had and installs it again. If a key for Soniox
+files stay for 30 days (sound you kept of conversations stays until you delete it), and **Settings → General → Back to …** names the one you had and installs it again. If a key for Soniox
 or Vercel was only on your phone, live text on the computer comes from ElevenLabs through your OpenRouter key until you add it.
 
 ## Where things are
 
 Recordings, settings and keys are in one folder of your user: `~/Library/Application Support/Dictate & Delegate`,
 `%APPDATA%\Dictate & Delegate`, `~/.config/Dictate & Delegate`. Sound is kept for 7 days unless you change that.
-What leaves the computer, and to whom, is listed under Settings → **What leaves your computer**. When something doesn't
-work: Settings, under **If something doesn't work**, has a log of every request (no keys, text or sound).
+What leaves the computer, and to whom, is listed under Settings → Data → **Privacy**. When something doesn't
+work: Settings → **Debugging** has a log of every request (no keys, text or sound).
 
-**Settings from your phone:** save them to a file there and load it here (Settings → Load settings from a file), or the other way
+**Settings from your phone:** save them to a file there and load it here (Settings → Data → Import settings), or the other way
 round. Keys and links aren't in it.
 
 ## Differences from Android
