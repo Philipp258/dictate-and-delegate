@@ -110,7 +110,7 @@ public final class ChatActivity extends Activity implements ChatRow.Host {
     bar.setBackgroundColor(Ui.SOFT_BG);
     bar.setPadding(ui.dp(8), ui.dp(9), ui.dp(8), ui.dp(9));
     screen = new ScreenLine(this, look);
-    LinearLayout.LayoutParams line = new LinearLayout.LayoutParams(-1, ui.dp(ScreenLine.HIGH + 4));
+    LinearLayout.LayoutParams line = new LinearLayout.LayoutParams(-1, -2);
     line.bottomMargin = ui.dp(6);
     bar.addView(screen, line);
     row = new ChatRow(this, look, this);

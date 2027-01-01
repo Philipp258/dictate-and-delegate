@@ -100,7 +100,7 @@ final class ChatPanel implements ChatRow.Host {
     row = new ChatRow(context, look, this);
     box.addView(row, new LinearLayout.LayoutParams(-1, ui.dp(38)));
     screen = new ScreenLine(context, look);
-    box.addView(screen, new LinearLayout.LayoutParams(-1, ui.dp(ScreenLine.HIGH)));
+    box.addView(screen, new LinearLayout.LayoutParams(-1, -2));
     problem = ui.text("", 12.5f, look.bad());
     problem.setSingleLine(true);
     problem.setEllipsize(TextUtils.TruncateAt.END);
@@ -269,7 +269,7 @@ final class ChatPanel implements ChatRow.Host {
     int most = b.width() - ui.dp(12), wide = Math.min(most, Math.max(ui.dp(320), prefs.getInt(WIDTH, ui.dp(480))));
     at.width = bar ? Math.min(wide, ui.dp(480)) - (live ? ui.dp(NARROWER) : 0) : wide;
     at.height = bar ? ui.dp(BAR) : expanded ? Math.max(ui.dp(190), Math.min(prefs.getInt(HEIGHT, ui.dp(340)), Math.round(b.height() * 0.8f))) : ui.dp(WHOLE);
-    if (waits) at.height += ui.dp(ScreenLine.HIGH);
+    at.height += screen.high();
     at.x = Math.max(0, Math.min(at.x, b.width() - at.width));
     at.y = Math.max(ui.dp(28), Math.min(at.y, b.height() - at.height - ui.dp(24)));
     if (on) windows.updateViewLayout(box, at);
@@ -323,10 +323,10 @@ final class ChatPanel implements ChatRow.Host {
     if (live) talk = s.view().assistant() != Chat.NOBODY;
     else if (!talk) wantsBar = false; // Its text is in view: it stays there when an assistant gets it.
     bar = wantsBar && talk;
-    boolean waited = waits;
+    int higher = screen.high();
     waits = screen.show(s);
     secure(hub.now != null && hub.now.screen != null);
-    if (on && (bar != was || bar && live != wasLive || waits != waited)) {
+    if (on && (bar != was || bar && live != wasLive || screen.high() != higher)) {
       resized = android.os.SystemClock.elapsedRealtime();
       placeAgain();
     }
@@ -357,6 +357,11 @@ final class ChatPanel implements ChatRow.Host {
       else if (i.sent == Chat.Sent.FAILED) has.append(" !").append(i.request);
     if (!had.contentEquals(has)) touch();
     had = has.toString();
+  }
+
+  /** So much higher it is for what waits in it, px: for the tests' pictures. */
+  int line() {
+    return screen.high();
   }
 
   /** What it looks like, for the tests' pictures. */

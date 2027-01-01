@@ -17,6 +17,10 @@ final class ScreenLine extends LinearLayout {
   private final Ui ui;
   private final ChatLook look;
   private final ChatHub hub;
+  private final LinearLayout line;
+  /** Why it ended by itself, or doesn't go: two lines, the whole width. */
+  private final TextView note;
+  private final int noteHigh;
   private String built = "";
   /** Send was tapped, and there are several it can go to: this one's. */
   private String choosing = "";
@@ -26,9 +30,23 @@ final class ScreenLine extends LinearLayout {
     ui = new Ui(c);
     this.look = look;
     hub = ChatHub.get(c);
-    setGravity(Gravity.CENTER_VERTICAL);
+    setOrientation(VERTICAL);
     setPadding(ui.dp(4), 0, 0, 0);
     setVisibility(GONE);
+    line = new LinearLayout(c);
+    line.setGravity(Gravity.CENTER_VERTICAL);
+    addView(line, new LayoutParams(-1, ui.dp(HIGH)));
+    note = ui.text("", 11.5f, look.muted());
+    note.setMaxLines(2);
+    note.setEllipsize(TextUtils.TruncateAt.END);
+    note.setIncludeFontPadding(false);
+    noteHigh = Math.round(note.getTextSize() * 2.6f);
+    addView(note, new LayoutParams(-1, noteHigh));
+  }
+
+  /** What it needs, px: 0 while there is none, more with a reason below it. */
+  int high() {
+    return getVisibility() == GONE ? 0 : ui.dp(HIGH) + (note.getVisibility() == GONE ? 0 : noteHigh);
   }
 
   /** Whether there is one. */
@@ -42,29 +60,23 @@ final class ScreenLine extends LinearLayout {
     String key = v.id + v.ms() + v.request() + sending + to + choosing + s.writing() + (s.live() && s.view().phase() != ChatSession.Phase.RECORDING);
     if (key.equals(built)) return true;
     built = key;
-    removeAllViews();
-    LinearLayout about = ui.vertical();
-    about.setGravity(Gravity.CENTER_VERTICAL);
+    line.removeAllViews();
     boolean ask = choosing.equals(v.id) && to.size() > 1 && !sending;
-    TextView what = ui.text(ask ? tr("Send to:") : ChatHub.screenLabel(v), 13.5f, look.text());
+    String label = ask ? tr("Send to:") : ChatHub.screenLabel(v);
+    int dot = ask ? -1 : label.lastIndexOf(" · ");
+    TextView what = new Label(getContext(), dot < 0 ? label : label.substring(0, dot), dot < 0 ? "" : label.substring(dot));
+    what.setTextSize(13.5f);
+    what.setTextColor(look.text());
     what.setTypeface(Ui.MEDIUM);
     what.setSingleLine(true);
-    what.setEllipsize(TextUtils.TruncateAt.END);
-    about.addView(what);
+    line.addView(what, new LayoutParams(0, -2, 1));
     String why = to.isEmpty() ? tr("No connected assistant takes screen recordings. It stays here.") : v.request().isEmpty() ? v.why() : tr("not sent");
-    if (!why.isEmpty() && !ask) {
-      TextView t = ui.text(why, 11.5f, look.muted());
-      t.setMaxLines(2);
-      t.setEllipsize(TextUtils.TruncateAt.END);
-      t.setLineSpacing(0, 0.92f);
-      t.setIncludeFontPadding(false);
-      about.addView(t);
-    }
-    addView(about, new LayoutParams(0, -2, 1));
+    note.setText(ChatView.sentence(why));
+    note.setVisibility(why.isEmpty() ? GONE : VISIBLE);
     if (sending) {
       TextView t = ui.text(tr("Sending…"), 13, look.muted());
       t.setPadding(ui.dp(8), 0, ui.dp(8), 0);
-      addView(t);
+      line.addView(t);
       return true;
     }
     if (ask) {
@@ -78,7 +90,7 @@ final class ScreenLine extends LinearLayout {
         x.setOnClickListener(y -> send(s.id(), a));
         LayoutParams l = new LayoutParams(ui.dp(40), ui.dp(36));
         l.leftMargin = ui.dp(8);
-        addView(x, l);
+        line.addView(x, l);
       }
       button(tr("Cancel"), false, x -> choose(""));
       return true;
@@ -107,12 +119,32 @@ final class ScreenLine extends LinearLayout {
     t.setTypeface(Ui.BOLD);
     t.setSingleLine(true);
     t.setGravity(Gravity.CENTER);
-    t.setPadding(ui.dp(14), 0, ui.dp(14), 0);
+    t.setPadding(ui.dp(13), 0, ui.dp(13), 0);
     t.setBackground(ui.shape(main ? ChatLook.YOU : look.soft(), main ? 0 : look.line(), 18));
     t.setOnClickListener(click);
     LayoutParams l = new LayoutParams(-2, ui.dp(36));
     l.leftMargin = ui.dp(8);
-    addView(t, l);
+    line.addView(t, l);
     return t;
+  }
+
+  /** Where it's narrow the words are cut off, never how long it is. */
+  @android.annotation.SuppressLint("AppCompatCustomView")
+  private static final class Label extends TextView {
+    private final String words, time;
+
+    Label(Context c, String words, String time) {
+      super(c);
+      this.words = words;
+      this.time = time;
+      setText(words + time);
+    }
+
+    @Override
+    protected void onMeasure(int wide, int high) {
+      String fits = TextUtils.ellipsize(words, getPaint(), MeasureSpec.getSize(wide) - getPaint().measureText(time) - 1, TextUtils.TruncateAt.END) + time;
+      if (!fits.contentEquals(getText())) setText(fits);
+      super.onMeasure(wide, high);
+    }
   }
 }

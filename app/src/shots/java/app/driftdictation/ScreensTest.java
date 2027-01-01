@@ -691,7 +691,7 @@ public class ScreensTest {
           ChatPanel p = new ChatPanel(app, hub);
           View w = p.look(s, false, bar);
           android.widget.FrameLayout under = new android.widget.FrameLayout(stage);
-          under.addView(w, new android.widget.FrameLayout.LayoutParams(Math.round(wide * 2.625f), Math.round(((bar ? 52 : 158) + (x.equals("button") || x.equals("going") ? 0 : ScreenLine.HIGH)) * 2.625f)));
+          under.addView(w, new android.widget.FrameLayout.LayoutParams(Math.round(wide * 2.625f), Math.round((bar ? 52 : 158) * 2.625f) + p.line()));
           stage.setContentView(under);
           idle(700);
           if (x.equals("choose")) {
@@ -703,6 +703,33 @@ public class ScreensTest {
         }
       hub.now = null;
     }
+    // Full screen, after Stop, and where it stands in the history.
+    String id = "10000000-0000-4000-8000-000000000041";
+    ScreenVideo.deleteAll(app);
+    ScreenVideo v = ScreenVideo.create(app, id, 0, System.currentTimeMillis());
+    v.began(0);
+    java.nio.file.Files.write(v.pictures().toPath(), new byte[2]);
+    java.nio.file.Files.write(v.list().toPath(), ScreenVideo.entry(0, 2, 1));
+    v.over("", 72_000);
+    Chat c = new Chat();
+    said(c, "How long do I boil eggs so the yolk stays soft?", 0, "a");
+    made(c, 0, "a", "", "About six minutes from the moment the water boils, seven for large eggs.").heard = Chat.HEARD;
+    Chat.Item i = said(c, "Here, this order: the price in the second line is the old one.", Chat.NOBODY, "");
+    i.video = v.id;
+    i.kept = true;
+    HistoryEntry e = HistoryEntry.create(id, "m", 84);
+    e.json.put("created", System.currentTimeMillis()).put("chat", c.json()).put("text", c.text(Chat::english)).put("status", "complete");
+    try (HistoryStore h = new HistoryStore(app)) {
+      h.save(e);
+    }
+    ChatActivity a = Robolectric.buildActivity(ChatActivity.class, ChatActivity.open(app, id)).setup().get();
+    MainActivity m = main();
+    for (int n = 0; n < 10; n++) {
+      Thread.sleep(30);
+      idle(100);
+    }
+    shoot(a.getWindow().getDecorView(), name + "whole");
+    shoot(m.getWindow().getDecorView(), name + "home");
     ScreenVideo.deleteAll(app);
   }
 
