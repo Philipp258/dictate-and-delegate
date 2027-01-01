@@ -18,7 +18,6 @@
     <string name="t_035b4948" formatted="false">Woorden die nog niet verstuurd waren, konden ook niet worden opgeslagen.</string>
     <string name="t_03748cab" formatted="false">Het model is overbelast of beperkt verzoeken (%1$s).</string>
     <string name="t_039fff92" formatted="false">hij is niet ondertekend met de sleutel van deze app</string>
-    <string name="t_03a46a38" formatted="false">Android staat het niet toe. Zet de toegankelijkheidstoestemming van de app uit en weer aan</string>
     <string name="t_03ad407d" formatted="false">De opslag is bijna vol.</string>
     <string name="t_03ba1dfb" formatted="false">Tegoed over bij Vercel: %1$s</string>
     <string name="t_03c09783" formatted="false">geen sleutel om te vertalen</string>
@@ -856,7 +855,6 @@
     <string name="t_dfc12e95" formatted="false">geen antwoord</string>
     <string name="t_e007d492" formatted="false">Het logboek openen</string>
     <string name="t_e0b75585" formatted="false">Heeft een nieuwe link nodig</string>
-    <string name="t_e0c84d64" formatted="false">deze app staat geen screenshots toe</string>
     <string name="t_e11ab899" formatted="false">OpenRouter heeft voor live-tekst ongeveer $ 1 vrij tegoed nodig.</string>
     <string name="t_e16301de" formatted="false">Anthropic · %1$s</string>
     <string name="t_e19165b0" formatted="false">Ik heb een account</string>
@@ -878,7 +876,6 @@
     <string name="t_e5322398" formatted="false">Een opname die niet is opgeschreven, of een bericht dat je assistent niet heeft bereikt.</string>
     <string name="t_e534f035" formatted="false">Code &amp; tech</string>
     <string name="t_e53d6024" formatted="false">verzenden</string>
-    <string name="t_e5b0e7ad" formatted="false">Geen screenshot: de toegankelijkheidstoestemming is nodig. Tik om die te geven.</string>
     <string name="t_e613edc6" formatted="false">Deze uitnodigingscode is al gebruikt. Log in met je naam en wachtwoord, of vraag om een nieuwe code.</string>
     <string name="t_e644f214" formatted="false">Chat met %1$s</string>
     <string name="t_e6483b67" formatted="false">je hebt hem gestopt</string>

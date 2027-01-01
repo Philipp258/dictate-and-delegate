@@ -18,7 +18,6 @@
     <string name="t_035b4948" formatted="false">Palavras que ainda não tinham sido enviadas também não puderam ser guardadas.</string>
     <string name="t_03748cab" formatted="false">O modelo está ocupado ou limitado (%1$s).</string>
     <string name="t_039fff92" formatted="false">não está assinada com a chave desta app</string>
-    <string name="t_03a46a38" formatted="false">O Android não o permite. Desliga e volta a ligar a permissão de acessibilidade da app</string>
     <string name="t_03ad407d" formatted="false">O armazenamento está quase cheio.</string>
     <string name="t_03ba1dfb" formatted="false">Crédito restante na Vercel: %1$s</string>
     <string name="t_03c09783" formatted="false">sem chave para traduzir</string>
@@ -860,7 +859,6 @@
     <string name="t_dfc12e95" formatted="false">sem resposta</string>
     <string name="t_e007d492" formatted="false">Abrir o registo</string>
     <string name="t_e0b75585" formatted="false">Precisa de um link novo</string>
-    <string name="t_e0c84d64" formatted="false">esta app não permite capturas de ecrã</string>
     <string name="t_e11ab899" formatted="false">O OpenRouter precisa de cerca de US$ 1 de crédito livre para o texto ao vivo.</string>
     <string name="t_e16301de" formatted="false">Anthropic · %1$s</string>
     <string name="t_e19165b0" formatted="false">Tenho uma conta</string>
@@ -882,7 +880,6 @@
     <string name="t_e5322398" formatted="false">Uma gravação que não foi escrita, ou uma mensagem que não chegou ao teu assistente.</string>
     <string name="t_e534f035" formatted="false">Código e tecnologia</string>
     <string name="t_e53d6024" formatted="false">a enviar</string>
-    <string name="t_e5b0e7ad" formatted="false">Sem captura: precisa da permissão de acessibilidade. Toca para a permitir.</string>
     <string name="t_e613edc6" formatted="false">Este código de convite já foi usado. Inicia sessão com o teu nome e palavra-passe ou pede um novo código.</string>
     <string name="t_e644f214" formatted="false">Chat com %1$s</string>
     <string name="t_e6483b67" formatted="false">paraste-a</string>

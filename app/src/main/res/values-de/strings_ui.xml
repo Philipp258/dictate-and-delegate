@@ -18,7 +18,6 @@
     <string name="t_035b4948" formatted="false">Worte, die noch nicht gesendet waren, konnten auch nicht gespeichert werden.</string>
     <string name="t_03748cab" formatted="false">Das Modell ist ausgelastet oder begrenzt gerade Anfragen (%1$s).</string>
     <string name="t_039fff92" formatted="false">es ist nicht mit dem Schlüssel dieser App signiert</string>
-    <string name="t_03a46a38" formatted="false">Android erlaubt es nicht. Schalte die Bedienungshilfe der App aus und wieder ein</string>
     <string name="t_03ad407d" formatted="false">Der Speicher ist fast voll.</string>
     <string name="t_03ba1dfb" formatted="false">Guthaben bei Vercel: %1$s</string>
     <string name="t_03c09783" formatted="false">kein Schlüssel zum Übersetzen</string>
@@ -856,7 +855,6 @@
     <string name="t_dfc12e95" formatted="false">keine Antwort</string>
     <string name="t_e007d492" formatted="false">Das Protokoll öffnen</string>
     <string name="t_e0b75585" formatted="false">Braucht einen neuen Link</string>
-    <string name="t_e0c84d64" formatted="false">diese App erlaubt keine Screenshots</string>
     <string name="t_e11ab899" formatted="false">OpenRouter braucht für Live-Text etwa 1 $ freies Guthaben.</string>
     <string name="t_e16301de" formatted="false">Anthropic · %1$s</string>
     <string name="t_e19165b0" formatted="false">Ich habe ein Konto</string>
@@ -878,7 +876,6 @@
     <string name="t_e5322398" formatted="false">Eine Aufnahme, die nicht aufgeschrieben wurde, oder eine Nachricht, die deinen Assistenten nicht erreicht hat.</string>
     <string name="t_e534f035" formatted="false">Code &amp; Tech</string>
     <string name="t_e53d6024" formatted="false">wird gesendet</string>
-    <string name="t_e5b0e7ad" formatted="false">Kein Screenshot: Dafür braucht es die Bedienungshilfe. Tippe, um sie zu erlauben.</string>
     <string name="t_e613edc6" formatted="false">Dieser Einladungscode wurde bereits verwendet. Melde dich mit Name und Passwort an oder bitte um einen neuen Code.</string>
     <string name="t_e644f214" formatted="false">Chat mit %1$s</string>
     <string name="t_e6483b67" formatted="false">du hast sie gestoppt</string>

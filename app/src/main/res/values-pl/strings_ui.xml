@@ -18,7 +18,6 @@
     <string name="t_035b4948" formatted="false">Słów, które nie zostały jeszcze wysłane, też nie udało się zapisać.</string>
     <string name="t_03748cab" formatted="false">Model jest zajęty lub ogranicza liczbę żądań (%1$s).</string>
     <string name="t_039fff92" formatted="false">nie jest podpisana kluczem tej aplikacji</string>
-    <string name="t_03a46a38" formatted="false">Android na to nie pozwala. Wyłącz i ponownie włącz uprawnienie ułatwień dostępu aplikacji</string>
     <string name="t_03ad407d" formatted="false">Pamięć jest prawie pełna.</string>
     <string name="t_03ba1dfb" formatted="false">Pozostałe środki w Vercel: %1$s</string>
     <string name="t_03c09783" formatted="false">brak klucza do tłumaczenia</string>
@@ -864,7 +863,6 @@
     <string name="t_dfc12e95" formatted="false">brak odpowiedzi</string>
     <string name="t_e007d492" formatted="false">Otwórz dziennik</string>
     <string name="t_e0b75585" formatted="false">Potrzebuje nowego linku</string>
-    <string name="t_e0c84d64" formatted="false">ta aplikacja nie pozwala na zrzuty ekranu</string>
     <string name="t_e11ab899" formatted="false">OpenRouter potrzebuje około 1 $ wolnych środków na tekst na żywo.</string>
     <string name="t_e16301de" formatted="false">Anthropic · %1$s</string>
     <string name="t_e19165b0" formatted="false">Mam konto</string>
@@ -886,7 +884,6 @@
     <string name="t_e5322398" formatted="false">Nagranie, które nie zostało zapisane, albo wiadomość, która nie dotarła do asystenta.</string>
     <string name="t_e534f035" formatted="false">Kod i technologie</string>
     <string name="t_e53d6024" formatted="false">wysyłanie</string>
-    <string name="t_e5b0e7ad" formatted="false">Brak zrzutu: potrzebne jest uprawnienie ułatwień dostępu. Dotknij, aby je przyznać.</string>
     <string name="t_e613edc6" formatted="false">Ten kod zaproszenia został już użyty. Zaloguj się swoją nazwą i hasłem lub poproś o nowy kod.</string>
     <string name="t_e644f214" formatted="false">Czat: %1$s</string>
     <string name="t_e6483b67" formatted="false">zatrzymałeś je</string>

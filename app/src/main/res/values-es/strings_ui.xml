@@ -18,7 +18,6 @@
     <string name="t_035b4948" formatted="false">Tampoco se pudieron guardar palabras que aún no se habían enviado.</string>
     <string name="t_03748cab" formatted="false">El modelo está ocupado o limitado (%1$s).</string>
     <string name="t_039fff92" formatted="false">no está firmada con la clave de esta app</string>
-    <string name="t_03a46a38" formatted="false">Android no lo permite. Desactiva y vuelve a activar el permiso de accesibilidad de la aplicación</string>
     <string name="t_03ad407d" formatted="false">El almacenamiento está casi lleno.</string>
     <string name="t_03ba1dfb" formatted="false">Crédito restante en Vercel: %1$s</string>
     <string name="t_03c09783" formatted="false">no hay clave para traducir</string>
@@ -860,7 +859,6 @@
     <string name="t_dfc12e95" formatted="false">sin respuesta</string>
     <string name="t_e007d492" formatted="false">Abrir el registro</string>
     <string name="t_e0b75585" formatted="false">Necesita un enlace nuevo</string>
-    <string name="t_e0c84d64" formatted="false">esta aplicación no permite capturas de pantalla</string>
     <string name="t_e11ab899" formatted="false">OpenRouter necesita alrededor de 1 $ de crédito libre para el texto en directo.</string>
     <string name="t_e16301de" formatted="false">Anthropic · %1$s</string>
     <string name="t_e19165b0" formatted="false">Tengo una cuenta</string>
@@ -882,7 +880,6 @@
     <string name="t_e5322398" formatted="false">Una grabación que no se escribió, o un mensaje que no llegó a tu asistente.</string>
     <string name="t_e534f035" formatted="false">Código y tecnología</string>
     <string name="t_e53d6024" formatted="false">enviando</string>
-    <string name="t_e5b0e7ad" formatted="false">Sin captura: necesita el permiso de accesibilidad. Toca para permitirlo.</string>
     <string name="t_e613edc6" formatted="false">Este código de invitación ya se usó. Inicia sesión con tu nombre y contraseña, o pide un código nuevo.</string>
     <string name="t_e644f214" formatted="false">Chat con %1$s</string>
     <string name="t_e6483b67" formatted="false">la detuviste</string>

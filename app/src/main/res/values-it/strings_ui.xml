@@ -18,7 +18,6 @@
     <string name="t_035b4948" formatted="false">Anche parole non ancora inviate non sono state salvate.</string>
     <string name="t_03748cab" formatted="false">Il modello è occupato o limitato (%1$s).</string>
     <string name="t_039fff92" formatted="false">non è firmata con la chiave di questa app</string>
-    <string name="t_03a46a38" formatted="false">Android non lo consente. Disattiva e riattiva il permesso di accessibilità dell\'app</string>
     <string name="t_03ad407d" formatted="false">La memoria è quasi piena.</string>
     <string name="t_03ba1dfb" formatted="false">Credito rimasto su Vercel: %1$s</string>
     <string name="t_03c09783" formatted="false">nessuna chiave per tradurre</string>
@@ -860,7 +859,6 @@
     <string name="t_dfc12e95" formatted="false">nessuna risposta</string>
     <string name="t_e007d492" formatted="false">Apri il registro</string>
     <string name="t_e0b75585" formatted="false">Ha bisogno di un nuovo link</string>
-    <string name="t_e0c84d64" formatted="false">questa app non consente screenshot</string>
     <string name="t_e11ab899" formatted="false">OpenRouter richiede circa 1 $ di credito libero per il testo dal vivo.</string>
     <string name="t_e16301de" formatted="false">Anthropic · %1$s</string>
     <string name="t_e19165b0" formatted="false">Ho un account</string>
@@ -882,7 +880,6 @@
     <string name="t_e5322398" formatted="false">Una registrazione non trascritta, o un messaggio che non ha raggiunto il tuo assistente.</string>
     <string name="t_e534f035" formatted="false">Codice e tech</string>
     <string name="t_e53d6024" formatted="false">invio</string>
-    <string name="t_e5b0e7ad" formatted="false">Nessuno screenshot: serve il permesso di accessibilità. Tocca per consentirlo.</string>
     <string name="t_e613edc6" formatted="false">Codice d\'invito già usato. Accedi con nome e password o chiedi un nuovo codice.</string>
     <string name="t_e644f214" formatted="false">Chat con %1$s</string>
     <string name="t_e6483b67" formatted="false">l\'hai fermata</string>
