@@ -254,3 +254,30 @@ test('afterTheMomentTheBarIsDrawnAnewAlsoAfterStop', (t) => {
   t.mock.timers.tick(6050);
   assert.equal(drawn, 'Ada answered. Show it');
 });
+
+test('theCameraTakesOnePerClickAndWhatBecameOfItLeadsToTheList', () => {
+  for (const asBar of [true, false]) {
+    const { b, s } = board({ asBar });
+    let taken = 0;
+    const waiting = [];
+    Object.assign(b.shell, { screenshot: () => taken++, attached: () => waiting });
+    const camera = () => b.state().row.find((x) => x.act === 'screenshot');
+    assert.equal(camera().k, 'round');
+    b.act('screenshot');
+    assert.equal(taken, 1);
+    waiting.push({ id: 'f', name: 'Screenshot 1' });
+    b.say('Screenshot added', false, 'attach');
+    assert.equal(camera().text, '1');
+    const line = asBar ? state(b) : b.state().line;
+    assert.deepEqual([line.text, line.act], ['Screenshot added', 'attach']);
+    b.act('attach');
+    assert.equal(b.state().bar, false, 'the list stands where the text is');
+    assert.equal(b.state().picker.choices[0].act, 'detach');
+    b.hub.emit('told', { id: 'another', text: 'Not this one' });
+    assert.equal(b.message.text, 'Screenshot added');
+    b.hub.emit('told', { id: 'a', text: "It didn't get through" });
+    assert.equal(b.message.bad, true);
+    s.view = null;
+    assert.equal(camera(), undefined, 'only while it records');
+  }
+});

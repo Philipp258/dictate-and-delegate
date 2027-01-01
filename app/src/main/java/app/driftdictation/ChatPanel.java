@@ -73,6 +73,9 @@ final class ChatPanel implements ChatRow.Host {
   private long resized = -SETTLE_MS;
   private String message = "", of = "";
   private boolean messageBad;
+  /** Where a tap on it leads; null where it always does. */
+  private Runnable messageTap;
+  private boolean shooting;
   /** The answer you tapped "new" for. */
   private int peek;
   /** What has come so far (answers, the final text): something new counts like a touch. */
@@ -321,6 +324,8 @@ final class ChatPanel implements ChatRow.Host {
       }
     }
     news(s);
+    String told = hub.told(id);
+    if (!told.isEmpty()) say(told, true, this::attach);
     fill(s);
     if (inserting && !s.writing()) insertNow(s);
     main.removeCallbacks(idle);
@@ -369,7 +374,7 @@ final class ChatPanel implements ChatRow.Host {
     if (wrong.isEmpty() && s.writing() && !s.waits().isEmpty()) wrong = tr("Trying again: %1$s", s.waits());
     if (!wrong.isEmpty())
       // Where there is nothing to try again a tap on the bar brings the text back, not the whole app over what you look at.
-      return new ChatPlaces.Line(wrong, message.isEmpty() || messageBad ? look.bad() : ChatLook.TRANSLATION, bar && !s.again() ? null : () -> {
+      return new ChatPlaces.Line(wrong, message.isEmpty() || messageBad ? look.bad() : ChatLook.TRANSLATION, !message.isEmpty() && messageTap != null ? messageTap : bar && !s.again() ? null : () -> {
         again();
         if (s.again() && s.live()) hub.now.session.again();
         else if (s.again()) hub.finalAgain(s.id());
@@ -641,6 +646,61 @@ final class ChatPanel implements ChatRow.Host {
     context.startActivity(new Intent(context, AttachActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
   }
 
+  /** The window is out of the way for this long before the picture is taken: two frames, also on a slow phone. */
+  private static final long AWAY_MS = 120;
+
+  @Override
+  public void screenshot() {
+    if (shooting) return; // The window isn't to be seen then, so nobody taps it on purpose.
+    TalkAccessibility a = TalkAccessibility.instance;
+    if (a == null) {
+      say(tr("No screenshot: it needs the Accessibility permission. Tap to allow it."), true, () -> context.startActivity(new Intent(context, MainActivity.class).putExtra("open", "setup").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP)));
+      return;
+    }
+    shooting = true;
+    touch();
+    Attachments.Taking t = Attachments.taking();
+    String name = "Screenshot " + new java.text.SimpleDateFormat("HH-mm-ss", java.util.Locale.ROOT).format(new java.util.Date());
+    box.setAlpha(0);
+    main.postDelayed(
+        () ->
+            a.screenshot(
+                (picture, why) -> {
+                  box.setAlpha(1);
+                  shooting = false;
+                  if (picture == null) {
+                    Attachments.end(t);
+                    notTaken(why);
+                    return;
+                  }
+                  INSERTER.execute(
+                      () -> {
+                        String failed = "";
+                        boolean along = true;
+                        try {
+                          along = new Attachments(context).taken(t, name, picture);
+                        } catch (Exception | OutOfMemoryError ex) {
+                          failed = ex instanceof Exception e ? DictationService.friendly(e) : String.valueOf(ex);
+                        } finally {
+                          Attachments.end(t);
+                        }
+                        String wrong = failed;
+                        boolean late = !along;
+                        main.post(
+                            () -> {
+                              if (!wrong.isEmpty()) notTaken(wrong);
+                              else say(late ? tr("The screenshot came too late for your message. It goes along with the next one.") : tr("Screenshot added. Tap to see or remove it"), late, this::attach);
+                            });
+                      });
+                }),
+        AWAY_MS);
+  }
+
+  private void notTaken(String why) {
+    hub.log("screenshot: not taken: " + why);
+    say(tr("No screenshot: %1$s.", why.replaceFirst("\\.$", "")), true);
+  }
+
   @Override
   public void more() {
     ChatHub.Shown s = hub.of(of);
@@ -735,7 +795,12 @@ final class ChatPanel implements ChatRow.Host {
   }
 
   private void say(String text, boolean bad) {
+    say(text, bad, null);
+  }
+
+  private void say(String text, boolean bad, Runnable tap) {
     touch();
+    messageTap = tap;
     message = text;
     messageBad = bad;
     main.postDelayed(

@@ -102,6 +102,37 @@ test('whatIsAttachedGoesAlong', async (t) => {
   assert.match(s.of('said')[1].parts[0].text, /couldn't be passed on: c\.xyz \(HTTP 415\)/);
 });
 
+test('aPictureThatDoesntGetThroughHoldsBackNoWords', async (t) => {
+  const s = await server(t), ctx = app(t, { hub: hub() });
+  await links.connect(ctx, 0, s.link());
+  const l = links.need(ctx, 0), up = l.client.upload, lost = [];
+  const picture = (name) => ({ kind: 'image', name, type: 'image/jpeg', bytes: Buffer.from('JPG'), file: null });
+  let tries = 0;
+  l.client.upload = async () => {
+    tries++;
+    throw Object.assign(new Error('broken off'), { code: 'ECONNRESET' });
+  };
+  await l.turn(CHAT + '-2', '', 'Look', Date.now(), [], [], [], [picture('Screenshot 1'), picture('Screenshot 2')], (names) => lost.push(...names));
+  assert.equal(s.of('said')[0].text, 'Look');
+  assert.deepEqual(s.of('said')[0].files || [], []);
+  assert.match(JSON.stringify(s.of('said')[0].parts), /Screenshot 1 \(the upload failed\).*Screenshot 2/);
+  assert.deepEqual(lost, ['Screenshot 1', 'Screenshot 2']);
+  assert.equal(tries, 2, 'once more for the first, none for the one behind it');
+  // Broken off once: it goes at the second try.
+  l.client.upload = async (...a) => {
+    l.client.upload = up;
+    throw Object.assign(new Error('broken off'), { code: 'ECONNRESET' });
+  };
+  await l.turn(CHAT + '-3', '', 'Again', Date.now(), [], [], [], [picture('Screenshot 3')], (names) => lost.push(...names));
+  assert.deepEqual(s.of('said')[1].files.map((f) => f.name), ['Screenshot 3']);
+  assert.equal(lost.length, 2);
+  // What isn't a picture is the message itself (a recording's sound): as before.
+  l.client.upload = async () => {
+    throw new Error('broken off');
+  };
+  await assert.rejects(l.turn(CHAT + '-4', '', 'Sound', Date.now(), [], [], [], [{ kind: 'file', name: 'a.flac', type: 'audio/flac', bytes: Buffer.from('X') }]), /broken off/);
+});
+
 test('aCallTellsWhatYouDidntHear', async (t) => {
   const s = await server(t), ctx = app(t, { hub: hub() });
   await links.connect(ctx, 0, s.link());

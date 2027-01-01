@@ -13,7 +13,7 @@
 //   replace(old, text, opts) → as insert(), or null: it isn't there any more (insert at the cursor instead)
 //   focus         mine(), giveBack(hide): the app you were typing in has the keyboard again
 //   floating      options for the small window's BrowserWindow, prepare(win) → what was done
-//   permissions() → { microphone, accessibility, systemSound }: 'granted' | 'denied' | 'not-determined' | 'unknown'
+//   permissions() → { microphone, accessibility, systemSound, screen (Mac only: for screenshots) }: 'granted' | 'denied' | 'not-determined' | 'unknown'
 //   askMicrophone(), askInsert(), openSettings(kind)
 //   systemSound() → { ok, why, … } what the audio window has to do (main/audio-bridge.js)
 //   vault(dir, opts) → the keys (get, set, …); vault.how() says how they are kept

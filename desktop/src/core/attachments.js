@@ -11,13 +11,17 @@ const { tr } = require('./util');
 
 const MAX_FILE = 10_000_000;
 const MAX_TEXT = 60_000;
-const MAX_ITEMS = 6;
+const MAX_ITEMS = 12;
 const WEEK = 7 * 86_400_000;
 
 /** What Android scales images to before its JPEG (85 %); a toJpeg on the Mac should do the same. */
 const IMAGE_MAX_WIDTH = 1600;
 const IMAGE_MAX_HEIGHT = 8000;
 const JPEG_QUALITY = 85;
+/** A computer's screen is wide and its letters small: a screenshot of it keeps more. */
+const SCREEN_MAX_WIDTH = 2400;
+/** A message waits this long for a screenshot that is being taken; it goes without one that takes longer. */
+const TAKING_MS = 4_000;
 
 const IMAGE_TYPES = {
   '.jpg': 'image/jpeg',
@@ -100,6 +104,8 @@ class Attachments {
     this.dir = dir;
     this.toJpeg = toJpeg;
     this.clock = clock;
+    /** Screenshots being taken: { note, over, ended }. */
+    this.takes = new Set();
   }
 
   folder(note) {
@@ -157,6 +163,80 @@ class Attachments {
     else this.add('file', name, data, '.txt');
   }
 
+  /** A picture that is no file. */
+  async addImage(name, data) {
+    this.add('image', name, await this.jpeg(data), '.jpg', 'image/jpeg');
+  }
+
+  async jpeg(data, maxWidth) {
+    let jpeg;
+    try {
+      jpeg = this.toJpeg ? await this.toJpeg(data, maxWidth) : data;
+    } catch (ex) {
+      throw new Error(tr('Could not read this image.'), { cause: ex });
+    }
+    if (!jpeg || jpeg.length === 0) throw new Error(tr('Could not read this image.'));
+    return Buffer.from(jpeg);
+  }
+
+  // ---------------------------------------------------------------- screenshots
+
+  /** One is being taken: it belongs to what is said when it was asked for, also when that goes before it is there. */
+  taking() {
+    const t = { note: 'pending', over: false };
+    t.ended = new Promise((resolve) => (t.end = resolve));
+    this.takes.add(t);
+    return t;
+  }
+
+  /** It is there. False: what it was for has gone without it, so it waits for what is sent next. */
+  async taken(t, name, data) {
+    const jpeg = await this.jpeg(data, SCREEN_MAX_WIDTH);
+    this.add('image', name, jpeg, '.jpg', 'image/jpeg', t.note);
+    return !t.over;
+  }
+
+  /** Taken or not: nobody waits for it any more. */
+  end(t) {
+    this.takes.delete(t);
+    t.end();
+  }
+
+  /** Before a message goes: until the screenshots that belong to it are there. */
+  async settled(note, ms = TAKING_MS) {
+    const mine = [...this.takes].filter((t) => t.note === note);
+    if (!mine.length) return;
+    let timer;
+    await Promise.race([Promise.all(mine.map((t) => t.ended)), new Promise((resolve) => (timer = setTimeout(resolve, ms)))]);
+    clearTimeout(timer);
+    for (const t of mine) if (this.takes.has(t) && t.note === note) Object.assign(t, { note: 'pending', over: true });
+  }
+
+  /**
+   * These pictures of a message didn't get through: its chat says so. again: they go along with what is
+   * said next. Returns whether they do.
+   */
+  lost(note, names, again) {
+    try {
+      let all = again;
+      const items = this.of(note);
+      for (const i of items) {
+        if (i.kind !== 'image' || !names.includes(i.name)) continue;
+        i.lost = true;
+        if (again)
+          try {
+            this.add('image', i.name, fs.readFileSync(path.join(this.folder(note), path.basename(i.file))), path.extname(i.file), imageType(i));
+          } catch {
+            all = false;
+          }
+      }
+      write(this.folder(note), items);
+      return all;
+    } catch {
+      return false;
+    }
+  }
+
   remove(item) {
     const f = this.folder('pending');
     const list = read(f).filter((i) => i.file !== item.file);
@@ -173,6 +253,7 @@ class Attachments {
    * Returns how many it has now.
    */
   claimPending(note) {
+    for (const t of this.takes) if (t.note === 'pending') t.note = note;
     const from = this.folder('pending'), to = this.folder(note);
     const more = read(from), all = read(to);
     if (!more.length) return all.length;
@@ -327,9 +408,9 @@ class Attachments {
    * Adds bytes to the pending attachments (also for tests). mime: images kept unconverted carry
    * their type (a Mac-only field; Android's images are always JPEG).
    */
-  add(kind, name, data, suffix, mime) {
+  add(kind, name, data, suffix, mime, note = 'pending') {
     if (data.length > MAX_FILE) throw new Error(tr('This file is too large (at most 10 MB).'));
-    const f = this.folder('pending');
+    const f = this.folder(note);
     const list = read(f);
     if (list.length >= MAX_ITEMS) throw new Error(tr('At most %1$d attachments at once.', MAX_ITEMS));
     fs.mkdirSync(f, { recursive: true });
@@ -358,6 +439,7 @@ function read(folder) {
         size: Number(o.size) || 0,
       };
       if (o.mime) item.mime = String(o.mime);
+      if (o.lost) item.lost = true;
       return item;
     });
   } catch {
@@ -377,6 +459,7 @@ module.exports = {
   MAX_FILE,
   MAX_TEXT,
   MAX_ITEMS,
+  TAKING_MS,
   WEEK,
   IMAGE_MAX_WIDTH,
   IMAGE_MAX_HEIGHT,

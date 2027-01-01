@@ -1,4 +1,4 @@
 <resources>
     <string name="accessibility_summary">Insertar en el cursor, empezar con una tecla de volumen</string>
-    <string name="accessibility_description">Dictate &amp; Delegate lo usa solo para poner tu texto en el cursor al tocar Insertar y para notar cuándo mantienes pulsada la tecla de volumen elegida para empezar o terminar un dictado. No pide eventos de accesibilidad ni lee nada de tu pantalla: busca el campo de texto en el que escribes solo cuando tocas Insertar. Dictate &amp; Delegate es de código abierto.</string>
+    <string name="accessibility_description">Dictate &amp; Delegate lo usa solo para poner tu texto en el cursor al tocar Insertar, para notar cuándo mantienes pulsada la tecla de volumen elegida para empezar o terminar un dictado y para hacer una captura de pantalla al tocar la cámara. No pide eventos de accesibilidad ni vigila tu pantalla: busca el campo de texto en el que escribes solo cuando tocas Insertar. Dictate &amp; Delegate es de código abierto.</string>
 </resources>

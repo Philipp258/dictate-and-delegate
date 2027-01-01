@@ -30,18 +30,24 @@ import org.json.JSONObject;
  */
 final class Attachments {
   /** One attachment: "text", "image", "pdf" or "file" (read as text); path inside the folder. */
-  record Item(String kind, String name, String file, long size) {
+  record Item(String kind, String name, String file, long size, boolean lost) {
+    Item(String kind, String name, String file, long size) {
+      this(kind, name, file, size, false);
+    }
+
+    /** lost: the message went, this didn't get through with it. */
     JSONObject json() throws Exception {
-      return new JSONObject().put("kind", kind).put("name", name).put("file", file).put("size", size);
+      JSONObject o = new JSONObject().put("kind", kind).put("name", name).put("file", file).put("size", size);
+      return lost ? o.put("lost", true) : o;
     }
 
     static Item of(JSONObject o) {
-      return new Item(o.optString("kind"), o.optString("name"), o.optString("file"), o.optLong("size"));
+      return new Item(o.optString("kind"), o.optString("name"), o.optString("file"), o.optLong("size"), o.optBoolean("lost"));
     }
   }
 
   static final long MAX_FILE = 10_000_000, MAX_TEXT = 60_000;
-  static final int MAX_ITEMS = 6;
+  static final int MAX_ITEMS = 12;
 
   private final Context context;
 
@@ -93,6 +99,102 @@ final class Attachments {
     else add("file", name, data, ".txt");
   }
 
+  // ------------------------------------------------------------------ screenshots
+
+  /** A screenshot being taken: it belongs to what is said when it was asked for, also when that goes before it is there. */
+  static final class Taking {
+    private String note = PENDING;
+    private boolean over;
+  }
+
+  private static final String PENDING = "pending";
+  private static final List<Taking> TAKING = new ArrayList<>();
+  /** A message waits this long for a screenshot that is being taken; it goes without one that takes longer. */
+  static final long TAKING_MS = 4_000;
+
+  static Taking taking() {
+    Taking t = new Taking();
+    synchronized (Attachments.class) {
+      TAKING.add(t);
+    }
+    return t;
+  }
+
+  /** It is there. False: what it was for has gone without it, so it waits for what is sent next. */
+  boolean taken(Taking t, String name, Bitmap picture) throws Exception {
+    byte[] data = jpeg(picture);
+    synchronized (Attachments.class) {
+      put(t.note, "image", name, data, ".jpg");
+      return !t.over;
+    }
+  }
+
+  /** Taken or not: nobody waits for it any more. */
+  static void end(Taking t) {
+    synchronized (Attachments.class) {
+      TAKING.remove(t);
+      Attachments.class.notifyAll();
+    }
+  }
+
+  /** What is being taken now belongs to this message. */
+  static void claimTaking(String note) {
+    synchronized (Attachments.class) {
+      for (Taking t : TAKING) if (t.note.equals(PENDING)) t.note = note;
+    }
+  }
+
+  /** Before a message goes: until the screenshots that belong to it are there. */
+  static void await(String note, long ms) {
+    long end = System.nanoTime() + ms * 1_000_000;
+    synchronized (Attachments.class) {
+      while (TAKING.stream().anyMatch(t -> t.note.equals(note))) {
+        long left = (end - System.nanoTime()) / 1_000_000;
+        if (left <= 0) {
+          for (Taking t : TAKING)
+            if (t.note.equals(note)) {
+              t.note = PENDING;
+              t.over = true;
+            }
+          return;
+        }
+        try {
+          Attachments.class.wait(left);
+        } catch (InterruptedException ex) {
+          Thread.currentThread().interrupt();
+          return;
+        }
+      }
+    }
+  }
+
+  /**
+   * These pictures of a message didn't get through: its chat says so. again: they go along with what is
+   * said next. Returns whether they do.
+   */
+  boolean lost(String note, List<String> names, boolean again) {
+    synchronized (Attachments.class) {
+      try {
+        List<Item> all = read(folder(note)), marked = new ArrayList<>();
+        boolean all2 = true;
+        for (Item i : all) {
+          boolean gone = i.kind().equals("image") && names.contains(i.name());
+          marked.add(gone ? new Item(i.kind(), i.name(), i.file(), i.size(), true) : i);
+          if (gone && again)
+            try {
+              put(PENDING, i.kind(), i.name(), Files.readAllBytes(new File(folder(note), i.file()).toPath()), ".jpg");
+            } catch (Exception ex) {
+              all2 = false;
+            }
+        }
+        write(folder(note), marked);
+        return again && all2;
+      } catch (Exception ex) {
+        return false;
+      }
+    }
+  }
+
   void remove(Item item) throws Exception {
     synchronized (Attachments.class) {
       File f = folder("pending");
@@ -110,6 +212,7 @@ final class Attachments {
   /** The finished dictation keeps what was attached while it was recorded, beside what it had already. */
   void claimPending(String note) {
     synchronized (Attachments.class) {
+      claimTaking(note);
       root().mkdirs();
       try {
         claim(folder("pending"), folder(note));
@@ -292,12 +395,12 @@ final class Attachments {
   void add(String kind, String name, byte[] data, String suffix) throws Exception {
     if (data.length > MAX_FILE) throw new IOException(tr("This file is too large (at most 10 MB)."));
     synchronized (Attachments.class) { // Not while a message takes along what waits.
-      put(kind, name, data, suffix);
+      put(PENDING, kind, name, data, suffix);
     }
   }
 
-  private void put(String kind, String name, byte[] data, String suffix) throws Exception {
-    File f = folder("pending");
+  private void put(String note, String kind, String name, byte[] data, String suffix) throws Exception {
+    File f = folder(note);
     List<Item> list = read(f);
     if (list.size() >= MAX_ITEMS) throw new IOException(tr("At most %1$d attachments at once.", MAX_ITEMS));
     f.mkdirs();
@@ -320,6 +423,10 @@ final class Attachments {
     options.inSampleSize = scale;
     Bitmap bitmap = BitmapFactory.decodeByteArray(data, 0, data.length, options);
     if (bitmap == null) throw new IOException(tr("Could not read this image."));
+    return jpeg(bitmap);
+  }
+
+  private static byte[] jpeg(Bitmap bitmap) {
     float f = Math.min(1f, Math.min(1600f / bitmap.getWidth(), 8000f / bitmap.getHeight()));
     if (f < 1f)
       bitmap =

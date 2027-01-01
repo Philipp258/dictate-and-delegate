@@ -97,7 +97,7 @@ function create({ log, flavor }) {
       },
     },
 
-    permissions: () => ({ microphone: media('microphone'), accessibility: insertion.accessibility(false) ? 'granted' : 'denied', systemSound: 'unknown' }),
+    permissions: () => ({ microphone: media('microphone'), accessibility: insertion.accessibility(false) ? 'granted' : 'denied', systemSound: 'unknown', screen: media('screen') }),
     askMicrophone: () => systemPreferences.askForMediaAccess('microphone'),
     askInsert: () => insertion.accessibility(true),
     openSettings,

@@ -222,7 +222,7 @@ class Hub extends EventEmitter {
 
   /** The names of what went along with a message. */
   along(request) {
-    return this.attachments.of(request).map((f) => f.name).join(', ');
+    return this.attachments.of(request).map((f) => (f.lost ? tr("%1$s (didn't get through)", f.name) : f.name)).join(', ');
   }
 
   filling(id, g) {
@@ -613,6 +613,7 @@ class Hub extends EventEmitter {
     if (to === BUILT_IN) {
       this.work(async () => {
         try {
+          await this.attachments.settled(request);
           const s = this.of(id);
           if (!s) return;
           const a = await this.builtIn(s.chat, request, aloud, this.names);
@@ -634,7 +635,8 @@ class Hub extends EventEmitter {
         const earlier = this.earlier(id, request, to);
         if (earlier) context(parts, 'What was said in this recording before, not sent to you until now:\n\n' + earlier);
         const inCall = !!r && r.callWith === to;
-        await this.links.need(to).turn(request, inCall ? r.callId : '', text, at, inCall ? missed.map((m) => ({ n: m.number, upTo: m.upTo })) : [], parts, this.attachments.pasted(request), this.attachments.binaries(request));
+        await this.attachments.settled(request);
+        await this.links.need(to).turn(request, inCall ? r.callId : '', text, at, inCall ? missed.map((m) => ({ n: m.number, upTo: m.upTo })) : [], parts, this.attachments.pasted(request), this.attachments.binaries(request), (names) => this.lost(id, request, names));
       } catch (ex) {
         // It's kept, and goes by itself once there's a connection.
         if (ex && ex.later) this.sent(id, request, 'SENDING', ex.message);
@@ -643,6 +645,17 @@ class Hub extends EventEmitter {
         this.release(id);
       }
     });
+  }
+
+  /** Pictures that didn't get through: the words go without them, and you are told. */
+  lost(id, request, names) {
+    const r = this.now, which = names.join(', ');
+    const again = this.attachments.lost(request, names, !!r && r.id === id && !r.isOver);
+    const text = again ? tr("%1$s didn't get through. Your words go without it; it goes along with the next message.", which) : tr("%1$s didn't get through. Your words go without it.", which);
+    this.log(`chat: ${names.length} picture(s) didn't get through`);
+    if (this.seenNow.has(id)) this.emit('told', { id, text });
+    else this.trouble(id, tr("A picture didn't get through"), text);
+    this.changed();
   }
 
   /** What was handed to others before an assistant's first message in this chat, "" when it isn't its first or there is nothing. */

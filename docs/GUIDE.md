@@ -20,7 +20,7 @@ Install the APK (Android 14+) and open the app. The first pages take you through
 1. **An account or your own keys.** With an invite you sign in and need no keys. Otherwise the app uses your own [OpenRouter](https://openrouter.ai) key (with a few dollars of credit) and, if you want live text that tells voices and languages apart as well as possible, your own [Soniox](https://soniox.com) key.
 2. **The microphone**, and what leaves your phone.
 3. **Try it**: say a sentence and see it written down.
-4. **Over other apps** (optional): the small window, the volume key or the Quick Settings tile to start, and Insert, which puts the text where the cursor is. For Insert and the volume key Android opens its Accessibility settings; tap Dictate & Delegate there and turn it on. If Android calls the setting restricted: App info → ⋮ → Allow restricted settings.
+4. **Over other apps** (optional): the small window, the volume key or the Quick Settings tile to start, and Insert, which puts the text where the cursor is. For Insert, the volume key and screenshots Android opens its Accessibility settings; tap Dictate & Delegate there and turn it on. If Android calls the setting restricted: App info → ⋮ → Allow restricted settings.
 5. **Connect an assistant** (optional), see [Assistants](#assistants).
 
 ## Record
@@ -29,13 +29,14 @@ Start with the volume key (hold it), the Quick Settings tile, or **Start** in th
 
 The window has one row of buttons, and below it what was said last. Its size never changes by itself. Expand it for the whole chat; the handle at the bottom sets its height, the corner beside it height and width, and both are remembered. Upright, a phone's window already has the whole width, so there the corner only makes it narrower.
 
-While you talk with an assistant, the button that expands the window has a third size: after the whole chat comes a slim bar without the conversation, and then the small window again. The bar has Stop, Send and the time. Below the time stand your words until they're sent, and otherwise how it stands: listening, answering, reading aloud, or what doesn't work. For everything else (translation, reading aloud, sending by itself, closing it) go back to the small window. What came last stands there first: a new answer before an older message that failed. Answers aren't shown in it. A tap on that line brings the small window back; when it offers something to show or to try again, the tap does that. The next talk begins as the bar if you left it as one; a dictation always shows its text.
+While you talk with an assistant, the button that expands the window has a third size: after the whole chat comes a slim bar without the conversation, and then the small window again. The bar has Stop, the camera, Send and the time. Below the time stand your words until they're sent, and otherwise how it stands: listening, answering, reading aloud, or what doesn't work. For everything else (translation, reading aloud, sending by itself, closing it) go back to the small window. What came last stands there first: a new answer before an older message that failed. Answers aren't shown in it. A tap on that line brings the small window back; when it offers something to show or to try again, the tap does that. The next talk begins as the bar if you left it as one; a dictation always shows its text.
 
 | While you record | |
 | --- | --- |
 | **■** | Stop |
 | **Microphone and sound** | What it hears. Tap to hear what the phone plays too, a video or a video call (not phone or WhatsApp calls, Android keeps those to itself). Android asks each time. |
 | **Globe** | Translation on or off, also while an assistant is chosen |
+| **Camera** | A screenshot for what you send next, see [Attachments](#attachments). In the small window and the bar. |
 | **Robots** | Your assistants. Tap one and it joins the chat. |
 | **✕** | Ends the recording. It stays in the history and goes to nobody. |
 
@@ -91,6 +92,10 @@ The app records all the same and says so. What was said is written down once the
 ## Attachments
 
 📎 adds what you copied, images, PDFs or text files (several at once, up to 10 MB each) for the assistant: in the expanded window, and in the full screen. They stay on the phone for 7 days, like the sound.
+
+**Screenshots.** While you record, the camera button in the small window or the bar takes a picture of what is on the screen, without the window itself. Each tap takes one, up to 12 attachments at once; the number on the button says how many go along. They go with what you send next: Send, the send word or Stop, also while answers are read aloud. Tap the line "Screenshot added" to see or remove one; later the list is behind the paper clip of the expanded window. On the phone it needs the Accessibility permission, the same as Insert. On a Mac, macOS asks to allow screen recording at the first one, and lets the app use it after you quit and open it again. Some apps (banking, for example) allow no screenshots; the window then says so.
+
+A picture that doesn't get through doesn't hold back your words: they go without it, the assistant is told which one is missing, and the window says so. While you are still recording, it goes along with your next message.
 
 ## History
 

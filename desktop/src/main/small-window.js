@@ -5,10 +5,14 @@
 const path = require('path');
 const { BrowserWindow, ipcMain, screen } = require('electron');
 
+const { sleep } = require('../core/util');
+
 const RENDERER = path.join(__dirname, '..', 'renderer');
 const WIDTH = 480, WIDTH_MIN = 420, LOW = 158, HIGH = 340, HIGH_MIN = 190, HIGH_SHARE = 0.8, EDGE = 28;
 /** The bar's height; and how much narrower it is while you talk: it has no Close button then, and the size button stays where it was. */
 const BAR = 52, NARROWER = 34;
+/** So long until the screen is drawn without it. */
+const AWAY_MS = 150;
 /** Where it was put, how high it is unfolded, and how wide. */
 const X = 'chatX', Y = 'chatY', HEIGHT = 'chatHeight', WIDE = 'chatWidth', FROM_BELOW = 'chatFromBelow';
 
@@ -80,6 +84,28 @@ class SmallWindow {
     return !!process.env.DD_SQUARE || (process.platform === 'linux' && !!process.env.DD_E2E);
   }
 
+  /** Out of the picture while something looks at the screen; back whatever becomes of that. */
+  async away(look) {
+    const { win } = this, shown = win.isVisible(), see = process.platform !== 'linux'; // There a window can't be made see-through at once.
+    if (shown) {
+      if (see) win.setOpacity(0);
+      else {
+        this.out = true;
+        win.hide();
+      }
+      await sleep(AWAY_MS);
+    }
+    try {
+      return await look();
+    } finally {
+      this.out = false;
+      if (shown && !win.isDestroyed()) {
+        if (see) win.setOpacity(1);
+        this.soon();
+      }
+    }
+  }
+
   soon() {
     if (this.timer) return;
     this.timer = setTimeout(() => {
@@ -99,7 +125,7 @@ class SmallWindow {
 
   draw() {
     const { win, board, hub } = this;
-    if (win.isDestroyed()) return;
+    if (win.isDestroyed() || this.out) return;
     board.show(hub.shown);
     const wanted = !!hub.shown && !this.covered(hub.shown);
     const s = hub.shown ? board.state({ visible: wanted }) : null;

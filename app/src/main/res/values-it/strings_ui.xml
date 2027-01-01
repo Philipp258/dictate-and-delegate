@@ -18,6 +18,7 @@
     <string name="t_035b4948" formatted="false">Anche parole non ancora inviate non sono state salvate.</string>
     <string name="t_03748cab" formatted="false">Il modello è occupato o limitato (%1$s).</string>
     <string name="t_039fff92" formatted="false">non è firmata con la chiave di questa app</string>
+    <string name="t_03a46a38" formatted="false">Android non lo consente. Disattiva e riattiva il permesso di accessibilità dell\'app</string>
     <string name="t_03ba1dfb" formatted="false">Credito rimasto su Vercel: %1$s</string>
     <string name="t_03c09783" formatted="false">nessuna chiave per tradurre</string>
     <string name="t_04528f67" formatted="false">Android non ha fornito un file in cui scrivere.</string>
@@ -130,6 +131,7 @@
     <string name="t_22747cc0" formatted="false">Messaggi</string>
     <string name="t_22a3ef54" formatted="false">Legale</string>
     <string name="t_22eaeaba" formatted="false">il tuo credito lì è finito</string>
+    <string name="t_230211c2" formatted="false">%1$s (non arrivato)</string>
     <string name="t_230cee95" formatted="false">Niente testo dal vivo: OpenRouter richiede circa 1 $ di credito libero. La registrazione continua e si riprova; ciò che manca viene scritto dopo lo stop.</string>
     <string name="t_232b7928" formatted="false">Questo telefono</string>
     <string name="t_236a5def" formatted="false">Quello che hai detto</string>
@@ -207,6 +209,7 @@
     <string name="t_3750a1e7" formatted="false">Inviare da solo, di continuo</string>
     <string name="t_3822fc21" formatted="false">Salvata</string>
     <string name="t_383e423f" formatted="false">Tieni premuto il tasto per avviare, di nuovo per fermare. Una pressione breve cambia sempre il volume. Funziona con schermo acceso e sbloccato, non durante le chiamate.</string>
+    <string name="t_385af263" formatted="false">Android non ha risposto</string>
     <string name="t_38f75207" formatted="false">Un tasto per assistente</string>
     <string name="t_392fc8a5" formatted="false">%1$s non accetta questo link. Un link funziona una volta sola e solo per un giorno: chiedine uno nuovo.</string>
     <string name="t_394fec80" formatted="false">Audio</string>
@@ -399,7 +402,9 @@
     <string name="t_657ce781" formatted="false">Nessun modello corrispondente.</string>
     <string name="t_65bcb088" formatted="false">Scrittura di quello che hai detto</string>
     <string name="t_65c84835" formatted="false">Nessun parlato riconosciuto</string>
+    <string name="t_6669ce41" formatted="false">Screenshot aggiunto. Tocca per vederlo o toglierlo</string>
     <string name="t_6670bbb9" formatted="false">Non più conservato.</string>
+    <string name="t_66ea67f9" formatted="false">%1$s non è passato. Le tue parole partono senza l\'immagine.</string>
     <string name="t_66fadc54" formatted="false">Non trascritta o non inviata</string>
     <string name="t_672a25b3" formatted="false">(al %1$s: %2$s)</string>
     <string name="t_67c5a895" formatted="false">Ieri</string>
@@ -434,10 +439,12 @@
     <string name="t_716005d9" formatted="false">C\'è una chiamata su questo telefono: Android non lascia che altre app registrino l\'audio di una chiamata. Viene trascritto solo ciò che sente il microfono.</string>
     <string name="t_7194a1a4" formatted="false">Ogni registrazione, passo per passo: che cosa l’ha fatto, quanto è durato e quanto è costato. I tempi comprendono la connessione. Conservato solo su questo telefono.</string>
     <string name="t_719dfa54" formatted="false">Aggiungi prima una chiave per OpenRouter o Soniox, oppure usa il cloud (Impostazioni → Modelli e chiavi).</string>
+    <string name="t_71cffb0a" formatted="false">%1$s non è passato. Le tue parole partono senza l\'immagine; parte con il prossimo messaggio.</string>
     <string name="t_721589c1" formatted="false">Oggi</string>
     <string name="t_72ec293c" formatted="false">GitHub ha inviato qualcosa di inatteso</string>
     <string name="t_734e9995" formatted="false">Sostituisci %1$s</string>
     <string name="t_7356d478" formatted="false">Tutti e tre sono facoltativi e poi si trovano nelle impostazioni.</string>
+    <string name="t_73aec661" formatted="false">Dictate &amp; Delegate usa il permesso di accessibilità di Android solo per tre cose: mettere il tuo testo al cursore quando tocchi Inserisci, accorgersi quando tieni premuto il tasto del volume scelto e fare uno screenshot quando tocchi la fotocamera. Non richiede eventi di accessibilità e non osserva lo schermo; cerca il campo di testo in cui scrivi solo quando tocchi Inserisci. Dictate &amp; Delegate è open source, quindi puoi controllare.</string>
     <string name="t_74ea6182" formatted="false">L’audio di questa registrazione (%1$s)</string>
     <string name="t_750222ec" formatted="false">Assistente e decisioni</string>
     <string name="t_75b09250" formatted="false">In arrivo</string>
@@ -496,6 +503,7 @@
     <string name="t_82a7b056" formatted="false">Il modello di testo non ha restituito nulla. Riprova.</string>
     <string name="t_8315a33b" formatted="false">Non conservato: non c’era abbastanza spazio.</string>
     <string name="t_83a0a195" formatted="false">A %1$s non arriva più nulla finché non incolli di nuovo un link. La cronologia resta.</string>
+    <string name="t_83d75713" formatted="false">l\'immagine non è leggibile</string>
     <string name="t_841186e2" formatted="false">Usala</string>
     <string name="t_84119bba" formatted="false">Impossibile salvare i dati crittografati.</string>
     <string name="t_842cec6c" formatted="false">ID registrazione non valido</string>
@@ -592,6 +600,7 @@
     <string name="t_a035c0e5" formatted="false">parole %1$s  velocità %2$s</string>
     <string name="t_a0af135d" formatted="false">Dati non corretti. Controlla nome e password o chiedi un nuovo link.</string>
     <string name="t_a10d1423" formatted="false">La tua chiave OpenRouter ha raggiunto il limite di spesa. Aumentalo su openrouter.ai.</string>
+    <string name="t_a19a42fd" formatted="false">L\'accessibilità mette il tuo testo al cursore quando tocchi Inserisci, si accorge quando tieni premuto il tasto del volume scelto e fa uno screenshot quando tocchi la fotocamera. Non osserva lo schermo; cerca il campo di testo in cui scrivi solo quando tocchi Inserisci.</string>
     <string name="t_a1b47f25" formatted="false">Dictate &amp; Delegate non può dettare finché non aggiungi nuovamente una chiave.</string>
     <string name="t_a23585a4" formatted="false">Leggi ad alta voce</string>
     <string name="t_a25bd8f3" formatted="false">Questo file non è un file di impostazioni di Dictate &amp; Delegate.</string>
@@ -602,6 +611,7 @@
     <string name="t_a3630a70" formatted="false">Immagini o file</string>
     <string name="t_a385a418" formatted="false">Personalizzate</string>
     <string name="t_a3c82a2d" formatted="false">offline, gratis</string>
+    <string name="t_a3ce4adb" formatted="false">Lo screenshot è arrivato troppo tardi per il tuo messaggio. Parte con il prossimo.</string>
     <string name="t_a40ac5d0" formatted="false">%1$s: pronto. Mostra</string>
     <string name="t_a42608c9" formatted="false">incompleto</string>
     <string name="t_a43d1375" formatted="false">Salva i testi che scrivi spesso, come la richiesta per un appartamento. Poi detta quale vuoi usare e cosa cambia questa volta.</string>
@@ -613,6 +623,7 @@
     <string name="t_a5c4f605" formatted="false">Dimentica questo link</string>
     <string name="t_a5c5aaf6" formatted="false">Questo tasto per %1$s, l\'altro tasto del volume per %2$s: Stop lo consegna. Disattivato: scegli nella finestra.</string>
     <string name="t_a60a1afb" formatted="false">Tradotto appena si sente un’altra lingua</string>
+    <string name="t_a6859cab" formatted="false">Nessuno screenshot: %1$s.</string>
     <string name="t_a68a9fbe" formatted="false">Registrazioni</string>
     <string name="t_a6a5d215" formatted="false">Apri Impostazioni Android → Accessibilità → Dictate &amp; Delegate.</string>
     <string name="t_a6ba3af2" formatted="false">Di\' qualcosa. Viene scritto qui.</string>
@@ -628,7 +639,6 @@
     <string name="t_ab7143b8" formatted="false">Autorizzazioni</string>
     <string name="t_ab93f81c" formatted="false">la versione non ha un checksum</string>
     <string name="t_ac4182b4" formatted="false">Caricamento dei modelli…</string>
-    <string name="t_ac5e3616" formatted="false">Dictate &amp; Delegate usa l\'autorizzazione di accessibilità di Android solo per due scopi: inserire il testo al cursore quando tocchi Inserisci e rilevare quando tieni premuto il tasto del volume scelto. Non richiede eventi di accessibilità e non legge nulla sullo schermo; individua il campo di testo in cui stai digitando solo quando tocchi Inserisci. Dictate &amp; Delegate è open source, quindi puoi verificare.</string>
     <string name="t_ad0e90ba" formatted="false">Eliminare questa dettatura?</string>
     <string name="t_ad395bc2" formatted="false">Incolla una nuova chiave per sostituirla</string>
     <string name="t_ad62d28d" formatted="false">Connesso tramite %1$s a %2$s</string>
@@ -646,6 +656,7 @@
     <string name="t_b0ad5840" formatted="false">Ancora nessun modello.</string>
     <string name="t_b0aeebfa" formatted="false">Ciò che non riesce viene ritentato automaticamente.</string>
     <string name="t_b0c515f3" formatted="false">✓  Attivo</string>
+    <string name="t_b0cc1f76" formatted="false">Un\'immagine non è passata</string>
     <string name="t_b214280c" formatted="false">Elimina modello</string>
     <string name="t_b23526a1" formatted="false">%1$s non è raggiungibile. Controlla la connessione a internet e riprova.</string>
     <string name="t_b28b6f38" formatted="false">Account</string>
@@ -731,6 +742,7 @@
     <string name="t_c82c4a5b" formatted="false">Aggiorna a %1$s</string>
     <string name="t_c8e1e1d4" formatted="false">Traduci</string>
     <string name="t_c910e233" formatted="false">manca internet o il servizio non è raggiungibile</string>
+    <string name="t_c92e0808" formatted="false">%1$d allegati. Fai un altro screenshot</string>
     <string name="t_c96b1a45" formatted="false">Avvio…</string>
     <string name="t_c99694b4" formatted="false">Connessione…</string>
     <string name="t_c998a38e" formatted="false">L\'audio è scaduto o è stato eliminato. Il testo è ancora salvato.</string>
@@ -752,6 +764,7 @@
     <string name="t_cd93f1a0" formatted="false">L’audio è troppo grande: %1$d MB, al massimo %2$d MB.</string>
     <string name="t_cdbb0928" formatted="false">circa %1$d min di traduzione</string>
     <string name="t_cdfc6e09" formatted="false">Indietro</string>
+    <string name="t_ce6ba6c6" formatted="false">Fai uno screenshot</string>
     <string name="t_cea295c0" formatted="false">Il tuo account sta già ascoltando altrove. Termina quella conversazione e riprova.</string>
     <string name="t_cedd9d0a" formatted="false">Per ogni richiesta: quando, quanto è durata, quanto è stato inviato, il tipo di rete, il modello e l\'errore se non è riuscita. Per ogni registrazione: quanto era lunga, quanto ci è voluto e se ha funzionato.\n\nMai quello che hai detto, registrazioni, nomi, chiavi o indirizzi. Va solo all\'indirizzo del tuo link e aspetta qui finché non c\'è rete.</string>
     <string name="t_cf0d8151" formatted="false">Hai effettuato l\'accesso come %1$s; il telefono passerà all\'altro account.</string>
@@ -781,6 +794,7 @@
     <string name="t_d697538e" formatted="false">Scrivere, rispondere e leggere ad alta voce lo fanno servizi su internet. Con le tue chiavi li paghi direttamente; con un invito passa tutto da un cloud e dai suoi crediti.</string>
     <string name="t_d6d7613f" formatted="false">Il tuo modello</string>
     <string name="t_d736d92d" formatted="false">OK</string>
+    <string name="t_d8174ac1" formatted="false">Android ha rifiutato (%1$d)</string>
     <string name="t_d839c2bd" formatted="false">Android ha chiuso l\'app verso le %1$s. Quanto detto fino ad allora è conservato.</string>
     <string name="t_d84148b6" formatted="false">Parte per %1$s appena è trascritta.</string>
     <string name="t_d8427f19" formatted="false">La tua chiave OpenRouter</string>
@@ -810,6 +824,7 @@
     <string name="t_dfc12e95" formatted="false">nessuna risposta</string>
     <string name="t_e007d492" formatted="false">Apri il registro</string>
     <string name="t_e0b75585" formatted="false">Ha bisogno di un nuovo link</string>
+    <string name="t_e0c84d64" formatted="false">questa app non consente screenshot</string>
     <string name="t_e11ab899" formatted="false">OpenRouter richiede circa 1 $ di credito libero per il testo dal vivo.</string>
     <string name="t_e16301de" formatted="false">Anthropic · %1$s</string>
     <string name="t_e19165b0" formatted="false">Ho un account</string>
@@ -830,6 +845,7 @@
     <string name="t_e5322398" formatted="false">Una registrazione non trascritta, o un messaggio che non ha raggiunto il tuo assistente.</string>
     <string name="t_e534f035" formatted="false">Codice e tech</string>
     <string name="t_e53d6024" formatted="false">invio</string>
+    <string name="t_e5b0e7ad" formatted="false">Nessuno screenshot: serve il permesso di accessibilità. Tocca per consentirlo.</string>
     <string name="t_e613edc6" formatted="false">Codice d\'invito già usato. Accedi con nome e password o chiedi un nuovo codice.</string>
     <string name="t_e644f214" formatted="false">Chat con %1$s</string>
     <string name="t_e6483b67" formatted="false">l\'hai fermata</string>
@@ -840,7 +856,6 @@
     <string name="t_e73c424c" formatted="false">Un’altra app…</string>
     <string name="t_e74d1bb4" formatted="false">Non ancora salvato. L’audio viene conservato e si riprova a salvare. (%1$s)</string>
     <string name="t_e75c6468" formatted="false">Aggiungi la chiave OpenRouter per iniziare a dettare</string>
-    <string name="t_e7817b59" formatted="false">L\'accessibilità mette il testo al cursore quando tocchi Inserisci e si accorge quando tieni premuto il tasto del volume scelto. Non legge nulla sullo schermo; cerca il campo in cui scrivi solo quando tocchi Inserisci.</string>
     <string name="t_e7fc8e27" formatted="false">Qui nessuna app apre pagine web.</string>
     <string name="t_e80749d7" formatted="false">Cronologia</string>
     <string name="t_e8576304" formatted="false">il link è stato cambiato prima dell\'invio</string>

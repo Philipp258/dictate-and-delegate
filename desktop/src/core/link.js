@@ -163,14 +163,16 @@ class Link {
 
   /**
    * A message of a chat with what belongs to it. It's kept until it's there and goes again by itself;
-   * waits a while for that. Throws Later (ex.later) when it isn't there yet, and why when it isn't taken.
+   * waits a while for that. lost: gets the names of pictures that didn't get through, before the words go
+   * without them. Throws Later (ex.later) when it isn't there yet, and why when it isn't taken.
    */
-  async turn(request, ofCall, text, at, missed, parts, pasted, files) {
+  async turn(request, ofCall, text, at, missed, parts, pasted, files, lost = () => {}) {
     const { client: c, ctx } = this;
     c.hold('send', TIMES.WAIT_MS * 3);
     try {
       const all = [...parts, ...pasted.map((p) => ({ kind: 'pasted', text: p }))];
-      const { named, failed } = await this.upload(request, files);
+      const { named, failed, missing } = await this.upload(request, files);
+      if (missing.length) lost(missing);
       all.push(...failed.map(notPassedOn));
       c.hold('send', TIMES.WAIT_MS * 3); // A large file took a while.
       c.said(request, ofCall ? 'call' : 'dictation', ofCall, text, at, missed, all, named, true);
@@ -214,20 +216,37 @@ class Link {
 
   /**
    * Uploads them: Binary (attachments.js), or { name, type, bytes } or { name, type, file }. Returns the
-   * frame's list of them, and the names of those that aren't taken there. A network that fails throws.
+   * frame's list of them, and those that don't go, with why. A network that fails throws, except for a
+   * picture: it holds back no words. After two tries it is left out, and the ones behind it aren't tried.
+   * missing: the names of all pictures that don't go.
    */
   async upload(message, files) {
     const named = [],
-      failed = [];
-    if (!files.length) return { named, failed };
-    if (!this.accepts('files')) return { named, failed: files.map((f) => tr("%1$s (files aren't taken there)", f.name)) };
+      failed = [],
+      missing = [],
+      picture = (f) => f.kind === 'image';
+    let down = false;
+    if (!files.length) return { named, failed, missing };
+    if (!this.accepts('files')) return { named, missing: files.filter(picture).map((f) => f.name), failed: files.map((f) => tr("%1$s (files aren't taken there)", f.name)) };
     for (const [i, f] of files.entries()) {
       // The same file of the same message has the same ID: sent again it's no second one.
       const id = 'f' + nameId(message + '/' + i + '/' + f.name),
         type = f.mimeType || f.type || 'application/octet-stream';
       try {
-        await this.client.upload(id, f.file || f.data || f.bytes, type);
+        const up = () => this.client.upload(id, f.file || f.data || f.bytes, type);
+        if (down && picture(f)) throw new Error('not tried');
+        await up().catch((no) => {
+          if (!picture(f) || no instanceof FileRefused) throw no;
+          return up();
+        });
       } catch (no) {
+        if (picture(f)) {
+          const refused = no instanceof FileRefused;
+          missing.push(f.name);
+          failed.push(f.name + (refused ? ' (HTTP ' + no.status + ')' : ' (the upload failed)'));
+          down ||= !refused;
+          continue;
+        }
         if (!(no instanceof FileRefused)) throw no;
         if (![413, 415, 422].includes(no.status)) throw new Error(tr("%1$s wasn't taken: HTTP %2$d", f.name, no.status));
         failed.push(f.name + ' (HTTP ' + no.status + ')');
@@ -235,7 +254,7 @@ class Link {
       }
       named.push({ file: id, name: f.fileName ? f.fileName() : f.name, type });
     }
-    return { named, failed };
+    return { named, failed, missing };
   }
 
   // ---------------------------------------------------------------- what comes (link-client.js' listener)

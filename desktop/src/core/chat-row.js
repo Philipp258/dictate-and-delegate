@@ -47,7 +47,10 @@ function bar(s, host, looks) {
   if (who !== NOBODY) out.push({ k: 'who', image: looks.robot(who).image, color: looks.robot(who).color });
   // What goes wrong takes the time's line too: it is longer.
   out.push({ k: 'state', time: recording && !bad ? clock(s.recordedMs) : '', every: recording && v.every > 0 ? every(v.every) : '', computer: recording && !!s.computerSound, title: host.bar.text, act: 'show', ...host.bar });
-  if (recording) out.push(send(v, host, looks));
+  if (recording) {
+    camera(out, host);
+    out.push(send(v, host, looks));
+  }
   else if (!v) out.push(more(who, looks));
   out.push({ k: 'round', act: 'show', icon: 'expand', title: tr('Show the text'), quiet: true });
   if (!v) out.push({ k: 'round', act: 'close', icon: 'close', title: tr('Close'), quiet: true });
@@ -72,7 +75,8 @@ function live(s, host, looks) {
   // With an assistant chosen it goes on translating, so the way to switch it is there too.
   const on = !!v.into;
   out.push({ k: 'round', act: 'translate', arg: !on, icon: 'globe', word: chosen ? '' : on ? tr('Translating') : tr('Translate'), title: on ? tr('Translation is on. Switch it off') : tr('Translate'), fill: on ? COLORS.TRANSLATION : '', color: on ? COLORS.ON : '', on });
-  if (!host.over) attach(out, host);
+  if (host.over) camera(out, host);
+  else attach(out, host);
   out.push({ k: 'space' });
   if (!chosen) robots(out, looks, 'choose', !host.over, host.over);
   else {
@@ -120,6 +124,12 @@ function robot(out, looks, a, { act, arg, on = false, word = '', title }) {
 function attach(out, host) {
   if (!host.attached) out.push({ k: 'round', act: 'attach', icon: 'clip', title: tr('Attach something'), word: tr('Attach') });
   else out.push({ k: 'pill', act: 'attach', icon: 'clip', text: String(host.attached), title: tr('%1$d attached. Change it', host.attached), fill: COLORS.YOU, color: COLORS.ON });
+}
+
+/** Each click takes one; how many things go along stands on it. */
+function camera(out, host) {
+  if (!host.attached) out.push({ k: 'round', act: 'screenshot', icon: 'camera', title: tr('Take a screenshot') });
+  else out.push({ k: 'pill', act: 'screenshot', icon: 'camera', text: String(host.attached), title: tr('%1$d attached. Take another screenshot', host.attached), fill: COLORS.YOU, color: COLORS.ON });
 }
 
 /** One button goes through the sizes. talk: with an assistant, the bar comes after the whole chat. */

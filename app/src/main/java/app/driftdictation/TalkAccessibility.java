@@ -9,9 +9,10 @@ import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 
 /**
- * Dictate & Delegate's Accessibility service, used for two things only: holding a volume key starts or
+ * Dictate & Delegate's Accessibility service, used for three things only: holding a volume key starts or
  * stops a dictation (the chosen key for the first assistant; with a second assistant set up, the
- * other volume key for that one), and Insert puts text at the cursor of the field you're typing in. It asks for
+ * other volume key for that one), Insert puts text at the cursor of the field you're typing in, and the camera button
+ * takes one screenshot per tap. It asks for
  * no accessibility events, so it never sees what happens on screen; it looks up the focused field
  * only when you tap Insert.
  */
@@ -81,6 +82,83 @@ public final class TalkAccessibility extends AccessibilityService {
       if (me.equals(c)) return true;
     }
     return false;
+  }
+
+  // ------------------------------------------------------------------ a screenshot
+
+  /** What is on the screen, or why there is no picture of it. */
+  interface Shot {
+    void taken(android.graphics.Bitmap picture, String why);
+  }
+
+  /** Android takes at most about three a second, and says so. */
+  private static final int SHOT_TRIES = 4;
+  private static final long SHOT_AGAIN_MS = 350, SHOT_MS = 3_000;
+
+  /** One picture of the screen as it is now. Answers once, on the main thread, after SHOT_MS at the latest. */
+  void screenshot(Shot then) {
+    boolean[] over = {false};
+    Shot once = (picture, why) -> main.post(() -> {
+      if (over[0]) return;
+      over[0] = true;
+      then.taken(picture, why);
+    });
+    // Not the service's own handler: what it has waiting goes when it is switched off.
+    new Handler(Looper.getMainLooper()).postDelayed(() -> {
+      if (over[0]) return;
+      over[0] = true;
+      then.taken(null, I18n.tr("Android didn't answer"));
+    }, SHOT_MS);
+    shoot(once, 1);
+  }
+
+  private void shoot(Shot then, int attempt) {
+    try {
+      takeScreenshot(
+          android.view.Display.DEFAULT_DISPLAY,
+          SHOTS,
+          new TakeScreenshotCallback() {
+            @Override
+            public void onSuccess(ScreenshotResult r) {
+              android.graphics.Bitmap picture = null;
+              try (android.hardware.HardwareBuffer b = r.getHardwareBuffer()) {
+                android.graphics.Bitmap hard = android.graphics.Bitmap.wrapHardwareBuffer(b, r.getColorSpace());
+                if (hard != null) picture = hard.copy(android.graphics.Bitmap.Config.ARGB_8888, false);
+              } catch (RuntimeException | OutOfMemoryError ex) {
+                NetLog.event("screenshot: " + ex, "", "", "", "");
+              }
+              if (picture == null) then.taken(null, I18n.tr("the picture couldn't be read"));
+              else if (black(picture)) then.taken(null, I18n.tr("this app doesn't allow screenshots"));
+              else then.taken(picture, "");
+            }
+
+            @Override
+            public void onFailure(int code) {
+              if (code == ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT && attempt < SHOT_TRIES) {
+                main.postDelayed(() -> shoot(then, attempt + 1), SHOT_AGAIN_MS);
+                return;
+              }
+              then.taken(null, switch (code) {
+                case ERROR_TAKE_SCREENSHOT_SECURE_WINDOW -> I18n.tr("this app doesn't allow screenshots");
+                case ERROR_TAKE_SCREENSHOT_NO_ACCESSIBILITY_ACCESS -> I18n.tr("Android doesn't allow it. Switch the app's Accessibility permission off and on again");
+                default -> I18n.tr("Android refused (%1$d)", code);
+              });
+            }
+          });
+    } catch (RuntimeException ex) { // The service was given its rights before there were screenshots.
+      NetLog.event("screenshot: " + ex, "", "", "", "");
+      then.taken(null, I18n.tr("Android doesn't allow it. Switch the app's Accessibility permission off and on again"));
+    }
+  }
+
+  private static final java.util.concurrent.ExecutorService SHOTS = java.util.concurrent.Executors.newSingleThreadExecutor(r -> new Thread(r, "screenshot"));
+
+  /** An app that allows no screenshots comes out black. Looked at between the bars at the top and bottom, which stay. */
+  static boolean black(android.graphics.Bitmap b) {
+    int w = b.getWidth(), h = b.getHeight();
+    for (int y = h / 8; y < h * 7 / 8; y += Math.max(1, h / 200))
+      for (int x = 0; x < w; x += Math.max(1, w / 100)) if ((b.getPixel(x, y) & 0xffffff) != 0) return false;
+    return true;
   }
 
   // ------------------------------------------------------------------ volume keys

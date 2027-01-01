@@ -15,6 +15,7 @@ const { AudioBridge } = require('./audio-bridge');
 const { hubParts } = require('./hub-parts');
 const { Recorder } = require('./recorder');
 const { SmallWindow } = require('./small-window');
+const screenshot = require('./screenshot');
 const { MainWindow } = require('./main-window');
 const { Problems } = require('./problems');
 const { createTray } = require('./tray');
@@ -373,6 +374,8 @@ function start() {
       pasteCopied: () => pasteCopied(over),
       chooseFiles: () => chooseFiles(over),
       addFiles: (files) => addFiles(over, files),
+      screenshot: () => takeScreenshot(),
+      allowScreen: () => ctx.platform.openSettings('systemSound'),
       asBar: (want) => {
         if (want !== undefined) ctx.prefs.set('chatBar', want);
         return ctx.prefs.get('chatBar', false) === true;
@@ -419,6 +422,29 @@ function start() {
     if ((await clipboard.readText()).trim() || !ctx.attachments.addImage) return null;
     const image = await clipboard.readImage();
     return image.isEmpty() ? null : image.toPNG();
+  }
+
+  let shooting = false;
+
+  /** What is on the screen, without the small window, for what is sent next. */
+  async function takeScreenshot() {
+    if (shooting) return;
+    shooting = true;
+    const b = small.board, { attachments } = ctx, t = attachments.taking(), now = new Date();
+    const name = 'Screenshot ' + [now.getHours(), now.getMinutes(), now.getSeconds()].map((n) => String(n).padStart(2, '0')).join('-');
+    try {
+      if (!(await screenshot.allowed())) throw new screenshot.NotTaken(tr('No screenshot: macOS has to allow it first. Click for its settings'), true);
+      const along = await attachments.taken(t, name, await small.away(() => screenshot.take()));
+      if (along) b.say(tr('Screenshot added. Click to see or remove it'), false, 'attach');
+      else b.say(tr('The screenshot came too late for your message. It goes along with the next one.'), true, 'attach');
+    } catch (e) {
+      ctx.log('screenshot: not taken: ' + (e && e.stack ? e.stack : e));
+      b.say(e instanceof screenshot.NotTaken ? e.message : tr('No screenshot: %1$s', e.message), true, e.allow ? 'allowScreen' : '');
+    } finally {
+      attachments.end(t);
+      shooting = false;
+    }
+    hub.changed();
   }
 
   async function addFiles(over, files) {

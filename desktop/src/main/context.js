@@ -30,12 +30,12 @@ const { WindowLog, PREF: WINDOW_LOG } = require('../core/window-log');
  * Images as JPEG (what Android stores), at most IMAGE_MAX_WIDTH × IMAGE_MAX_HEIGHT. Electron reads
  * PNG and JPEG itself; HEIC (iPhone photos), GIF, WebP, TIFF and the rest go through macOS's sips.
  */
-async function toJpeg(buffer) {
+async function toJpeg(buffer, maxWidth = IMAGE_MAX_WIDTH) {
   let img = nativeImage.createFromBuffer(buffer);
   if (img.isEmpty() && process.platform === 'darwin') img = await throughSips(buffer);
   if (!img || img.isEmpty()) return null;
   const { width, height } = img.getSize();
-  const scale = Math.min(1, IMAGE_MAX_WIDTH / width, IMAGE_MAX_HEIGHT / height);
+  const scale = Math.min(1, maxWidth / width, IMAGE_MAX_HEIGHT / height);
   if (scale < 1) img = img.resize({ width: Math.round(width * scale), height: Math.round(height * scale), quality: 'best' });
   return img.toJPEG(JPEG_QUALITY);
 }

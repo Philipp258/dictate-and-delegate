@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- No accessibility events: Dictate &amp; Delegate never watches the screen. It filters key events for the
-     volume-key start and looks up the focused text field only when you tap Insert. -->
+     volume-key start, looks up the focused text field only when you tap Insert, and takes a
+     screenshot only when you tap the camera button. -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/accessibility_description"
     android:summary="@string/accessibility_summary"
@@ -8,5 +9,6 @@
     android:accessibilityFlags="flagRequestFilterKeyEvents|flagRetrieveInteractiveWindows"
     android:canRequestFilterKeyEvents="true"
     android:canRetrieveWindowContent="true"
+    android:canTakeScreenshot="true"
     android:isAccessibilityTool="false"
     android:notificationTimeout="0" />

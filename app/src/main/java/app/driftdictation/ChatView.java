@@ -337,7 +337,7 @@ final class ChatView extends FrameLayout {
         i.request + i.sent,
         k -> {
           StringBuilder b = new StringBuilder();
-          for (Attachments.Item f : new Attachments(getContext()).of(i.request)) b.append(b.length() == 0 ? "" : ", ").append(f.name());
+          for (Attachments.Item f : new Attachments(getContext()).of(i.request)) b.append(b.length() == 0 ? "" : ", ").append(f.lost() ? tr("%1$s (didn't get through)", f.name()) : f.name());
           return b.toString();
         });
   }

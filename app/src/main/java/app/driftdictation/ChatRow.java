@@ -51,6 +51,9 @@ final class ChatRow extends LinearLayout {
 
     void attach();
 
+    /** A picture of what is on the screen, for what you send next. */
+    void screenshot();
+
     /** Goes on recording in this chat. */
     void more();
 
@@ -136,7 +139,8 @@ final class ChatRow extends LinearLayout {
     int with = s.live() ? v.assistant() : with(s.chat());
     int every = recording ? v.every() : 0;
     boolean phone = recording && hub.now != null && hub.now.phoneSound;
-    String key = "bar" + s.live() + recording + with + (recording && v.sending()) + every + phone;
+    int attached = recording ? new Attachments(getContext()).pending().size() : 0;
+    String key = "bar" + s.live() + recording + with + (recording && v.sending()) + every + phone + attached;
     if (!key.equals(built)) {
       built = key;
       removeAllViews();
@@ -184,8 +188,10 @@ final class ChatRow extends LinearLayout {
       state.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f);
       about.addView(state);
       addView(about, new LayoutParams(0, -1, 1));
-      if (recording) send(v);
-      else if (!s.live()) {
+      if (recording) {
+        camera(attached);
+        send(v);
+      } else if (!s.live()) {
         round(R.drawable.i_mic, tr("Say more"), with == Chat.NOBODY ? look.text() : Robots.color(getContext(), with), 0, x -> host.more());
       }
       round(R.drawable.i_expand, tr("Show the text"), look.muted(), 0, x -> host.bar(false));
@@ -252,7 +258,8 @@ final class ChatRow extends LinearLayout {
       ChatHub.Recording r = hub.now;
       if (r != null) r.session.translate(!on);
     });
-    if (!host.over()) attach(attached);
+    if (host.over()) camera(attached);
+    else attach(attached);
     space();
     if (!chosen) robots(false, host::choose);
     else {
@@ -442,6 +449,12 @@ final class ChatRow extends LinearLayout {
   private void attach(int attached) {
     if (attached == 0) round(R.drawable.i_clip, tr("Attach something"), look.muted(), 0, v -> host.attach());
     else pill(R.drawable.i_clip, String.valueOf(attached), tr("%1$d attached. Change it", attached), ChatLook.YOU, v -> host.attach());
+  }
+
+  /** Each tap takes one; how many things go along stands on it. */
+  private void camera(int attached) {
+    if (attached == 0) round(R.drawable.i_camera, tr("Take a screenshot"), look.muted(), 0, v -> host.screenshot());
+    else pill(R.drawable.i_camera, String.valueOf(attached), tr("%1$d attached. Take another screenshot", attached), ChatLook.YOU, v -> host.screenshot());
   }
 
   private void window() {

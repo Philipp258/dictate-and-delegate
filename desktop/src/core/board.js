@@ -53,6 +53,8 @@ class Board extends EventEmitter {
     this.missed = { key: '', at: 0 };
     this.sent = new Map();
     this.timers = new Set();
+    // A picture of this chat that didn't get through.
+    hub.on('told', ({ id, text }) => id === this.id && this.say(text, true, 'attach'));
   }
 
   reset() {
@@ -246,7 +248,7 @@ class Board extends EventEmitter {
   /** What went wrong, or what was just done; null nothing. */
   wrong(s) {
     const h = this.hub;
-    if (this.message) return { text: this.message.text, color: this.message.bad ? 'bad' : COLORS.TRANSLATION };
+    if (this.message) return { text: this.message.text, color: this.message.bad ? 'bad' : COLORS.TRANSLATION, ...(this.message.act ? { act: this.message.act } : {}) };
     let wrong = s.problem;
     if (!wrong && s.writing && s.waits) wrong = tr('Trying again: %1$s', s.waits);
     if (wrong) return { text: wrong, color: 'bad', act: s.again ? 'tryAgain' : 'open' };
@@ -352,8 +354,15 @@ class Board extends EventEmitter {
       case 'aloud':
         if (live) h.aloud(!!arg);
         break;
+      case 'screenshot':
+        if (live) this.shell.screenshot();
+        break;
+      case 'allowScreen':
+        this.shell.allowScreen();
+        break;
       case 'often':
       case 'attach':
+        this.wantsBar = false; // The list stands where the text is.
         this.picker = this.picker === name ? '' : name;
         break;
       case 'every':
@@ -516,9 +525,10 @@ class Board extends EventEmitter {
     });
   }
 
-  say(text, bad) {
+  /** act: what a click on it does. */
+  say(text, bad, act = '') {
     this.touch();
-    const m = (this.message = { text, bad });
+    const m = (this.message = { text, bad, act });
     this.later(bad ? 9000 : this.over && this.inserted ? INSERTED_MS + 1000 : 3000, () => {
       if (this.message !== m) return;
       this.message = null;

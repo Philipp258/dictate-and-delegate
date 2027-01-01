@@ -621,6 +621,17 @@ public class ScreensTest {
     stage.setContentView(under);
     idle(700);
     shoot(w, "31-narrow");
+    // Two screenshots wait: the number on the camera, in the window and in the bar.
+    for (int i = 0; i < 2; i++) new Attachments(app).add("image", "Screenshot " + i, new byte[] {1}, ".jpg");
+    for (boolean asBar : new boolean[] {false, true}) {
+      w = new ChatPanel(app, ChatHub.get(app)).look(new ChatHub.Shown("x", c, v, false, "", "", false, 84_000, null), false, asBar);
+      under = new android.widget.FrameLayout(stage);
+      under.addView(w, new android.widget.FrameLayout.LayoutParams(Math.round(348 * 2.625f), Math.round((asBar ? 52 : 158) * 2.625f)));
+      stage.setContentView(under);
+      idle(700);
+      shoot(w, asBar ? "31-camera-bar" : "31-camera");
+    }
+    new Attachments(app).clearPending();
   }
 
   @Test

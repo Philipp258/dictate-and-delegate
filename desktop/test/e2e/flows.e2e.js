@@ -84,10 +84,25 @@ module.exports = async function flows(dd) {
   fs.writeFileSync(note, 'Six eggs, size M.');
   act('dropped', [note, path.join(ctx.files.data, 'gone.txt')]);
   await waitFor(() => ctx.attachments.pending().length === 1, 3000, 'the file dropped');
+  // A screenshot, and a second one that is still being taken when the message goes.
+  act('screenshot');
+  await waitFor(() => ctx.attachments.pending().length === 2, 8000, 'the screenshot');
+  await waitFor(() => small.win.isVisible(), 3000, 'the window is back');
+  assert.match(board.state({ visible: true }).line.text, /^Screenshot added/);
+  await shot('flow-screenshot');
+  await sleep(1100); // Its name is the time.
+  act('screenshot');
   act('send');
   await waitFor(() => service.of('said').length === 1, 8000, 'the message there');
+  const pictures = service.of('said')[0].files;
+  assert.equal(pictures.length, 2, 'also the one that was still being taken');
+  assert.match(pictures[0].name, /^Screenshot_\d\d-\d\d-\d\d\.jpg$/);
+  const picture = require('electron').nativeImage.createFromBuffer(service.files.get(pictures[0].file).data);
+  assert.deepEqual(picture.getSize(), { width: 1440, height: 900 });
+  if (out) fs.writeFileSync(path.join(out, 'flow-screenshot-sent.jpg'), service.files.get(pictures[0].file).data);
+  assert.equal(ctx.attachments.pending().length, 0);
   assert.match(service.of('said')[0].text, /^How long do I boil eggs\?/);
-  assert.match(JSON.stringify([service.of('said')[0], [...service.files.values()].map((f) => String(f.data))]), /eggs/);
+  assert.match(JSON.stringify(service.of('said')[0]), /eggs/);
   await waitFor(() => texts(two).length === 3, 8000, 'its answer');
   await shot('flow-assistant');
   await soniox.say('Thank you.');

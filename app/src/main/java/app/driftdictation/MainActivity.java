@@ -726,7 +726,7 @@ public final class MainActivity extends Activity {
     ui.add(
         card,
         ui.text(
-            tr("Dictate & Delegate uses Android's Accessibility permission for two things only: to put your text at the cursor when you tap Insert, and to notice when you hold the volume key you chose. It asks for no accessibility events and reads nothing on your screen; it looks up the text field you're typing in only when you tap Insert. Dictate & Delegate is open source, so you can check."),
+            tr("Dictate & Delegate uses Android's Accessibility permission for three things only: to put your text at the cursor when you tap Insert, to notice when you hold the volume key you chose, and to take a screenshot when you tap the camera button. It asks for no accessibility events and doesn't watch your screen; it looks up the text field you're typing in only when you tap Insert. Dictate & Delegate is open source, so you can check."),
             14,
             Ui.BODY),
         4);
@@ -795,7 +795,7 @@ public final class MainActivity extends Activity {
   /** What Android has to allow: how each stands, and the way to change it. */
   private void setupPage() {
     boolean mic = microphone(), window = Settings.canDrawOverlays(this), insert = TalkAccessibility.enabled(this);
-    explained("start".equals(stack.peek()) ? tr("Back") : tr("Settings"), tr("Permissions"), tr("The microphone is only used while you record. The window over other apps is where you stop and insert.") + "\n\n" + tr("Accessibility puts your text at the cursor when you tap Insert, and notices when you hold the volume key you chose. It reads nothing on your screen; it looks up the text field you're typing in only when you tap Insert."));
+    explained("start".equals(stack.peek()) ? tr("Back") : tr("Settings"), tr("Permissions"), tr("The microphone is only used while you record. The window over other apps is where you stop and insert.") + "\n\n" + tr("Accessibility puts your text at the cursor when you tap Insert, notices when you hold the volume key you chose, and takes a screenshot when you tap the camera button. It doesn't watch your screen; it looks up the text field you're typing in only when you tap Insert."));
     LinearLayout box = group(null);
     permission(box, tr("Microphone"), mic, mic ? this::appInfo : this::askMicrophone);
     permission(box, tr("Window over other apps"), window, this::openOverlay);

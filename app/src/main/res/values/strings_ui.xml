@@ -18,6 +18,7 @@
     <string name="t_035b4948" formatted="false">Words that hadn\'t been sent yet couldn\'t be stored either.</string>
     <string name="t_03748cab" formatted="false">The model is busy or rate-limited (%1$s).</string>
     <string name="t_039fff92" formatted="false">it isn\'t signed with this app\'s key</string>
+    <string name="t_03a46a38" formatted="false">Android doesn\'t allow it. Switch the app\'s Accessibility permission off and on again</string>
     <string name="t_03ba1dfb" formatted="false">Credit left at Vercel: %1$s</string>
     <string name="t_03c09783" formatted="false">no key for translating</string>
     <string name="t_04528f67" formatted="false">Android gave no file to write to.</string>
@@ -130,6 +131,7 @@
     <string name="t_22747cc0" formatted="false">Messages</string>
     <string name="t_22a3ef54" formatted="false">Legal</string>
     <string name="t_22eaeaba" formatted="false">your credit there is used up</string>
+    <string name="t_230211c2" formatted="false">%1$s (didn\'t get through)</string>
     <string name="t_230cee95" formatted="false">No live text: OpenRouter needs about $1 of credit that isn\'t in use. It goes on recording and keeps trying; what\'s missing is written down after Stop.</string>
     <string name="t_232b7928" formatted="false">This phone</string>
     <string name="t_236a5def" formatted="false">What you said</string>
@@ -208,6 +210,7 @@
     <string name="t_3750a1e7" formatted="false">Send by itself again and again</string>
     <string name="t_3822fc21" formatted="false">Saved</string>
     <string name="t_383e423f" formatted="false">Hold the key to start, hold it again to stop. A short press still changes the volume. Works while the screen is on and unlocked, not during calls.</string>
+    <string name="t_385af263" formatted="false">Android didn\'t answer</string>
     <string name="t_38f75207" formatted="false">One key per assistant</string>
     <string name="t_392fc8a5" formatted="false">%1$s doesn\'t accept this link. A link works only once, and only for a day: ask for a new one.</string>
     <string name="t_394fec80" formatted="false">Sound</string>
@@ -401,7 +404,9 @@
     <string name="t_657ce781" formatted="false">No models match.</string>
     <string name="t_65bcb088" formatted="false">Writing down what you said</string>
     <string name="t_65c84835" formatted="false">No speech recognized</string>
+    <string name="t_6669ce41" formatted="false">Screenshot added. Tap to see or remove it</string>
     <string name="t_6670bbb9" formatted="false">Not kept any more.</string>
+    <string name="t_66ea67f9" formatted="false">%1$s didn\'t get through. Your words go without it.</string>
     <string name="t_66fadc54" formatted="false">Not written down or not sent</string>
     <string name="t_672a25b3" formatted="false">(as of %1$s: %2$s)</string>
     <string name="t_67c5a895" formatted="false">Yesterday</string>
@@ -436,10 +441,12 @@
     <string name="t_716005d9" formatted="false">A call is on this phone: Android doesn\'t let other apps record a call\'s sound. Only what the microphone hears is written down.</string>
     <string name="t_7194a1a4" formatted="false">Each recording, step by step: what did it, how long it took and what it cost. Times include the connection. Kept only on this phone.</string>
     <string name="t_719dfa54" formatted="false">Add a key for OpenRouter or Soniox first, or use the cloud (Settings → Models and keys).</string>
+    <string name="t_71cffb0a" formatted="false">%1$s didn\'t get through. Your words go without it; it goes along with the next message.</string>
     <string name="t_721589c1" formatted="false">Today</string>
     <string name="t_72ec293c" formatted="false">GitHub sent something unexpected</string>
     <string name="t_734e9995" formatted="false">Replace %1$s</string>
     <string name="t_7356d478" formatted="false">All three are optional, and are in Settings later.</string>
+    <string name="t_73aec661" formatted="false">Dictate &amp; Delegate uses Android\'s Accessibility permission for three things only: to put your text at the cursor when you tap Insert, to notice when you hold the volume key you chose, and to take a screenshot when you tap the camera button. It asks for no accessibility events and doesn\'t watch your screen; it looks up the text field you\'re typing in only when you tap Insert. Dictate &amp; Delegate is open source, so you can check.</string>
     <string name="t_74ea6182" formatted="false">The sound of this recording (%1$s)</string>
     <string name="t_750222ec" formatted="false">Helper and decisions</string>
     <string name="t_75b09250" formatted="false">On its way</string>
@@ -498,6 +505,7 @@
     <string name="t_82a7b056" formatted="false">The text model returned nothing. Try again.</string>
     <string name="t_8315a33b" formatted="false">Not kept: there wasn\'t enough room for it.</string>
     <string name="t_83a0a195" formatted="false">Nothing goes to %1$s any more until you paste a link again. Your history stays.</string>
+    <string name="t_83d75713" formatted="false">the picture couldn\'t be read</string>
     <string name="t_841186e2" formatted="false">Use it</string>
     <string name="t_84119bba" formatted="false">Could not save encrypted data.</string>
     <string name="t_842cec6c" formatted="false">Invalid recording ID</string>
@@ -594,6 +602,7 @@
     <string name="t_a035c0e5" formatted="false">words %1$s  speed %2$s</string>
     <string name="t_a0af135d" formatted="false">That didn\'t fit. Check the name and the password, or ask for a new link.</string>
     <string name="t_a10d1423" formatted="false">Your OpenRouter key has reached its spending limit. Raise it on openrouter.ai.</string>
+    <string name="t_a19a42fd" formatted="false">Accessibility puts your text at the cursor when you tap Insert, notices when you hold the volume key you chose, and takes a screenshot when you tap the camera button. It doesn\'t watch your screen; it looks up the text field you\'re typing in only when you tap Insert.</string>
     <string name="t_a1b47f25" formatted="false">Dictate &amp; Delegate can\'t dictate until you add a key again.</string>
     <string name="t_a23585a4" formatted="false">Read aloud</string>
     <string name="t_a25bd8f3" formatted="false">This file isn\'t a Dictate &amp; Delegate settings file.</string>
@@ -604,6 +613,7 @@
     <string name="t_a3630a70" formatted="false">Pictures or files</string>
     <string name="t_a385a418" formatted="false">Your own</string>
     <string name="t_a3c82a2d" formatted="false">offline, free</string>
+    <string name="t_a3ce4adb" formatted="false">The screenshot came too late for your message. It goes along with the next one.</string>
     <string name="t_a40ac5d0" formatted="false">%1$s is ready. Show it</string>
     <string name="t_a42608c9" formatted="false">unfinished</string>
     <string name="t_a43d1375" formatted="false">Keep texts you write again and again, like an application for an apartment. Then dictate which one you want and what\'s different this time.</string>
@@ -615,6 +625,7 @@
     <string name="t_a5c4f605" formatted="false">Forget this link</string>
     <string name="t_a5c5aaf6" formatted="false">This key for %1$s, the other volume key for %2$s: Stop hands it over. Off: you choose in the window.</string>
     <string name="t_a60a1afb" formatted="false">Translated once another language is heard</string>
+    <string name="t_a6859cab" formatted="false">No screenshot: %1$s.</string>
     <string name="t_a68a9fbe" formatted="false">Recordings</string>
     <string name="t_a6a5d215" formatted="false">Open Android settings → Accessibility → Dictate &amp; Delegate.</string>
     <string name="t_a6ba3af2" formatted="false">Say something. It\'s written down here.</string>
@@ -630,7 +641,6 @@
     <string name="t_ab7143b8" formatted="false">Permissions</string>
     <string name="t_ab93f81c" formatted="false">the release has no checksum</string>
     <string name="t_ac4182b4" formatted="false">Loading the models…</string>
-    <string name="t_ac5e3616" formatted="false">Dictate &amp; Delegate uses Android\'s Accessibility permission for two things only: to put your text at the cursor when you tap Insert, and to notice when you hold the volume key you chose. It asks for no accessibility events and reads nothing on your screen; it looks up the text field you\'re typing in only when you tap Insert. Dictate &amp; Delegate is open source, so you can check.</string>
     <string name="t_ad0e90ba" formatted="false">Delete this dictation?</string>
     <string name="t_ad395bc2" formatted="false">Paste a new key to replace it</string>
     <string name="t_ad62d28d" formatted="false">Connected through %1$s to %2$s</string>
@@ -648,6 +658,7 @@
     <string name="t_b0ad5840" formatted="false">No templates yet.</string>
     <string name="t_b0aeebfa" formatted="false">What fails is tried again by itself.</string>
     <string name="t_b0c515f3" formatted="false">✓  On</string>
+    <string name="t_b0cc1f76" formatted="false">A picture didn\'t get through</string>
     <string name="t_b214280c" formatted="false">Delete template</string>
     <string name="t_b23526a1" formatted="false">%1$s can\'t be reached. Check your internet connection, then try again.</string>
     <string name="t_b28b6f38" formatted="false">Account</string>
@@ -735,6 +746,7 @@
     <string name="t_c82c4a5b" formatted="false">Update to %1$s</string>
     <string name="t_c8e1e1d4" formatted="false">Translate</string>
     <string name="t_c910e233" formatted="false">no internet, or the service can\'t be reached</string>
+    <string name="t_c92e0808" formatted="false">%1$d attached. Take another screenshot</string>
     <string name="t_c96b1a45" formatted="false">Starting…</string>
     <string name="t_c99694b4" formatted="false">Connecting…</string>
     <string name="t_c998a38e" formatted="false">Audio has expired or was deleted. Text is still saved.</string>
@@ -756,6 +768,7 @@
     <string name="t_cd93f1a0" formatted="false">The sound is too large to send: %1$d MB, at most %2$d MB.</string>
     <string name="t_cdbb0928" formatted="false">about %1$d min of translating</string>
     <string name="t_cdfc6e09" formatted="false">Back</string>
+    <string name="t_ce6ba6c6" formatted="false">Take a screenshot</string>
     <string name="t_cea295c0" formatted="false">Your account is already listening somewhere else. End that conversation, then try again.</string>
     <string name="t_cedd9d0a" formatted="false">For each request: when, how long it took, how much was sent, the kind of network, the model, and the error if it failed. For each recording: how long it was, how long it took and whether it worked.\n\nNever what you said, recordings, names, keys or addresses. It goes only to the address of your link, and waits here while there\'s no network.</string>
     <string name="t_cf0d8151" formatted="false">You are signed in as %1$s now; this phone then changes to the other account.</string>
@@ -785,6 +798,7 @@
     <string name="t_d697538e" formatted="false">Writing down, answering and reading aloud is done by services on the internet. With your own keys you pay them directly; with an invite it runs through a cloud and its credits.</string>
     <string name="t_d6d7613f" formatted="false">Your template</string>
     <string name="t_d736d92d" formatted="false">OK</string>
+    <string name="t_d8174ac1" formatted="false">Android refused (%1$d)</string>
     <string name="t_d839c2bd" formatted="false">Android closed the app around %1$s. What was said until then is kept.</string>
     <string name="t_d84148b6" formatted="false">It goes to %1$s once it\'s written down.</string>
     <string name="t_d8427f19" formatted="false">Your OpenRouter key</string>
@@ -814,6 +828,7 @@
     <string name="t_dfc12e95" formatted="false">no answer</string>
     <string name="t_e007d492" formatted="false">Open the log</string>
     <string name="t_e0b75585" formatted="false">Needs a new link</string>
+    <string name="t_e0c84d64" formatted="false">this app doesn\'t allow screenshots</string>
     <string name="t_e11ab899" formatted="false">OpenRouter needs about $1 of credit that isn\'t in use for live text.</string>
     <string name="t_e16301de" formatted="false">Anthropic · %1$s</string>
     <string name="t_e19165b0" formatted="false">I have an account</string>
@@ -834,6 +849,7 @@
     <string name="t_e5322398" formatted="false">A recording that wasn\'t written down, or a message that didn\'t reach your assistant.</string>
     <string name="t_e534f035" formatted="false">Code &amp; tech</string>
     <string name="t_e53d6024" formatted="false">sending</string>
+    <string name="t_e5b0e7ad" formatted="false">No screenshot: it needs the Accessibility permission. Tap to allow it.</string>
     <string name="t_e613edc6" formatted="false">This invite code was used already. Sign in with your name and password, or ask for a new code.</string>
     <string name="t_e644f214" formatted="false">Chat with %1$s</string>
     <string name="t_e6483b67" formatted="false">you stopped it</string>
@@ -844,7 +860,6 @@
     <string name="t_e73c424c" formatted="false">Another app…</string>
     <string name="t_e74d1bb4" formatted="false">Not saved yet. Its sound is kept, and saving is tried again. (%1$s)</string>
     <string name="t_e75c6468" formatted="false">Add your OpenRouter key to start dictating</string>
-    <string name="t_e7817b59" formatted="false">Accessibility puts your text at the cursor when you tap Insert, and notices when you hold the volume key you chose. It reads nothing on your screen; it looks up the text field you\'re typing in only when you tap Insert.</string>
     <string name="t_e7fc8e27" formatted="false">No app opens web pages here.</string>
     <string name="t_e80749d7" formatted="false">History</string>
     <string name="t_e8576304" formatted="false">its link was changed before it went</string>

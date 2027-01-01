@@ -75,7 +75,7 @@ test('imagesBecomeJpegWithAConverterAndLimitsHold', async (t) => {
   await assert.rejects(a.addFile(path.join(dir, 'missing.txt')), /Could not read this file/);
   assert.throws(() => a.addText('   '), /Nothing to paste/);
   for (let i = 0; i < MAX_ITEMS; i++) a.addText('t' + i);
-  assert.throws(() => a.addText('one more'), /At most 6 attachments/);
+  assert.throws(() => a.addText('one more'), /At most 12 attachments/);
   a.remove(a.pending()[0]);
   assert.equal(a.pending().length, MAX_ITEMS - 1);
   a.clearPending();
@@ -115,4 +115,48 @@ test('whatIsAttachedLaterComesBesideWhatWasThere', async (t) => {
   assert.deepEqual(a.pending(), []);
   a.claimPending('note');
   assert.equal(a.of('note').length, 2, 'Nothing waits: nothing changes');
+});
+
+test('aScreenshotBelongsToWhatWasSaidWhenItWasAskedFor', async (t) => {
+  const { dir } = setup(t);
+  const a = new Attachments({ dir: path.join(dir, 'attachments'), toJpeg: async () => Buffer.from([0xff, 0xd8, 0xff, 1]) });
+  const one = a.taking();
+  a.claimPending('q-1'); // Sent before the picture was there.
+  let gone = false;
+  const sent = a.settled('q-1', 5000).then(() => (gone = true));
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(gone, false, 'the message waits');
+  assert.equal(await a.taken(one, 'Screenshot 1', PNG), true);
+  a.end(one);
+  await sent;
+  assert.deepEqual(a.of('q-1').map((i) => i.name), ['Screenshot 1']);
+  assert.deepEqual(a.pending(), []);
+
+  // One that takes too long holds nothing up, and goes along with the next message.
+  const two = a.taking();
+  a.claimPending('q-2');
+  await a.settled('q-2', 10);
+  assert.equal(await a.taken(two, 'Screenshot 2', PNG), false);
+  a.end(two);
+  assert.deepEqual(a.of('q-2'), []);
+  assert.deepEqual(a.pending().map((i) => i.name), ['Screenshot 2']);
+  // One that wasn't taken: nobody waits.
+  const three = a.taking();
+  a.claimPending('q-3');
+  a.end(three);
+  await a.settled('q-3', 60_000);
+  assert.deepEqual(a.of('q-3').map((i) => i.name), ['Screenshot 2']);
+});
+
+test('aPictureThatDidntGetThroughIsMarkedAndGoesAlongWithTheNext', async (t) => {
+  const { dir } = setup(t);
+  const a = new Attachments({ dir: path.join(dir, 'attachments') });
+  await a.addImage('Screenshot 1', PNG);
+  await a.addImage('Screenshot 2', PNG);
+  a.claimPending('q-1');
+  assert.equal(a.lost('q-1', ['Screenshot 2'], true), true);
+  assert.deepEqual(a.of('q-1').map((i) => !!i.lost), [false, true]);
+  assert.deepEqual(a.pending().map((i) => [i.name, !!i.lost]), [['Screenshot 2', false]]);
+  assert.equal(a.lost('q-1', ['Screenshot 1'], false), false);
+  assert.equal(a.pending().length, 1);
 });

@@ -1410,6 +1410,7 @@ final class ChatHub {
       work.execute(
           () -> {
             try {
+              Attachments.await(request, Attachments.TAKING_MS);
               Shown s = of(id);
               BuiltIn.Answer a = BuiltIn.ask(app, s.chat(), request, aloud, this::name);
               record(id, a);
@@ -1437,9 +1438,10 @@ final class ChatHub {
             boolean inCall = r != null && r.callWith == to;
             List<LinkClient.Missed> m = new ArrayList<>();
             if (inCall) for (ChatSession.Missed x : missed) m.add(new LinkClient.Missed(x.number(), x.upTo()));
+            Attachments.await(request, Attachments.TAKING_MS);
             Attachments attachments = new Attachments(app);
             Link link = Link.need(app, to);
-            link.turn(request, inCall ? r.call : "", text, at, m, parts, attachments.pasted(request), attachments.binaries(request));
+            link.turn(request, inCall ? r.call : "", text, at, m, parts, attachments.pasted(request), attachments.binaries(request), lost -> lost(id, request, lost));
           } catch (LinkClient.Later later) {
             // It's kept, and goes by itself once there's a connection.
             run(() -> sent(id, request, Chat.Sent.SENDING, Link.words(String.valueOf(later.getMessage()))));
@@ -1451,6 +1453,27 @@ final class ChatHub {
             release(id);
           }
         });
+  }
+
+  /** What to say in the small window about a chat, once. */
+  private final java.util.Map<String, String> tell = new java.util.concurrent.ConcurrentHashMap<>();
+
+  String told(String id) {
+    String t = tell.remove(id);
+    return t == null ? "" : t;
+  }
+
+  /** Pictures that didn't get through: the words go without them, and you are told. */
+  private void lost(String id, String request, List<String> names) {
+    Recording r = now;
+    boolean again = new Attachments(app).lost(request, names, r != null && r.id.equals(id) && !r.over);
+    String which = String.join(", ", names);
+    String text = again ? tr("%1$s didn't get through. Your words go without it; it goes along with the next message.", which) : tr("%1$s didn't get through. Your words go without it.", which);
+    log("chat: " + names.size() + " picture(s) didn't get through");
+    if (seenNow.contains(id)) {
+      tell.put(id, text);
+      changed();
+    } else problem(id, tr("A picture didn't get through"), text);
   }
 
   private static void context(JSONArray parts, String text) throws Exception {

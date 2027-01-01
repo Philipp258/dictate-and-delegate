@@ -294,6 +294,9 @@ public final class ChatActivity extends Activity implements ChatRow.Host {
   }
 
   @Override
+  public void screenshot() {} // Only the window over other apps has the button.
+
+  @Override
   public void attach() {
     startActivity(new Intent(this, AttachActivity.class));
   }
