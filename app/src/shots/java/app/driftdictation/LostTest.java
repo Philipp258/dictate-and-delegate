@@ -58,6 +58,7 @@ public class LostTest {
   volatile boolean modelsAway;
   volatile String says = FROM_SOUND;
   volatile long slow;
+  volatile long slowSound; // The model that writes down takes so long.
   /** Android's error instead of sound, 0 none. */
   volatile int micError;
   volatile boolean quiet;
@@ -131,6 +132,7 @@ public class LostTest {
       }
       String out = "{}";
       if (h.contains("/audio/transcriptions")) {
+        LockSupport.parkNanos(slowSound * 1_000_000);
         if (!modelsAway) sounds.add(body.size());
         out = "{\"text\":\"" + says + "\",\"usage\":{\"cost\":0.001}}";
       } else if (h.contains("/chat/completions")) {
@@ -1080,7 +1082,7 @@ public class LostTest {
   @Test
   public void aScreenRecordingSentWhileTheLastWordsAreWrittenDownLeavesTheirMessage() throws Exception {
     ada();
-    slow = 5000;
+    slowSound = 4000;
     try {
       String id = begin(0, "");
       ScreenVideo v = screen();
@@ -1101,7 +1103,7 @@ public class LostTest {
       String text = came(false).get(0).getString("text");
       assertTrue(text, text.contains("This is after it.") && text.contains(FROM_SOUND));
     } finally {
-      slow = 0;
+      slowSound = 0;
       noAda();
     }
   }
