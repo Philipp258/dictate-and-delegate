@@ -273,6 +273,7 @@ class Hub extends EventEmitter {
     const r = new Recording(this, e.id(), part, Math.round(e.duration() * 1000), chat);
     try {
       this.writer.save(e);
+      this.attachments.keepApart(e.id());
     } catch (ex) {
       r.discard();
       throw ex;
@@ -470,6 +471,7 @@ class Hub extends EventEmitter {
         e.json.chatAsk = { to, request, at: ended };
         for (const i of chat.items) if (!i.request && (person(i) || i.job || (i.who === 'GAP' && i.part === r.part))) handTo(i, request, to);
       } else if (any) this.attachments.claimPending(r.id);
+      else if (this.attachments.waits(r.id)) setImmediate(() => this.emit('told', { id: r.id, text: tr('Nothing was said, so the screenshot went to nobody. Say more, and it goes along.') }));
       this.put(e, chat);
       e.json.endedAt = ended;
       if (r.cut) {
@@ -636,7 +638,7 @@ class Hub extends EventEmitter {
         if (earlier) context(parts, 'What was said in this recording before, not sent to you until now:\n\n' + earlier);
         const inCall = !!r && r.callWith === to;
         await this.attachments.settled(request);
-        await this.links.need(to).turn(request, inCall ? r.callId : '', text, at, inCall ? missed.map((m) => ({ n: m.number, upTo: m.upTo })) : [], parts, this.attachments.pasted(request), this.attachments.binaries(request), (names) => this.lost(id, request, names));
+        await this.links.need(to).turn(request, inCall ? r.callId : '', text, at, inCall ? missed.map((m) => ({ n: m.number, upTo: m.upTo })) : [], parts, this.attachments.pasted(request), this.attachments.binaries(request), (names, refused) => this.lost(id, request, names, refused));
       } catch (ex) {
         // It's kept, and goes by itself once there's a connection.
         if (ex && ex.later) this.sent(id, request, 'SENDING', ex.message);
@@ -648,10 +650,9 @@ class Hub extends EventEmitter {
   }
 
   /** Pictures that didn't get through: the words go without them, and you are told. */
-  lost(id, request, names) {
-    const r = this.now, which = names.join(', ');
-    const again = this.attachments.lost(request, names, !!r && r.id === id && !r.isOver);
-    const text = again ? tr("%1$s didn't get through. Your words go without it; it goes along with the next message.", which) : tr("%1$s didn't get through. Your words go without it.", which);
+  lost(id, request, names, refused) {
+    const which = names.join(', '), again = this.attachments.lost(id, request, names, !refused);
+    const text = again ? tr("%1$s didn't get through. Your words go without it; it goes along with what you say next here.", which) : refused ? tr("%1$s wasn't taken there. Your words go without it.", which) : tr("%1$s didn't get through. Your words go without it.", which);
     this.log(`chat: ${names.length} picture(s) didn't get through`);
     if (this.seenNow.has(id)) this.emit('told', { id, text });
     else this.trouble(id, tr("A picture didn't get through"), text);

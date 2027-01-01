@@ -36,7 +36,7 @@ public class AttachmentsTest {
 
   @Test(timeout = 20_000)
   public void aMessageWaitsForTheScreenshotThatBelongsToItButNotForever() throws Exception {
-    Attachments.Taking one = Attachments.taking();
+    Attachments.Taking one = Attachments.taking("");
     Attachments.claimTaking("q-1");
     Thread t = new Thread(() -> Attachments.await("q-1", 15_000));
     t.start();
@@ -47,7 +47,7 @@ public class AttachmentsTest {
     t.join(5_000);
     assertFalse(t.isAlive());
 
-    Attachments.Taking slow = Attachments.taking();
+    Attachments.Taking slow = Attachments.taking("");
     Attachments.claimTaking("q-3");
     Attachments.await("q-3", 50);
     Attachments.await("q-3", 15_000); // It waits for the next message now.
@@ -56,7 +56,7 @@ public class AttachmentsTest {
 
   @Test
   public void whatDidntGetThroughIsRemembered() throws Exception {
-    Attachments.Item i = new Attachments.Item("image", "Screenshot", "1.jpg", 3, true);
+    Attachments.Item i = new Attachments.Item("image", "Screenshot", "1.jpg", 3, true, "chat", "message");
     assertEquals(i, Attachments.Item.of(i.json()));
     assertFalse(Attachments.Item.of(new Attachments.Item("image", "a", "b", 1).json()).lost());
   }

@@ -430,12 +430,13 @@ function start() {
   async function takeScreenshot() {
     if (shooting) return;
     shooting = true;
-    const b = small.board, { attachments } = ctx, t = attachments.taking(), now = new Date();
+    const b = small.board, { attachments } = ctx, t = attachments.taking(b.id), now = new Date();
     const name = 'Screenshot ' + [now.getHours(), now.getMinutes(), now.getSeconds()].map((n) => String(n).padStart(2, '0')).join('-');
     try {
-      if (!(await screenshot.allowed())) throw new screenshot.NotTaken(tr('No screenshot: macOS has to allow it first. Click for its settings'), true);
-      const along = await attachments.taken(t, name, await small.away(() => screenshot.take()));
-      if (along) b.say(tr('Screenshot added. Click to see or remove it'), false, 'attach');
+      if (!(await screenshot.allowed())) throw new screenshot.NotTaken(tr('No screenshot: allow it in macOS, then restart the app. Click to allow'), true);
+      const what = await attachments.taken(t, name, await small.away(() => screenshot.take()));
+      if (what === 'along') b.say(tr('The screenshot goes along with your message'), false);
+      else if (what === 'waits') b.say(tr('Screenshot added. Click to see or remove it'), false, 'attach');
       else b.say(tr('The screenshot came too late for your message. It goes along with the next one.'), true, 'attach');
     } catch (e) {
       ctx.log('screenshot: not taken: ' + (e && e.stack ? e.stack : e));

@@ -369,7 +369,9 @@ class Board extends EventEmitter {
         if (live) h.every(Math.max(0, Number(arg) || 0));
         break;
       case 'send':
-        if (live) h.send();
+        if (!live) break;
+        if (!s.view.live && !s.chat.unsent().length && this.shell.attached().length) this.say(tr('No words yet: what you attached goes along with them'), false, 'attach');
+        h.send(); // What was said just now may still be on its way.
         break;
       case 'give':
         if (!live) h.give(id, Number(arg));

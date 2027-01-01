@@ -54,6 +54,9 @@ final class ChatRow extends LinearLayout {
     /** A picture of what is on the screen, for what you send next. */
     void screenshot();
 
+    /** Send was tapped, and there is only something attached. */
+    void noWords();
+
     /** Goes on recording in this chat. */
     void more();
 
@@ -186,6 +189,7 @@ final class ChatRow extends LinearLayout {
       about.addView(time);
       state = ui.text("", 12.5f, look.muted());
       state.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f);
+      state.setIncludeFontPadding(false);
       about.addView(state);
       addView(about, new LayoutParams(0, -1, 1));
       if (recording) {
@@ -225,6 +229,7 @@ final class ChatRow extends LinearLayout {
     boolean small = !time && !l.end() && room > 0 && android.text.StaticLayout.Builder.obtain(text, 0, text.length(), paint, room).build().getLineCount() > 2;
     ((View) timer.getParent()).setVisibility(time ? VISIBLE : GONE);
     state.setTextSize(TypedValue.COMPLEX_UNIT_DIP, small ? 10.5f : 12.5f);
+    state.setLineSpacing(0, small ? 0.92f : 1); // Three lines in the bar's height.
     state.setSingleLine(time);
     if (!time) state.setMaxLines(small ? 3 : 2);
   }
@@ -277,7 +282,9 @@ final class ChatRow extends LinearLayout {
   private void send(ChatSession.View v) {
     round(R.drawable.i_send, v.sending() ? tr("Sending…") : tr("Send to %1$s", hub.name(v.assistant())), v.sending() ? look.dim() : look.text(), 0, x -> {
       ChatHub.Recording r = hub.now;
-      if (r != null) r.session.send();
+      if (r == null) return;
+      if (r.session.view().live() == null && r.session.view().chat().unsent().isEmpty() && !new Attachments(getContext()).pending().isEmpty()) host.noWords();
+      r.session.send(); // What was said just now may still be on its way.
     });
   }
 
@@ -453,8 +460,40 @@ final class ChatRow extends LinearLayout {
 
   /** Each tap takes one; how many things go along stands on it. */
   private void camera(int attached) {
-    if (attached == 0) round(R.drawable.i_camera, tr("Take a screenshot"), look.muted(), 0, v -> host.screenshot());
-    else pill(R.drawable.i_camera, String.valueOf(attached), tr("%1$d attached. Take another screenshot", attached), ChatLook.YOU, v -> host.screenshot());
+    Counted v = new Counted(getContext(), attached);
+    v.setImageResource(R.drawable.i_camera);
+    v.setColorFilter(attached == 0 ? look.muted() : ChatLook.ON);
+    v.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+    v.setPadding(ui.dp(8), ui.dp(8), ui.dp(8), ui.dp(8));
+    v.setBackground(ui.shape(attached == 0 ? look.soft() : ChatLook.YOU, attached == 0 ? look.line() : 0, 17));
+    button(v, attached == 0 ? tr("Take a screenshot") : tr("%1$d attached. Take another screenshot", attached), x -> host.screenshot());
+  }
+
+  /** A button with a small number at its corner: it stays as wide as without one, where the next tap is. */
+  private static final class Counted extends ImageView {
+    private final String number;
+    private final float dp;
+    private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+
+    Counted(Context c, int count) {
+      super(c);
+      number = count == 0 ? "" : String.valueOf(count);
+      dp = c.getResources().getDisplayMetrics().density;
+      paint.setTypeface(Ui.BOLD);
+      paint.setTextSize(10 * dp);
+      paint.setTextAlign(android.graphics.Paint.Align.CENTER);
+    }
+
+    @Override
+    protected void onDraw(android.graphics.Canvas c) {
+      super.onDraw(c);
+      if (number.isEmpty()) return;
+      float r = 7.5f * dp, x = getWidth() - r, y = r;
+      paint.setColor(ChatLook.ON);
+      c.drawCircle(x, y, r, paint);
+      paint.setColor(ChatLook.YOU);
+      c.drawText(number, x, y - (paint.ascent() + paint.descent()) / 2, paint);
+    }
   }
 
   private void window() {

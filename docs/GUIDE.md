@@ -95,7 +95,7 @@ The app records all the same and says so. What was said is written down once the
 
 **Screenshots.** While you record, the camera button in the small window or the bar takes a picture of what is on the screen, without the window itself. Each tap takes one, up to 12 attachments at once; the number on the button says how many go along. They go with what you send next: Send, the send word or Stop, also while answers are read aloud. Tap the line "Screenshot added" to see or remove one; later the list is behind the paper clip of the expanded window. On the phone it needs the Accessibility permission, the same as Insert. On a Mac, macOS asks to allow screen recording at the first one, and lets the app use it after you quit and open it again. Some apps (banking, for example) allow no screenshots; the window then says so.
 
-A picture that doesn't get through doesn't hold back your words: they go without it, the assistant is told which one is missing, and the window says so. While you are still recording, it goes along with your next message.
+A picture that doesn't get through doesn't hold back your words: they go without it, the assistant is told which one is missing, and the window says so. It then waits and goes along with what you say next in the same recording. Without a connection the message waits for it a little, as the words can't go either. A screenshot needs words: with none, Send and Stop say so, and it goes to nobody. It never goes along in another recording.
 
 ## History
 

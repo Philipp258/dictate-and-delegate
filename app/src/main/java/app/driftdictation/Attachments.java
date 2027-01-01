@@ -30,19 +30,29 @@ import org.json.JSONObject;
  */
 final class Attachments {
   /** One attachment: "text", "image", "pdf" or "file" (read as text); path inside the folder. */
-  record Item(String kind, String name, String file, long size, boolean lost) {
+  record Item(String kind, String name, String file, long size, boolean lost, String chat, String from) {
     Item(String kind, String name, String file, long size) {
-      this(kind, name, file, size, false);
+      this(kind, name, file, size, false, "", "");
     }
 
-    /** lost: the message went, this didn't get through with it. */
+    Item lost(boolean now) {
+      return new Item(kind, name, file, size, now, chat, from);
+    }
+
+    /**
+     * lost: the message went, this didn't get through with it. While it waits: chat, the recording it was
+     * taken in ("" when it's for whatever comes next); from, the message it didn't get through with.
+     */
     JSONObject json() throws Exception {
       JSONObject o = new JSONObject().put("kind", kind).put("name", name).put("file", file).put("size", size);
-      return lost ? o.put("lost", true) : o;
+      if (lost) o.put("lost", true);
+      if (!chat.isEmpty()) o.put("chat", chat);
+      if (!from.isEmpty()) o.put("from", from);
+      return o;
     }
 
     static Item of(JSONObject o) {
-      return new Item(o.optString("kind"), o.optString("name"), o.optString("file"), o.optLong("size"), o.optBoolean("lost"));
+      return new Item(o.optString("kind"), o.optString("name"), o.optString("file"), o.optLong("size"), o.optBoolean("lost"), o.optString("chat"), o.optString("from"));
     }
   }
 
@@ -103,29 +113,67 @@ final class Attachments {
 
   /** A screenshot being taken: it belongs to what is said when it was asked for, also when that goes before it is there. */
   static final class Taking {
+    private final String chat;
     private String note = PENDING;
     private boolean over;
+
+    private Taking(String chat) {
+      this.chat = chat;
+    }
   }
+
+  /** What became of one: it waits for the next message, went along with the one sent meanwhile, or came too late for it. */
+  enum Taken { WAITS, ALONG, LATE }
 
   private static final String PENDING = "pending";
   private static final List<Taking> TAKING = new ArrayList<>();
   /** A message waits this long for a screenshot that is being taken; it goes without one that takes longer. */
   static final long TAKING_MS = 4_000;
 
-  static Taking taking() {
-    Taking t = new Taking();
+  /** chat: the recording it is taken in. */
+  static Taking taking(String chat) {
+    Taking t = new Taking(chat);
     synchronized (Attachments.class) {
       TAKING.add(t);
     }
     return t;
   }
 
-  /** It is there. False: what it was for has gone without it, so it waits for what is sent next. */
-  boolean taken(Taking t, String name, Bitmap picture) throws Exception {
+  Taken taken(Taking t, String name, Bitmap picture) throws Exception {
     byte[] data = jpeg(picture);
     synchronized (Attachments.class) {
-      put(t.note, "image", name, data, ".jpg");
-      return !t.over;
+      put(t.note, "image", name, data, ".jpg", t.chat, "");
+      return !t.note.equals(PENDING) ? Taken.ALONG : t.over ? Taken.LATE : Taken.WAITS;
+    }
+  }
+
+  /** Nothing was said with them: whether pictures taken in this recording still wait. */
+  boolean waits(String chat) {
+    return pending().stream().anyMatch(i -> i.chat().equals(chat));
+  }
+
+  /** A recording begins: what was taken in another one stays with that, and goes to nobody by surprise. */
+  void keepApart(String chat) {
+    synchronized (Attachments.class) {
+      try {
+        List<Item> stay = new ArrayList<>(), all = read(folder(PENDING));
+        for (Item i : all) {
+          if (i.chat().isEmpty() || i.chat().equals(chat)) {
+            stay.add(i);
+            continue;
+          }
+          File to = folder(i.chat()), file = new File(folder(PENDING), i.file());
+          to.mkdirs();
+          Files.copy(file.toPath(), new File(to, i.file()).toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+          List<Item> there = read(to);
+          there.add(new Item(i.kind(), i.name(), i.file(), i.size()));
+          write(to, there);
+          file.delete();
+        }
+        if (stay.size() < all.size()) write(folder(PENDING), stay);
+      } catch (Exception ex) {
+        ChatHub.get(context).log("attachments: from another recording, still waiting: " + ex);
+      }
     }
   }
 
@@ -170,25 +218,25 @@ final class Attachments {
 
   /**
    * These pictures of a message didn't get through: its chat says so. again: they go along with what is
-   * said next. Returns whether they do.
+   * said next in this chat. Returns whether they do.
    */
-  boolean lost(String note, List<String> names, boolean again) {
+  boolean lost(String chat, String note, List<String> names, boolean again) {
     synchronized (Attachments.class) {
       try {
         List<Item> all = read(folder(note)), marked = new ArrayList<>();
-        boolean all2 = true;
+        boolean kept = true;
         for (Item i : all) {
           boolean gone = i.kind().equals("image") && names.contains(i.name());
-          marked.add(gone ? new Item(i.kind(), i.name(), i.file(), i.size(), true) : i);
+          marked.add(gone ? i.lost(true) : i);
           if (gone && again)
             try {
-              put(PENDING, i.kind(), i.name(), Files.readAllBytes(new File(folder(note), i.file()).toPath()), ".jpg");
+              put(PENDING, i.kind(), i.name(), Files.readAllBytes(new File(folder(note), i.file()).toPath()), ".jpg", chat, note);
             } catch (Exception ex) {
-              all2 = false;
+              kept = false;
             }
         }
         write(folder(note), marked);
-        return again && all2;
+        return again && kept;
       } catch (Exception ex) {
         return false;
       }
@@ -238,6 +286,20 @@ final class Attachments {
 
   /** What was attached to a recording goes along with a message of it, too. */
   void share(String note, String with) throws IOException {
+    synchronized (Attachments.class) {
+      for (Taking t : TAKING) if (t.note.equals(note)) t.note = with;
+      copy(note, with);
+      try { // Sent again with the message they belong to: they needn't wait for another one, and aren't lost any more.
+        List<Item> wait = read(folder(PENDING)), all = read(folder(with));
+        if (wait.removeIf(i -> !note.isEmpty() && i.from().equals(note))) write(folder(PENDING), wait);
+        if (all.stream().anyMatch(Item::lost)) write(folder(with), all.stream().map(i -> i.lost(false)).toList());
+      } catch (Exception ex) {
+        throw new IOException(ex);
+      }
+    }
+  }
+
+  private void copy(String note, String with) throws IOException {
     File from = folder(note), to = folder(with);
     File[] files = from.listFiles();
     if (files == null || read(from).isEmpty()) return;
@@ -395,11 +457,11 @@ final class Attachments {
   void add(String kind, String name, byte[] data, String suffix) throws Exception {
     if (data.length > MAX_FILE) throw new IOException(tr("This file is too large (at most 10 MB)."));
     synchronized (Attachments.class) { // Not while a message takes along what waits.
-      put(PENDING, kind, name, data, suffix);
+      put(PENDING, kind, name, data, suffix, "", "");
     }
   }
 
-  private void put(String note, String kind, String name, byte[] data, String suffix) throws Exception {
+  private void put(String note, String kind, String name, byte[] data, String suffix, String chat, String from) throws Exception {
     File f = folder(note);
     List<Item> list = read(f);
     if (list.size() >= MAX_ITEMS) throw new IOException(tr("At most %1$d attachments at once.", MAX_ITEMS));
@@ -408,8 +470,14 @@ final class Attachments {
     try (FileOutputStream out = new FileOutputStream(new File(f, file))) {
       out.write(data);
     }
-    list.add(new Item(kind, name.isBlank() ? kind : name, file, data.length));
+    String called = name.isBlank() ? kind : name;
+    for (int n = 2; kind.equals("image") && named(list, called); n++) called = name + " " + n; // What didn't get through is told by name.
+    list.add(new Item(kind, called, file, data.length, false, chat, from));
     write(f, list);
+  }
+
+  private static boolean named(List<Item> list, String name) {
+    return list.stream().anyMatch(i -> i.name().equals(name));
   }
 
   private static byte[] shrink(byte[] data) throws IOException {

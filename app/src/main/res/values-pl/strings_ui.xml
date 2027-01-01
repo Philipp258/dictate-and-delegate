@@ -192,6 +192,8 @@
     <string name="t_30c2d668" formatted="false">%1$s · aktualna</string>
     <string name="t_30d70682" formatted="false">%1$s nie przyjmuje tego linku. Mógł zostać wycofany: poproś o nowy.</string>
     <string name="t_315f5fe4" formatted="false">Dopracowano</string>
+    <string name="t_3188149a" formatted="false">%1$s nie zostało tam przyjęte. Twoje słowa idą bez obrazu.</string>
+    <string name="t_31c9c8f7" formatted="false">%1$s nie dotarło. Twoje słowa idą bez obrazu; pójdzie z tym, co powiesz tu dalej.</string>
     <string name="t_31dbec22" formatted="false">Pobierz klucz na soniox.com</string>
     <string name="t_31ed5382" formatted="false">Dźwięk tego nagrania nie jest już przechowywany.</string>
     <string name="t_323ffbb3" formatted="false">Pokaż cały czat</string>
@@ -365,6 +367,7 @@
     <string name="t_5f0c4367" formatted="false">Wystąpił problem z chmurą (%1$s).</string>
     <string name="t_5f15264b" formatted="false">Nie udało się w pełni odczytać historii: %1$s</string>
     <string name="t_5f1cb221" formatted="false">Co zazwyczaj dyktujesz</string>
+    <string name="t_5f1d3026" formatted="false">Nie ma jeszcze słów: to, co załączono, pójdzie z nimi</string>
     <string name="t_5f7326e7" formatted="false">Następna przejmuje sama, a nagranie o tym informuje. Jeśli wszystkie są wyłączone, brakujący tekst zostanie zapisany po zatrzymaniu. Inworld, ElevenLabs i MAI w pauzach działają na twoim kluczu OpenRouter: gdy skończą się na nim środki, nie działa żadna z nich.</string>
     <string name="t_5f891f05" formatted="false">Gdy wybrany jest asystent, powiedz to słowo na końcu tego, co chcesz wysłać. Mały model sprawdza, czy o to chodziło. Tylko wysyła: nagrywanie trwa. Kilka słów oddziel przecinkami.</string>
     <string name="t_5fc11a64" formatted="false">Dostawcy przetwarzają dane zgodnie z własną polityką prywatności.</string>
@@ -406,6 +409,7 @@
     <string name="t_65c84835" formatted="false">Nie rozpoznano mowy</string>
     <string name="t_6669ce41" formatted="false">Dodano zrzut ekranu. Dotknij, aby zobaczyć lub usunąć</string>
     <string name="t_6670bbb9" formatted="false">Już nieprzechowywany.</string>
+    <string name="t_66d6cbb2" formatted="false">Nic nie powiedziano, więc zrzut nie trafił do nikogo. Powiedz coś więcej, a pójdzie razem.</string>
     <string name="t_66ea67f9" formatted="false">%1$s nie dotarło. Twoje słowa idą bez obrazu.</string>
     <string name="t_66fadc54" formatted="false">Nie przetranskrybowano lub nie wysłano</string>
     <string name="t_672a25b3" formatted="false">(stan na %1$s: %2$s)</string>
@@ -441,7 +445,6 @@
     <string name="t_716005d9" formatted="false">Na tym telefonie trwa rozmowa: Android nie pozwala innym aplikacjom nagrywać dźwięku rozmowy. Zapisywane jest tylko to, co słyszy mikrofon.</string>
     <string name="t_7194a1a4" formatted="false">Każde nagranie, krok po kroku: co to zrobiło, ile trwało i ile kosztowało. Czasy obejmują połączenie. Przechowywane tylko na tym telefonie.</string>
     <string name="t_719dfa54" formatted="false">Najpierw dodaj klucz OpenRouter lub Soniox albo skorzystaj z chmury (Ustawienia → Modele i klucze).</string>
-    <string name="t_71cffb0a" formatted="false">%1$s nie dotarło. Twoje słowa idą bez obrazu; pójdzie z następną wiadomością.</string>
     <string name="t_721589c1" formatted="false">Dzisiaj</string>
     <string name="t_72ec293c" formatted="false">GitHub przesłał coś nieoczekiwanego</string>
     <string name="t_734e9995" formatted="false">Zastąp: %1$s</string>
@@ -604,6 +607,7 @@
     <string name="t_a10d1423" formatted="false">Twój klucz OpenRouter osiągnął limit wydatków. Zwiększ go na openrouter.ai.</string>
     <string name="t_a19a42fd" formatted="false">Ułatwienia dostępu wstawiają tekst przy kursorze po dotknięciu Wstaw, zauważają, że przytrzymujesz wybrany klawisz głośności, i robią zrzut ekranu po dotknięciu aparatu. Nie obserwują ekranu; pole tekstowe, w którym piszesz, wyszukują dopiero po dotknięciu Wstaw.</string>
     <string name="t_a1b47f25" formatted="false">Dictate &amp; Delegate nie może dyktować, dopóki ponownie nie dodasz klucza.</string>
+    <string name="t_a1d9b24f" formatted="false">Zrzut ekranu idzie z twoją wiadomością</string>
     <string name="t_a23585a4" formatted="false">Odczytaj na głos</string>
     <string name="t_a25bd8f3" formatted="false">Ten plik nie jest plikiem ustawień Dictate &amp; Delegate.</string>
     <string name="t_a2878767" formatted="false">Najpierw wybierz model.</string>

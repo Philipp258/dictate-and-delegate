@@ -192,6 +192,8 @@
     <string name="t_30c2d668" formatted="false">%1$s · up to date</string>
     <string name="t_30d70682" formatted="false">%1$s doesn\'t accept this link. It may have been taken back: ask for a new one.</string>
     <string name="t_315f5fe4" formatted="false">Refined</string>
+    <string name="t_3188149a" formatted="false">%1$s wasn\'t taken there. Your words go without it.</string>
+    <string name="t_31c9c8f7" formatted="false">%1$s didn\'t get through. Your words go without it; it goes along with what you say next here.</string>
     <string name="t_31dbec22" formatted="false">Get a key on soniox.com</string>
     <string name="t_31ed5382" formatted="false">The sound of this recording isn\'t kept any more.</string>
     <string name="t_323ffbb3" formatted="false">Show the whole chat</string>
@@ -365,6 +367,7 @@
     <string name="t_5f0c4367" formatted="false">The cloud had a problem (%1$s).</string>
     <string name="t_5f15264b" formatted="false">Your history couldn\'t be read completely: %1$s</string>
     <string name="t_5f1cb221" formatted="false">What you usually dictate</string>
+    <string name="t_5f1d3026" formatted="false">No words yet: what you attached goes along with them</string>
     <string name="t_5f7326e7" formatted="false">The next one takes over by itself, and the recording says so. If all are off, what was missed is written down after you stop. Inworld, ElevenLabs and MAI at pauses all run on your OpenRouter key: when its credit is used up, none of them works.</string>
     <string name="t_5f891f05" formatted="false">With an assistant chosen, say this word at the end of what you want to send. A small model checks that you meant it. It only sends: the recording goes on. Separate several with commas.</string>
     <string name="t_5fc11a64" formatted="false">The providers handle the data under their own policies.</string>
@@ -406,6 +409,7 @@
     <string name="t_65c84835" formatted="false">No speech recognized</string>
     <string name="t_6669ce41" formatted="false">Screenshot added. Tap to see or remove it</string>
     <string name="t_6670bbb9" formatted="false">Not kept any more.</string>
+    <string name="t_66d6cbb2" formatted="false">Nothing was said, so the screenshot went to nobody. Say more, and it goes along.</string>
     <string name="t_66ea67f9" formatted="false">%1$s didn\'t get through. Your words go without it.</string>
     <string name="t_66fadc54" formatted="false">Not written down or not sent</string>
     <string name="t_672a25b3" formatted="false">(as of %1$s: %2$s)</string>
@@ -441,7 +445,6 @@
     <string name="t_716005d9" formatted="false">A call is on this phone: Android doesn\'t let other apps record a call\'s sound. Only what the microphone hears is written down.</string>
     <string name="t_7194a1a4" formatted="false">Each recording, step by step: what did it, how long it took and what it cost. Times include the connection. Kept only on this phone.</string>
     <string name="t_719dfa54" formatted="false">Add a key for OpenRouter or Soniox first, or use the cloud (Settings → Models and keys).</string>
-    <string name="t_71cffb0a" formatted="false">%1$s didn\'t get through. Your words go without it; it goes along with the next message.</string>
     <string name="t_721589c1" formatted="false">Today</string>
     <string name="t_72ec293c" formatted="false">GitHub sent something unexpected</string>
     <string name="t_734e9995" formatted="false">Replace %1$s</string>
@@ -604,6 +607,7 @@
     <string name="t_a10d1423" formatted="false">Your OpenRouter key has reached its spending limit. Raise it on openrouter.ai.</string>
     <string name="t_a19a42fd" formatted="false">Accessibility puts your text at the cursor when you tap Insert, notices when you hold the volume key you chose, and takes a screenshot when you tap the camera button. It doesn\'t watch your screen; it looks up the text field you\'re typing in only when you tap Insert.</string>
     <string name="t_a1b47f25" formatted="false">Dictate &amp; Delegate can\'t dictate until you add a key again.</string>
+    <string name="t_a1d9b24f" formatted="false">The screenshot goes along with your message</string>
     <string name="t_a23585a4" formatted="false">Read aloud</string>
     <string name="t_a25bd8f3" formatted="false">This file isn\'t a Dictate &amp; Delegate settings file.</string>
     <string name="t_a2878767" formatted="false">Choose a model first.</string>

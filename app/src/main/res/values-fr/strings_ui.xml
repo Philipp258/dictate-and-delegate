@@ -191,6 +191,8 @@
     <string name="t_30c2d668" formatted="false">%1$s · à jour</string>
     <string name="t_30d70682" formatted="false">%1$s n\'accepte pas ce lien. Il a peut-être été retiré : demandes-en un nouveau.</string>
     <string name="t_315f5fe4" formatted="false">Peaufiné</string>
+    <string name="t_3188149a" formatted="false">%1$s n\'a pas été accepté là-bas. Tes mots partent sans l\'image.</string>
+    <string name="t_31c9c8f7" formatted="false">%1$s n\'est pas passé. Tes mots partent sans l\'image ; elle part avec ce que tu diras ensuite ici.</string>
     <string name="t_31dbec22" formatted="false">Obtenir une clé sur soniox.com</string>
     <string name="t_31ed5382" formatted="false">Le son de cet enregistrement n’est plus gardé.</string>
     <string name="t_323ffbb3" formatted="false">Montrer toute la discussion</string>
@@ -364,6 +366,7 @@
     <string name="t_5f0c4367" formatted="false">Le cloud a rencontré un problème (%1$s).</string>
     <string name="t_5f15264b" formatted="false">Ton historique n\'a pas pu être lu en entier : %1$s</string>
     <string name="t_5f1cb221" formatted="false">Ce que tu dictes d\'habitude</string>
+    <string name="t_5f1d3026" formatted="false">Pas encore de mots : ce que tu as joint part avec eux</string>
     <string name="t_5f7326e7" formatted="false">Le suivant prend le relais tout seul, et l’enregistrement le dit. Si tous sont désactivés, ce qui manque est transcrit après l’arrêt. Inworld, ElevenLabs et MAI aux pauses utilisent tous ta clé OpenRouter : quand son crédit est épuisé, aucun ne fonctionne.</string>
     <string name="t_5f891f05" formatted="false">Quand un assistant est choisi, dis ce mot à la fin de ce que tu veux envoyer. Un petit modèle vérifie que tu le pensais. Cela envoie seulement : l’enregistrement continue. Sépare plusieurs mots par des virgules.</string>
     <string name="t_5fc11a64" formatted="false">Les fournisseurs traitent les données selon leurs propres règles de confidentialité.</string>
@@ -404,6 +407,7 @@
     <string name="t_65c84835" formatted="false">Aucune parole reconnue</string>
     <string name="t_6669ce41" formatted="false">Capture ajoutée. Touche pour la voir ou la retirer</string>
     <string name="t_6670bbb9" formatted="false">N\'est plus conservé.</string>
+    <string name="t_66d6cbb2" formatted="false">Rien n\'a été dit, la capture n\'est donc partie à personne. Continue à parler et elle part avec.</string>
     <string name="t_66ea67f9" formatted="false">%1$s n\'est pas passé. Tes mots partent sans l\'image.</string>
     <string name="t_66fadc54" formatted="false">Pas transcrit ou pas envoyé</string>
     <string name="t_672a25b3" formatted="false">(au %1$s : %2$s)</string>
@@ -439,7 +443,6 @@
     <string name="t_716005d9" formatted="false">Un appel est en cours sur ce téléphone : Android ne laisse pas les autres applis enregistrer le son d\'un appel. Seul ce que le micro entend est transcrit.</string>
     <string name="t_7194a1a4" formatted="false">Chaque enregistrement, étape par étape : ce qui l’a fait, la durée et le coût. Les durées comprennent la connexion. Gardé seulement sur ce téléphone.</string>
     <string name="t_719dfa54" formatted="false">Ajoute d\'abord une clé pour OpenRouter ou Soniox, ou utilise le cloud (Paramètres → Modèles et clés).</string>
-    <string name="t_71cffb0a" formatted="false">%1$s n\'est pas passé. Tes mots partent sans l\'image ; elle part avec le prochain message.</string>
     <string name="t_721589c1" formatted="false">Aujourd\'hui</string>
     <string name="t_72ec293c" formatted="false">GitHub a renvoyé une réponse inattendue</string>
     <string name="t_734e9995" formatted="false">Remplacer %1$s</string>
@@ -602,6 +605,7 @@
     <string name="t_a10d1423" formatted="false">Votre clé OpenRouter a atteint sa limite de dépenses. Augmentez-la sur openrouter.ai.</string>
     <string name="t_a19a42fd" formatted="false">L\'accessibilité place ton texte au curseur quand tu touches Insérer, remarque quand tu maintiens la touche de volume choisie, et fait une capture d\'écran quand tu touches l\'appareil photo. Elle ne surveille pas ton écran ; elle ne cherche le champ de texte où tu écris que lorsque tu touches Insérer.</string>
     <string name="t_a1b47f25" formatted="false">Dictate &amp; Delegate ne peut pas dicter tant que tu n\'as pas rajouté de clé.</string>
+    <string name="t_a1d9b24f" formatted="false">La capture part avec ton message</string>
     <string name="t_a23585a4" formatted="false">Lecture à voix haute</string>
     <string name="t_a25bd8f3" formatted="false">Ce fichier n\'est pas un fichier de paramètres de Dictate &amp; Delegate.</string>
     <string name="t_a2878767" formatted="false">Choisis d\'abord un modèle.</string>

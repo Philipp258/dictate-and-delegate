@@ -380,6 +380,7 @@ final class ChatHub {
     e.json.remove("transcribeFailed");
     Recording r = new Recording(e.id(), part, Math.round(e.duration() * 1000), chat);
     DictationService.save(app, e);
+    new Attachments(app).keepApart(r.id);
     now = r;
     shown = r.id;
     if (assistant != Chat.NOBODY) r.session.choose(assistant);
@@ -1169,6 +1170,7 @@ final class ChatHub {
           for (Chat.Item i : chat.items) any |= i.job || i.request.isEmpty() && (i.person() && !i.text.isBlank() || i.who == Chat.Who.GAP && i.part == r.part);
           String request = to != Chat.NOBODY && any ? next(e.id(), chat) : "";
           if (any && !end.claimed) new Attachments(app).claimPending(request.isEmpty() ? r.id : request); // Nothing said: what you attached waits for what you say next.
+          else if (!any && new Attachments(app).waits(r.id)) tell.put(r.id, tr("Nothing was said, so the screenshot went to nobody. Say more, and it goes along."));
           end.claimed = true;
           if (!request.isEmpty()) {
             e.json.put("chatAsk", new JSONObject().put("to", to).put("request", request).put("at", end.at));
@@ -1441,7 +1443,7 @@ final class ChatHub {
             Attachments.await(request, Attachments.TAKING_MS);
             Attachments attachments = new Attachments(app);
             Link link = Link.need(app, to);
-            link.turn(request, inCall ? r.call : "", text, at, m, parts, attachments.pasted(request), attachments.binaries(request), lost -> lost(id, request, lost));
+            link.turn(request, inCall ? r.call : "", text, at, m, parts, attachments.pasted(request), attachments.binaries(request), (names, refused) -> lost(id, request, names, refused));
           } catch (LinkClient.Later later) {
             // It's kept, and goes by itself once there's a connection.
             run(() -> sent(id, request, Chat.Sent.SENDING, Link.words(String.valueOf(later.getMessage()))));
@@ -1464,13 +1466,13 @@ final class ChatHub {
   }
 
   /** Pictures that didn't get through: the words go without them, and you are told. */
-  private void lost(String id, String request, List<String> names) {
-    Recording r = now;
-    boolean again = new Attachments(app).lost(request, names, r != null && r.id.equals(id) && !r.over);
+  private void lost(String id, String request, List<String> names, boolean refused) {
+    boolean again = new Attachments(app).lost(id, request, names, !refused);
     String which = String.join(", ", names);
-    String text = again ? tr("%1$s didn't get through. Your words go without it; it goes along with the next message.", which) : tr("%1$s didn't get through. Your words go without it.", which);
+    String text = again ? tr("%1$s didn't get through. Your words go without it; it goes along with what you say next here.", which) : refused ? tr("%1$s wasn't taken there. Your words go without it.", which) : tr("%1$s didn't get through. Your words go without it.", which);
     log("chat: " + names.size() + " picture(s) didn't get through");
-    if (seenNow.contains(id)) {
+    if (ChatActivity.front(id)) main.post(() -> android.widget.Toast.makeText(app, text, android.widget.Toast.LENGTH_LONG).show());
+    else if (seenNow.contains(id)) {
       tell.put(id, text);
       changed();
     } else problem(id, tr("A picture didn't get through"), text);

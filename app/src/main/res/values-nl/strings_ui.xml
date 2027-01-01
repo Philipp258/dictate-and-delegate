@@ -190,6 +190,8 @@
     <string name="t_30c2d668" formatted="false">%1$s · bijgewerkt</string>
     <string name="t_30d70682" formatted="false">%1$s accepteert deze link niet. Misschien is hij ingetrokken: vraag om een nieuwe.</string>
     <string name="t_315f5fe4" formatted="false">Verfijnd</string>
+    <string name="t_3188149a" formatted="false">%1$s is daar niet aangenomen. Je woorden gaan zonder de afbeelding.</string>
+    <string name="t_31c9c8f7" formatted="false">%1$s kwam niet door. Je woorden gaan zonder de afbeelding; die gaat mee met wat je hier hierna zegt.</string>
     <string name="t_31dbec22" formatted="false">Vraag een sleutel aan op soniox.com</string>
     <string name="t_31ed5382" formatted="false">Het geluid van deze opname wordt niet meer bewaard.</string>
     <string name="t_323ffbb3" formatted="false">De hele chat tonen</string>
@@ -363,6 +365,7 @@
     <string name="t_5f0c4367" formatted="false">De cloud had een probleem (%1$s).</string>
     <string name="t_5f15264b" formatted="false">Je geschiedenis kon niet volledig worden gelezen: %1$s</string>
     <string name="t_5f1cb221" formatted="false">Wat je meestal dicteert</string>
+    <string name="t_5f1d3026" formatted="false">Nog geen woorden: wat je hebt bijgevoegd gaat ermee mee</string>
     <string name="t_5f7326e7" formatted="false">De volgende neemt het vanzelf over, en de opname zegt dat. Staan ze allemaal uit, dan wordt wat ontbreekt na het stoppen uitgeschreven. Inworld, ElevenLabs en MAI bij pauzes gebruiken allemaal je OpenRouter-sleutel: als het tegoed daarvan op is, werkt geen ervan.</string>
     <string name="t_5f891f05" formatted="false">Zeg dit woord met een gekozen assistent aan het eind van wat je wilt verzenden. Een klein model controleert of je het zo bedoelde. Het verzendt alleen: de opname gaat door. Scheid meerdere met komma’s.</string>
     <string name="t_5fc11a64" formatted="false">De providers verwerken de gegevens volgens hun eigen beleid.</string>
@@ -402,6 +405,7 @@
     <string name="t_65c84835" formatted="false">Geen spraak herkend</string>
     <string name="t_6669ce41" formatted="false">Screenshot toegevoegd. Tik om hem te zien of te verwijderen</string>
     <string name="t_6670bbb9" formatted="false">Niet meer bewaard.</string>
+    <string name="t_66d6cbb2" formatted="false">Er is niets gezegd, dus de screenshot ging naar niemand. Zeg meer en hij gaat mee.</string>
     <string name="t_66ea67f9" formatted="false">%1$s kwam niet door. Je woorden gaan zonder de afbeelding.</string>
     <string name="t_66fadc54" formatted="false">Niet uitgeschreven of niet verzonden</string>
     <string name="t_672a25b3" formatted="false">(stand %1$s: %2$s)</string>
@@ -437,7 +441,6 @@
     <string name="t_716005d9" formatted="false">Er is een gesprek op deze telefoon: Android laat andere apps het geluid van een gesprek niet opnemen. Alleen wat de microfoon hoort wordt opgeschreven.</string>
     <string name="t_7194a1a4" formatted="false">Elke opname, stap voor stap: wat het deed, hoelang het duurde en wat het kostte. Tijden zijn inclusief de verbinding. Alleen op deze telefoon bewaard.</string>
     <string name="t_719dfa54" formatted="false">Voeg eerst een sleutel toe voor OpenRouter of Soniox, of gebruik de cloud (Instellingen → Modellen en sleutels).</string>
-    <string name="t_71cffb0a" formatted="false">%1$s kwam niet door. Je woorden gaan zonder de afbeelding; die gaat mee met het volgende bericht.</string>
     <string name="t_721589c1" formatted="false">Vandaag</string>
     <string name="t_72ec293c" formatted="false">GitHub stuurde iets onverwachts</string>
     <string name="t_734e9995" formatted="false">%1$s vervangen</string>
@@ -600,6 +603,7 @@
     <string name="t_a10d1423" formatted="false">Je OpenRouter-sleutel heeft de bestedingslimiet bereikt. Verhoog die op openrouter.ai.</string>
     <string name="t_a19a42fd" formatted="false">Toegankelijkheid zet je tekst bij de cursor als je op Invoegen tikt, merkt wanneer je de gekozen volumeknop ingedrukt houdt, en maakt een screenshot als je op de camera tikt. Het kijkt niet mee op je scherm; het zoekt het tekstveld waarin je typt pas op als je op Invoegen tikt.</string>
     <string name="t_a1b47f25" formatted="false">Dictate &amp; Delegate kan pas weer dicteren als je een sleutel toevoegt.</string>
+    <string name="t_a1d9b24f" formatted="false">De screenshot gaat mee met je bericht</string>
     <string name="t_a23585a4" formatted="false">Voorlezen</string>
     <string name="t_a25bd8f3" formatted="false">Dit bestand is geen instellingenbestand van Dictate &amp; Delegate.</string>
     <string name="t_a2878767" formatted="false">Kies eerst een model.</string>

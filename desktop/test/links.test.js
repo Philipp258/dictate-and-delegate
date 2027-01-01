@@ -107,6 +107,10 @@ test('aPictureThatDoesntGetThroughHoldsBackNoWords', async (t) => {
   await links.connect(ctx, 0, s.link());
   const l = links.need(ctx, 0), up = l.client.upload, lost = [];
   const picture = (name) => ({ kind: 'image', name, type: 'image/jpeg', bytes: Buffer.from('JPG'), file: null });
+  // Tries are counted only while there is a connection.
+  l.client.hold('send', 60_000);
+  for (let i = 0; i < 100 && !l.client.connected(); i++) await new Promise((r) => setTimeout(r, 50));
+  assert.ok(l.client.connected());
   let tries = 0;
   l.client.upload = async () => {
     tries++;
@@ -117,14 +121,23 @@ test('aPictureThatDoesntGetThroughHoldsBackNoWords', async (t) => {
   assert.deepEqual(s.of('said')[0].files || [], []);
   assert.match(JSON.stringify(s.of('said')[0].parts), /Screenshot 1 \(the upload failed\).*Screenshot 2/);
   assert.deepEqual(lost, ['Screenshot 1', 'Screenshot 2']);
-  assert.equal(tries, 2, 'once more for the first, none for the one behind it');
+  assert.equal(tries, 3, 'again for the first, none for the one behind it');
+  // Without a connection the words can't go either: it is waited for.
+  const { connected } = l.client;
+  let down = true;
+  l.client.connected = () => !down && connected.call(l.client);
+  l.client.upload = (...a) => (down ? Promise.reject(new Error('no network')) : up.apply(l.client, a));
+  setTimeout(() => (down = false), 300);
+  await l.turn(CHAT + '-5', '', 'Tunnel', Date.now(), [], [], [], [picture('Screenshot 5')], (names) => lost.push(...names));
+  assert.deepEqual(s.of('said')[1].files.map((f) => f.name), ['Screenshot 5']);
+  assert.equal(lost.length, 2);
   // Broken off once: it goes at the second try.
   l.client.upload = async (...a) => {
     l.client.upload = up;
     throw Object.assign(new Error('broken off'), { code: 'ECONNRESET' });
   };
   await l.turn(CHAT + '-3', '', 'Again', Date.now(), [], [], [], [picture('Screenshot 3')], (names) => lost.push(...names));
-  assert.deepEqual(s.of('said')[1].files.map((f) => f.name), ['Screenshot 3']);
+  assert.deepEqual(s.of('said')[2].files.map((f) => f.name), ['Screenshot 3']);
   assert.equal(lost.length, 2);
   // What isn't a picture is the message itself (a recording's sound): as before.
   l.client.upload = async () => {

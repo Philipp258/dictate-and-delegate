@@ -85,6 +85,14 @@ module.exports = async function flows(dd) {
   act('dropped', [note, path.join(ctx.files.data, 'gone.txt')]);
   await waitFor(() => ctx.attachments.pending().length === 1, 3000, 'the file dropped');
   // A screenshot, and a second one that is still being taken when the message goes.
+  // Behind the small window the screen is orange: nothing else may be in the picture.
+  const { BrowserWindow, screen } = require('electron');
+  const behind = new BrowserWindow({ ...screen.getPrimaryDisplay().bounds, frame: false, show: false, focusable: false, backgroundColor: '#ff8800' });
+  await behind.loadURL('data:text/html,<body style="background:%23ff8800">');
+  behind.showInactive();
+  small.win.moveTop();
+  await sleep(500);
+  const covered = small.win.getBounds();
   act('screenshot');
   await waitFor(() => ctx.attachments.pending().length === 2, 8000, 'the screenshot');
   await waitFor(() => small.win.isVisible(), 3000, 'the window is back');
@@ -94,11 +102,16 @@ module.exports = async function flows(dd) {
   act('screenshot');
   act('send');
   await waitFor(() => service.of('said').length === 1, 8000, 'the message there');
-  const pictures = service.of('said')[0].files;
+  const pictures = service.of('said')[0].files.filter((f) => f.type === 'image/jpeg');
   assert.equal(pictures.length, 2, 'also the one that was still being taken');
   assert.match(pictures[0].name, /^Screenshot_\d\d-\d\d-\d\d\.jpg$/);
   const picture = require('electron').nativeImage.createFromBuffer(service.files.get(pictures[0].file).data);
   assert.deepEqual(picture.getSize(), { width: 1440, height: 900 });
+  const pixels = picture.toBitmap(), at = (x, y) => [...pixels.subarray((y * 1440 + x) * 4, (y * 1440 + x) * 4 + 3)];
+  const orange = ([b, g, r]) => r > 235 && Math.abs(g - 136) < 20 && b < 25;
+  for (const [x, y] of [[20, 20], [720, 450], [1420, 880], [covered.x + (covered.width >> 1), covered.y + (covered.height >> 1)], [covered.x + 20, covered.y + 20]])
+    assert.ok(orange(at(x, y)), `the screen without the small window at ${x},${y}: ${at(x, y)}`);
+  behind.destroy();
   if (out) fs.writeFileSync(path.join(out, 'flow-screenshot-sent.jpg'), service.files.get(pictures[0].file).data);
   assert.equal(ctx.attachments.pending().length, 0);
   assert.match(service.of('said')[0].text, /^How long do I boil eggs\?/);

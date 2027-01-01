@@ -126,7 +126,7 @@ test('aScreenshotBelongsToWhatWasSaidWhenItWasAskedFor', async (t) => {
   const sent = a.settled('q-1', 5000).then(() => (gone = true));
   await new Promise((r) => setTimeout(r, 20));
   assert.equal(gone, false, 'the message waits');
-  assert.equal(await a.taken(one, 'Screenshot 1', PNG), true);
+  assert.equal(await a.taken(one, 'Screenshot 1', PNG), 'along');
   a.end(one);
   await sent;
   assert.deepEqual(a.of('q-1').map((i) => i.name), ['Screenshot 1']);
@@ -136,7 +136,7 @@ test('aScreenshotBelongsToWhatWasSaidWhenItWasAskedFor', async (t) => {
   const two = a.taking();
   a.claimPending('q-2');
   await a.settled('q-2', 10);
-  assert.equal(await a.taken(two, 'Screenshot 2', PNG), false);
+  assert.equal(await a.taken(two, 'Screenshot 2', PNG), 'late');
   a.end(two);
   assert.deepEqual(a.of('q-2'), []);
   assert.deepEqual(a.pending().map((i) => i.name), ['Screenshot 2']);
@@ -154,9 +154,40 @@ test('aPictureThatDidntGetThroughIsMarkedAndGoesAlongWithTheNext', async (t) => 
   await a.addImage('Screenshot 1', PNG);
   await a.addImage('Screenshot 2', PNG);
   a.claimPending('q-1');
-  assert.equal(a.lost('q-1', ['Screenshot 2'], true), true);
+  assert.equal(a.lost('c', 'q-1', ['Screenshot 2'], true), true);
   assert.deepEqual(a.of('q-1').map((i) => !!i.lost), [false, true]);
   assert.deepEqual(a.pending().map((i) => [i.name, !!i.lost]), [['Screenshot 2', false]]);
-  assert.equal(a.lost('q-1', ['Screenshot 1'], false), false);
+  assert.equal(a.lost('c', 'q-1', ['Screenshot 1'], false), false);
   assert.equal(a.pending().length, 1);
+  // The whole message is sent again: nothing waits beside it, and nothing is lost.
+  a.share('q-1', 'q-2');
+  assert.deepEqual(a.pending(), []);
+  assert.deepEqual(a.of('q-2').map((i) => !!i.lost), [false, false]);
+});
+
+test('aScreenshotGoesToNobodyInAnotherRecording', async (t) => {
+  const { dir } = setup(t);
+  const a = new Attachments({ dir: path.join(dir, 'attachments') });
+  for (let n = 0; n < 2; n++) {
+    const x = a.taking('one');
+    await a.taken(x, 'Screenshot', PNG);
+    a.end(x);
+  }
+  a.addText('for whatever comes next');
+  assert.deepEqual(a.pending().map((i) => i.name), ['Screenshot', 'Screenshot 2', 'for whatever comes next']);
+  assert.ok(a.waits('one'));
+  a.keepApart('one'); // Say more: they go along.
+  assert.equal(a.pending().length, 3);
+  a.keepApart('two');
+  assert.deepEqual(a.pending().map((i) => i.name), ['for whatever comes next']);
+  assert.deepEqual(a.of('one').map((i) => i.name), ['Screenshot', 'Screenshot 2']);
+  assert.equal(a.binaries('one').length, 2);
+
+  // Stop, then an assistant while it is still being taken.
+  const late = a.taking('two');
+  a.claimPending('two');
+  a.share('two', 'two-1');
+  await a.taken(late, 'Late', PNG);
+  a.end(late);
+  assert.ok(a.of('two-1').some((i) => i.name === 'Late'));
 });

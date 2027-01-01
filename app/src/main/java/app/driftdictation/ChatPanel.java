@@ -659,14 +659,14 @@ final class ChatPanel implements ChatRow.Host {
     }
     shooting = true;
     touch();
-    Attachments.Taking t = Attachments.taking();
+    Attachments.Taking t = Attachments.taking(of);
     String name = "Screenshot " + new java.text.SimpleDateFormat("HH-mm-ss", java.util.Locale.ROOT).format(new java.util.Date());
-    box.setAlpha(0);
+    away(true);
     main.postDelayed(
         () ->
             a.screenshot(
                 (picture, why) -> {
-                  box.setAlpha(1);
+                  away(false);
                   shooting = false;
                   if (picture == null) {
                     Attachments.end(t);
@@ -676,24 +676,38 @@ final class ChatPanel implements ChatRow.Host {
                   INSERTER.execute(
                       () -> {
                         String failed = "";
-                        boolean along = true;
+                        Attachments.Taken what = Attachments.Taken.WAITS;
                         try {
-                          along = new Attachments(context).taken(t, name, picture);
+                          what = new Attachments(context).taken(t, name, picture);
                         } catch (Exception | OutOfMemoryError ex) {
                           failed = ex instanceof Exception e ? DictationService.friendly(e) : String.valueOf(ex);
                         } finally {
                           Attachments.end(t);
                         }
                         String wrong = failed;
-                        boolean late = !along;
+                        Attachments.Taken taken = what;
                         main.post(
                             () -> {
                               if (!wrong.isEmpty()) notTaken(wrong);
-                              else say(late ? tr("The screenshot came too late for your message. It goes along with the next one.") : tr("Screenshot added. Tap to see or remove it"), late, this::attach);
+                              else if (taken == Attachments.Taken.ALONG) say(tr("The screenshot goes along with your message"), false);
+                              else if (taken == Attachments.Taken.LATE) say(tr("The screenshot came too late for your message. It goes along with the next one."), true, this::attach);
+                              else say(tr("Screenshot added. Tap to see or remove it"), false, this::attach);
                             });
                       });
                 }),
         AWAY_MS);
+  }
+
+  /** Not to be seen, and a tap goes to what is under it. */
+  private void away(boolean now) {
+    at.alpha = now ? 0 : 1;
+    at.flags = now ? at.flags | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE : at.flags & ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+    if (on) windows.updateViewLayout(box, at);
+  }
+
+  @Override
+  public void noWords() {
+    say(tr("No words yet: what you attached goes along with them"), false, this::attach);
   }
 
   private void notTaken(String why) {

@@ -181,19 +181,37 @@ class Attachments {
 
   // ---------------------------------------------------------------- screenshots
 
-  /** One is being taken: it belongs to what is said when it was asked for, also when that goes before it is there. */
-  taking() {
-    const t = { note: 'pending', over: false };
+  /** One is being taken in this recording: it belongs to what is said when it was asked for, also when that goes before it is there. */
+  taking(chat = '') {
+    const t = { note: 'pending', over: false, chat };
     t.ended = new Promise((resolve) => (t.end = resolve));
     this.takes.add(t);
     return t;
   }
 
-  /** It is there. False: what it was for has gone without it, so it waits for what is sent next. */
+  /** It is there: 'waits' for the next message, went 'along' with the one sent meanwhile, or came too 'late' for it. */
   async taken(t, name, data) {
     const jpeg = await this.jpeg(data, SCREEN_MAX_WIDTH);
-    this.add('image', name, jpeg, '.jpg', 'image/jpeg', t.note);
-    return !t.over;
+    this.add('image', name, jpeg, '.jpg', 'image/jpeg', t.note, t.chat ? { chat: t.chat } : {});
+    return t.note !== 'pending' ? 'along' : t.over ? 'late' : 'waits';
+  }
+
+  /** Nothing was said with them: whether pictures taken in this recording still wait. */
+  waits(chat) {
+    return this.pending().some((i) => i.chat === chat);
+  }
+
+  /** A recording begins: what was taken in another one stays with that, and goes to nobody by surprise. */
+  keepApart(chat) {
+    const from = this.folder('pending'), all = read(from), stay = all.filter((i) => !i.chat || i.chat === chat);
+    for (const { chat: other, from: _, ...i } of all.filter((x) => !stay.includes(x))) {
+      const to = this.folder(other), file = path.basename(i.file);
+      fs.mkdirSync(to, { recursive: true });
+      fs.copyFileSync(path.join(from, file), path.join(to, file));
+      write(to, read(to).concat(i));
+      fs.rmSync(path.join(from, file), { force: true });
+    }
+    if (stay.length < all.length) write(from, stay);
   }
 
   /** Taken or not: nobody waits for it any more. */
@@ -214,9 +232,9 @@ class Attachments {
 
   /**
    * These pictures of a message didn't get through: its chat says so. again: they go along with what is
-   * said next. Returns whether they do.
+   * said next in this chat. Returns whether they do.
    */
-  lost(note, names, again) {
+  lost(chat, note, names, again) {
     try {
       let all = again;
       const items = this.of(note);
@@ -225,7 +243,7 @@ class Attachments {
         i.lost = true;
         if (again)
           try {
-            this.add('image', i.name, fs.readFileSync(path.join(this.folder(note), path.basename(i.file))), path.extname(i.file), imageType(i));
+            this.add('image', i.name, fs.readFileSync(path.join(this.folder(note), path.basename(i.file))), path.extname(i.file), imageType(i), 'pending', { chat, from: note });
           } catch {
             all = false;
           }
@@ -272,9 +290,14 @@ class Attachments {
   /** What was attached to a recording goes along with a message of it, too. */
   share(note, other) {
     const from = this.folder(note), to = this.folder(other);
+    for (const t of this.takes) if (t.note === note) t.note = other;
     if (from === to || !read(from).length) return;
     fs.rmSync(to, { recursive: true, force: true });
     fs.cpSync(from, to, { recursive: true });
+    // Sent again with the message they belong to: they needn't wait for another one, and aren't lost any more.
+    const all = read(to), wait = this.pending(), stay = wait.filter((i) => i.from !== note);
+    if (all.some((i) => i.lost)) write(to, all.map(({ lost, ...i }) => i));
+    if (stay.length < wait.length) write(this.folder('pending'), stay);
   }
 
   /** Its messages' too. */
@@ -408,7 +431,7 @@ class Attachments {
    * Adds bytes to the pending attachments (also for tests). mime: images kept unconverted carry
    * their type (a Mac-only field; Android's images are always JPEG).
    */
-  add(kind, name, data, suffix, mime, note = 'pending') {
+  add(kind, name, data, suffix, mime, note = 'pending', more = {}) {
     if (data.length > MAX_FILE) throw new Error(tr('This file is too large (at most 10 MB).'));
     const f = this.folder(note);
     const list = read(f);
@@ -416,7 +439,9 @@ class Attachments {
     fs.mkdirSync(f, { recursive: true });
     const file = this.clock() + '-' + list.length + suffix;
     fs.writeFileSync(path.join(f, file), data);
-    const item = { kind, name: name.trim() === '' ? kind : name, file, size: data.length };
+    let called = name.trim() === '' ? kind : name;
+    for (let n = 2; kind === 'image' && list.some((i) => i.name === called); n++) called = `${name} ${n}`; // What didn't get through is told by name.
+    const item = { kind, name: called, file, size: data.length, ...more };
     if (kind === 'image' && mime && mime !== 'image/jpeg') item.mime = mime;
     list.push(item);
     write(f, list);
@@ -440,6 +465,8 @@ function read(folder) {
       };
       if (o.mime) item.mime = String(o.mime);
       if (o.lost) item.lost = true;
+      // While it waits: the recording it was taken in, the message it didn't get through with.
+      for (const k of ['chat', 'from']) if (o[k]) item[k] = String(o[k]);
       return item;
     });
   } catch {

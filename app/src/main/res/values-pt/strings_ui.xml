@@ -191,6 +191,8 @@
     <string name="t_30c2d668" formatted="false">%1$s · atualizada</string>
     <string name="t_30d70682" formatted="false">%1$s não aceita este link. Pode ter sido retirado: pede um novo.</string>
     <string name="t_315f5fe4" formatted="false">Refinado</string>
+    <string name="t_3188149a" formatted="false">%1$s não foi aceite lá. As tuas palavras seguem sem a imagem.</string>
+    <string name="t_31c9c8f7" formatted="false">%1$s não chegou. As tuas palavras seguem sem a imagem; ela vai com o que disseres a seguir aqui.</string>
     <string name="t_31dbec22" formatted="false">Obter chave em soniox.com</string>
     <string name="t_31ed5382" formatted="false">O som desta gravação não está mais guardado.</string>
     <string name="t_323ffbb3" formatted="false">Mostrar o chat inteiro</string>
@@ -364,6 +366,7 @@
     <string name="t_5f0c4367" formatted="false">Ocorreu um problema na nuvem (%1$s).</string>
     <string name="t_5f15264b" formatted="false">O teu histórico não pôde ser lido por completo: %1$s</string>
     <string name="t_5f1cb221" formatted="false">O que costumas ditar</string>
+    <string name="t_5f1d3026" formatted="false">Ainda sem palavras: o que anexaste vai com elas</string>
     <string name="t_5f7326e7" formatted="false">O seguinte assume sozinho, e a gravação indica-o. Se todos estiverem desligados, o que faltar é escrito depois de parares. A Inworld, a ElevenLabs e o MAI nas pausas usam todos a tua chave da OpenRouter: quando o crédito se esgota, nenhum funciona.</string>
     <string name="t_5f891f05" formatted="false">Com um assistente escolhido, diz esta palavra no fim do que queres enviar. Um pequeno modelo verifica se era essa a intenção. Só envia: a gravação continua. Separa várias com vírgulas.</string>
     <string name="t_5fc11a64" formatted="false">Os fornecedores tratam os dados segundo as suas próprias políticas.</string>
@@ -404,6 +407,7 @@
     <string name="t_65c84835" formatted="false">Nenhuma fala reconhecida</string>
     <string name="t_6669ce41" formatted="false">Captura adicionada. Toca para a ver ou remover</string>
     <string name="t_6670bbb9" formatted="false">Já não está guardado.</string>
+    <string name="t_66d6cbb2" formatted="false">Nada foi dito, por isso a captura não foi para ninguém. Diz mais e ela vai junto.</string>
     <string name="t_66ea67f9" formatted="false">%1$s não chegou. As tuas palavras seguem sem a imagem.</string>
     <string name="t_66fadc54" formatted="false">Não transcrita ou não enviada</string>
     <string name="t_672a25b3" formatted="false">(em %1$s: %2$s)</string>
@@ -439,7 +443,6 @@
     <string name="t_716005d9" formatted="false">Há uma chamada neste telemóvel: o Android não deixa outras apps gravar o som de uma chamada. Só o que o microfone ouve é escrito.</string>
     <string name="t_7194a1a4" formatted="false">Cada gravação, passo a passo: o que o fez, quanto demorou e quanto custou. Os tempos incluem a ligação. Guardado só neste telemóvel.</string>
     <string name="t_719dfa54" formatted="false">Adiciona primeiro uma chave para a OpenRouter ou Soniox, ou usa a nuvem (Definições → Modelos e chaves).</string>
-    <string name="t_71cffb0a" formatted="false">%1$s não chegou. As tuas palavras seguem sem a imagem; ela vai com a próxima mensagem.</string>
     <string name="t_721589c1" formatted="false">Hoje</string>
     <string name="t_72ec293c" formatted="false">O GitHub enviou algo inesperado</string>
     <string name="t_734e9995" formatted="false">Substituir %1$s</string>
@@ -602,6 +605,7 @@
     <string name="t_a10d1423" formatted="false">Sua chave do OpenRouter atingiu o limite de gastos. Aumente-o em openrouter.ai.</string>
     <string name="t_a19a42fd" formatted="false">A acessibilidade coloca o teu texto no cursor quando tocas em Inserir, percebe quando manténs premida a tecla de volume escolhida e faz uma captura de ecrã quando tocas na câmara. Não observa o teu ecrã; só procura o campo de texto onde escreves quando tocas em Inserir.</string>
     <string name="t_a1b47f25" formatted="false">O Dictate &amp; Delegate não pode ditar enquanto não voltares a adicionar uma chave.</string>
+    <string name="t_a1d9b24f" formatted="false">A captura vai com a tua mensagem</string>
     <string name="t_a23585a4" formatted="false">Ler em voz alta</string>
     <string name="t_a25bd8f3" formatted="false">Este ficheiro não é um ficheiro de definições do Dictate &amp; Delegate.</string>
     <string name="t_a2878767" formatted="false">Escolhe um modelo primeiro.</string>

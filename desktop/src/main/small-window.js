@@ -13,6 +13,8 @@ const WIDTH = 480, WIDTH_MIN = 420, LOW = 158, HIGH = 340, HIGH_MIN = 190, HIGH_
 const BAR = 52, NARROWER = 34;
 /** So long until the screen is drawn without it. */
 const AWAY_MS = 150;
+/** And never longer than this. */
+const AWAY_MOST_MS = 3000;
 /** Where it was put, how high it is unfolded, and how wide. */
 const X = 'chatX', Y = 'chatY', HEIGHT = 'chatHeight', WIDE = 'chatWidth', FROM_BELOW = 'chatFromBelow';
 
@@ -88,21 +90,31 @@ class SmallWindow {
   async away(look) {
     const { win } = this, shown = win.isVisible(), see = process.platform !== 'linux'; // There a window can't be made see-through at once.
     if (shown) {
-      if (see) win.setOpacity(0);
-      else {
+      if (see) {
+        win.setOpacity(0);
+        win.setIgnoreMouseEvents(true); // A click goes to what is under it.
+      } else {
         this.out = true;
         win.hide();
       }
       await sleep(AWAY_MS);
     }
+    const back = () => {
+      this.out = false;
+      if (!shown || win.isDestroyed()) return;
+      if (see) {
+        win.setOpacity(1);
+        win.setIgnoreMouseEvents(false);
+      }
+      this.soon();
+    };
+    // Stop is in it: where the system takes long (or asks which screen), it comes back before the picture.
+    const long = setTimeout(back, AWAY_MOST_MS);
     try {
       return await look();
     } finally {
-      this.out = false;
-      if (shown && !win.isDestroyed()) {
-        if (see) win.setOpacity(1);
-        this.soon();
-      }
+      clearTimeout(long);
+      back();
     }
   }
 

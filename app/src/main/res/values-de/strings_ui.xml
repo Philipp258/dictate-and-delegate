@@ -190,6 +190,8 @@
     <string name="t_30c2d668" formatted="false">%1$s · aktuell</string>
     <string name="t_30d70682" formatted="false">%1$s nimmt diesen Link nicht an. Vielleicht wurde er zurückgezogen: Lass dir einen neuen geben.</string>
     <string name="t_315f5fe4" formatted="false">Verfeinert</string>
+    <string name="t_3188149a" formatted="false">%1$s wurde dort nicht angenommen. Deine Worte gehen ohne das Bild raus.</string>
+    <string name="t_31c9c8f7" formatted="false">%1$s kam nicht durch. Deine Worte gehen ohne das Bild raus; es geht mit, wenn du hier weitersprichst.</string>
     <string name="t_31dbec22" formatted="false">Schlüssel auf soniox.com holen</string>
     <string name="t_31ed5382" formatted="false">Der Ton dieser Aufnahme ist nicht mehr da.</string>
     <string name="t_323ffbb3" formatted="false">Den ganzen Chat zeigen</string>
@@ -363,6 +365,7 @@
     <string name="t_5f0c4367" formatted="false">In der Cloud ist ein Problem aufgetreten (%1$s).</string>
     <string name="t_5f15264b" formatted="false">Dein Verlauf konnte nicht vollständig gelesen werden: %1$s</string>
     <string name="t_5f1cb221" formatted="false">Was du meistens diktierst</string>
+    <string name="t_5f1d3026" formatted="false">Noch keine Worte: Was du angehängt hast, geht mit ihnen mit</string>
     <string name="t_5f7326e7" formatted="false">Der nächste übernimmt von selbst, und die Aufnahme sagt es. Sind alle aus, wird das Fehlende nach dem Stoppen aufgeschrieben. Inworld, ElevenLabs und MAI in Pausen laufen alle über deinen OpenRouter-Schlüssel: Ist dessen Guthaben aufgebraucht, geht keiner davon.</string>
     <string name="t_5f891f05" formatted="false">Sag dieses Wort mit gewähltem Assistenten am Ende dessen, was du senden willst. Ein kleines Modell prüft, ob du es so gemeint hast. Es sendet nur: Die Aufnahme geht weiter. Mehrere mit Komma trennen.</string>
     <string name="t_5fc11a64" formatted="false">Die Anbieter verarbeiten die Daten nach ihren eigenen Richtlinien.</string>
@@ -402,6 +405,7 @@
     <string name="t_65c84835" formatted="false">Keine Sprache erkannt</string>
     <string name="t_6669ce41" formatted="false">Screenshot angehängt. Tippe zum Ansehen oder Entfernen</string>
     <string name="t_6670bbb9" formatted="false">Nicht mehr vorhanden.</string>
+    <string name="t_66d6cbb2" formatted="false">Es wurde nichts gesagt, darum ging der Screenshot an niemanden. Sprich weiter, dann geht er mit.</string>
     <string name="t_66ea67f9" formatted="false">%1$s kam nicht durch. Deine Worte gehen ohne das Bild raus.</string>
     <string name="t_66fadc54" formatted="false">Nicht aufgeschrieben oder nicht gesendet</string>
     <string name="t_672a25b3" formatted="false">(Stand %1$s: %2$s)</string>
@@ -437,7 +441,6 @@
     <string name="t_716005d9" formatted="false">Auf diesem Telefon läuft ein Anruf: Android lässt andere Apps den Ton eines Anrufs nicht aufnehmen. Nur was das Mikrofon hört, wird aufgeschrieben.</string>
     <string name="t_7194a1a4" formatted="false">Jede Aufnahme, Schritt für Schritt: was es gemacht hat, wie lange es dauerte und was es kostete. Zeiten einschließlich der Verbindung. Nur auf diesem Telefon gespeichert.</string>
     <string name="t_719dfa54" formatted="false">Füge zuerst einen Schlüssel für OpenRouter oder Soniox hinzu oder nutze die Cloud (Einstellungen → Modelle und Schlüssel).</string>
-    <string name="t_71cffb0a" formatted="false">%1$s kam nicht durch. Deine Worte gehen ohne das Bild raus; es geht mit der nächsten Nachricht mit.</string>
     <string name="t_721589c1" formatted="false">Heute</string>
     <string name="t_72ec293c" formatted="false">GitHub hat etwas Unerwartetes geschickt</string>
     <string name="t_734e9995" formatted="false">%1$s ersetzen</string>
@@ -600,6 +603,7 @@
     <string name="t_a10d1423" formatted="false">Dein OpenRouter-Schlüssel hat sein Ausgabenlimit erreicht. Erhöhe es auf openrouter.ai.</string>
     <string name="t_a19a42fd" formatted="false">Die Bedienungshilfe setzt deinen Text beim Tippen auf Einfügen an den Cursor, erkennt, wenn du die gewählte Lautstärketaste hältst, und macht beim Tippen auf die Kamera einen Screenshot. Sie beobachtet deinen Bildschirm nicht; das Textfeld, in dem du tippst, sucht sie erst, wenn du auf Einfügen tippst.</string>
     <string name="t_a1b47f25" formatted="false">Dictate &amp; Delegate kann erst wieder diktieren, wenn du einen Key hinterlegst.</string>
+    <string name="t_a1d9b24f" formatted="false">Der Screenshot geht mit deiner Nachricht mit</string>
     <string name="t_a23585a4" formatted="false">Vorlesen</string>
     <string name="t_a25bd8f3" formatted="false">Diese Datei ist keine Einstellungsdatei von Dictate &amp; Delegate.</string>
     <string name="t_a2878767" formatted="false">Wähle zuerst ein Modell.</string>

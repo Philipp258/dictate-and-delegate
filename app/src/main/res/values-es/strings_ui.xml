@@ -191,6 +191,8 @@
     <string name="t_30c2d668" formatted="false">%1$s · al día</string>
     <string name="t_30d70682" formatted="false">%1$s no acepta este enlace. Puede que se haya retirado: pide uno nuevo.</string>
     <string name="t_315f5fe4" formatted="false">Pulido</string>
+    <string name="t_3188149a" formatted="false">%1$s no se ha aceptado allí. Tus palabras van sin la imagen.</string>
+    <string name="t_31c9c8f7" formatted="false">%1$s no ha llegado. Tus palabras van sin la imagen; irá con lo próximo que digas aquí.</string>
     <string name="t_31dbec22" formatted="false">Obtener clave en soniox.com</string>
     <string name="t_31ed5382" formatted="false">El sonido de esta grabación ya no se guarda.</string>
     <string name="t_323ffbb3" formatted="false">Mostrar todo el chat</string>
@@ -364,6 +366,7 @@
     <string name="t_5f0c4367" formatted="false">La nube tuvo un problema (%1$s).</string>
     <string name="t_5f15264b" formatted="false">Tu historial no se pudo leer por completo: %1$s</string>
     <string name="t_5f1cb221" formatted="false">Lo que sueles dictar</string>
+    <string name="t_5f1d3026" formatted="false">Aún no hay palabras: lo que has adjuntado va con ellas</string>
     <string name="t_5f7326e7" formatted="false">El siguiente toma el relevo por sí solo, y la grabación lo indica. Si todos están desactivados, lo que falte se escribe después de parar. Inworld, ElevenLabs y MAI en las pausas usan todos tu clave de OpenRouter: cuando se agota su crédito, no funciona ninguno.</string>
     <string name="t_5f891f05" formatted="false">Con un asistente elegido, di esta palabra al final de lo que quieras enviar. Un modelo pequeño comprueba que lo decías en serio. Solo envía: la grabación sigue. Separa varias con comas.</string>
     <string name="t_5fc11a64" formatted="false">Los proveedores gestionan los datos según sus propias políticas de privacidad.</string>
@@ -404,6 +407,7 @@
     <string name="t_65c84835" formatted="false">No se reconoció voz</string>
     <string name="t_6669ce41" formatted="false">Captura añadida. Toca para verla o quitarla</string>
     <string name="t_6670bbb9" formatted="false">Ya no se guarda.</string>
+    <string name="t_66d6cbb2" formatted="false">No se ha dicho nada, así que la captura no ha ido a nadie. Di algo más y va con ello.</string>
     <string name="t_66ea67f9" formatted="false">%1$s no ha llegado. Tus palabras van sin la imagen.</string>
     <string name="t_66fadc54" formatted="false">No transcrita o no enviada</string>
     <string name="t_672a25b3" formatted="false">(a %1$s: %2$s)</string>
@@ -439,7 +443,6 @@
     <string name="t_716005d9" formatted="false">Hay una llamada en este teléfono: Android no deja que otras apps graben el sonido de una llamada. Solo se transcribe lo que oye el micrófono.</string>
     <string name="t_7194a1a4" formatted="false">Cada grabación, paso a paso: qué lo hizo, cuánto tardó y cuánto costó. Los tiempos incluyen la conexión. Se guarda solo en este teléfono.</string>
     <string name="t_719dfa54" formatted="false">Añade primero una clave de OpenRouter o Soniox, o usa la nube (Ajustes → Modelos y claves).</string>
-    <string name="t_71cffb0a" formatted="false">%1$s no ha llegado. Tus palabras van sin la imagen; irá con el próximo mensaje.</string>
     <string name="t_721589c1" formatted="false">Hoy</string>
     <string name="t_72ec293c" formatted="false">GitHub envió algo inesperado</string>
     <string name="t_734e9995" formatted="false">Reemplazar %1$s</string>
@@ -602,6 +605,7 @@
     <string name="t_a10d1423" formatted="false">Tu clave de OpenRouter ha alcanzado su límite de gasto. Auméntalo en openrouter.ai.</string>
     <string name="t_a19a42fd" formatted="false">La accesibilidad pone tu texto en el cursor al tocar Insertar, nota cuándo mantienes pulsada la tecla de volumen elegida y hace una captura de pantalla al tocar la cámara. No vigila tu pantalla; busca el campo de texto en el que escribes solo cuando tocas Insertar.</string>
     <string name="t_a1b47f25" formatted="false">Dictate &amp; Delegate no puede dictar hasta que vuelvas a añadir una clave.</string>
+    <string name="t_a1d9b24f" formatted="false">La captura va con tu mensaje</string>
     <string name="t_a23585a4" formatted="false">Leer en voz alta</string>
     <string name="t_a25bd8f3" formatted="false">Este archivo no es un archivo de ajustes de Dictate &amp; Delegate.</string>
     <string name="t_a2878767" formatted="false">Elige un modelo primero.</string>

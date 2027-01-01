@@ -191,6 +191,8 @@
     <string name="t_30c2d668" formatted="false">%1$s · aggiornata</string>
     <string name="t_30d70682" formatted="false">%1$s non accetta questo link. Forse è stato revocato: chiedine uno nuovo.</string>
     <string name="t_315f5fe4" formatted="false">Perfezionato</string>
+    <string name="t_3188149a" formatted="false">%1$s non è stato accettato. Le tue parole partono senza l\'immagine.</string>
+    <string name="t_31c9c8f7" formatted="false">%1$s non è passato. Le tue parole partono senza l\'immagine; parte con quello che dirai dopo qui.</string>
     <string name="t_31dbec22" formatted="false">Ottieni una chiave su soniox.com</string>
     <string name="t_31ed5382" formatted="false">L’audio di questa registrazione non è più conservato.</string>
     <string name="t_323ffbb3" formatted="false">Mostra tutta la chat</string>
@@ -364,6 +366,7 @@
     <string name="t_5f0c4367" formatted="false">Problema con il cloud (%1$s).</string>
     <string name="t_5f15264b" formatted="false">La cronologia non è stata letta del tutto: %1$s</string>
     <string name="t_5f1cb221" formatted="false">Cosa detti di solito</string>
+    <string name="t_5f1d3026" formatted="false">Ancora nessuna parola: ciò che hai allegato parte con loro</string>
     <string name="t_5f7326e7" formatted="false">Il successivo subentra da solo, e la registrazione lo indica. Se sono tutti disattivati, ciò che manca viene trascritto dopo lo stop. Inworld, ElevenLabs e MAI nelle pause usano tutti la tua chiave OpenRouter: quando il credito è esaurito, non funziona nessuno.</string>
     <string name="t_5f891f05" formatted="false">Con un assistente scelto, di’ questa parola alla fine di ciò che vuoi inviare. Un piccolo modello controlla che la intendessi. Invia soltanto: la registrazione continua. Separane più d’una con virgole.</string>
     <string name="t_5fc11a64" formatted="false">I provider gestiscono i dati secondo le rispettive informative sulla privacy.</string>
@@ -404,6 +407,7 @@
     <string name="t_65c84835" formatted="false">Nessun parlato riconosciuto</string>
     <string name="t_6669ce41" formatted="false">Screenshot aggiunto. Tocca per vederlo o toglierlo</string>
     <string name="t_6670bbb9" formatted="false">Non più conservato.</string>
+    <string name="t_66d6cbb2" formatted="false">Non è stato detto nulla, quindi lo screenshot non è andato a nessuno. Di\' altro e parte insieme.</string>
     <string name="t_66ea67f9" formatted="false">%1$s non è passato. Le tue parole partono senza l\'immagine.</string>
     <string name="t_66fadc54" formatted="false">Non trascritta o non inviata</string>
     <string name="t_672a25b3" formatted="false">(al %1$s: %2$s)</string>
@@ -439,7 +443,6 @@
     <string name="t_716005d9" formatted="false">C\'è una chiamata su questo telefono: Android non lascia che altre app registrino l\'audio di una chiamata. Viene trascritto solo ciò che sente il microfono.</string>
     <string name="t_7194a1a4" formatted="false">Ogni registrazione, passo per passo: che cosa l’ha fatto, quanto è durato e quanto è costato. I tempi comprendono la connessione. Conservato solo su questo telefono.</string>
     <string name="t_719dfa54" formatted="false">Aggiungi prima una chiave per OpenRouter o Soniox, oppure usa il cloud (Impostazioni → Modelli e chiavi).</string>
-    <string name="t_71cffb0a" formatted="false">%1$s non è passato. Le tue parole partono senza l\'immagine; parte con il prossimo messaggio.</string>
     <string name="t_721589c1" formatted="false">Oggi</string>
     <string name="t_72ec293c" formatted="false">GitHub ha inviato qualcosa di inatteso</string>
     <string name="t_734e9995" formatted="false">Sostituisci %1$s</string>
@@ -602,6 +605,7 @@
     <string name="t_a10d1423" formatted="false">La tua chiave OpenRouter ha raggiunto il limite di spesa. Aumentalo su openrouter.ai.</string>
     <string name="t_a19a42fd" formatted="false">L\'accessibilità mette il tuo testo al cursore quando tocchi Inserisci, si accorge quando tieni premuto il tasto del volume scelto e fa uno screenshot quando tocchi la fotocamera. Non osserva lo schermo; cerca il campo di testo in cui scrivi solo quando tocchi Inserisci.</string>
     <string name="t_a1b47f25" formatted="false">Dictate &amp; Delegate non può dettare finché non aggiungi nuovamente una chiave.</string>
+    <string name="t_a1d9b24f" formatted="false">Lo screenshot parte con il tuo messaggio</string>
     <string name="t_a23585a4" formatted="false">Leggi ad alta voce</string>
     <string name="t_a25bd8f3" formatted="false">Questo file non è un file di impostazioni di Dictate &amp; Delegate.</string>
     <string name="t_a2878767" formatted="false">Prima scegli un modello.</string>
